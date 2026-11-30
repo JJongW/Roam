@@ -20,6 +20,8 @@
     "brands:comicw": "vite-node -c worker/vite.config.ts scripts/brands-from-comicw.ts --",
     "tokens:sync": "node scripts/tokens-sync.mjs",
     "tokens:check": "node scripts/tokens-sync.mjs --check",
+    "dm-rules:sync": "node scripts/dm-rules-sync.mjs",
+    "dm-rules:check": "node scripts/dm-rules-sync.mjs --check",
     "intake:backup": "vite-node -c worker/vite.config.ts scripts/intake-backup.ts --",
     "link-candidates:backfill": "vite-node -c worker/vite.config.ts scripts/link-candidates-backfill.ts --",
     "sdf:watch": "node scripts/sdf-floorplan-watch.mjs",

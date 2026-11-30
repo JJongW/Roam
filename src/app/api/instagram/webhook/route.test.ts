@@ -23,6 +23,13 @@ vi.mock("@/lib/instagram/graph", () => ({
   sendPrivateReply: mocks.sendPrivateReply,
   replyToComment: mocks.replyToComment,
 }));
+// 운영 규칙은 게시 전이라 꺼져 있을 수 있다. 라우트 흐름만 보려고 m1에 묶인 규칙 하나를 준다.
+vi.mock("@/lib/instagram/dm-rules.generated.json", () => ({
+  default: {
+    version: "comment-dm-rules.v1",
+    rules: [{ id: "test-map", keywords: ["지도"], mediaIds: ["m1"], message: "링크", publicReply: "DM 보냈어요" }],
+  },
+}));
 vi.mock("@/lib/instagram/store", () => ({
   createDmStore: () => ({ claim: mocks.claim, markResult: mocks.markResult }),
 }));
