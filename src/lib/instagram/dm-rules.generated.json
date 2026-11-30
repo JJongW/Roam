@@ -13,8 +13,8 @@
     {
       "id": "newyear-store-2026-map",
       "keywords": ["지도"],
-      "mediaIds": [],
-      "note": "새해 준비상점 첫 회차(runs/newyear-store-2026). 게시하면 미디어 ID를 mediaIds에 넣고 Roam에서 sync해야 켜진다.",
+      "mediaIds": ["18345858754260830", "18501388090110212"],
+      "note": "새해 준비상점 1편 https://www.instagram.com/p/DgXJEpro9_7/ (브랜드 사진), 2편 https://www.instagram.com/p/DgXQJarFESZ/ (행사 소개). 2026-11-30 게시. Roam에서 sync해야 켜진다.",
       "message": "안녕하세요, Roam이에요 🗺️\n새해 준비상점 부스 위치는 여기서 볼 수 있어요.\nhttps://roam.ai.kr/exhibitions/newyear-store-2026/map\n\n로그인 없이도 둘러볼 수 있어요.",
       "publicReply": "DM으로 보내드렸어요. 안 보이면 메시지 요청함을 확인해 주세요."
     }
