@@ -1,0 +1,22 @@
+{
+  "version": "comment-dm-rules.v1",
+  "$comment": "인스타 댓글 자동 DM 규칙의 원천. 웹훅은 Roam(Vercel)에서 돌고, Roam은 이 파일을 고정 커밋으로 받는다(Roam `npm run dm-rules:sync -- --commit <sha>`). mediaIds가 빈 규칙은 꺼진 규칙이다. 게시 뒤 미디어 ID를 넣어야 켜진다. 결정 docs/decisions/2026-11-30_댓글-자동-DM-규칙-Roam-design으로.md",
+  "rules": [
+    {
+      "id": "ddp-map",
+      "keywords": ["지도"],
+      "mediaIds": [],
+      "note": "꺼 둠(2026-11-30). DDP디자인페어는 10월에 끝났고, #08 게시물의 미디어 ID를 기록에서 확정하지 못했다(2026-10-20 스냅샷은 18129656485835448을 '#08 또는 #09'로만 추정). mediaIds가 없던 탓에 모든 게시물의 '지도' 댓글에 DDP 링크가 나갔다.",
+      "message": "안녕하세요, Roam이에요 🗺️\nDDP디자인페어 부스와 아트홀 입구와 출구 위치는 여기서 볼 수 있어요.\nhttps://roam.ai.kr/exhibitions/ddp-designfair-2026/map\n\n로그인 없이도 둘러볼 수 있어요.",
+      "publicReply": "DM으로 보내드렸어요. 안 보이면 메시지 요청함을 확인해 주세요."
+    },
+    {
+      "id": "newyear-store-2026-map",
+      "keywords": ["지도"],
+      "mediaIds": [],
+      "note": "새해 준비상점 첫 회차(runs/newyear-store-2026). 게시하면 미디어 ID를 mediaIds에 넣고 Roam에서 sync해야 켜진다.",
+      "message": "안녕하세요, Roam이에요 🗺️\n새해 준비상점 부스 위치는 여기서 볼 수 있어요.\nhttps://roam.ai.kr/exhibitions/newyear-store-2026/map\n\n로그인 없이도 둘러볼 수 있어요.",
+      "publicReply": "DM으로 보내드렸어요. 안 보이면 메시지 요청함을 확인해 주세요."
+    }
+  ]
+}

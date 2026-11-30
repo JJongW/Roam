@@ -1,11 +1,14 @@
 import { createHmac } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 import { handleWebhook, type HandleDeps, type IgWebhookPayload } from "./handle";
-import { matchRule, normalizeForMatch, type DmRule } from "./rules";
+import { readFileSync } from "node:fs";
+import { DM_RULES, loadDmRules, matchRule, normalizeForMatch, type DmRule } from "./rules";
+import generated from "./dm-rules.generated.json";
+import { readPinned, sha256 } from "../../../scripts/tokens-sync.mjs";
 import { verifyMetaSignature } from "./signature";
 
 const RULES: DmRule[] = [
-  { id: "map", keywords: ["지도"], message: "링크", publicReply: "DM 보냈어요" },
+  { id: "map", keywords: ["지도"], mediaIds: ["m1"], message: "링크", publicReply: "DM 보냈어요" },
   { id: "only-post", keywords: ["테마"], mediaIds: ["m2"], message: "테마 링크" },
 ];
 
@@ -44,6 +47,56 @@ describe("matchRule", () => {
   it("mediaIds가 있으면 그 게시물에서만 반응한다", () => {
     expect(matchRule("테마", "m1", RULES)).toBeNull();
     expect(matchRule("테마", "m2", RULES)?.id).toBe("only-post");
+    expect(matchRule("지도", "m2", RULES)).toBeNull();
+    expect(matchRule("지도", undefined, RULES)).toBeNull();
+  });
+  it("같은 키워드라도 게시물마다 다른 규칙이 잡힌다", () => {
+    const two: DmRule[] = [
+      { id: "a", keywords: ["지도"], mediaIds: ["1"], message: "A" },
+      { id: "b", keywords: ["지도"], mediaIds: ["2"], message: "B" },
+    ];
+    expect(matchRule("지도", "1", two)?.id).toBe("a");
+    expect(matchRule("지도", "2", two)?.id).toBe("b");
+    expect(matchRule("지도", "3", two)).toBeNull();
+  });
+});
+
+describe("loadDmRules", () => {
+  const rule = { id: "r", keywords: ["지도"], mediaIds: ["1"], message: "링크", publicReply: "DM 보냈어요", note: "메모" };
+  const doc = (...rules: unknown[]) => ({ version: "comment-dm-rules.v1", rules });
+  it("mediaIds가 비었거나 없는 규칙은 건너뛴다(꺼진 규칙)", () => {
+    const noMedia: Record<string, unknown> = { ...rule };
+    delete noMedia.mediaIds;
+    expect(loadDmRules(doc(rule, { ...rule, id: "empty", mediaIds: [] }, { ...noMedia, id: "none" })).map((r) => r.id)).toEqual(["r"]);
+  });
+  it("모양이 틀린 규칙과 다른 버전은 버리고, note 같은 사람용 칸은 남기지 않는다", () => {
+    expect(loadDmRules(doc({ ...rule, keywords: [] }, { ...rule, message: " " }))).toEqual([]);
+    expect(loadDmRules({ ...doc(rule), version: "comment-dm-rules.v2" })).toEqual([]);
+    expect(loadDmRules(doc(rule))[0]).toEqual({ id: "r", keywords: ["지도"], mediaIds: ["1"], message: "링크", publicReply: "DM 보냈어요" });
+  });
+  it("운영 규칙에는 모든 게시물에 반응하는 규칙이 없다", () => {
+    for (const r of DM_RULES) expect(r.mediaIds.length).toBeGreaterThan(0);
+    expect(matchRule("지도 주세요", "아무-게시물")).toBeNull();
+  });
+});
+
+describe("DM 규칙 사본은 Roam-design 고정 커밋 그대로다", () => {
+  const source = JSON.parse(readFileSync("src/lib/instagram/dm-rules.source.json", "utf8")) as {
+    repo: string;
+    commit: string;
+    from: string;
+    to: string;
+    sha256: string;
+  };
+  it("커밋은 40자리 해시이고 sha256이 맞다", () => {
+    expect(source.commit).toMatch(/^[0-9a-f]{40}$/);
+    expect(sha256(readFileSync(source.to)), "dm-rules.generated.json을 손으로 고쳤거나 sync를 안 돌렸어요. npm run dm-rules:sync").toBe(source.sha256);
+    expect((generated as { version: string }).version).toBe("comment-dm-rules.v1");
+  });
+  const upstreamReadable = readPinned(source.repo, source.commit, source.from) !== null;
+  it.skipIf(!upstreamReadable)("Roam-design 원본과 바이트까지 같다", () => {
+    const upstream = readPinned(source.repo, source.commit, source.from) as Buffer;
+    expect(Buffer.compare(readFileSync(source.to), upstream)).toBe(0);
   });
 });
 
