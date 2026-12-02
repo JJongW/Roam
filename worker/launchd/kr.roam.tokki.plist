@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  달력토끼 시각별 알림 - 매일 8시, 12시, 18시(맥 시간대, KST라고 본다)에 #일정으로 할 일을 알린다.
+  install.sh는 이 파일을 등록하지 않는다. 설치 명령은 docs/decisions/2026-12-02_달력토끼-일정과-할-일.md.
+  로그: ~/Library/Logs/roam-tokki.log
+
+  맥이 잠들어 있던 시각은 어떻게 되나:
+  - launchd는 잠든 사이 지나간 StartCalendarInterval을 깨어난 뒤 한 번으로 합쳐 돌린다(여러 번 지나갔어도 한 번).
+  - 꺼져 있었으면(잠이 아니라 종료) 그 회차는 launchd가 잊는다. 그래서 RunAtLoad로 로그인하자마자 한 번 돈다.
+  - 어느 쪽이든 스크립트가 "오늘 지난 회차 중 가장 늦은 것 하나, 아직 안 보냈으면"만 보낸다(lib/tokki/slots.ts pickSlot).
+    13시에 깨면 12시 회차만 가고 8시는 따로 안 간다. 보낸 회차는 tokki-slots.json에 적혀 같은 회차가 두 번 가지 않는다.
+-->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>kr.roam.tokki</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/zsh</string>
+    <string>__WORKTREE__/worker/launchd/tokki.sh</string>
+    <string>--slot</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <!-- launchd의 PATH는 비어 있다. nvm 경로라 node 버전을 바꾸면 다시 설치한다. -->
+    <key>PATH</key><string>__NODE_BIN__:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+  </dict>
+  <key>StartCalendarInterval</key>
+  <array>
+    <dict><key>Hour</key><integer>8</integer><key>Minute</key><integer>0</integer></dict>
+    <dict><key>Hour</key><integer>12</integer><key>Minute</key><integer>0</integer></dict>
+    <dict><key>Hour</key><integer>18</integer><key>Minute</key><integer>0</integer></dict>
+  </array>
+  <key>RunAtLoad</key><true/>
+  <key>StandardOutPath</key><string>__HOME__/Library/Logs/roam-tokki.log</string>
+  <key>StandardErrorPath</key><string>__HOME__/Library/Logs/roam-tokki.log</string>
+</dict>
+</plist>

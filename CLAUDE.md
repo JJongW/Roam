@@ -90,6 +90,8 @@ framer-motion · zustand · Zod · Supabase(Postgres) · Google Gemini(@google/g
 - **슬랙 봇 다섯(새 워크스페이스, 2026-12-02)**: 봇 이름 → env 이름은 `src/lib/slack/bots.ts`, 보내기는 `src/lib/slack/client.ts`(맥 launchd에서만).
   버튼 주소 `/api/slack/interactions` 하나를 옛 앱과 토끼, 펭귄, 비버가 같이 쓰고, 맞은 서명 비밀값으로 앱을 가른다.
   점검비버 `npm run beaver -- --dry-run`. 문장은 틀에 사실만(LLM 금지). `docs/decisions/2026-12-02_슬랙-봇-다섯과-점검비버.md`.
+  달력토끼 `npm run tokki -- --slot|--poll --dry-run`: 할 일 표 `ops_task`(0079), 추천 틀은 `lib/tokki/recipe.ts`의 상수 하나,
+  스레드 답장 문법은 `lib/tokki/reply.ts`(결정적, LLM 금지), 어드민 `/admin/tasks`. `docs/decisions/2026-12-02_달력토끼-일정과-할-일.md`.
 - **인스타 댓글 자동 DM**: `/api/instagram/webhook`(서명 검증 → 키워드 매칭 → Private Reply). 규칙 원천은
   Roam-design `docs/content/instagram/comment-dm-rules.json`이고 여기엔 고정 커밋 사본 `src/lib/instagram/dm-rules.generated.json`만 둔다
   (손으로 고치지 않음, `npm run dm-rules:sync -- --commit <sha>`, `dm-rules:check`). `rules.ts`는 mediaIds가 빈 규칙을 건너뛴다

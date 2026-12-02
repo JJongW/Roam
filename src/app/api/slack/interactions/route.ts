@@ -5,6 +5,8 @@ import { parseApprovers, SLACK_ACTION, slackEscape } from "@/lib/articles/slack"
 import type { ArticleAction } from "@/lib/articles/signed-link";
 import { appIdMatches, matchSlackApp, type SlackApp } from "@/lib/slack/bots";
 import { ACK_ACTION, ackedMessage } from "@/lib/slack/ack";
+import { TOKKI_DONE, TOKKI_TOMORROW } from "@/lib/tokki/format";
+import { handleTokkiButton } from "@/lib/tokki/button";
 
 /**
  * 슬랙 앱 인터랙티브 버튼. 슬랙 앱의 Interactivity Request URL이 여기다.
@@ -19,6 +21,7 @@ import { ACK_ACTION, ackedMessage } from "@/lib/slack/ack";
  * - 처리기는 앱마다 허락된 것만 돈다(HANDLERS의 apps). 다른 앱의 버튼 이름을 흉내 내도 안 돈다.
  * - 아티클 결정은 누른 사람이 SLACK_APPROVER_USER_IDS에 있어야 한다. 비어 있으면 아무도 못 누른다.
  *   결정은 관리자 화면과 같은 decideArticle(draft일 때만 바뀜)을 지난다.
+ * - 달력토끼 [다 했어요] [내일로]도 승인자만 할 일을 바꾼다(lib/tokki/button.ts).
  * 슬랙은 3초 안에 200을 기다린다. 결과 알림과 메시지 바꾸기는 response_url로 보낸다.
  */
 
@@ -35,6 +38,18 @@ type Handler = {
   apps: SlackApp[];
   run: (p: Payload, act: { action_id?: string; value?: string }) => Promise<Record<string, unknown> | null>;
 };
+
+async function tokkiButton(p: Payload, act: { action_id?: string; value?: string }) {
+  return handleTokkiButton({
+    repo: await getRepository(),
+    actionId: act.action_id ?? "",
+    value: act.value,
+    userId: p.user?.id ?? "",
+    approvers: parseApprovers(process.env.SLACK_APPROVER_USER_IDS),
+    message: p.message,
+    nowMs: Date.now(),
+  });
+}
 
 async function articleDecision(p: Payload, act: { action_id?: string; value?: string }) {
   if (!act.value) return null;
@@ -59,6 +74,9 @@ const HANDLERS: Record<string, Handler> = {
   [SLACK_ACTION.reject]: { apps: ["legacy", "beaver"], run: articleDecision },
   // 확인했어요: 누구나 누를 수 있다(결정이 아니라 읽었다는 표시). 누른 사람과 시각이 메시지에 남는다.
   [ACK_ACTION]: { apps: ["tokki", "penguin", "beaver"], run: async (p) => ackedMessage(p.message, p.user?.id ?? "", Date.now()) },
+  // 달력토끼 할 일 버튼(0079). 승인자만 상태를 바꾼다.
+  [TOKKI_DONE]: { apps: ["tokki"], run: tokkiButton },
+  [TOKKI_TOMORROW]: { apps: ["tokki"], run: tokkiButton },
 };
 
 export async function POST(req: Request) {
