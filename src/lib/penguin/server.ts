@@ -1,0 +1,39 @@
+import "server-only";
+import { getRepository } from "@/lib/repositories";
+import { parseApprovers } from "@/lib/articles/slack";
+import { createSlackClient } from "@/lib/slack/client";
+import { todayISO } from "@/lib/exhibition/current";
+import { createClaudeDraftWriter } from "./claude";
+import { getPenguinStore } from "./store";
+import type { PenguinDeps } from "./handle";
+
+/**
+ * 서버(Vercel)에서 펭귄을 돌리는 실제 의존성. env 이름은 값 없이 여기와 결정 문서에만 적는다.
+ * - SLACK_PENGUIN_BOT_TOKEN: 스레드 답장(chat.postMessage). 2026-12-02까지 맥 worker .env에만 있었다 → Vercel에 더한다
+ * - SLACK_APPROVER_USER_IDS: 명령을 쓸 수 있는 사람(Ted와 동업자)
+ * - SLACK_ASIDE_USER_ID: Aside 슬랙 사용자 id
+ * - ANTHROPIC_API_KEY, PENGUIN_CLAUDE_MODEL(선택): 초안
+ *
+ * 아이콘: Vercel 함수 번들에는 public/ 파일이 없을 수 있어 파일 검사(iconFileExists) 대신 늘 붙인다.
+ * public/slack-bots/penguin.png는 main에 들어 있고 roam.ai.kr/slack-bots/penguin.png로 나간다.
+ */
+export async function penguinDeps(env: Record<string, string | undefined> = process.env): Promise<PenguinDeps> {
+  const slack = createSlackClient({ bot: "penguin", env, hasIcon: () => true });
+  return {
+    repo: await getRepository(),
+    store: getPenguinStore(),
+    post: async ({ channel, threadTs, text, blocks }) => {
+      const r = await slack.postMessage({ channel, threadTs, text, blocks });
+      return { ts: r.ts };
+    },
+    writeDraft: createClaudeDraftWriter(env),
+    approvers: parseApprovers(env.SLACK_APPROVER_USER_IDS),
+    asideUserId: env.SLACK_ASIDE_USER_ID?.trim() || null,
+    today: todayISO(),
+    nowMs: Date.now(),
+  };
+}
+
+export function penguinSlack(env: Record<string, string | undefined> = process.env) {
+  return createSlackClient({ bot: "penguin", env, hasIcon: () => true });
+}

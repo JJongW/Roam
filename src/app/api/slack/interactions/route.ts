@@ -6,6 +6,10 @@ import { appIdMatches, botAppIdEnv, matchSlackApp, type SlackApp } from "@/lib/s
 import { ACK_ACTION, ackedMessage } from "@/lib/slack/ack";
 import { TOKKI_DONE, TOKKI_TOMORROW, TOKKI_UNDO } from "@/lib/tokki/format";
 import { handleTokkiButton } from "@/lib/tokki/button";
+import { PENGUIN_ACTIONS } from "@/lib/penguin/format";
+import { handlePenguinButton } from "@/lib/penguin/button";
+import { getPenguinStore } from "@/lib/penguin/store";
+import { penguinSlack } from "@/lib/penguin/server";
 
 /**
  * 슬랙 앱 인터랙티브 버튼. 슬랙 앱의 Interactivity Request URL이 여기다.
@@ -23,6 +27,8 @@ import { handleTokkiButton } from "@/lib/tokki/button";
  *   [되돌리기]로 바뀌고, [되돌리기]는 다시 draft로 돌려 [승인] [반려]를 되살린다(lib/articles/button.ts, 12-02 Ted).
  *   이미 결정된 글의 옛 [승인] [반려]도 버튼 줄을 [되돌리기]로 바꾸고 누른 사람에게만 한 줄 알린다(상태는 그대로).
  * - 달력토끼 [다 했어요] [하루 미루기] [되돌리기]도 승인자만 할 일을 바꾼다(lib/tokki/button.ts).
+ * - 우편펭귄 초안 [보내 주세요] [고치기] [버리기]도 승인자만(lib/penguin/button.ts). [보내 주세요]는 Aside에게 넘기는 글을
+ *   초안 스레드에 올린다(봇 토큰 SLACK_PENGUIN_BOT_TOKEN). 브랜드에 보내지는 않는다(docs/decisions/2026-12-02_우편펭귄-대화.md).
  * 슬랙은 3초 안에 200을 기다린다. 결과 알림과 메시지 바꾸기는 response_url로 보낸다.
  * 조용히 끝나는 길마다 "[slack]" 머리로 이유를 남긴다(값과 비밀값은 빼고 이름과 이유만). 버튼이 무반응이면 Vercel 로그에서 이 머리를 찾는다.
  * 처리 중 예외는 500으로 내지 않고 로그와 누른 사람에게만 보이는 한 줄로 알린다(500이면 슬랙엔 작은 경고 표시만 남는다).
@@ -35,6 +41,8 @@ interface Payload {
   actions?: { action_id?: string; value?: string }[];
   response_url?: string;
   message?: { text?: string; blocks?: unknown[] };
+  channel?: { id?: string };
+  container?: { channel_id?: string };
 }
 
 type Handler = {
@@ -66,6 +74,24 @@ async function articleButton(p: Payload, act: { action_id?: string; value?: stri
   });
 }
 
+async function penguinButton(p: Payload, act: { action_id?: string; value?: string }) {
+  return handlePenguinButton({
+    actionId: act.action_id ?? "",
+    draftId: act.value,
+    userId: p.user?.id ?? "",
+    approvers: parseApprovers(process.env.SLACK_APPROVER_USER_IDS),
+    message: p.message,
+    channel: p.channel?.id ?? p.container?.channel_id,
+    nowMs: Date.now(),
+    store: getPenguinStore(),
+    asideUserId: process.env.SLACK_ASIDE_USER_ID?.trim() || null,
+    post: async ({ channel, threadTs, text }) => {
+      const r = await penguinSlack().postMessage({ channel, threadTs, text });
+      return { ts: r.ts };
+    },
+  });
+}
+
 /** 버튼 이름(action_id) → 처리기. apps에 없는 앱에서 온 같은 이름은 무시한다. */
 const HANDLERS: Record<string, Handler> = {
   [SLACK_ACTION.approve]: { apps: ["legacy", "beaver"], run: articleButton },
@@ -77,6 +103,8 @@ const HANDLERS: Record<string, Handler> = {
   [TOKKI_DONE]: { apps: ["tokki"], run: tokkiButton },
   [TOKKI_TOMORROW]: { apps: ["tokki"], run: tokkiButton },
   [TOKKI_UNDO]: { apps: ["tokki"], run: tokkiButton },
+  // 우편펭귄 초안 버튼. 승인자만.
+  ...Object.fromEntries(PENGUIN_ACTIONS.map((id) => [id, { apps: ["penguin"], run: penguinButton } satisfies Handler])),
 };
 
 const FAILED_TEXT = "버튼을 처리하지 못했어요. 잠시 뒤 다시 눌러 주세요.";
