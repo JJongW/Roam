@@ -1,6 +1,7 @@
 // 봇 이름으로 토큰을 골라 슬랙 Web API를 부르는 얇은 클라이언트. 맥 launchd 스크립트가 쓴다.
 //
-// 하는 일: chat.postMessage(스레드 포함), chat.update, 채널 이름 → id(conversations.list), 스레드 답장 읽기(conversations.replies).
+// 하는 일: chat.postMessage(스레드 포함), chat.update, 채널 이름 → id(conversations.list), 스레드 답장 읽기(conversations.replies),
+// 채널 최근 글 읽기(conversations.history, 우편펭귄 대화).
 // dryRun이면 토큰 없이 보낼 내용을 log로만 내보낸다(Ted가 토큰으로 돌리기 전에 모양을 본다).
 // 옛 워크스페이스 보고(worker/sweep.ts의 SLACK_WEBHOOK_URL)는 이 모듈을 쓰지 않는다.
 //
@@ -179,7 +180,24 @@ export function createSlackClient(opts: SlackClientOptions) {
     return out;
   }
 
-  return { bot: opts.bot, label, dryRun: !!opts.dryRun, findChannelId, postMessage, updateMessage, replies };
+  /**
+   * 채널의 최근 글(스레드 답장 제외), latest보다 앞선 것만, 오래된 것 먼저. 우편펭귄이 대화를 읽을 때 앞 대화 몇 줄을 본다.
+   * 한 쪽만 읽는다(limit 줄). channels:history(비공개면 groups:history)가 필요하다.
+   */
+  async function history(channel: string, opts2: { latest?: string; limit?: number } = {}): Promise<SlackMessage[]> {
+    if (opts.dryRun) {
+      log(`[dry-run] ${label} 채널 읽기 ${channel}`);
+      return [];
+    }
+    const id = await findChannelId(channel);
+    const page = await call<{ messages?: SlackMessage[] }>("conversations.history", {
+      query: { channel: id, limit: String(opts2.limit ?? 10), ...(opts2.latest ? { latest: opts2.latest, inclusive: "false" } : {}) },
+    });
+    // 슬랙은 새 글부터 준다.
+    return [...(page.messages ?? [])].reverse();
+  }
+
+  return { bot: opts.bot, label, dryRun: !!opts.dryRun, findChannelId, postMessage, updateMessage, replies, history };
 }
 
 export type SlackClient = ReturnType<typeof createSlackClient>;

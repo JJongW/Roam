@@ -5,7 +5,9 @@
  *   npm run penguin              계속 돈다(launchd kr.roam.penguin, KeepAlive)
  *   npm run penguin -- --once    잡 하나만(없으면 바로) 처리하고 끝낸다. 손으로 확인할 때
  *
- * - 대기열은 job 표(0052)의 type "penguin_draft"다. Vercel /api/slack/events가 넣는다.
+ * - 대기열은 job 표(0052)의 type "penguin_draft"(초안)와 "penguin_chat"(명령으로 안 읽힌 말, 2026-12-02 Ted)이다.
+ *   Vercel /api/slack/events가 넣는다. 대화 잡은 같은 claude -p 안전 플래그에 CHAT_SYSTEM으로 의도 JSON을 받아
+ *   lib/penguin/chat.ts가 처리한다. 다시 하지 않고(max_attempts 1), 실패나 60초 초과면 "지금은 못 알아들었어요"를 그 자리에 단다.
  * - 15초마다 본다(PENGUIN_POLL_MS). 잡을 하나 끝내면 쉬지 않고 바로 다음을 본다. 대화 봇이라 빠른 답이 필요하다.
  * - 집기는 claim_job RPC(for update skip locked)라 같은 요청을 두 번 처리하지 않는다.
  * - 실패하면 세 번까지(처음 포함) 다시 하고, 마지막에도 실패하면 스레드에 "초안을 못 썼어요(이유)"를 남긴다.
@@ -20,13 +22,22 @@ process.env.ROAM_WORKER = "1";
 import { getRepository } from "@/lib/repositories";
 import { hasSupabase } from "@/lib/env";
 import { todayISO } from "@/lib/exhibition/current";
+import { parseApprovers } from "@/lib/articles/slack";
+import { runPenguinChatJob, type RecentMessage } from "@/lib/penguin/chat";
 import { createClaudeCliWriter, penguinModel } from "@/lib/penguin/claude";
-import { PENGUIN_DRAFT_JOB, runPenguinJob } from "@/lib/penguin/job";
+import { CHAT_SYSTEM } from "@/lib/penguin/intent";
+import { PENGUIN_CHAT_JOB, PENGUIN_DRAFT_JOB, runPenguinJob } from "@/lib/penguin/job";
 import { getPenguinStore } from "@/lib/penguin/store";
 import { createSlackClient } from "@/lib/slack/client";
 import { createServiceClient } from "@/lib/supabase/server";
 
 const WORKER = `${os.hostname()}:${process.pid}:penguin`;
+/** 이 워커가 집는 잡. 초안(penguin_draft)과 대화 읽기(penguin_chat, 2026-12-02 Ted). */
+const JOB_TYPES = [PENGUIN_CHAT_JOB, PENGUIN_DRAFT_JOB];
+/** 대화 읽기는 짧은 JSON 하나라 초안보다 짧게 끊는다. 넘으면 "지금은 못 알아들었어요"를 단다. */
+const CHAT_TIMEOUT_MS = 60_000;
+/** 대화 맥락으로 읽는 앞 글 수. */
+const RECENT_FETCH = 8;
 const POLL_MS = Number(process.env.PENGUIN_POLL_MS ?? 15_000);
 const ONCE = process.argv.includes("--once");
 /** 이보다 오래 running인 펭귄 잡은 죽은 워커가 들고 있던 것이다(claude 제한 120초 + 슬랙 올리기). */
@@ -64,7 +75,7 @@ async function requeueStale(): Promise<number> {
   const { data, error } = await createServiceClient()
     .from("job")
     .update({ status: "queued", claimed_by: null, last_error: "펭귄 워커가 응답 없이 사라짐(회수됨)" })
-    .eq("type", PENGUIN_DRAFT_JOB)
+    .in("type", JOB_TYPES)
     .eq("status", "running")
     .lt("claimed_at", new Date(Date.now() - STALE_MS).toISOString())
     .select("id");
@@ -85,6 +96,23 @@ async function main() {
     writeDraft: createClaudeCliWriter(),
     log,
   };
+  // 대화 읽기(chat.ts). 같은 claude -p 안전 플래그에 시스템 프롬프트만 CHAT_SYSTEM.
+  const readIntent = createClaudeCliWriter({ systemPrompt: CHAT_SYSTEM, timeoutMs: CHAT_TIMEOUT_MS });
+  const recent = async (channel: string, threadTs: string | null, beforeTs: string): Promise<RecentMessage[]> => {
+    const msgs = threadTs ? await slack.replies(channel, threadTs) : await slack.history(channel, { latest: beforeTs, limit: RECENT_FETCH });
+    return msgs
+      .filter((m) => Number(m.ts) < Number(beforeTs))
+      .slice(-RECENT_FETCH)
+      .map((m) => ({ ts: m.ts, user: m.user, botId: m.bot_id, text: m.text }));
+  };
+  const chatDeps = {
+    ...deps,
+    readIntent,
+    recent,
+    update: async (input: { channel: string; ts: string; text: string; blocks?: unknown[] }) => slack.updateMessage(input),
+    approvers: parseApprovers(process.env.SLACK_APPROVER_USER_IDS),
+    asideUserId: process.env.SLACK_ASIDE_USER_ID?.trim() || null,
+  };
   log("우편펭귄 초안 워커 시작", { repo: repo.mode, pollMs: POLL_MS, once: ONCE, model: penguinModel() ?? "claude 기본값" });
   try {
     const n = await requeueStale();
@@ -96,12 +124,15 @@ async function main() {
   while (!stopping) {
     let worked = false;
     try {
-      const job = await repo.claimJob(WORKER, [PENGUIN_DRAFT_JOB]);
+      const job = await repo.claimJob(WORKER, JOB_TYPES);
       if (job) {
         worked = true;
         const started = Date.now();
-        log("잡 시작", { jobId: job.id, attempt: job.attempts, max: job.maxAttempts, mode: (job.payload as { mode?: string }).mode });
-        const outcome = await runPenguinJob(job, { ...deps, today: todayISO() });
+        log("잡 시작", { jobId: job.id, type: job.type, attempt: job.attempts, max: job.maxAttempts, mode: (job.payload as { mode?: string }).mode });
+        const outcome =
+          job.type === PENGUIN_CHAT_JOB
+            ? await runPenguinChatJob(job, { ...chatDeps, today: todayISO(), nowMs: Date.now() })
+            : await runPenguinJob(job, { ...deps, today: todayISO() });
         log("잡 끝", { jobId: job.id, outcome, ms: Date.now() - started });
       }
     } catch (e) {

@@ -6,6 +6,9 @@ import "server-only";
 //  2. Aside 글이면 형식대로 읽는다: [새 연락] → 현황판에 받은 연락 기록, `보냄` → 현황판에 보낸 기록
 //  3. 승인자(SLACK_APPROVER_USER_IDS)의 글이면 명령으로 읽는다. 그 밖의 사람은 무시한다
 //  4. 초안 스레드에서 명령이 아닌 승인자 글은 고칠 지시로만 넘긴다
+//  4-1. 그 밖에 명령으로 안 읽힌 승인자 글은 대화로 읽는다(2026-12-02 Ted, 결정 1-A 대체). "잠깐만요, 읽어 볼게요."를 바로 달고
+//       대기열(penguin_chat)에 넣는다. 맥 워커가 claude -p로 의도를 골라(chat.ts, intent.ts) 이 글을 답으로 바꾼다.
+//       상태를 바꾸는 의도는 [네] [아니요] 확인을 받은 뒤에만 실행한다(button.ts handlePenguinConfirm).
 //  5. 초안 쓰기와 고치기는 여기서 Claude를 부르지 않는다. 대기열(job.ts)에 넣고 "초안 쓰는 중이에요" 한 줄만 답한다.
 //     맥 워커(worker/penguin.ts)가 집어 Ted 맥의 claude -p(구독)로 쓰고 스레드에 올린다(2026-12-02 Ted).
 //     나머지 명령은 Claude가 필요 없어 맥이 꺼져 있어도 여기서 바로 끝난다.
@@ -15,11 +18,12 @@ import { openRequest, planContactAction, type ActionPlan } from "@/lib/brands/co
 import type { ContactSubject, OutreachStore } from "@/lib/brands/outreach-store";
 import type { ContactAction } from "@/lib/schemas";
 import { ASIDE_KIND_LABEL, handoffText, parseAsideInbound, parseAsideSent } from "./aside";
-import { PENGUIN_HELP, parseCommand, type PenguinCommand, type PenguinStatusWord } from "./commands";
+import { PENGUIN_HELP, STATUS_WORD, parseCommand, type PenguinCommand, type PenguinStatusWord } from "./commands";
 import { buildDraftContext, subjectState } from "./context";
 import { listItems, listText } from "./format";
 import { loadBoardEntries, loadUnanswered } from "./inbox";
-import { DRAFTING_LINE, enqueuePenguinJob, type PenguinJob } from "./job";
+import { CHAT_ACK_LINE } from "./intent";
+import { DRAFTING_LINE, enqueuePenguinChatJob, enqueuePenguinJob, type PenguinJob } from "./job";
 import { matchInbound } from "./pick";
 import type { PenguinDraft, PenguinStore } from "./store";
 
@@ -65,6 +69,7 @@ export type Outcome =
   | "send"
   | "discard"
   | "help"
+  | "chat"
   | "error";
 
 const STATUS_TO: Record<PenguinStatusWord, string> = { 허락: "허락으로", "일부 허락": "일부 허락으로", 거절: "거절로" };
@@ -83,7 +88,7 @@ export async function runPenguinEvent(eventId: string, msg: PenguinMessage, deps
   }
 }
 
-type Reply = (text: string, blocks?: unknown[]) => Promise<{ ts: string }>;
+export type Reply = (text: string, blocks?: unknown[]) => Promise<{ ts: string }>;
 
 async function route(msg: PenguinMessage, thread: string, reply: Reply, deps: PenguinDeps): Promise<Outcome> {
   const isAside = !!deps.asideUserId && msg.user === deps.asideUserId;
@@ -105,13 +110,28 @@ async function route(msg: PenguinMessage, thread: string, reply: Reply, deps: Pe
   const active = msg.threadTs ? await deps.store.latestDraftInThread(msg.channel, msg.threadTs, ["draft"]) : null;
   if (!cmd) {
     if (active) return revise(active, msg.text, msg, reply, deps);
-    await reply(PENGUIN_HELP);
-    return "help";
+    return chat(msg, reply, deps);
   }
   return command(cmd, msg, thread, active, reply, deps);
 }
 
-async function command(
+/** 명령으로 안 읽힌 말. 바로 한 줄을 달고 맥 워커에 넘긴다. 워커의 첫 답이 그 한 줄을 바꾼다. */
+async function chat(msg: PenguinMessage, reply: Reply, deps: PenguinDeps): Promise<Outcome> {
+  const ack = await reply(CHAT_ACK_LINE);
+  const queued = await enqueuePenguinChatJob(deps.repo, {
+    channel: msg.channel,
+    threadTs: msg.threadTs,
+    messageTs: msg.ts,
+    requestedBy: msg.user,
+    text: msg.text.slice(0, 1000),
+    ackTs: ack.ts || null,
+  });
+  console.info("[penguin] 대화 대기열에 넣음", { jobId: queued.id });
+  return "chat";
+}
+
+/** 정해 둔 명령 하나를 실행한다. 대화 잡(chat.ts)도 읽어 낸 list, draft, help를 이 함수로 돌린다. */
+export async function command(
   cmd: PenguinCommand,
   msg: PenguinMessage,
   thread: string,
@@ -149,26 +169,13 @@ async function command(
     case "status": {
       const item = await findNo(msg, cmd.no, reply, deps);
       if (!item) return "help";
-      const ok = await applyAction(item.participantId, { type: "set-status", status: cmd.status }, msg.user, reply, deps);
-      if (ok) await reply(`${cmd.no}번 ${item.name} 상태를 ${STATUS_TO[cmd.word]} 바꿨어요.`);
+      await setStatus(item, cmd.no, cmd.word, msg.user, reply, deps);
       return "status";
     }
     case "done": {
       const item = await findNo(msg, cmd.no, reply, deps);
       if (!item) return "help";
-      const target = await subjectState(item.participantId, deps);
-      if (!target) {
-        await reply(`${cmd.no}번 출전을 현황판에서 찾지 못했어요.`);
-        return "done";
-      }
-      let action: ContactAction;
-      if (openRequest(target.state.logs)) action = { type: "resolve-request" };
-      else if (target.state.view.status === "replied") {
-        await reply(`${cmd.no}번은 답장 상태라 끝내려면 허락 여부를 골라 주세요: \`${cmd.no} 허락\`, \`${cmd.no} 일부 허락\`, \`${cmd.no} 거절\``);
-        return "done";
-      } else action = { type: "note", text: "슬랙에서 처리함으로 표시" };
-      const ok = await applyAction(item.participantId, action, msg.user, reply, deps);
-      if (ok) await reply(`${cmd.no}번 ${item.name} 줄에 처리함을 기록했어요.`);
+      await markDone(item, cmd.no, msg.user, reply, deps);
       return "done";
     }
     case "send": {
@@ -191,6 +198,46 @@ async function command(
   }
 }
 
+type StateDeps = Pick<PenguinDeps, "repo" | "today" | "outreach">;
+
+/** 상태 바꾸기. 정규식 명령(`2 허락`)과 대화 확인 [네](button.ts)가 같이 쓴다. */
+export async function setStatus(
+  item: { participantId: string; name: string },
+  no: number,
+  word: PenguinStatusWord,
+  userId: string,
+  reply: Reply,
+  deps: StateDeps,
+): Promise<boolean> {
+  const ok = await applyAction(item.participantId, { type: "set-status", status: STATUS_WORD[word] }, userId, reply, deps);
+  if (ok) await reply(`${no}번 ${item.name} 상태를 ${STATUS_TO[word]} 바꿨어요.`);
+  return ok;
+}
+
+/** 처리함 기록. 정규식 명령(`2 끝`)과 대화 확인 [네]가 같이 쓴다. */
+export async function markDone(
+  item: { participantId: string; name: string },
+  no: number,
+  userId: string,
+  reply: Reply,
+  deps: StateDeps,
+): Promise<boolean> {
+  const target = await subjectState(item.participantId, deps);
+  if (!target) {
+    await reply(`${no}번 출전을 현황판에서 찾지 못했어요.`);
+    return false;
+  }
+  let action: ContactAction;
+  if (openRequest(target.state.logs)) action = { type: "resolve-request" };
+  else if (target.state.view.status === "replied") {
+    await reply(`${no}번은 답장 상태라 끝내려면 허락 여부를 골라 주세요: \`${no} 허락\`, \`${no} 일부 허락\`, \`${no} 거절\``);
+    return false;
+  } else action = { type: "note", text: "슬랙에서 처리함으로 표시" };
+  const ok = await applyAction(item.participantId, action, userId, reply, deps);
+  if (ok) await reply(`${no}번 ${item.name} 줄에 처리함을 기록했어요.`);
+  return ok;
+}
+
 async function findNo(msg: PenguinMessage, no: number, reply: Reply, deps: PenguinDeps) {
   const list = await deps.store.latestList(msg.channel, msg.threadTs);
   const item = list?.find((i) => i.no === no);
@@ -199,7 +246,7 @@ async function findNo(msg: PenguinMessage, no: number, reply: Reply, deps: Pengu
 }
 
 /** 현황판 저장소에 기존 함수(planContactAction → store.apply)로 쓴다. 관리자 화면의 한 번 누르기와 같은 길이다. */
-async function applyAction(participantId: string, action: ContactAction, userId: string, reply: Reply, deps: PenguinDeps) {
+async function applyAction(participantId: string, action: ContactAction, userId: string, reply: Reply, deps: StateDeps) {
   const t = await subjectState(participantId, deps);
   if (!t) {
     await reply("현황판에서 그 출전을 찾지 못했어요.");

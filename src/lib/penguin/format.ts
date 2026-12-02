@@ -3,6 +3,7 @@
 import { slackEscape } from "@/lib/articles/slack";
 import { kstStamp } from "@/lib/slack/ack";
 import { ASIDE_KIND_LABEL, recipientLabel, type AsideKind } from "./aside";
+import { confirmQuestion, encodeConfirm, type ConfirmAction } from "./intent";
 import type { UnansweredItem } from "./pick";
 import type { PenguinListItem } from "./store";
 
@@ -10,6 +11,11 @@ export const PENGUIN_SEND = "penguin_send";
 export const PENGUIN_EDIT = "penguin_edit";
 export const PENGUIN_DISCARD = "penguin_discard";
 export const PENGUIN_ACTIONS = [PENGUIN_SEND, PENGUIN_EDIT, PENGUIN_DISCARD] as const;
+/** 대화로 읽은 상태 바꾸기의 확인 [네] [아니요](intent.ts). */
+export const PENGUIN_CONFIRM_YES = "penguin_confirm_yes";
+export const PENGUIN_CONFIRM_NO = "penguin_confirm_no";
+export const PENGUIN_CONFIRM_ACTIONS = [PENGUIN_CONFIRM_YES, PENGUIN_CONFIRM_NO] as const;
+const CONFIRM_BLOCK = "penguin_confirm";
 
 /** 목록에 보이는 줄 수. 넘으면 "외 N건". */
 export const LIST_MAX = 30;
@@ -84,14 +90,50 @@ export function draftMessage(d: DraftView): { text: string; blocks: unknown[] } 
 
 type Block = Record<string, unknown> & { type?: string; block_id?: string };
 
+/** 대화로 읽은 상태 바꾸기를 묻는 글. 버튼 value에 할 일을 담는다(번호가 아니라 출전 id나 초안 id). */
+export function confirmMessage(action: ConfirmAction): { text: string; blocks: unknown[] } {
+  const text = slackEscape(confirmQuestion(action));
+  const value = encodeConfirm(action);
+  return {
+    text,
+    blocks: [
+      { type: "section", text: { type: "mrkdwn", text } },
+      {
+        type: "actions",
+        block_id: CONFIRM_BLOCK,
+        elements: [
+          { type: "button", action_id: PENGUIN_CONFIRM_YES, style: "primary", text: { type: "plain_text", text: "네" }, value },
+          { type: "button", action_id: PENGUIN_CONFIRM_NO, text: { type: "plain_text", text: "아니요" }, value },
+        ],
+      },
+    ],
+  };
+}
+
 /** 버튼 줄을 걷고 결과 한 줄을 붙인 같은 메시지(response_url replace_original 본문). */
 export function settledDraftMessage(
   message: { text?: string; blocks?: unknown[] } | undefined,
   line: string,
 ): { replace_original: true; text: string; blocks: unknown[] } {
+  return settledMessage(message, line, "penguin_draft:");
+}
+
+/** 확인 버튼 줄을 걷고 결과 한 줄을 붙인 같은 메시지. */
+export function settledConfirmMessage(
+  message: { text?: string; blocks?: unknown[] } | undefined,
+  line: string,
+): { replace_original: true; text: string; blocks: unknown[] } {
+  return settledMessage(message, line, CONFIRM_BLOCK);
+}
+
+function settledMessage(
+  message: { text?: string; blocks?: unknown[] } | undefined,
+  line: string,
+  blockPrefix: string,
+): { replace_original: true; text: string; blocks: unknown[] } {
   const original = (message?.blocks ?? []) as Block[];
   const kept = original.length
-    ? original.filter((b) => !(b.type === "actions" && String(b.block_id ?? "").startsWith("penguin_draft:")))
+    ? original.filter((b) => !(b.type === "actions" && String(b.block_id ?? "").startsWith(blockPrefix)))
     : [{ type: "section", text: { type: "mrkdwn", text: (message?.text ?? "").slice(0, 2900) || " " } }];
   return {
     replace_original: true,

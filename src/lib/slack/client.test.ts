@@ -78,6 +78,18 @@ describe("슬랙 클라이언트", () => {
     expect(calls[1].url.searchParams.get("cursor")).toBe("n");
   });
 
+  it("채널 최근 글은 latest 앞의 것만, 오래된 것 먼저", async () => {
+    const { f, calls } = fakeFetch({
+      "conversations.history": [{ ok: true, messages: [{ ts: "3", text: "새" }, { ts: "2", text: "옛" }] }],
+    });
+    const slack = createSlackClient({ bot: "penguin", env: { SLACK_PENGUIN_BOT_TOKEN: "x" }, fetch: f });
+    const msgs = await slack.history("C0BBBBBBB", { latest: "4", limit: 8 });
+    expect(msgs.map((m) => m.ts)).toEqual(["2", "3"]);
+    expect(calls[0].url.searchParams.get("latest")).toBe("4");
+    expect(calls[0].url.searchParams.get("inclusive")).toBe("false");
+    expect(calls[0].url.searchParams.get("limit")).toBe("8");
+  });
+
   it("토큰이 없으면 만들 때 멈추고, dry-run은 토큰 없이 부르지 않고 찍기만 한다", async () => {
     expect(() => createSlackClient({ bot: "penguin", env: {} })).toThrow("SLACK_PENGUIN_BOT_TOKEN");
     const lines: string[] = [];

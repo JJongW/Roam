@@ -36,8 +36,11 @@ export function penguinModel(env: Record<string, string | undefined> = process.e
   return env.PENGUIN_CLAUDE_MODEL?.trim() || null;
 }
 
-/** claude에 넘기는 인자. 프롬프트(받은 글)는 여기 없다 — stdin으로만 간다. */
-export function claudeArgs(env: Record<string, string | undefined> = process.env): string[] {
+/**
+ * claude에 넘기는 인자. 프롬프트(받은 글)는 여기 없다 — stdin으로만 간다.
+ * systemPrompt는 코드의 상수만 넘긴다(초안 DRAFT_SYSTEM, 대화 읽기 CHAT_SYSTEM). 안전 플래그는 둘이 같다.
+ */
+export function claudeArgs(env: Record<string, string | undefined> = process.env, systemPrompt: string = DRAFT_SYSTEM): string[] {
   const model = penguinModel(env);
   return [
     "-p",
@@ -54,7 +57,7 @@ export function claudeArgs(env: Record<string, string | undefined> = process.env
     "--disable-slash-commands",
     "--no-session-persistence",
     "--system-prompt",
-    DRAFT_SYSTEM,
+    systemPrompt,
     ...(model ? ["--model", model] : []),
   ];
 }
@@ -108,6 +111,8 @@ export interface CliWriterOptions {
   /** 빈 임시 폴더 만들기와 지우기. 테스트가 바꿔 끼운다. */
   makeTempDir?: () => string;
   removeDir?: (dir: string) => void;
+  /** 시스템 프롬프트. 기본은 답장 초안(DRAFT_SYSTEM). 우편펭귄 대화 읽기는 CHAT_SYSTEM(intent.ts)을 넘긴다. */
+  systemPrompt?: string;
 }
 
 // env를 통째로 바꾼다(부모 env를 물려주지 않는다). NODE_ENV를 요구하는 프로젝트 타입 때문에 단언한다.
@@ -136,7 +141,7 @@ export function createClaudeCliWriter(opts: CliWriterOptions = {}): DraftWriter 
         };
         let child: ChildProcessWithoutNullStreams;
         try {
-          child = spawn(bin, claudeArgs(env), { cwd, env: claudeChildEnv(env) });
+          child = spawn(bin, claudeArgs(env, opts.systemPrompt ?? DRAFT_SYSTEM), { cwd, env: claudeChildEnv(env) });
         } catch (e) {
           reject(new DraftUnavailableError(`claude를 실행하지 못했어요(${e instanceof Error ? clean(e.message) : "알 수 없음"})`));
           return;

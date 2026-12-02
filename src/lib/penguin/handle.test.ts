@@ -10,7 +10,8 @@ import { handlePenguinButton } from "./button";
 import { PENGUIN_DISCARD, PENGUIN_SEND } from "./format";
 import { runPenguinMorning } from "./morning";
 import type { DraftWriter } from "./claude";
-import { DRAFTING_LINE, PENGUIN_DRAFT_JOB, runPenguinJob } from "./job";
+import { DRAFTING_LINE, PENGUIN_CHAT_JOB, PENGUIN_DRAFT_JOB, runPenguinJob } from "./job";
+import { CHAT_ACK_LINE } from "./intent";
 
 const TODAY = "2026-09-20";
 const FAIR = "exh_magok_livingmarket_2026";
@@ -96,11 +97,29 @@ describe("누가 말할 수 있나", () => {
     expect(posts).toHaveLength(1);
   });
 
-  it("못 알아들으면 쓸 수 있는 명령을 한 줄로", async () => {
-    const { deps, posts } = await setup();
-    expect(await say(deps, { user: PARTNER, text: "오늘 뭐 해?" })).toBe("help");
-    expect(posts[0].text).toContain("`목록`");
+  it("명령으로 안 읽히는 말은 잠깐만요 한 줄을 달고 대화 잡으로 넘긴다(맥 워커가 읽는다)", async () => {
+    const { deps, posts, repo } = await setup();
+    expect(await say(deps, { user: PARTNER, text: "오늘 뭐 해?" })).toBe("chat");
+    expect(posts).toHaveLength(1);
+    expect(posts[0].text).toBe(CHAT_ACK_LINE);
     expect(posts[0].threadTs).toBe(`100.${evN}`);
+    const jobs = await repo.listJobs({ type: PENGUIN_CHAT_JOB });
+    expect(jobs).toHaveLength(1);
+    expect(jobs[0].maxAttempts).toBe(1);
+    expect(jobs[0].payload).toEqual({
+      channel: CH,
+      threadTs: null,
+      messageTs: `100.${evN}`,
+      requestedBy: PARTNER,
+      text: "오늘 뭐 해?",
+      ackTs: "900.1",
+    });
+  });
+
+  it("`도움말`은 지금처럼 쓸 수 있는 명령을 한 줄로", async () => {
+    const { deps, posts } = await setup();
+    expect(await say(deps, { text: "도움말" })).toBe("help");
+    expect(posts[0].text).toContain("`목록`");
   });
 });
 
@@ -182,7 +201,7 @@ describe("초안과 보내기", () => {
     expect(handoff).toContain("---\n안녕하세요! 일미터님!\n사진과 글 감사합니다.\n---");
 
     // 넘긴 뒤 Ted가 다른 말을 해도 초안은 다시 쓰지 않는다.
-    expect(await say(deps, { text: "더 길게", threadTs: "300.0" })).toBe("help");
+    expect(await say(deps, { text: "더 길게", threadTs: "300.0" })).toBe("chat");
     expect(writeDraft).toHaveBeenCalledTimes(2);
 
     expect(await say(deps, { user: ASIDE, text: "보냄", threadTs: "300.0" })).toBe("aside-sent");

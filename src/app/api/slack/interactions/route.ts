@@ -6,10 +6,10 @@ import { appIdMatches, botAppIdEnv, matchSlackApp, type SlackApp } from "@/lib/s
 import { ACK_ACTION, ackedMessage } from "@/lib/slack/ack";
 import { TOKKI_DONE, TOKKI_TOMORROW, TOKKI_UNDO } from "@/lib/tokki/format";
 import { handleTokkiButton } from "@/lib/tokki/button";
-import { PENGUIN_ACTIONS } from "@/lib/penguin/format";
-import { handlePenguinButton } from "@/lib/penguin/button";
+import { PENGUIN_ACTIONS, PENGUIN_CONFIRM_ACTIONS } from "@/lib/penguin/format";
+import { handlePenguinButton, handlePenguinConfirm } from "@/lib/penguin/button";
 import { getPenguinStore } from "@/lib/penguin/store";
-import { penguinSlack } from "@/lib/penguin/server";
+import { penguinDeps, penguinSlack } from "@/lib/penguin/server";
 import { TOKKI_CONFIRM, TOKKI_DUE, TOKKI_PICK, TOKKI_TEMPLATE, runTokkiPlanAction } from "@/lib/tokki/plan-action";
 
 /**
@@ -30,6 +30,7 @@ import { TOKKI_CONFIRM, TOKKI_DUE, TOKKI_PICK, TOKKI_TEMPLATE, runTokkiPlanActio
  * - 달력토끼 [다 했어요] [하루 미루기] [되돌리기]도 승인자만 할 일을 바꾼다(lib/tokki/button.ts).
  * - 우편펭귄 초안 [보내 주세요] [고치기] [버리기]도 승인자만(lib/penguin/button.ts). [보내 주세요]는 Aside에게 넘기는 글을
  *   초안 스레드에 올린다(봇 토큰 SLACK_PENGUIN_BOT_TOKEN). 브랜드에 보내지는 않는다(docs/decisions/2026-12-02_우편펭귄-대화.md).
+ *   대화로 읽은 상태 바꾸기(허락, 일부 허락, 거절, 끝, 보내, 버리기)는 [네]를 눌러야 실행된다(handlePenguinConfirm, 승인자만).
  * 슬랙은 3초 안에 200을 기다린다. 결과 알림과 메시지 바꾸기는 response_url로 보낸다.
  * 조용히 끝나는 길마다 "[slack]" 머리로 이유를 남긴다(값과 비밀값은 빼고 이름과 이유만). 버튼이 무반응이면 Vercel 로그에서 이 머리를 찾는다.
  * 처리 중 예외는 500으로 내지 않고 로그와 누른 사람에게만 보이는 한 줄로 알린다(500이면 슬랙엔 작은 경고 표시만 남는다).
@@ -93,6 +94,17 @@ async function penguinButton(p: Payload, act: { action_id?: string; value?: stri
   });
 }
 
+async function penguinConfirmButton(p: Payload, act: { action_id?: string; value?: string }) {
+  return handlePenguinConfirm({
+    actionId: act.action_id ?? "",
+    value: act.value,
+    userId: p.user?.id ?? "",
+    message: p.message,
+    nowMs: Date.now(),
+    deps: await penguinDeps(),
+  });
+}
+
 /** 버튼 이름(action_id) → 처리기. apps에 없는 앱에서 온 같은 이름은 무시한다. */
 const HANDLERS: Record<string, Handler> = {
   [SLACK_ACTION.approve]: { apps: ["legacy", "beaver"], run: articleButton },
@@ -106,6 +118,8 @@ const HANDLERS: Record<string, Handler> = {
   [TOKKI_UNDO]: { apps: ["tokki"], run: tokkiButton },
   // 우편펭귄 초안 버튼. 승인자만.
   ...Object.fromEntries(PENGUIN_ACTIONS.map((id) => [id, { apps: ["penguin"], run: penguinButton } satisfies Handler])),
+  // 우편펭귄 대화 확인 [네] [아니요]. 승인자만. 자연어로 읽은 상태 바꾸기는 여기서만 실행된다.
+  ...Object.fromEntries(PENGUIN_CONFIRM_ACTIONS.map((id) => [id, { apps: ["penguin"], run: penguinConfirmButton } satisfies Handler])),
   // 달력토끼 추천안 제안(0081): 틀 고르기, 넣기/빼기, 마감, 고른 것 확정. 승인자만 바꾼다(lib/tokki/plan-action.ts).
   [TOKKI_TEMPLATE]: { apps: ["tokki"], run: runTokkiPlanAction },
   [TOKKI_PICK]: { apps: ["tokki"], run: runTokkiPlanAction },
