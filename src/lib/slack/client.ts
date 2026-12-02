@@ -3,7 +3,14 @@
 // 하는 일: chat.postMessage(스레드 포함), chat.update, 채널 이름 → id(conversations.list), 스레드 답장 읽기(conversations.replies).
 // dryRun이면 토큰 없이 보낼 내용을 log로만 내보낸다(Ted가 토큰으로 돌리기 전에 모양을 본다).
 // 옛 워크스페이스 보고(worker/sweep.ts의 SLACK_WEBHOOK_URL)는 이 모듈을 쓰지 않는다.
-import { SLACK_BOTS, botChannelEnv, botTokenEnv, type SlackBot } from "./bots";
+//
+// 보내는 메시지마다 username(한글 이름)과 icon_url을 붙인다. 앱 manifest의 봇 이름은 영문 소문자만 받아서
+// 메시지에 영어 이름이 보였다. 둘 다 앱에 chat:write.customize가 있어야 먹힌다(없으면 슬랙이 조용히 무시한다).
+// icon_url은 레포에 아이콘 파일이 있을 때만 붙인다(없는 주소를 주면 깨진 사진이 보일 수 있다).
+// 설계: docs/decisions/2026-12-02_슬랙-봇-다섯과-점검비버.md "한글 이름과 아이콘"
+import { existsSync } from "node:fs";
+import path from "node:path";
+import { SLACK_BOTS, botChannelEnv, botIconRepoPath, botIconUrl, botTokenEnv, type SlackBot } from "./bots";
 
 const API = "https://slack.com/api";
 
@@ -40,6 +47,18 @@ export interface SlackClientOptions {
   fetch?: typeof fetch;
   dryRun?: boolean;
   log?: (line: string) => void;
+  /** 아이콘 파일이 레포에 있는가. 기본은 `public/slack-bots/{bot}.png`를 실제로 본다(테스트가 바꿔 끼운다). */
+  hasIcon?: (bot: SlackBot) => boolean;
+}
+
+/** 레포 루트 기준으로 본다. 워커는 `npm run`으로 돌아 cwd가 늘 레포 루트다(vitest도 같다). */
+export function iconFileExists(bot: SlackBot, root: string = process.cwd()): boolean {
+  return existsSync(path.join(root, botIconRepoPath(bot)));
+}
+
+/** 메시지에 붙일 이름과 사진. 사진 파일이 없으면 이름만. */
+export function botIdentity(bot: SlackBot, hasIcon: (bot: SlackBot) => boolean = (b) => iconFileExists(b)): { username: string; icon_url?: string } {
+  return { username: SLACK_BOTS[bot].label, ...(hasIcon(bot) ? { icon_url: botIconUrl(bot) } : {}) };
 }
 
 /** 채널 id 모양(C… 공개, G… 옛 비공개). 이름이 아니라 id를 넣었으면 찾지 않고 그대로 쓴다. */
@@ -50,6 +69,7 @@ export function createSlackClient(opts: SlackClientOptions) {
   const doFetch = opts.fetch ?? fetch;
   const log = opts.log ?? ((s: string) => console.log(s));
   const label = SLACK_BOTS[opts.bot].label;
+  const identity = botIdentity(opts.bot, opts.hasIcon);
   const token = env[botTokenEnv(opts.bot)];
   if (!opts.dryRun && !token) throw new Error(`${botTokenEnv(opts.bot)} 없음(${label})`);
 
@@ -105,6 +125,7 @@ export function createSlackClient(opts: SlackClientOptions) {
     const body = {
       channel,
       text: input.text,
+      ...identity,
       ...(input.blocks ? { blocks: input.blocks } : {}),
       ...(input.threadTs ? { thread_ts: input.threadTs } : {}),
       // 링크 미리보기가 보고를 덮지 않게 끈다.
@@ -121,7 +142,11 @@ export function createSlackClient(opts: SlackClientOptions) {
     return { channel: r.channel, ts: r.ts };
   }
 
-  /** 봇이 보낸 메시지를 고친다(chat.update). 달력토끼가 스레드 답장으로 고친 추천안을 다시 그릴 때 쓴다. */
+  /**
+   * 봇이 보낸 메시지를 고친다(chat.update). 달력토끼가 스레드 답장으로 고친 추천안을 다시 그릴 때 쓴다.
+   * 슬랙 문서의 chat.update 인자 목록엔 username과 icon_url이 없다. 모르는 인자는 슬랙이 무시하니 같이 보내 둔다
+   * (원래 메시지의 이름과 사진이 고친 뒤에도 남는지는 첫 실제 전송에서 본다).
+   */
   async function updateMessage(input: { channel: string; ts: string; text: string; blocks?: unknown[] }): Promise<void> {
     const channel = await findChannelId(input.channel);
     if (opts.dryRun) {
@@ -130,7 +155,7 @@ export function createSlackClient(opts: SlackClientOptions) {
       return;
     }
     await call("chat.update", {
-      body: { channel, ts: input.ts, text: input.text, ...(input.blocks ? { blocks: input.blocks } : {}) },
+      body: { channel, ts: input.ts, text: input.text, ...identity, ...(input.blocks ? { blocks: input.blocks } : {}) },
     });
   }
 
