@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   replyToComment: vi.fn(async () => {}),
   claim: vi.fn(async () => true),
   markResult: vi.fn(async () => {}),
+  fetchMediaCaption: vi.fn(async (): Promise<string> => ""),
 }));
 
 vi.mock("@/lib/env", () => ({
@@ -22,12 +23,16 @@ vi.mock("@/lib/env", () => ({
 vi.mock("@/lib/instagram/graph", () => ({
   sendPrivateReply: mocks.sendPrivateReply,
   replyToComment: mocks.replyToComment,
+  fetchMediaCaption: mocks.fetchMediaCaption,
 }));
 // 운영 규칙은 게시 전이라 꺼져 있을 수 있다. 라우트 흐름만 보려고 m1에 묶인 규칙 하나를 준다.
 vi.mock("@/lib/instagram/dm-rules.generated.json", () => ({
   default: {
     version: "comment-dm-rules.v1",
-    rules: [{ id: "test-map", keywords: ["지도"], mediaIds: ["m1"], message: "링크", publicReply: "DM 보냈어요" }],
+    rules: [
+      { id: "test-map", keywords: ["지도"], mediaIds: ["m1"], message: "링크", publicReply: "DM 보냈어요" },
+      { id: "test-caption", keywords: ["지도"], mediaIds: [], captionIncludes: ["테스트 페어", '"지도"'], message: "캡션 링크" },
+    ],
   },
 }));
 vi.mock("@/lib/instagram/store", () => ({
@@ -103,6 +108,19 @@ describe("POST 댓글 이벤트", () => {
     expect(await res.text()).toBe("EVENT_RECEIVED");
     expect(mocks.sendPrivateReply).toHaveBeenCalledTimes(1);
     expect(mocks.sendPrivateReply).toHaveBeenCalledWith("c1", expect.any(String));
+  });
+
+  it("mediaIds에 없는 게시물은 캡션을 읽어 맞으면 보낸다(캐시로 두 번째는 다시 안 읽는다)", async () => {
+    mocks.fetchMediaCaption.mockResolvedValue('테스트 페어 소개\n댓글에 "지도"라고 남겨 주세요');
+    const on = (id: string) => payload.replace('"c1"', `"${id}"`).replace('"m1"', '"m-cap"');
+    const first = on("c-cap-1");
+    const second = on("c-cap-2");
+    expect((await POST(post(first, sign(first)))).status).toBe(200);
+    expect((await POST(post(second, sign(second)))).status).toBe(200);
+    expect(mocks.sendPrivateReply).toHaveBeenCalledWith("c-cap-1", "캡션 링크");
+    expect(mocks.sendPrivateReply).toHaveBeenCalledWith("c-cap-2", "캡션 링크");
+    expect(mocks.fetchMediaCaption).toHaveBeenCalledTimes(1);
+    expect(mocks.fetchMediaCaption).toHaveBeenCalledWith("m-cap");
   });
 
   it("JSON이 깨지면 400", async () => {

@@ -1,8 +1,8 @@
 {
   "$comment": "인스타 댓글 자동 DM 규칙의 출처. 손으로 고치지 않는다. 커밋을 바꾸려면 `npm run dm-rules:sync -- --commit <sha>`를 돌린다. sha256은 sync가 쓴다.",
   "repo": "JJongW/Roam-design",
-  "commit": "118359035307c4e8cab37608ed5d839e88ce3645",
+  "commit": "e6b9f0cf6c3e35843266c3583f6e01de1fd2d4fd",
   "from": "docs/content/instagram/comment-dm-rules.json",
   "to": "src/lib/instagram/dm-rules.generated.json",
-  "sha256": "7682187912cdc2f38f0cb886be1a4830b3e7ca1a77894962af6267c972763ebf"
+  "sha256": "73d5247980f46f91ad55aee8959ebc4e16e4a18044c10aed34a51b48f429369a"
 }

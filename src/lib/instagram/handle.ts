@@ -1,4 +1,4 @@
-import { matchRule, type DmRule } from "./rules";
+import { CaptionLookupError, matchRule, type CaptionLookup, type DmRule } from "./rules";
 
 /** Instagram API(Instagram 로그인) 웹훅의 `comments` 이벤트 모양. 쓰는 필드만. */
 export interface IgWebhookPayload {
@@ -30,6 +30,11 @@ export interface HandleDeps {
   /** 우리 인스타 계정 ID. 이 계정이 단 댓글(우리 공개 답글 포함)은 무시한다. */
   igUserId: string;
   rules?: DmRule[];
+  /**
+   * 게시물 캡션 읽기(captionIncludes 규칙용, 캐시는 caption.ts). 키워드가 맞고 mediaIds로
+   * 켜지지 않은 댓글에서만 부른다. 실패하면 그 댓글은 보내지 않는다.
+   */
+  getCaption: CaptionLookup;
   /** 댓글 하나를 처리하겠다고 선점한다. 이미 처리했으면 false(웹훅 재전송 중복 방지). */
   claim(event: CommentEvent, rule: DmRule): Promise<boolean>;
   sendPrivateReply(commentId: string, text: string): Promise<void>;
@@ -40,7 +45,7 @@ export interface HandleDeps {
 export type Outcome =
   | { commentId: string; result: "sent"; ruleId: string; publicReplyError?: string }
   | { commentId: string; result: "failed"; ruleId: string; error: string }
-  | { commentId: string; result: "skipped"; reason: "own" | "no-match" | "duplicate" };
+  | { commentId: string; result: "skipped"; reason: "own" | "no-match" | "duplicate" | "caption-error" };
 
 export function extractComments(payload: IgWebhookPayload): Array<CommentEvent & { accountId?: string }> {
   const out: Array<CommentEvent & { accountId?: string }> = [];
@@ -62,8 +67,11 @@ export function extractComments(payload: IgWebhookPayload): Array<CommentEvent &
 }
 
 /**
- * 웹훅 한 건을 처리한다. 댓글마다: 내 댓글 거르기 → 규칙 매칭 → 선점(중복 방지)
- * → DM 발송 → (선택) 공개 답글.
+ * 웹훅 한 건을 처리한다. 댓글마다: 내 댓글 거르기 → 규칙 매칭(필요하면 캡션 읽기)
+ * → 선점(중복 방지) → DM 발송 → (선택) 공개 답글.
+ *
+ * 캡션을 읽지 못하면 그 댓글은 보내지 않고 `caption-error`로 건너뛴다. 선점 전이라
+ * 기록이 남지 않는다. 로그에는 이유와 미디어 ID만 쓴다(캡션, 댓글, 토큰은 쓰지 않는다).
  *
  * 선점을 발송보다 **먼저** 한다. Meta는 200을 늦게 받으면 같은 이벤트를 다시
  * 보내는데, 발송 뒤에 기록하면 그 사이 재전송이 DM을 두 번 보낸다. 대신 발송이
@@ -80,7 +88,15 @@ export async function handleWebhook(
       outcomes.push({ commentId: c.commentId, result: "skipped", reason: "own" });
       continue;
     }
-    const rule = matchRule(c.text, c.mediaId, deps.rules);
+    let rule: DmRule | null;
+    try {
+      rule = await matchRule(c.text, c.mediaId, deps.rules, deps.getCaption);
+    } catch (e) {
+      if (!(e instanceof CaptionLookupError)) throw e;
+      console.warn(`[ig-dm] ${e.message}`);
+      outcomes.push({ commentId: c.commentId, result: "skipped", reason: "caption-error" });
+      continue;
+    }
     if (!rule) {
       outcomes.push({ commentId: c.commentId, result: "skipped", reason: "no-match" });
       continue;
