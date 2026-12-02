@@ -5,23 +5,22 @@ import "server-only";
 //  1. event_id 선점(두 번 처리 안 함)
 //  2. Aside 글이면 형식대로 읽는다: [새 연락] → 현황판에 받은 연락 기록, `보냄` → 현황판에 보낸 기록
 //  3. 승인자(SLACK_APPROVER_USER_IDS)의 글이면 명령으로 읽는다. 그 밖의 사람은 무시한다
-//  4. 초안 스레드에서 명령이 아닌 승인자 글은 고칠 지시로만 Claude에 넘긴다
+//  4. 초안 스레드에서 명령이 아닌 승인자 글은 고칠 지시로만 넘긴다
+//  5. 초안 쓰기와 고치기는 여기서 Claude를 부르지 않는다. 대기열(job.ts)에 넣고 "초안 쓰는 중이에요" 한 줄만 답한다.
+//     맥 워커(worker/penguin.ts)가 집어 Ted 맥의 claude -p(구독)로 쓰고 스레드에 올린다(2026-12-02 Ted).
+//     나머지 명령은 Claude가 필요 없어 맥이 꺼져 있어도 여기서 바로 끝난다.
 // 펭귄은 브랜드에 직접 보내지 않는다. 보내기는 Aside가 한다.
 import type { Repository } from "@/lib/repositories/types";
-import { loadContactBoard } from "@/lib/brands/board-load";
-import type { BoardRow } from "@/lib/brands/board";
 import { openRequest, planContactAction, type ActionPlan } from "@/lib/brands/contact-actions";
-import { ALLOWED_USE_LABEL, CONTACT_STATUS_LABEL } from "@/lib/brands/contact";
-import { getOutreachStore, subjectsFromGraph, type ContactSubject, type OutreachStore, type SubjectState } from "@/lib/brands/outreach-store";
+import type { ContactSubject, OutreachStore } from "@/lib/brands/outreach-store";
 import type { ContactAction } from "@/lib/schemas";
-import { ASIDE_KIND_LABEL, handoffText, parseAsideInbound, parseAsideSent, type AsideKind } from "./aside";
-import { checkDraft } from "./check";
-import type { DraftWriter } from "./claude";
+import { ASIDE_KIND_LABEL, handoffText, parseAsideInbound, parseAsideSent } from "./aside";
 import { PENGUIN_HELP, parseCommand, type PenguinCommand, type PenguinStatusWord } from "./commands";
-import { draftMessage, listItems, listText } from "./format";
+import { buildDraftContext, subjectState } from "./context";
+import { listItems, listText } from "./format";
 import { loadBoardEntries, loadUnanswered } from "./inbox";
+import { DRAFTING_LINE, enqueuePenguinJob, type PenguinJob } from "./job";
 import { matchInbound } from "./pick";
-import { draftUserPrompt, reviseUserPrompt, type DraftContext } from "./prompt";
 import type { PenguinDraft, PenguinStore } from "./store";
 
 export interface PenguinMessage {
@@ -43,7 +42,6 @@ export interface PenguinDeps {
   repo: Repository;
   store: PenguinStore;
   post: (input: PostInput) => Promise<{ ts: string }>;
-  writeDraft: DraftWriter | null;
   approvers: string[];
   asideUserId: string | null;
   today: string;
@@ -71,7 +69,6 @@ export type Outcome =
 
 const STATUS_TO: Record<PenguinStatusWord, string> = { 허락: "허락으로", "일부 허락": "일부 허락으로", 거절: "거절로" };
 const actorOf = (userId: string) => `slack:${userId}`;
-const NO_DRAFT_KEY = "ANTHROPIC_API_KEY가 없어 초안을 쓸 수 없어요. Vercel env에 넣어 주세요.";
 
 export async function runPenguinEvent(eventId: string, msg: PenguinMessage, deps: PenguinDeps): Promise<Outcome> {
   if (!(await deps.store.claimEvent(eventId))) return "duplicate";
@@ -107,7 +104,7 @@ async function route(msg: PenguinMessage, thread: string, reply: Reply, deps: Pe
   const cmd = parseCommand(msg.text);
   const active = msg.threadTs ? await deps.store.latestDraftInThread(msg.channel, msg.threadTs, ["draft"]) : null;
   if (!cmd) {
-    if (active) return revise(active, msg.text, msg.user, reply, deps);
+    if (active) return revise(active, msg.text, msg, reply, deps);
     await reply(PENGUIN_HELP);
     return "help";
   }
@@ -201,18 +198,6 @@ async function findNo(msg: PenguinMessage, no: number, reply: Reply, deps: Pengu
   return item ?? null;
 }
 
-async function subjectState(
-  participantId: string,
-  deps: PenguinDeps,
-): Promise<{ subject: ContactSubject; state: SubjectState; store: OutreachStore } | null> {
-  const graph = await deps.repo.loadExhibitorGraph();
-  const subject = subjectsFromGraph(graph, [participantId])[0];
-  if (!subject) return null;
-  const store = deps.outreach ?? (await getOutreachStore(deps.repo));
-  const state = (await store.read([subject])).get(participantId);
-  return state ? { subject, state, store } : null;
-}
-
 /** 현황판 저장소에 기존 함수(planContactAction → store.apply)로 쓴다. 관리자 화면의 한 번 누르기와 같은 길이다. */
 async function applyAction(participantId: string, action: ContactAction, userId: string, reply: Reply, deps: PenguinDeps) {
   const t = await subjectState(participantId, deps);
@@ -242,70 +227,10 @@ async function applyPlan(
   return true;
 }
 
-interface Context {
-  ctx: DraftContext;
-  kind: AsideKind;
-  recipient: string;
-  subject: string | null;
-  protectedTerms: string[];
-}
-
-async function buildContext(participantId: string, exhibitionId: string, deps: PenguinDeps): Promise<Context | string> {
-  const fair = (await deps.repo.listExhibitions({ limit: 500 })).data.find((e) => e.id === exhibitionId);
-  if (!fair) return "그 박람회를 찾지 못했어요.";
-  const { rows } = await loadContactBoard(deps.repo, fair, deps.today);
-  const row: BoardRow | undefined = rows.find((r) => r.ref.participantId === participantId);
-  const t = await subjectState(participantId, deps);
-  if (!row || !t) return "현황판에서 그 출전을 찾지 못했어요.";
-  const inbound = await deps.store.latestInbound(participantId);
-  let kind: AsideKind;
-  let recipient: string;
-  if (inbound) {
-    kind = inbound.kind;
-    recipient = inbound.sender;
-  } else if (row.email && (t.state.view.channel === "email" || !row.handle)) {
-    kind = "email";
-    recipient = row.email;
-  } else if (row.handle) {
-    kind = "instagram";
-    recipient = row.handle;
-  } else return "보낼 곳(메일이나 인스타)이 현황판에 없어요.";
-  const logs = [...t.state.logs]
-    .sort((a, b) => a.occurredAt.localeCompare(b.occurredAt))
-    .slice(-12)
-    .map((l) => ({ occurredAt: l.occurredAt, direction: l.direction, summary: l.summary }));
-  return {
-    kind,
-    recipient,
-    subject: inbound?.subject ?? null,
-    protectedTerms: [fair.name, row.name],
-    ctx: {
-      brand: row.name,
-      exhibition: fair.name,
-      kind,
-      recipient,
-      statusLabel: CONTACT_STATUS_LABEL[t.state.view.status],
-      allowedUse: t.state.view.allowedUse.map((u) => ALLOWED_USE_LABEL[u] ?? u),
-      received: inbound ? { subject: inbound.subject, body: inbound.body } : null,
-      logs,
-    },
-  };
-}
-
-async function writeOrExplain(prompt: string, reply: Reply, deps: PenguinDeps): Promise<string | null> {
-  if (!deps.writeDraft) {
-    await reply(NO_DRAFT_KEY);
-    return null;
-  }
-  try {
-    return await deps.writeDraft(prompt);
-  } catch (e) {
-    console.error("[penguin] 초안 실패", { error: e instanceof Error ? e.message : String(e) });
-    await reply(`초안을 쓰지 못했어요(${e instanceof Error ? e.message.slice(0, 80) : "알 수 없는 오류"}). 잠시 뒤 다시 써 주세요.`);
-    return null;
-  }
-}
-
+/**
+ * 초안 쓰기. 맥락을 한 번 읽어 못 쓰는 이유(보낼 곳 없음 등)는 바로 답하고, 쓸 수 있으면 대기열에 넣는다.
+ * 맥락은 큐에 넣지 않는다(받은 글 원문이 job 표에 남지 않게). 워커가 집은 뒤 다시 읽는다.
+ */
 async function makeDraft(
   target: { participantId: string; exhibitionId: string; no: number | null },
   msg: PenguinMessage,
@@ -313,52 +238,33 @@ async function makeDraft(
   reply: Reply,
   deps: PenguinDeps,
 ): Promise<Outcome> {
-  const c = await buildContext(target.participantId, target.exhibitionId, deps);
+  const c = await buildDraftContext(target.participantId, target.exhibitionId, deps);
   if (typeof c === "string") {
     await reply(c);
     return "draft";
   }
-  const body = await writeOrExplain(draftUserPrompt(c.ctx), reply, deps);
-  if (!body) return "draft";
-  const warnings = checkDraft(body, c.protectedTerms);
-  const draft = await deps.store.createDraft({
-    channel: msg.channel,
-    threadTs: thread,
-    listNo: target.no,
-    participantId: target.participantId,
-    exhibitionId: target.exhibitionId,
-    brand: c.ctx.brand,
-    kind: c.kind,
-    recipient: c.recipient,
-    subject: c.subject,
-    body,
-    warnings,
-    createdBy: actorOf(msg.user),
-  });
-  const m = draftMessage({ id: draft.id, no: target.no, brand: draft.brand, kind: draft.kind, recipient: draft.recipient, body, warnings });
-  const posted = await reply(m.text, m.blocks);
-  await deps.store.updateDraft(draft.id, { messageTs: posted.ts });
+  await queue(
+    { mode: "draft", channel: msg.channel, threadTs: thread, requestedBy: msg.user, participantId: target.participantId, exhibitionId: target.exhibitionId, listNo: target.no },
+    reply,
+    deps,
+  );
   return "draft";
 }
 
-/** 고치기. 지시는 명령으로 읽지 않고 그대로 Claude에 고칠 점으로만 넘긴다. */
-async function revise(draft: PenguinDraft, instruction: string, userId: string, reply: Reply, deps: PenguinDeps): Promise<Outcome> {
-  const c = await buildContext(draft.participantId, draft.exhibitionId, deps);
-  if (typeof c === "string") {
-    await reply(c);
-    return "revise";
-  }
-  // 받는 곳은 첫 초안 그대로(고치는 사이 바뀌지 않게).
-  const ctx = { ...c.ctx, kind: draft.kind, recipient: draft.recipient };
-  const body = await writeOrExplain(reviseUserPrompt(ctx, draft.body, instruction), reply, deps);
-  if (!body) return "revise";
-  const warnings = checkDraft(body, c.protectedTerms);
-  await deps.store.updateDraft(draft.id, { body, warnings });
-  const m = draftMessage({ id: draft.id, no: draft.listNo, brand: draft.brand, kind: draft.kind, recipient: draft.recipient, body, warnings, revised: true });
-  const posted = await reply(m.text, m.blocks);
-  await deps.store.updateDraft(draft.id, { messageTs: posted.ts });
-  console.info("[penguin] 고침", { draftId: draft.id, by: userId });
+/** 고치기. 지시는 명령으로 읽지 않고 고칠 점으로만 넘긴다. 지난 초안 본문은 워커가 집을 때 읽는다. */
+async function revise(draft: PenguinDraft, instruction: string, msg: PenguinMessage, reply: Reply, deps: PenguinDeps): Promise<Outcome> {
+  await queue(
+    { mode: "revise", channel: msg.channel, threadTs: draft.threadTs, requestedBy: msg.user, draftId: draft.id, instruction: instruction.slice(0, 500) },
+    reply,
+    deps,
+  );
   return "revise";
+}
+
+async function queue(job: PenguinJob, reply: Reply, deps: PenguinDeps) {
+  const queued = await enqueuePenguinJob(deps.repo, job);
+  console.info("[penguin] 초안 대기열에 넣음", { jobId: queued.id, mode: job.mode });
+  await reply(DRAFTING_LINE);
 }
 
 /** Aside에게 보내 달라고 넘긴다. 펭귄이 브랜드에 보내는 길은 없다. 버튼(button.ts)과 `보내` 명령이 같이 쓴다. */

@@ -17,6 +17,7 @@
     "tokki": "ROAM_WORKER=1 vite-node -c worker/vite.config.ts worker/tokki.ts --",
     "chamsae": "ROAM_WORKER=1 vite-node -c worker/vite.config.ts worker/chamsae.ts --",
     "owl": "ROAM_WORKER=1 vite-node -c worker/vite.config.ts worker/owl.ts --",
+    "penguin": "ROAM_WORKER=1 vite-node -c worker/vite.config.ts worker/penguin.ts --",
     "article:dry-run": "vite-node -c worker/vite.config.ts scripts/article-dry-run.ts --",
     "smoke:prod": "node scripts/smoke-prod.mjs",
     "ig:publish": "vite-node -c worker/vite.config.ts scripts/ig-publish.ts --",
@@ -40,7 +41,6 @@
     "brand-intro:retidy": "vite-node -c worker/vite.config.ts scripts/brand-intro-retidy.ts --"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.16.0",
     "@google/genai": "^2.8.0",
     "@radix-ui/react-alert-dialog": "^1.1.23",
     "@radix-ui/react-avatar": "^1.1.12",

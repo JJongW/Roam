@@ -9,6 +9,8 @@ import { createMemoryPenguinStore } from "./store";
 import { handlePenguinButton } from "./button";
 import { PENGUIN_DISCARD, PENGUIN_SEND } from "./format";
 import { runPenguinMorning } from "./morning";
+import type { DraftWriter } from "./claude";
+import { DRAFTING_LINE, PENGUIN_DRAFT_JOB, runPenguinJob } from "./job";
 
 const TODAY = "2026-09-20";
 const FAIR = "exh_magok_livingmarket_2026";
@@ -32,7 +34,7 @@ async function act(repo: MockRepository, pid: string, action: ContactAction, han
 }
 
 /** 일미터: 메일로 보냄 → 답장 받음(답 안 한 연락). 들요다: 인스타로 보냄만(브랜드가 답할 차례). */
-async function setup(opts: { writeDraft?: PenguinDeps["writeDraft"]; asideUserId?: string | null } = {}) {
+async function setup(opts: { writeDraft?: DraftWriter; asideUserId?: string | null } = {}) {
   const repo = new MockRepository();
   await repo.loadExhibitorGraph();
   const graph = (globalThis as unknown as { __roamStore: { exhibitorGraph: ExhibitorGraph } }).__roamStore.exhibitorGraph;
@@ -56,13 +58,18 @@ async function setup(opts: { writeDraft?: PenguinDeps["writeDraft"]; asideUserId
       posts.push(p);
       return { ts: `900.${++n}` };
     },
-    writeDraft,
     approvers: [TED, PARTNER],
     asideUserId: opts.asideUserId === undefined ? ASIDE : opts.asideUserId,
     today: TODAY,
     nowMs: Date.UTC(2026, 8, 20, 1),
   };
-  return { repo, deps, posts, writeDraft };
+  /** 맥 워커 대신: 대기열의 초안 잡을 집어 가짜 writeDraft로 처리한다. */
+  const drain = async () => {
+    for (let job = await repo.claimJob("test", [PENGUIN_DRAFT_JOB]); job; job = await repo.claimJob("test", [PENGUIN_DRAFT_JOB])) {
+      await runPenguinJob(job, { repo, store: deps.store, post: deps.post, writeDraft, today: TODAY });
+    }
+  };
+  return { repo, deps, posts, writeDraft, drain };
 }
 
 let evN = 0;
@@ -137,9 +144,15 @@ describe("초안과 보내기", () => {
       .fn<(p: string) => Promise<string>>()
       .mockResolvedValueOnce("안녕하세요! 일미터님!\n사진·글 모두 감사합니다. 좋아요!")
       .mockResolvedValueOnce("안녕하세요! 일미터님!\n사진과 글 감사합니다.");
-    const { deps, posts, repo } = await setup({ writeDraft });
+    const { deps, posts, repo, drain } = await setup({ writeDraft });
     await say(deps, { text: "목록", ts: "300.0" });
     expect(await say(deps, { text: "1 초안", threadTs: "300.0" })).toBe("draft");
+    // Vercel은 Claude를 부르지 않고 대기열에 넣은 뒤 한 줄만 답한다.
+    expect(writeDraft).not.toHaveBeenCalled();
+    expect(posts.at(-1)).toMatchObject({ text: DRAFTING_LINE, threadTs: "300.0" });
+    const [queued] = await repo.listJobs({ type: PENGUIN_DRAFT_JOB });
+    expect(queued.payload).toEqual({ mode: "draft", channel: CH, threadTs: "300.0", requestedBy: TED, participantId: "pt_il", exhibitionId: FAIR, listNo: 1 });
+    await drain();
 
     const prompt = writeDraft.mock.calls[0][0];
     expect(prompt).toContain("브랜드: 일미터");
@@ -155,6 +168,8 @@ describe("초안과 보내기", () => {
 
     // 명령이 아닌 말은 고칠 지시로만 넘긴다.
     expect(await say(deps, { text: "가운뎃점 빼고 더 짧게", threadTs: "300.0" })).toBe("revise");
+    expect(posts.at(-1)!.text).toBe(DRAFTING_LINE);
+    await drain();
     expect(writeDraft.mock.calls[1][0]).toContain("Ted가 고쳐 달라고 한 점");
     expect(writeDraft.mock.calls[1][0]).toContain("가운뎃점 빼고 더 짧게");
     expect(posts.at(-1)!.text).toContain("답장 초안(고친 것)이에요");
@@ -178,9 +193,10 @@ describe("초안과 보내기", () => {
   });
 
   it("Aside가 못 보냄이라고 하면 초안으로 돌아가 다시 넘길 수 있다", async () => {
-    const { deps, posts } = await setup();
+    const { deps, posts, drain } = await setup();
     await say(deps, { text: "목록", ts: "310.0" });
     await say(deps, { text: "1 초안", threadTs: "310.0" });
+    await drain();
     await say(deps, { text: "보내", threadTs: "310.0" });
     expect(await say(deps, { user: ASIDE, text: "못 보냄: 로그인 풀림", threadTs: "310.0" })).toBe("aside-failed");
     expect(posts.at(-1)!.text).toContain("로그인 풀림");
@@ -188,25 +204,42 @@ describe("초안과 보내기", () => {
     expect(posts.at(-1)!.text.startsWith("[보내 주세요]")).toBe(true);
   });
 
-  it("키가 없으면 초안을 쓰지 않고 그렇게 알린다", async () => {
-    const { deps, posts } = await setup({ writeDraft: null });
-    await say(deps, { text: "목록" });
-    await say(deps, { text: "1 초안" });
-    expect(posts.at(-1)!.text).toContain("ANTHROPIC_API_KEY");
+  it("맥 워커가 꺼져 있으면 초안 요청은 대기로 남고, 다른 명령은 그대로 돈다", async () => {
+    const { deps, posts, repo, writeDraft } = await setup();
+    await say(deps, { text: "목록", ts: "315.0" });
+    await say(deps, { text: "1 초안", threadTs: "315.0" });
+    expect(posts.at(-1)!.text).toBe(DRAFTING_LINE);
+    expect(await say(deps, { text: "1 허락", threadTs: "315.0" })).toBe("status");
+    expect(posts.at(-1)!.text).toBe("1번 일미터 상태를 허락으로 바꿨어요.");
+    expect((await repo.listJobs({ type: PENGUIN_DRAFT_JOB })).map((j) => j.status)).toEqual(["queued"]);
+    expect(writeDraft).not.toHaveBeenCalled();
+  });
+
+  it("보낼 곳이 없으면 큐에 넣지 않고 바로 알린다", async () => {
+    const { deps, posts, repo } = await setup();
+    await say(deps, { text: "목록", ts: "316.0" });
+    const graph = (globalThis as unknown as { __roamStore: { exhibitorGraph: ExhibitorGraph } }).__roamStore.exhibitorGraph;
+    graph.participants.push({ id: "pt_none", exhibitorId: "ex_il", exhibitionId: "exh_missing", displayName: "없는 곳" });
+    await deps.store.saveList(CH, "316.1", [{ no: 1, participantId: "pt_none", exhibitionId: "exh_missing", name: "없는 곳", exhibitionName: "?" }]);
+    await say(deps, { text: "1 초안", threadTs: "316.1" });
+    expect(posts.at(-1)!.text).toBe("그 박람회를 찾지 못했어요.");
+    expect(await repo.listJobs({ type: PENGUIN_DRAFT_JOB })).toEqual([]);
   });
 
   it("Aside id가 없으면 넘기지 않는다", async () => {
-    const { deps, posts } = await setup({ asideUserId: null });
+    const { deps, posts, drain } = await setup({ asideUserId: null });
     await say(deps, { text: "목록", ts: "320.0" });
     await say(deps, { text: "1 초안", threadTs: "320.0" });
+    await drain();
     await say(deps, { text: "보내", threadTs: "320.0" });
     expect(posts.at(-1)!.text).toContain("SLACK_ASIDE_USER_ID");
   });
 
   it("버튼: 승인자만, [보내 주세요]는 넘기는 글을 스레드에 올리고 버튼 줄을 걷는다, [버리기]는 버린다", async () => {
-    const { deps, posts } = await setup();
+    const { deps, posts, drain } = await setup();
     await say(deps, { text: "목록", ts: "330.0" });
     await say(deps, { text: "1 초안", threadTs: "330.0" });
+    await drain();
     const draftPost = posts.at(-1)!;
     const draftId = (draftPost.blocks!.at(-1) as { elements: { value: string }[] }).elements[0].value;
     const base = {
@@ -238,7 +271,7 @@ describe("Aside 새 연락", () => {
   const INSTA = "[새 연락]\n종류: 인스타\n보낸 곳: @d_yodada\n---\n네 소개해 주셔도 괜찮아요. 사진은 피드에서 골라 쓰세요.";
 
   it("보낸 곳으로 브랜드를 찾아 현황판에 받은 연락을 남기고, 그 스레드에서 `초안`으로 이어 간다", async () => {
-    const { deps, posts, repo, writeDraft } = await setup();
+    const { deps, posts, repo, writeDraft, drain } = await setup();
     expect(await say(deps, { user: ASIDE, text: INSTA, ts: "400.0" })).toBe("aside-inbound");
     expect(posts.at(-1)!.text).toBe("들요다(2026 마곡리빙마켓) 줄에 받은 인스타로 기록했어요. 이 스레드에 `초안`이라고 쓰시면 답장 초안을 써요.");
     const st = await logsOf(repo, "pt_dy");
@@ -246,6 +279,10 @@ describe("Aside 새 연락", () => {
     expect(st.logs.some((l) => l.direction === "inbound" && l.summary.includes("인스타: 네 소개해 주셔도 괜찮아요."))).toBe(true);
 
     expect(await say(deps, { text: "초안", threadTs: "400.0" })).toBe("draft");
+    // 받은 글 원문은 job payload에 넣지 않는다(워커가 펭귄 표에서 다시 읽는다).
+    const [queued] = await repo.listJobs({ type: PENGUIN_DRAFT_JOB });
+    expect(JSON.stringify(queued.payload)).not.toContain("사진은 피드에서");
+    await drain();
     const prompt = (writeDraft as ReturnType<typeof vi.fn>).mock.calls[0][0] as string;
     expect(prompt).toContain("받는 곳: 인스타 DM @d_yodada");
     expect(prompt).toContain("사진은 피드에서 골라 쓰세요.");
