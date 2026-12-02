@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  우편펭귄 초안 워커 - 계속 돌며 15초마다 "초안 대기"를 집어 Ted 맥의 claude -p(구독)로 답장 초안을 쓴다.
+  install.sh는 이 파일을 등록하지 않는다. 설치 명령은 docs/decisions/2026-12-02_우편펭귄-대화.md.
+  로그: ~/Library/Logs/roam-penguin.log
+
+  왜 계속 도는 잡(KeepAlive)인가:
+  - 대화 봇이라 "2 초안"을 쓰고 초안을 보기까지 짧아야 한다. StartInterval은 최소 간격마다 node를 새로 띄워
+    15초 주기면 매번 기동 비용(vite-node, 저장소 연결)이 든다. 한 번 띄워 두고 안에서 15초마다 본다(worker/penguin.ts).
+  - 맥이 잠들거나 꺼져 있으면 잡은 queued로 남고, 깨어나면 이어서 집는다.
+  - 죽으면 launchd가 다시 띄운다. 곧바로 죽기를 되풀이하지 않게 ThrottleInterval 60초(예: .env 누락).
+
+  PATH: launchd의 PATH는 비어 있다. node(nvm)와 claude(/opt/homebrew/bin 또는 ~/.local/bin)를 찾을 수 있어야 한다.
+  claude가 다른 곳에 있으면 PENGUIN_CLAUDE_BIN에 전체 경로를 넣는다(아래 주석 참고).
+-->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>kr.roam.penguin</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/zsh</string>
+    <string>__WORKTREE__/worker/launchd/penguin.sh</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <!-- nvm 경로라 node 버전을 바꾸면 다시 설치한다. -->
+    <key>PATH</key><string>__NODE_BIN__:__HOME__/.local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+    <!-- <key>PENGUIN_CLAUDE_BIN</key><string>/opt/homebrew/bin/claude</string> -->
+  </dict>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>ThrottleInterval</key><integer>60</integer>
+  <key>StandardOutPath</key><string>__HOME__/Library/Logs/roam-penguin.log</string>
+  <key>StandardErrorPath</key><string>__HOME__/Library/Logs/roam-penguin.log</string>
+</dict>
+</plist>

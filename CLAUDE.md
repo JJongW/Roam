@@ -92,7 +92,9 @@ framer-motion · zustand · Zod · Supabase(Postgres) · Google Gemini(@google/g
   버튼 주소 `/api/slack/interactions` 하나를 옛 앱과 토끼, 펭귄, 비버가 같이 쓰고, 맞은 서명 비밀값으로 앱을 가른다.
   점검비버 `npm run beaver -- --dry-run`. 문장은 틀에 사실만(LLM 금지). `docs/decisions/2026-12-02_슬랙-봇-다섯과-점검비버.md`.
   우편펭귄은 대화 봇이라 예외로 Vercel에서 돈다: `/api/slack/events`(Events API, 응답 뒤 `after()`로 처리, event_id 선점 `slack_event_seen` 0080),
-  명령은 `lib/penguin/commands.ts`(결정적), Claude API(`@anthropic-ai/sdk`)는 답장 **초안**과 초안 스레드의 고칠 지시에만. 보내기는 Aside가 한다(펭귄이 브랜드에 보내는 길 없음).
+  명령은 `lib/penguin/commands.ts`(결정적)이고 맥이 꺼져 있어도 Vercel에서 끝난다. 답장 **초안**과 고칠 지시만 Claude를 쓰는데, **API 키가 아니라 Ted 맥의 `claude -p`(구독)**다(12-02 Ted):
+  Vercel은 `job` 표(0052)에 `penguin_draft`로 넣고 "초안 쓰는 중이에요"만 답한다. 맥 `worker/penguin.ts`(launchd `kr.roam.penguin`, 15초)가 집어 `lib/penguin/claude.ts`로 쓴다.
+  `claude` 플래그(도구 0, MCP 0, 빈 임시 폴더, stdin, 비밀값 없는 env)를 느슨하게 하지 않는다 — 브랜드가 보낸 글이 프롬프트에 들어간다. 보내기는 Aside가 한다(펭귄이 브랜드에 보내는 길 없음).
   Aside 형식 `docs/slack/aside-penguin.md`, 아침 한 통 cron `/api/cron/penguin-morning`. `docs/decisions/2026-12-02_우편펭귄-대화.md`.
   아티클 [승인] [반려]는 누르면 그 버튼 줄이 [되돌리기]로 바뀌고, 되돌리면 draft로 돌아온다(`lib/articles/button.ts`, 누가 언제는 `change_log` entity `article`). `docs/decisions/2026-12-02_아티클-결정-되돌리기.md`.
   달력토끼 `npm run tokki -- --slot|--poll --dry-run`: 할 일 표 `ops_task`(0079), 추천 틀은 `lib/tokki/recipe.ts`의 상수 하나,
