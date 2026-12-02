@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  점검비버 - 어드민 현황이 늘면 새 워크스페이스 #어드민에 알린다. 상시 워커와 별도 프로세스다.
+  install.sh는 이 파일을 아직 등록하지 않는다. 설치 명령은 docs/decisions/2026-12-02_슬랙-봇-다섯과-점검비버.md.
+  로그: ~/Library/Logs/roam-beaver.log
+
+  왜 10분(600초)인가: 어드민 홈 계산은 진행 중 박람회마다 부스와 노트를 읽는다.
+  5분이면 하루 288번이라 읽기가 두 배인데, 처리할 일(초안 검수, 연락, 오류)은 분 단위로 급하지 않다.
+  30분이면 아티클 승인처럼 Ted가 바로 누를 일이 늦게 온다. 그 사이 값이다.
+  launchd는 같은 잡이 돌고 있으면 다음 회차를 겹쳐 띄우지 않는다.
+-->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>kr.roam.beaver</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/zsh</string>
+    <string>__WORKTREE__/worker/launchd/beaver.sh</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <!-- launchd의 PATH는 비어 있다. nvm 경로라 node 버전을 바꾸면 다시 설치한다. -->
+    <key>PATH</key><string>__NODE_BIN__:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+    <!-- 아티클 승인 메시지를 #어드민에도 올린다. 끄려면 0. -->
+    <key>BEAVER_ARTICLES</key><string>1</string>
+  </dict>
+  <key>StartInterval</key><integer>600</integer>
+  <!-- 설치하거나 깨어나자마자 한 번 돈다. 늘어난 게 없으면 보내지 않으니 소음이 아니다. -->
+  <key>RunAtLoad</key><true/>
+  <key>StandardOutPath</key><string>__HOME__/Library/Logs/roam-beaver.log</string>
+  <key>StandardErrorPath</key><string>__HOME__/Library/Logs/roam-beaver.log</string>
+</dict>
+</plist>

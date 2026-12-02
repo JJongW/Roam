@@ -189,4 +189,74 @@ describe("슬랙 인터랙션", () => {
     expect(await (await getRepository()).getArticle(id)).toMatchObject({ status: "approved", decidedBy: "slack:U1" });
     expect(sent[0]).toContain("승인했어요");
   });
+
+  describe("새 워크스페이스 봇(2026-12-02)", () => {
+    const BEAVER = "beaver-signing";
+    const ack = (user: string, extra: Record<string, unknown> = {}) => ({
+      type: "block_actions",
+      user: { id: user },
+      actions: [{ action_id: "slack_ack", value: "ack" }],
+      response_url: "https://hooks.slack.com/actions/T/2/y",
+      message: {
+        text: "어드민 할 일 1건",
+        blocks: [
+          { type: "section", text: { type: "mrkdwn", text: "어드민 할 일 1건" } },
+          { type: "actions", block_id: "ack", elements: [{ type: "button", action_id: "slack_ack", value: "ack" }] },
+        ],
+      },
+      ...extra,
+    });
+
+    it("비밀값이 점검비버 것 하나뿐이어도 켜지고, 옛 비밀값 없이도 아티클 승인이 된다", async () => {
+      vi.stubEnv("SLACK_SIGNING_SECRET", "");
+      vi.stubEnv("SLACK_BEAVER_SIGNING_SECRET", BEAVER);
+      vi.stubEnv("SLACK_APPROVER_USER_IDS", "U1");
+      const sent: string[] = [];
+      vi.stubGlobal("fetch", async (_u: string, init: RequestInit) => (sent.push(String(init.body)), new Response("ok")));
+      expect((await SLACK(slackReq(click("U1"), { secret: BEAVER }))).status).toBe(200);
+      expect(await (await getRepository()).getArticle(id)).toMatchObject({ status: "approved", decidedBy: "slack:U1" });
+      expect(sent[0]).toContain("승인했어요");
+    });
+
+    it("옛 비밀값과 새 비밀값이 같이 있어도 각자 통과하고, 둘 다 아니면 401", async () => {
+      vi.stubEnv("SLACK_SIGNING_SECRET", SECRET);
+      vi.stubEnv("SLACK_BEAVER_SIGNING_SECRET", BEAVER);
+      vi.stubEnv("SLACK_TOKKI_SIGNING_SECRET", "tokki-signing");
+      vi.stubEnv("SLACK_APPROVER_USER_IDS", "U1");
+      vi.stubGlobal("fetch", async () => new Response("ok"));
+      expect((await SLACK(slackReq(click("U2"), { secret: SECRET }))).status).toBe(200);
+      expect((await SLACK(slackReq(click("U2"), { secret: BEAVER }))).status).toBe(200);
+      expect((await SLACK(slackReq(click("U2"), { secret: "wrong" }))).status).toBe(401);
+    });
+
+    it("확인했어요를 누르면 버튼 줄을 빼고 누가 언제 확인했는지로 메시지를 바꾼다", async () => {
+      vi.stubEnv("SLACK_BEAVER_SIGNING_SECRET", BEAVER);
+      const sent: { url: string; body: Record<string, unknown> }[] = [];
+      vi.stubGlobal("fetch", async (u: string, init: RequestInit) => (sent.push({ url: u, body: JSON.parse(String(init.body)) }), new Response("ok")));
+      expect((await SLACK(slackReq(ack("U7"), { secret: BEAVER }))).status).toBe(200);
+      expect(sent).toHaveLength(1);
+      expect(sent[0].url).toBe("https://hooks.slack.com/actions/T/2/y");
+      expect(sent[0].body.replace_original).toBe(true);
+      const blocks = sent[0].body.blocks as { type: string; elements?: { text?: string }[] }[];
+      expect(blocks.some((b) => b.type === "actions")).toBe(false);
+      expect(blocks.at(-1)!.elements![0].text).toMatch(/^확인함\(<@U7>, \d+월 \d+일 \d\d:\d\d\)$/);
+    });
+
+    it("버튼이 그 앱에 허락된 것이 아니면 아무것도 하지 않는다", async () => {
+      // 옛 앱은 확인했어요 처리기가 없다. 점검비버 서명으로 온 아티클 버튼과 달리 옛 앱의 ack는 무시한다.
+      vi.stubEnv("SLACK_SIGNING_SECRET", SECRET);
+      const sent: string[] = [];
+      vi.stubGlobal("fetch", async (_u: string, init: RequestInit) => (sent.push(String(init.body)), new Response("ok")));
+      expect((await SLACK(slackReq(ack("U7"), { secret: SECRET }))).status).toBe(200);
+      expect(sent).toHaveLength(0);
+    });
+
+    it("앱 id를 넣었으면 api_app_id가 달라도 서명만으로 통과하지 않는다", async () => {
+      vi.stubEnv("SLACK_BEAVER_SIGNING_SECRET", BEAVER);
+      vi.stubEnv("SLACK_BEAVER_APP_ID", "A_BEAVER");
+      vi.stubGlobal("fetch", async () => new Response("ok"));
+      expect((await SLACK(slackReq(ack("U7", { api_app_id: "A_OTHER" }), { secret: BEAVER }))).status).toBe(401);
+      expect((await SLACK(slackReq(ack("U7", { api_app_id: "A_BEAVER" }), { secret: BEAVER }))).status).toBe(200);
+    });
+  });
 });

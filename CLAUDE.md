@@ -87,6 +87,9 @@ framer-motion · zustand · Zod · Supabase(Postgres) · Google Gemini(@google/g
   빼면 그 브랜드의 다른 부스 하트가 없을 때 booth 줄만 지운다. 직접 남긴 `source=direct`는 지우지 않는다(0074).
 - **앱 이벤트**: `POST /api/analytics/events`가 iOS 묶음(`events[]`, `type='app'` + `name`)도 받는다(0066).
   위치, 메모, 회고 글은 속성에서 지운다(`lib/analytics/app-events.ts`). 설계 `docs/decisions/2026-11-17_ios-기반-api.md`.
+- **슬랙 봇 다섯(새 워크스페이스, 2026-12-02)**: 봇 이름 → env 이름은 `src/lib/slack/bots.ts`, 보내기는 `src/lib/slack/client.ts`(맥 launchd에서만).
+  버튼 주소 `/api/slack/interactions` 하나를 옛 앱과 토끼, 펭귄, 비버가 같이 쓰고, 맞은 서명 비밀값으로 앱을 가른다.
+  점검비버 `npm run beaver -- --dry-run`. 문장은 틀에 사실만(LLM 금지). `docs/decisions/2026-12-02_슬랙-봇-다섯과-점검비버.md`.
 - **인스타 댓글 자동 DM**: `/api/instagram/webhook`(서명 검증 → 키워드 매칭 → Private Reply). 규칙 원천은
   Roam-design `docs/content/instagram/comment-dm-rules.json`이고 여기엔 고정 커밋 사본 `src/lib/instagram/dm-rules.generated.json`만 둔다
   (손으로 고치지 않음, `npm run dm-rules:sync -- --commit <sha>`, `dm-rules:check`). `rules.ts`는 mediaIds가 빈 규칙을 건너뛴다
