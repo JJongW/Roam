@@ -251,6 +251,88 @@ describe("슬랙 인터랙션", () => {
       expect(sent).toHaveLength(0);
     });
 
+    describe("달력토끼 할 일 버튼", () => {
+      const TOKKI = "tokki-signing";
+      async function newTask() {
+        const repo = await getRepository();
+        const [t] = await repo.createOpsTasks([{ title: "배치도 확인", dueOn: "2026-12-31", source: "manual" }]);
+        return { repo, t };
+      }
+      const press = (action: string, value: string, message: unknown) => ({
+        type: "block_actions",
+        api_app_id: "A_TOKKI",
+        user: { id: "UTED" },
+        actions: [{ action_id: action, block_id: "x", value }],
+        response_url: "https://hooks.slack.com/actions/T/3/z",
+        message,
+      });
+
+      it("다 했어요 → 되돌리기를 route로 지나면 할 일이 다시 열리고 버튼이 돌아온다", async () => {
+        vi.stubEnv("SLACK_TOKKI_SIGNING_SECRET", TOKKI);
+        vi.stubEnv("SLACK_APPROVER_USER_IDS", "UTED");
+        const { repo, t } = await newTask();
+        const value = JSON.stringify({ id: t.id, h: "- 배치도 확인" });
+        const message = {
+          text: "오늘 할 일 1건",
+          blocks: [
+            { type: "section", block_id: `tokki_line:${t.id}`, text: { type: "mrkdwn", text: "- 배치도 확인, 12/31까지" } },
+            { type: "actions", block_id: `tokki_act:${t.id}`, elements: [{ type: "button", action_id: "tokki_done", value }, { type: "button", action_id: "tokki_tomorrow", value }] },
+          ],
+        };
+        const sent: Record<string, unknown>[] = [];
+        vi.stubGlobal("fetch", async (_u: string, init: RequestInit) => (sent.push(JSON.parse(String(init.body))), new Response("ok")));
+        expect((await SLACK(slackReq(press("tokki_done", value, message), { secret: TOKKI }))).status).toBe(200);
+        expect((await repo.getOpsTask(t.id))?.status).toBe("done");
+        const doneMsg = sent[0] as { blocks: { type: string; elements?: { action_id: string }[] }[] };
+        expect(doneMsg.blocks.find((b) => b.type === "actions")!.elements!.map((e) => e.action_id)).toEqual(["tokki_undo"]);
+        expect((await SLACK(slackReq(press("tokki_undo", value, doneMsg), { secret: TOKKI }))).status).toBe(200);
+        expect((await repo.getOpsTask(t.id))?.status).toBe("open");
+        const back = sent[1] as { blocks: { type: string; elements?: { action_id: string }[] }[] };
+        expect(back.blocks.find((b) => b.type === "actions")!.elements!.map((e) => e.action_id)).toEqual(["tokki_done", "tokki_tomorrow"]);
+      });
+
+      it("되돌리기는 달력토끼 앱에서 온 것만 돈다", async () => {
+        vi.stubEnv("SLACK_BEAVER_SIGNING_SECRET", BEAVER);
+        vi.stubEnv("SLACK_APPROVER_USER_IDS", "UTED");
+        const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+        const sent: string[] = [];
+        vi.stubGlobal("fetch", async (_u: string, init: RequestInit) => (sent.push(String(init.body)), new Response("ok")));
+        expect((await SLACK(slackReq(press("tokki_undo", "{}", null), { secret: BEAVER }))).status).toBe(200);
+        expect(sent).toHaveLength(0);
+        expect(warn).toHaveBeenCalledWith("[slack] 처리기를 못 찾음", expect.objectContaining({ app: "beaver", actionIds: ["tokki_undo"] }));
+        warn.mockRestore();
+      });
+
+      it("처리 중 예외는 500이 아니라 200과 누른 사람에게만 보이는 한 줄", async () => {
+        vi.stubEnv("SLACK_TOKKI_SIGNING_SECRET", TOKKI);
+        vi.stubEnv("SLACK_APPROVER_USER_IDS", "UTED");
+        const repo = await getRepository();
+        const spy = vi.spyOn(repo, "getOpsTask").mockRejectedValue(new Error("db down"));
+        const err = vi.spyOn(console, "error").mockImplementation(() => {});
+        const sent: Record<string, unknown>[] = [];
+        vi.stubGlobal("fetch", async (_u: string, init: RequestInit) => (sent.push(JSON.parse(String(init.body))), new Response("ok")));
+        expect((await SLACK(slackReq(press("tokki_tomorrow", JSON.stringify({ id: "t", h: "- x" }), null), { secret: TOKKI }))).status).toBe(200);
+        expect(sent[0]).toMatchObject({ response_type: "ephemeral", replace_original: false });
+        expect(err).toHaveBeenCalledWith("[slack] 처리 중 예외", expect.objectContaining({ app: "tokki", actionId: "tokki_tomorrow", error: "db down" }));
+        spy.mockRestore();
+        err.mockRestore();
+      });
+
+      it("response_url이 ok가 아니면 상태와 본문 앞부분을 남긴다", async () => {
+        vi.stubEnv("SLACK_TOKKI_SIGNING_SECRET", TOKKI);
+        vi.stubEnv("SLACK_APPROVER_USER_IDS", "UTED");
+        const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+        vi.stubGlobal("fetch", async () => new Response("invalid_blocks", { status: 400 }));
+        const { t } = await newTask();
+        expect((await SLACK(slackReq(press("tokki_done", JSON.stringify({ id: t.id, h: "- x" }), null), { secret: TOKKI }))).status).toBe(200);
+        expect(warn).toHaveBeenCalledWith(
+          "[slack] response_url 응답이 ok가 아님",
+          expect.objectContaining({ app: "tokki", actionId: "tokki_done", status: 400, body: "invalid_blocks" }),
+        );
+        warn.mockRestore();
+      });
+    });
+
     it("앱 id를 넣었으면 api_app_id가 달라도 서명만으로 통과하지 않는다", async () => {
       vi.stubEnv("SLACK_BEAVER_SIGNING_SECRET", BEAVER);
       vi.stubEnv("SLACK_BEAVER_APP_ID", "A_BEAVER");

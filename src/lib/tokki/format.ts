@@ -2,7 +2,7 @@
 //
 // 틀: 첫 줄 "무엇이 몇 건", 아래 한 줄씩, 끝에 Ted가 할 일 하나. 인사말, 이모지, 감탄 없음.
 // 줄머리는 "-"(브랜드 규칙상 가운뎃점을 쓰지 않는다). 추천안 메시지만 번호("1.")를 붙인다 — 스레드 답장이 번호로 고친다.
-// 할 일 줄마다 [다 했어요] [내일로] 버튼이 붙는다. 버튼 처리는 lib/tokki/button.ts.
+// 할 일 줄마다 [다 했어요] [하루 미루기] 버튼이 붙는다. 버튼 처리는 lib/tokki/button.ts.
 import { slackEscape } from "@/lib/articles/slack";
 import { addDays, daysBetween, md, periodLabel } from "./dates";
 import type { RecipeStep } from "./recipe";
@@ -10,7 +10,10 @@ import type { FairEvent, SlotSections, TokkiSlot } from "./slots";
 import type { Exhibition, OpsTask } from "@/lib/types";
 
 export const TOKKI_DONE = "tokki_done";
+// 버튼 글자는 [하루 미루기](12-02 Ted)지만 이름과 action_id는 그대로 둔다 — 이미 보낸 메시지의 버튼이 이 값으로 계속 들어온다.
 export const TOKKI_TOMORROW = "tokki_tomorrow";
+/** [다 했어요]를 누른 줄에만 붙는 [되돌리기](12-02 Ted "다했어요를 눌렀을 때 취소도 가능하게"). 처음 보내는 메시지엔 없다. */
+export const TOKKI_UNDO = "tokki_undo";
 const LINE_BLOCK = "tokki_line:";
 const ACT_BLOCK = "tokki_act:";
 
@@ -50,8 +53,15 @@ export interface ButtonValue {
   h: string;
 }
 
+/** 슬랙 버튼 value는 2000자까지. 넘으면 JSON을 자르지 않고 줄머리를 줄인다(자른 JSON은 서버가 읽지 못해 버튼이 조용히 안 돈다). */
+export const BUTTON_VALUE_MAX = 2000;
+
 export function encodeButtonValue(v: ButtonValue): string {
-  return JSON.stringify(v).slice(0, 2000);
+  const full = JSON.stringify(v);
+  if (full.length <= BUTTON_VALUE_MAX) return full;
+  let h = v.h.slice(0, Math.max(0, v.h.length - (full.length - BUTTON_VALUE_MAX)));
+  while (h && JSON.stringify({ id: v.id, h }).length > BUTTON_VALUE_MAX) h = h.slice(0, -1);
+  return JSON.stringify({ id: v.id, h });
 }
 
 export function decodeButtonValue(raw: string | undefined): ButtonValue | null {
@@ -67,7 +77,32 @@ export function decodeButtonValue(raw: string | undefined): ButtonValue | null {
 export const lineBlockId = (taskId: string) => `${LINE_BLOCK}${taskId}`;
 export const actBlockId = (taskId: string) => `${ACT_BLOCK}${taskId}`;
 
-/** 할 일 한 줄의 블록. 열린 할 일은 줄 아래 버튼 둘, 끝낸 할 일은 줄만. */
+const button = (actionId: string, text: string, value: string): Block => ({
+  type: "button",
+  action_id: actionId,
+  text: { type: "plain_text", text },
+  value,
+});
+
+/** 열린 줄의 버튼 줄: [다 했어요] [하루 미루기]. */
+export function openActions(taskId: string, value: string): Block {
+  return {
+    type: "actions",
+    block_id: actBlockId(taskId),
+    elements: [button(TOKKI_DONE, "다 했어요", value), button(TOKKI_TOMORROW, "하루 미루기", value)],
+  };
+}
+
+/** [다 했어요]를 누른 줄의 버튼 줄: [되돌리기] 하나. 블록 수는 열린 줄과 같다(상한 계산이 그대로 맞는다). */
+export function undoActions(taskId: string, value: string): Block {
+  return { type: "actions", block_id: actBlockId(taskId), elements: [button(TOKKI_UNDO, "되돌리기", value)] };
+}
+
+/**
+ * 할 일 한 줄의 블록. 열린 할 일은 줄 아래 버튼 둘, 끝낸 할 일은 줄만.
+ * 끝낸 줄을 새로 그릴 때(추천안을 스레드 답장으로 다시 그릴 때)는 [되돌리기]를 달지 않는다 — 되돌리기는 방금 누른 사람의 실수를 바로잡는 자리이고,
+ * 오래전에 끝낸 할 일은 어드민 할 일의 [다시 열기]로 연다.
+ */
 export function taskBlocks(task: OpsTask, head: string, today: string, withButtons: boolean): Block[] {
   const done = task.status === "done";
   const line: Block = {
@@ -76,18 +111,7 @@ export function taskBlocks(task: OpsTask, head: string, today: string, withButto
     text: { type: "mrkdwn", text: done ? doneLine(head) : openLine(head, task.dueOn, today) },
   };
   if (done || !withButtons) return [line];
-  const value = encodeButtonValue({ id: task.id, h: head });
-  return [
-    line,
-    {
-      type: "actions",
-      block_id: actBlockId(task.id),
-      elements: [
-        { type: "button", action_id: TOKKI_DONE, text: { type: "plain_text", text: "다 했어요" }, value },
-        { type: "button", action_id: TOKKI_TOMORROW, text: { type: "plain_text", text: "내일로" }, value },
-      ],
-    },
-  ];
+  return [line, openActions(task.id, encodeButtonValue({ id: task.id, h: head }))];
 }
 
 export interface TokkiMessage {
@@ -158,16 +182,16 @@ export function formatSlotMessage(input: {
     if (sections.due.length) heads.push(`오늘 할 일 ${sections.due.length}건${dueToday ? `(오늘까지 ${dueToday}건)` : ""}`);
     if (events.length) heads.push(`박람회 일정 ${events.length}건`);
     footer = sections.due.length
-      ? "할 일: 끝낸 줄은 [다 했어요], 오늘 못 할 줄은 [내일로]를 눌러 주세요."
+      ? "할 일: 끝낸 줄은 [다 했어요], 오늘 못 할 줄은 [하루 미루기]를 눌러 주세요."
       : `할 일: 준비할 게 생기면 <${input.adminUrl}|어드민 할 일>에 더해 주세요.`;
   } else if (slot === 12) {
     heads.push(`아직 안 끝난 오늘 마감 ${sections.due.length}건`);
-    footer = "할 일: 오늘 안에 못 끝낼 줄은 [내일로]를 눌러 주세요.";
+    footer = "할 일: 오늘 안에 못 끝낼 줄은 [하루 미루기]를 눌러 주세요.";
   } else {
     if (sections.due.length) heads.push(`오늘 마감인데 안 끝난 일 ${sections.due.length}건`);
     if (sections.tomorrow.length) heads.push(`내일 할 일 ${sections.tomorrow.length}건`);
     footer = sections.due.length
-      ? "할 일: 끝낸 줄은 [다 했어요], 남은 줄은 [내일로]로 정리해 주세요."
+      ? "할 일: 끝낸 줄은 [다 했어요], 남은 줄은 [하루 미루기]로 정리해 주세요."
       : "할 일: 내일 할 일을 미리 봐 두세요.";
   }
 
@@ -242,7 +266,10 @@ export function editedReply(summary: string[]): string {
   return `고쳤어요: ${summary.join(", ")}`;
 }
 
-/** 내일로: 마감이 이미 내일보다 뒤면 하루만 미룬다(앞당기지 않는다). */
+/**
+ * 하루 미루기: 마감이 오늘 이후면 그 마감에서 하루 미룬다(앞당기지 않는다).
+ * 마감이 오늘이거나 이미 지났으면 오늘부터 하루 미룬다(오늘+1, 12-02 Ted) — 지난 마감에서 하루만 미루면 여전히 지난 날이라 누른 뜻(오늘 못 해요)과 맞지 않는다.
+ */
 export function tomorrowDue(dueOn: string, today: string): string {
   return addDays(dueOn > today ? dueOn : today, 1);
 }
