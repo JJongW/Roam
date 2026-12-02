@@ -1,8 +1,9 @@
 // 승인과 반려 — 관리자 화면, 슬랙 링크, 슬랙 버튼이 모두 이 함수 하나를 지난다.
 //
-// 상태 기계: draft → approved | rejected. 결정된 행은 다시 바뀌지 않는다(되돌리기는 이번 범위 밖).
-// 저장소가 compare-and-set(status = 'draft'일 때만)으로 막으므로 두 번 눌러도, 링크와 버튼이
-// 동시에 와도 한 번만 바뀐다. 승인된 글만 공개 API에 나간다.
+// 상태 기계: draft → approved | rejected, 그리고 되돌리기 approved | rejected → draft(12-02 Ted, 슬랙 버튼만).
+// 저장소가 compare-and-set(status = 'draft'일 때만, 되돌리기는 읽은 상태일 때만)으로 막으므로 두 번 눌러도,
+// 링크와 버튼이 동시에 와도 한 번만 바뀐다. 승인된 글만 공개 API에 나간다.
+// 되돌리면 decided_by, decided_at이 비므로(0070 check) 누가 언제 되돌렸는지는 change_log(entity "article")에 남긴다.
 import type { Repository } from "@/lib/repositories/types";
 import type { Article, ArticleBlock, ArticlePhoto, ArticleStatus } from "@/lib/types";
 import type { ArticleAction } from "./signed-link";
@@ -34,6 +35,37 @@ export async function decideArticle(
 ): Promise<DecisionResult> {
   const r = reason?.trim() ? reason.trim().slice(0, REJECT_REASON_MAX) : null;
   return repo.decideArticle(id, { status: NEXT[action], actor, reason: action === "reject" ? r : null });
+}
+
+export type ReopenResult = Awaited<ReturnType<Repository["reopenArticle"]>>;
+
+/**
+ * 결정 되돌리기: 승인이나 반려를 다시 승인 대기(draft)로. 바뀌었을 때만 change_log에 한 줄 남긴다
+ * (무엇이 무엇으로, 누가, 언제). 이미 draft면 아무것도 바꾸지 않고 already-draft.
+ */
+export async function reopenArticle(
+  repo: Repository,
+  id: string,
+  actor: string | null,
+  source: string,
+): Promise<ReopenResult> {
+  const r = await repo.reopenArticle(id);
+  if (!r.ok) return r;
+  const b = r.before;
+  await repo.recordChange({
+    entity: "article",
+    entityId: id,
+    source,
+    actor,
+    reason: "결정 되돌리기",
+    fieldDiffs: {
+      status: { before: b.status, after: "draft" },
+      decidedBy: { before: b.decidedBy, after: null },
+      decidedAt: { before: b.decidedAt, after: null },
+      ...(b.rejectReason ? { rejectReason: { before: b.rejectReason, after: null } } : {}),
+    },
+  });
+  return r;
 }
 
 export const STATUS_LABEL: Record<ArticleStatus, string> = {

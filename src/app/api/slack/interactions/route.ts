@@ -1,8 +1,7 @@
 import { NextResponse } from "next/server";
 import { getRepository } from "@/lib/repositories";
-import { decideArticle } from "@/lib/articles/decision";
-import { parseApprovers, SLACK_ACTION, slackEscape } from "@/lib/articles/slack";
-import type { ArticleAction } from "@/lib/articles/signed-link";
+import { parseApprovers, SLACK_ACTION } from "@/lib/articles/slack";
+import { handleArticleButton } from "@/lib/articles/button";
 import { appIdMatches, botAppIdEnv, matchSlackApp, type SlackApp } from "@/lib/slack/bots";
 import { ACK_ACTION, ackedMessage } from "@/lib/slack/ack";
 import { TOKKI_DONE, TOKKI_TOMORROW, TOKKI_UNDO } from "@/lib/tokki/format";
@@ -20,7 +19,8 @@ import { handleTokkiButton } from "@/lib/tokki/button";
  *   SLACK_<BOT>_APP_ID를 넣었으면 payload의 api_app_id도 맞아야 한다.
  * - 처리기는 앱마다 허락된 것만 돈다(HANDLERS의 apps). 다른 앱의 버튼 이름을 흉내 내도 안 돈다.
  * - 아티클 결정은 누른 사람이 SLACK_APPROVER_USER_IDS에 있어야 한다. 비어 있으면 아무도 못 누른다.
- *   결정은 관리자 화면과 같은 decideArticle(draft일 때만 바뀜)을 지난다.
+ *   결정은 관리자 화면과 같은 decideArticle(draft일 때만 바뀜)을 지난다. 결정하면 원래 메시지의 버튼 줄이
+ *   [되돌리기]로 바뀌고, [되돌리기]는 다시 draft로 돌려 [승인] [반려]를 되살린다(lib/articles/button.ts, 12-02 Ted).
  * - 달력토끼 [다 했어요] [하루 미루기] [되돌리기]도 승인자만 할 일을 바꾼다(lib/tokki/button.ts).
  * 슬랙은 3초 안에 200을 기다린다. 결과 알림과 메시지 바꾸기는 response_url로 보낸다.
  * 조용히 끝나는 길마다 "[slack]" 머리로 이유를 남긴다(값과 비밀값은 빼고 이름과 이유만). 버튼이 무반응이면 Vercel 로그에서 이 머리를 찾는다.
@@ -53,27 +53,22 @@ async function tokkiButton(p: Payload, act: { action_id?: string; value?: string
   });
 }
 
-async function articleDecision(p: Payload, act: { action_id?: string; value?: string }) {
-  if (!act.value) return null;
-  const action: ArticleAction = act.action_id === SLACK_ACTION.approve ? "approve" : "reject";
-  const userId = p.user?.id ?? "";
-  let reply: string;
-  if (!parseApprovers(process.env.SLACK_APPROVER_USER_IDS).includes(userId)) {
-    reply = "이 버튼으로 결정할 수 있는 사람이 아니에요. 관리자 화면에서 결정해 주세요.";
-  } else {
-    const repo = await getRepository();
-    const r = await decideArticle(repo, act.value, action, `slack:${userId}`);
-    if (r.ok) reply = `${action === "approve" ? "승인했어요" : "반려했어요"}: *${slackEscape(r.article.title)}* (<@${userId}>)`;
-    else if (r.reason === "not-found") reply = "아티클을 찾을 수 없어요.";
-    else reply = `이미 결정된 아티클이에요(${r.article.status === "approved" ? "승인됨" : "반려됨"}).`;
-  }
-  return { response_type: "in_channel", replace_original: false, text: reply };
+async function articleButton(p: Payload, act: { action_id?: string; value?: string }) {
+  return handleArticleButton({
+    repo: await getRepository(),
+    actionId: act.action_id ?? "",
+    value: act.value,
+    userId: p.user?.id ?? "",
+    approvers: parseApprovers(process.env.SLACK_APPROVER_USER_IDS),
+    message: p.message,
+  });
 }
 
 /** 버튼 이름(action_id) → 처리기. apps에 없는 앱에서 온 같은 이름은 무시한다. */
 const HANDLERS: Record<string, Handler> = {
-  [SLACK_ACTION.approve]: { apps: ["legacy", "beaver"], run: articleDecision },
-  [SLACK_ACTION.reject]: { apps: ["legacy", "beaver"], run: articleDecision },
+  [SLACK_ACTION.approve]: { apps: ["legacy", "beaver"], run: articleButton },
+  [SLACK_ACTION.reject]: { apps: ["legacy", "beaver"], run: articleButton },
+  [SLACK_ACTION.undo]: { apps: ["legacy", "beaver"], run: articleButton },
   // 확인했어요: 누구나 누를 수 있다(결정이 아니라 읽었다는 표시). 누른 사람과 시각이 메시지에 남는다.
   [ACK_ACTION]: { apps: ["tokki", "penguin", "beaver"], run: async (p) => ackedMessage(p.message, p.user?.id ?? "", Date.now()) },
   // 달력토끼 할 일 버튼(0079). 승인자만 상태를 바꾼다.

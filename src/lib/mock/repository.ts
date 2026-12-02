@@ -1165,6 +1165,27 @@ export class MockRepository implements Repository {
     return { ok: true, article: structuredClone(a) };
   }
 
+  async reopenArticle(id: string): Promise<
+    | { ok: true; article: Article; before: Article }
+    | { ok: false; reason: "not-found" }
+    | { ok: false; reason: "already-draft" | "subject-taken"; article: Article }
+  > {
+    const a = this.articles().find((x) => x.id === id);
+    if (!a) return { ok: false, reason: "not-found" };
+    if (a.status === "draft") return { ok: false, reason: "already-draft", article: structuredClone(a) };
+    // article_open_subject_uq와 같은 규칙: 같은 주제의 열린 글(draft, approved)은 하나뿐.
+    if (this.articles().some((x) => x.id !== id && x.subjectKey === a.subjectKey && (x.status === "draft" || x.status === "approved"))) {
+      return { ok: false, reason: "subject-taken", article: structuredClone(a) };
+    }
+    const before = structuredClone(a);
+    a.status = "draft";
+    a.decidedBy = null;
+    a.decidedAt = null;
+    a.rejectReason = null;
+    a.updatedAt = now();
+    return { ok: true, article: structuredClone(a), before };
+  }
+
   // 운영 할 일(0079). HMR로 살아남은 옛 store엔 칸이 없을 수 있다.
   private opsTasks(): OpsTask[] {
     const st = store();

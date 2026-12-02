@@ -251,6 +251,61 @@ describe("슬랙 인터랙션", () => {
       expect(sent).toHaveLength(0);
     });
 
+    describe("아티클 되돌리기(12-02)", () => {
+      const msgFor = (articleId: string) => ({
+        text: "아티클 초안",
+        blocks: [
+          { type: "section", text: { type: "mrkdwn", text: "아티클 초안" } },
+          {
+            type: "actions",
+            block_id: `article:${articleId}`,
+            elements: [
+              { type: "button", action_id: "article_approve", value: articleId },
+              { type: "button", action_id: "article_reject", value: articleId },
+            ],
+          },
+        ],
+      });
+      const pressArticle = (action: string, message: unknown) => ({ ...click("U1", action), message });
+
+      it("점검비버: 반려 → 되돌리기를 route로 지나면 draft로 돌아오고 버튼이 되살아난다", async () => {
+        vi.stubEnv("SLACK_BEAVER_SIGNING_SECRET", BEAVER);
+        vi.stubEnv("SLACK_APPROVER_USER_IDS", "U1");
+        const sent: { blocks: { type: string; elements?: { action_id?: string }[] }[]; replace_original: boolean }[] = [];
+        vi.stubGlobal("fetch", async (_u: string, init: RequestInit) => (sent.push(JSON.parse(String(init.body))), new Response("ok")));
+        expect((await SLACK(slackReq(pressArticle("article_reject", msgFor(id)), { secret: BEAVER }))).status).toBe(200);
+        expect((await (await getRepository()).getArticle(id))?.status).toBe("rejected");
+        expect(sent[0].replace_original).toBe(true);
+        expect(sent[0].blocks.find((b) => b.type === "actions")!.elements!.map((e) => e.action_id)).toEqual(["article_undo"]);
+        expect((await SLACK(slackReq(pressArticle("article_undo", sent[0]), { secret: BEAVER }))).status).toBe(200);
+        expect((await (await getRepository()).getArticle(id))?.status).toBe("draft");
+        expect(sent[1].blocks.find((b) => b.type === "actions")!.elements!.map((e) => e.action_id)).toEqual(["article_approve", "article_reject"]);
+      });
+
+      it("옛 앱에서도 되돌리기가 돈다", async () => {
+        vi.stubEnv("SLACK_SIGNING_SECRET", SECRET);
+        vi.stubEnv("SLACK_APPROVER_USER_IDS", "U1");
+        vi.stubGlobal("fetch", async () => new Response("ok"));
+        await (await getRepository()).decideArticle(id, { status: "rejected", actor: "slack:U1" });
+        expect((await SLACK(slackReq(pressArticle("article_undo", msgFor(id))))).status).toBe(200);
+        expect((await (await getRepository()).getArticle(id))?.status).toBe("draft");
+      });
+
+      it("다른 앱(달력토끼)에서 온 되돌리기는 처리하지 않는다", async () => {
+        vi.stubEnv("SLACK_TOKKI_SIGNING_SECRET", "tokki-signing");
+        vi.stubEnv("SLACK_APPROVER_USER_IDS", "U1");
+        await (await getRepository()).decideArticle(id, { status: "rejected", actor: "slack:U1" });
+        const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+        const sent: string[] = [];
+        vi.stubGlobal("fetch", async (_u: string, init: RequestInit) => (sent.push(String(init.body)), new Response("ok")));
+        expect((await SLACK(slackReq(pressArticle("article_undo", msgFor(id)), { secret: "tokki-signing" }))).status).toBe(200);
+        expect(sent).toHaveLength(0);
+        expect((await (await getRepository()).getArticle(id))?.status).toBe("rejected");
+        expect(warn).toHaveBeenCalledWith("[slack] 처리기를 못 찾음", expect.objectContaining({ app: "tokki", actionIds: ["article_undo"] }));
+        warn.mockRestore();
+      });
+    });
+
     describe("달력토끼 할 일 버튼", () => {
       const TOKKI = "tokki-signing";
       async function newTask() {

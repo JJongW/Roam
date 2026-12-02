@@ -91,7 +91,33 @@ export function composeDailyReport(backlog: string | null, article: string | nul
   return parts.length ? parts.join("\n\n") : null;
 }
 
-export const SLACK_ACTION = { approve: "article_approve", reject: "article_reject" } as const;
+export const SLACK_ACTION = { approve: "article_approve", reject: "article_reject", undo: "article_undo" } as const;
+
+/** 아티클 버튼 줄의 block_id. 슬랙 버튼을 누르면 이 줄만 바꾼다(lib/articles/button.ts). */
+export const articleActionsBlockId = (id: string) => `article:${id}`;
+/** 결정한 사람을 적는 줄의 block_id. 처음 보낸 메시지엔 없고, 버튼을 누르면 버튼 줄 바로 위에 생긴다. */
+export const articleStatusBlockId = (id: string) => `article_status:${id}`;
+
+/** 승인 대기 버튼 줄: [승인] [반려]. */
+export function articleDecisionActions(id: string): Record<string, unknown> {
+  return {
+    type: "actions",
+    block_id: articleActionsBlockId(id),
+    elements: [
+      { type: "button", action_id: SLACK_ACTION.approve, text: { type: "plain_text", text: "승인" }, style: "primary", value: id },
+      { type: "button", action_id: SLACK_ACTION.reject, text: { type: "plain_text", text: "반려" }, style: "danger", value: id },
+    ],
+  };
+}
+
+/** 결정한 뒤 버튼 줄: [되돌리기] 하나(12-02 Ted "반려를 눌렀을 때 다시 철회하는 게 없음"). */
+export function articleUndoActions(id: string): Record<string, unknown> {
+  return {
+    type: "actions",
+    block_id: articleActionsBlockId(id),
+    elements: [{ type: "button", action_id: SLACK_ACTION.undo, text: { type: "plain_text", text: "되돌리기" }, value: id }],
+  };
+}
 
 /**
  * 웹훅 본문. `buttons`면 Block Kit 버튼을 붙인다 — 그 웹훅이 인터랙티브를 켠 슬랙 앱에 속해
@@ -109,17 +135,7 @@ export function slackPayload(
   ];
   // 대표 사진. 슬랙이 주소를 내려받지 못하면 메시지 전체가 거절된다 — 보내는 쪽(sweep)이 글만으로 다시 보낸다.
   if (image) blocks.push({ type: "image", image_url: image.url, alt_text: image.alt.slice(0, 1900) });
-  if (opts.buttonsFor) {
-    const id = opts.buttonsFor.id;
-    blocks.push({
-      type: "actions",
-      block_id: `article:${id}`,
-      elements: [
-        { type: "button", action_id: SLACK_ACTION.approve, text: { type: "plain_text", text: "승인" }, style: "primary", value: id },
-        { type: "button", action_id: SLACK_ACTION.reject, text: { type: "plain_text", text: "반려" }, style: "danger", value: id },
-      ],
-    });
-  }
+  if (opts.buttonsFor) blocks.push(articleDecisionActions(opts.buttonsFor.id));
   return { text, blocks };
 }
 
