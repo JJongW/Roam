@@ -1,11 +1,15 @@
 import { env, hasInstagramDm } from "@/lib/env";
 import { handleWebhook, type IgWebhookPayload } from "@/lib/instagram/handle";
 import { verifyMetaSignature } from "@/lib/instagram/signature";
-import { replyToComment, sendPrivateReply } from "@/lib/instagram/graph";
+import { fetchMediaCaption, replyToComment, sendPrivateReply } from "@/lib/instagram/graph";
+import { createCaptionCache } from "@/lib/instagram/caption";
 import { createDmStore } from "@/lib/instagram/store";
 
 // 서명 검증에 node:crypto가 필요하다.
 export const runtime = "nodejs";
+
+// 인스턴스 메모리 캐시. 같은 게시물 댓글마다 Graph API를 다시 부르지 않는다(caption.ts).
+const getCaption = createCaptionCache(fetchMediaCaption);
 
 function text(body: string, status: number) {
   return new Response(body, { status, headers: { "Content-Type": "text/plain" } });
@@ -51,6 +55,7 @@ export async function POST(req: Request) {
       ...createDmStore(),
       sendPrivateReply,
       replyToComment,
+      getCaption,
     });
     // 요약만 남긴다 — 댓글·DM 본문과 토큰은 절대 로그에 쓰지 않는다.
     const counts: Record<string, number> = {};

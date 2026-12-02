@@ -1,6 +1,6 @@
 {
   "version": "comment-dm-rules.v1",
-  "$comment": "인스타 댓글 자동 DM 규칙의 원천. 웹훅은 Roam(Vercel)에서 돌고, Roam은 이 파일을 고정 커밋으로 받는다(Roam `npm run dm-rules:sync -- --commit <sha>`). mediaIds가 빈 규칙은 꺼진 규칙이다. 게시 뒤 미디어 ID를 넣어야 켜진다. 결정 docs/decisions/2026-11-30_댓글-자동-DM-규칙-Roam-design으로.md",
+  "$comment": "인스타 댓글 자동 DM 규칙의 원천. 웹훅은 Roam(Vercel)에서 돌고, Roam은 이 파일을 고정 커밋으로 받는다(Roam `npm run dm-rules:sync -- --commit <sha>`). 규칙은 mediaIds에 적은 게시물이나, 캡션에 captionIncludes 글이 모두 든 게시물에서 켜진다. 둘 다 비면 꺼진 규칙이다. 결정 docs/decisions/2026-11-30_댓글-자동-DM-규칙-Roam-design으로.md, docs/decisions/2026-12-02_댓글-DM-캡션으로-게시물-고르기.md",
   "rules": [
     {
       "id": "ddp-map",
@@ -14,7 +14,8 @@
       "id": "newyear-store-2026-map",
       "keywords": ["지도"],
       "mediaIds": ["18345858754260830", "18501388090110212"],
-      "note": "새해 준비상점 1편 https://www.instagram.com/p/DgXJEpro9_7/ (브랜드 사진), 2편 https://www.instagram.com/p/DgXQJarFESZ/ (행사 소개). 2026-11-30 게시. Roam에서 sync해야 켜진다.",
+      "captionIncludes": ["새해 준비상점", "\"지도\""],
+      "note": "새해 준비상점 1편 https://www.instagram.com/p/DgXJEpro9_7/ (브랜드 사진), 2편 https://www.instagram.com/p/DgXQJarFESZ/ (행사 소개). 2026-11-30 게시. 3편부터는 미디어 ID를 넣지 않고 captionIncludes로 켠다(2026-12-02). 캡션에 행사 이름과 '댓글에 \"지도\"라고' 안내가 둘 다 있어야 한다.",
       "message": "안녕하세요, Roam이에요 🗺️\n새해 준비상점 부스 위치는 여기서 볼 수 있어요.\nhttps://roam.ai.kr/exhibitions/newyear-store-2026/map\n\n로그인 없이도 둘러볼 수 있어요.",
       "publicReply": "DM으로 보내드렸어요. 안 보이면 메시지 요청함을 확인해 주세요."
     }

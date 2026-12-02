@@ -96,8 +96,9 @@ framer-motion · zustand · Zod · Supabase(Postgres) · Google Gemini(@google/g
   **허용한 출처만 읽는다**(`lib/chamsae/github.ts`의 `allowedContentPath`, DB와 `docs/outreach/` 금지). `docs/decisions/2026-12-02_소식참새-하루-소식.md`.
 - **인스타 댓글 자동 DM**: `/api/instagram/webhook`(서명 검증 → 키워드 매칭 → Private Reply). 규칙 원천은
   Roam-design `docs/content/instagram/comment-dm-rules.json`이고 여기엔 고정 커밋 사본 `src/lib/instagram/dm-rules.generated.json`만 둔다
-  (손으로 고치지 않음, `npm run dm-rules:sync -- --commit <sha>`, `dm-rules:check`). `rules.ts`는 mediaIds가 빈 규칙을 건너뛴다
-  (모든 게시물에 반응하는 규칙 없음, `docs/decisions/2026-11-30_댓글-DM-규칙-Roam-design에서-받기.md`). 웹훅 재전송 중복 방지는 `ig_comment_dm`(0058)에 댓글 ID로 선점 —
+  (손으로 고치지 않음, `npm run dm-rules:sync -- --commit <sha>`, `dm-rules:check`). 규칙은 `mediaIds`나 캡션 글 `captionIncludes`(모두 들어 있어야 함)로 게시물을 고르고,
+  둘 다 빈 규칙은 건너뛴다(모든 게시물에 반응하는 규칙 없음, `docs/decisions/2026-11-30_댓글-DM-규칙-Roam-design에서-받기.md`).
+  캡션은 웹훅이 Graph API로 읽어 10분 메모리 캐시(`caption.ts`)에 두고, 읽기에 실패하면 보내지 않는다(`docs/decisions/2026-12-02_댓글-DM-캡션으로-게시물-고르기.md`). 웹훅 재전송 중복 방지는 `ig_comment_dm`(0058)에 댓글 ID로 선점 —
   실패는 재시도 안 함. 설정·Meta 제약 `docs/decisions/2026-10-14_instagram-comment-auto-dm.md`.
   토큰(60일)은 cron `/api/cron/ig-token-refresh`가 7일마다 갱신해 `ig_token`(0059)에 두고,
   웹훅·게시 CLI는 `ig_token` > env 순으로 읽는다(`lib/instagram/token.ts`).
