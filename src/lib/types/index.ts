@@ -1204,3 +1204,50 @@ export interface Article {
 }
 
 export type ArticleInput = Omit<Article, "id" | "status" | "decidedBy" | "decidedAt" | "rejectReason" | "createdAt" | "updatedAt">;
+
+// 운영 할 일(0079, 달력토끼). 설계 docs/decisions/2026-12-02_달력토끼-일정과-할-일.md
+export const OPS_TASK_SOURCES = ["auto", "manual", "slack"] as const;
+export type OpsTaskSource = (typeof OPS_TASK_SOURCES)[number];
+export type OpsTaskStatus = "open" | "done";
+
+export interface OpsTask {
+  id: string;
+  title: string;
+  /** 마감일, KST 'YYYY-MM-DD'. */
+  dueOn: string;
+  exhibitionId: string | null;
+  assignee: string | null;
+  status: OpsTaskStatus;
+  source: OpsTaskSource;
+  /** auto일 때 추천 틀 열쇠(예: 'D-30'). */
+  recipeKey: string | null;
+  /** 이 할 일이 실린 추천안 메시지 ts와 그 안의 번호. */
+  slackTs: string | null;
+  slackNo: number | null;
+  doneAt: string | null;
+  doneBy: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface OpsTaskInput {
+  title: string;
+  dueOn: string;
+  exhibitionId?: string | null;
+  assignee?: string | null;
+  source: OpsTaskSource;
+  recipeKey?: string | null;
+  slackTs?: string | null;
+  slackNo?: number | null;
+}
+
+/** 고칠 수 있는 칸. 안 보낸 칸은 그대로 둔다. status를 done으로 바꾸면 doneAt과 doneBy가 붙고, open으로 되돌리면 지워진다. */
+export interface OpsTaskPatch {
+  title?: string;
+  dueOn?: string;
+  exhibitionId?: string | null;
+  assignee?: string | null;
+  status?: OpsTaskStatus;
+  slackTs?: string | null;
+  slackNo?: number | null;
+}

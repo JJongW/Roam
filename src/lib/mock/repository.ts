@@ -76,6 +76,10 @@ import type {
   Article,
   ArticleInput,
   ArticleStatus,
+  OpsTask,
+  OpsTaskInput,
+  OpsTaskPatch,
+  OpsTaskStatus,
   VisitorSession,
   WelcomeKit,
   ExhibitorGraph,
@@ -166,6 +170,8 @@ interface Store {
   brandHearts: BrandHeart[];
   /** 0070 — 아티클. */
   articles: Article[];
+  /** 0079 — 운영 할 일(달력토끼). */
+  opsTasks: OpsTask[];
   /** 0071 — 알림 한 줄, 알림 끄기, 잡 기준 시각. */
   notificationLogs: NotificationLog[];
   notificationPrefs: { userId: string; kind: NotificationKind; enabled: boolean }[];
@@ -235,6 +241,7 @@ function buildStore(): Store {
     pushDevices: [],
     brandHearts: [],
     articles: [],
+    opsTasks: [],
     notificationLogs: [],
     notificationPrefs: [],
     jobCursors: {},
@@ -1156,6 +1163,95 @@ export class MockRepository implements Repository {
     a.rejectReason = decision.status === "rejected" ? (decision.reason ?? null) : null;
     a.updatedAt = at;
     return { ok: true, article: structuredClone(a) };
+  }
+
+  // 운영 할 일(0079). HMR로 살아남은 옛 store엔 칸이 없을 수 있다.
+  private opsTasks(): OpsTask[] {
+    const st = store();
+    st.opsTasks ??= [];
+    return st.opsTasks;
+  }
+
+  async listOpsTasks(opts?: {
+    status?: OpsTaskStatus[];
+    dueOnOrBefore?: string;
+    exhibitionId?: string;
+    slackTs?: string;
+    limit?: number;
+  }): Promise<OpsTask[]> {
+    let rows = [...this.opsTasks()].sort(
+      (a, b) => a.dueOn.localeCompare(b.dueOn) || a.createdAt.localeCompare(b.createdAt),
+    );
+    if (opts?.status) rows = rows.filter((t) => opts.status!.includes(t.status));
+    if (opts?.dueOnOrBefore) rows = rows.filter((t) => t.dueOn <= opts.dueOnOrBefore!);
+    if (opts?.exhibitionId) rows = rows.filter((t) => t.exhibitionId === opts.exhibitionId);
+    if (opts?.slackTs) rows = rows.filter((t) => t.slackTs === opts.slackTs);
+    return structuredClone(rows.slice(0, opts?.limit ?? 500));
+  }
+
+  async getOpsTask(id: string): Promise<OpsTask | null> {
+    const t = this.opsTasks().find((x) => x.id === id);
+    return t ? structuredClone(t) : null;
+  }
+
+  async createOpsTasks(inputs: OpsTaskInput[]): Promise<OpsTask[]> {
+    const out: OpsTask[] = [];
+    const at = now();
+    for (const i of inputs) {
+      // DB의 ops_task_recipe_uq와 같은 규칙. recipeKey가 없는 행은 걸리지 않는다.
+      if (
+        i.recipeKey &&
+        this.opsTasks().some((t) => t.exhibitionId === (i.exhibitionId ?? null) && t.recipeKey === i.recipeKey)
+      ) {
+        continue;
+      }
+      const row: OpsTask = {
+        id: uid("task"),
+        title: i.title,
+        dueOn: i.dueOn,
+        exhibitionId: i.exhibitionId ?? null,
+        assignee: i.assignee ?? null,
+        status: "open",
+        source: i.source,
+        recipeKey: i.recipeKey ?? null,
+        slackTs: i.slackTs ?? null,
+        slackNo: i.slackNo ?? null,
+        doneAt: null,
+        doneBy: null,
+        createdAt: at,
+        updatedAt: at,
+      };
+      this.opsTasks().push(row);
+      out.push(structuredClone(row));
+    }
+    return out;
+  }
+
+  async updateOpsTask(id: string, patch: OpsTaskPatch, actor?: string | null): Promise<OpsTask | null> {
+    const t = this.opsTasks().find((x) => x.id === id);
+    if (!t) return null;
+    const at = now();
+    if (patch.title !== undefined) t.title = patch.title;
+    if (patch.dueOn !== undefined) t.dueOn = patch.dueOn;
+    if (patch.exhibitionId !== undefined) t.exhibitionId = patch.exhibitionId;
+    if (patch.assignee !== undefined) t.assignee = patch.assignee;
+    if (patch.slackTs !== undefined) t.slackTs = patch.slackTs;
+    if (patch.slackNo !== undefined) t.slackNo = patch.slackNo;
+    if (patch.status !== undefined) {
+      t.status = patch.status;
+      t.doneAt = patch.status === "done" ? at : null;
+      t.doneBy = patch.status === "done" ? (actor ?? null) : null;
+    }
+    t.updatedAt = at;
+    return structuredClone(t);
+  }
+
+  async deleteOpsTask(id: string): Promise<boolean> {
+    const list = this.opsTasks();
+    const i = list.findIndex((x) => x.id === id);
+    if (i < 0) return false;
+    list.splice(i, 1);
+    return true;
   }
 
   async recordChange(entry: ChangeEntry): Promise<void> {

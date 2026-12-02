@@ -28,6 +28,10 @@ import type {
   Article,
   ArticleInput,
   ArticleStatus,
+  OpsTask,
+  OpsTaskInput,
+  OpsTaskPatch,
+  OpsTaskStatus,
   CommunityPost,
   DeletePostResult,
   ReportResult,
@@ -334,6 +338,26 @@ export interface Repository {
     | { ok: false; reason: "not-found" }
     | { ok: false; reason: "not-draft"; article: Article }
   >;
+
+  // 운영 할 일(0079, 달력토끼) — 서비스 롤 전용. 맥 launchd, 슬랙 버튼, 어드민만 부른다.
+  /** 마감 빠른 순(같으면 만든 순). 조건을 주면 그것만. 실패는 던진다(빈 목록으로 위장하지 않는다). */
+  listOpsTasks(opts?: {
+    status?: OpsTaskStatus[];
+    dueOnOrBefore?: string;
+    exhibitionId?: string;
+    slackTs?: string;
+    limit?: number;
+  }): Promise<OpsTask[]>;
+  getOpsTask(id: string): Promise<OpsTask | null>;
+  /**
+   * 여러 개를 만든다. auto 행은 (박람회, 추천 열쇠)가 이미 있으면 건너뛴다(DB unique와 같은 규칙).
+   * 반환은 새로 만든 행만.
+   */
+  createOpsTasks(inputs: OpsTaskInput[]): Promise<OpsTask[]>;
+  /** 없는 id면 null. status 전환이면 doneAt, doneBy를 같이 맞춘다. */
+  updateOpsTask(id: string, patch: OpsTaskPatch, actor?: string | null): Promise<OpsTask | null>;
+  /** 지웠으면 true, 없던 id면 false. */
+  deleteOpsTask(id: string): Promise<boolean>;
 
   /** 변경 이력 적재. **실패해도 도메인 쓰기를 막지 않는다**(loggedWrite) —
    *  900부스 인입이 이력 한 줄 때문에 통째로 멈추면 도구로서 못 쓴다. 대신

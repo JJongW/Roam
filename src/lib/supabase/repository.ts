@@ -52,6 +52,10 @@ import type {
   Article,
   ArticleInput,
   ArticleStatus,
+  OpsTask,
+  OpsTaskInput,
+  OpsTaskPatch,
+  OpsTaskStatus,
   CommunityPost,
   DeletePostResult,
   ReportResult,
@@ -378,6 +382,26 @@ function mapCategory(r: Row): Category {
 // lean. mapBooth defaults the omitted fields to "" / [].
 const BOOTH_LIST_COLS =
   "id,exhibition_id,hall_id,category_id,code,kind,name,company,aliases,description,images,logo_url,instagram_url,website_url,tags,x,y,popularity,created_at";
+
+/** ops_task 행 → OpsTask(0079). due_on은 date라 'YYYY-MM-DD'로 온다. */
+function mapOpsTask(r: Row): OpsTask {
+  return {
+    id: str(r.id),
+    title: str(r.title),
+    dueOn: str(r.due_on).slice(0, 10),
+    exhibitionId: (r.exhibition_id as string | null) ?? null,
+    assignee: (r.assignee as string | null) ?? null,
+    status: str(r.status) as OpsTask["status"],
+    source: str(r.source) as OpsTask["source"],
+    recipeKey: (r.recipe_key as string | null) ?? null,
+    slackTs: (r.slack_ts as string | null) ?? null,
+    slackNo: typeof r.slack_no === "number" ? r.slack_no : null,
+    doneAt: (r.done_at as string | null) ?? null,
+    doneBy: (r.done_by as string | null) ?? null,
+    createdAt: str(r.created_at),
+    updatedAt: str(r.updated_at),
+  };
+}
 
 /** article 행 → Article. 날짜 칸(generated_for)은 date라 'YYYY-MM-DD'로 온다. */
 function mapArticle(r: Row): Article {
@@ -2260,6 +2284,92 @@ export class SupabaseRepository implements Repository {
     const cur = await this.getArticle(id);
     if (!cur) return { ok: false, reason: "not-found" };
     return { ok: false, reason: "not-draft", article: cur };
+  }
+
+  // 운영 할 일(0079) — 서비스 롤 전용(정책 없음 = anon 차단).
+  async listOpsTasks(opts?: {
+    status?: OpsTaskStatus[];
+    dueOnOrBefore?: string;
+    exhibitionId?: string;
+    slackTs?: string;
+    limit?: number;
+  }): Promise<OpsTask[]> {
+    const db = createServiceClient();
+    let q = db
+      .from("ops_task")
+      .select("*")
+      .order("due_on", { ascending: true })
+      .order("created_at", { ascending: true })
+      .limit(opts?.limit ?? 500);
+    if (opts?.status) q = q.in("status", opts.status);
+    if (opts?.dueOnOrBefore) q = q.lte("due_on", opts.dueOnOrBefore);
+    if (opts?.exhibitionId) q = q.eq("exhibition_id", opts.exhibitionId);
+    if (opts?.slackTs) q = q.eq("slack_ts", opts.slackTs);
+    const { data, error } = await q;
+    // "할 일 없음"과 "표 없음(0079 전)"이 같아 보이면 안 된다.
+    if (error) throw new Error(`할 일 조회 실패: ${error.message}`);
+    return (data ?? []).map((r) => mapOpsTask(r as Row));
+  }
+
+  async getOpsTask(id: string): Promise<OpsTask | null> {
+    const db = createServiceClient();
+    const { data, error } = await db.from("ops_task").select("*").eq("id", id).maybeSingle();
+    if (error) throw new Error(`할 일 조회 실패: ${error.message}`);
+    return data ? mapOpsTask(data as Row) : null;
+  }
+
+  async createOpsTasks(inputs: OpsTaskInput[]): Promise<OpsTask[]> {
+    if (inputs.length === 0) return [];
+    const db = createServiceClient();
+    const at = now();
+    const rows = inputs.map((i) => ({
+      id: uid("task"),
+      title: i.title,
+      due_on: i.dueOn,
+      exhibition_id: i.exhibitionId ?? null,
+      assignee: i.assignee ?? null,
+      status: "open",
+      source: i.source,
+      recipe_key: i.recipeKey ?? null,
+      slack_ts: i.slackTs ?? null,
+      slack_no: i.slackNo ?? null,
+      created_at: at,
+      updated_at: at,
+    }));
+    // (박람회, 추천 열쇠)가 이미 있으면 건너뛴다(ops_task_recipe_uq). 건너뛴 행은 data에 안 온다.
+    const res = await db
+      .from("ops_task")
+      .upsert(rows, { onConflict: "exhibition_id,recipe_key", ignoreDuplicates: true })
+      .select("*");
+    const data = maybeWrote(res, "할 일 저장") as Row[] | null;
+    return (data ?? []).map(mapOpsTask);
+  }
+
+  async updateOpsTask(id: string, patch: OpsTaskPatch, actor?: string | null): Promise<OpsTask | null> {
+    const db = createServiceClient();
+    const at = now();
+    const row: Row = { updated_at: at };
+    if (patch.title !== undefined) row.title = patch.title;
+    if (patch.dueOn !== undefined) row.due_on = patch.dueOn;
+    if (patch.exhibitionId !== undefined) row.exhibition_id = patch.exhibitionId;
+    if (patch.assignee !== undefined) row.assignee = patch.assignee;
+    if (patch.slackTs !== undefined) row.slack_ts = patch.slackTs;
+    if (patch.slackNo !== undefined) row.slack_no = patch.slackNo;
+    if (patch.status !== undefined) {
+      row.status = patch.status;
+      row.done_at = patch.status === "done" ? at : null;
+      row.done_by = patch.status === "done" ? (actor ?? null) : null;
+    }
+    const res = await db.from("ops_task").update(row).eq("id", id).select("*");
+    const rows = maybeWrote(res, "할 일 고치기") as Row[] | null;
+    return rows && rows.length > 0 ? mapOpsTask(rows[0]) : null;
+  }
+
+  async deleteOpsTask(id: string): Promise<boolean> {
+    const db = createServiceClient();
+    const res = await db.from("ops_task").delete().eq("id", id).select("id");
+    const rows = maybeWrote(res, "할 일 지우기") as Row[] | null;
+    return !!rows && rows.length > 0;
   }
 
   async recordChange(entry: ChangeEntry): Promise<void> {

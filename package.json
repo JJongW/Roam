@@ -14,6 +14,7 @@
     "worker:once": "ROAM_WORKER=1 WORKER_ONCE=1 vite-node -c worker/vite.config.ts worker/index.ts",
     "sweep": "ROAM_WORKER=1 vite-node -c worker/vite.config.ts worker/sweep.ts",
     "beaver": "ROAM_WORKER=1 vite-node -c worker/vite.config.ts worker/beaver.ts --",
+    "tokki": "ROAM_WORKER=1 vite-node -c worker/vite.config.ts worker/tokki.ts --",
     "article:dry-run": "vite-node -c worker/vite.config.ts scripts/article-dry-run.ts --",
     "smoke:prod": "node scripts/smoke-prod.mjs",
     "ig:publish": "vite-node -c worker/vite.config.ts scripts/ig-publish.ts --",
