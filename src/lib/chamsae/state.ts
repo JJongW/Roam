@@ -1,0 +1,107 @@
+// 소식참새의 하루 한 번 회차, 읽은 구간, 이미 보낸 것, 지난 소식 확인. 순수 — 시각은 인자로 받는다.
+//
+// 상태는 맥 파일 하나(CHAMSAE_STATE_FILE)에 둔다. 점검비버, 달력토끼와 같은 이유다(보내는 곳이 맥 하나, 운영 DB에 쓰지 않음).
+import { addDays, kstHour, kstToday } from "@/lib/tokki/dates";
+import type { SlackMessage } from "@/lib/slack/client";
+
+/** 보내는 시각(KST 시). 근거는 결정 문서 "시각". */
+export const CHAMSAE_HOUR = 21;
+
+/** 처음 돌 때(상태 파일 없음) 얼마나 뒤로 읽나. 지난 일을 쏟지 않게 하루만. */
+export const FIRST_RUN_LOOKBACK_HOURS = 24;
+
+/** 보낸 것 기록을 몇 개까지 남기나. 읽기 구간을 못 넘긴 날 겹침만 막으면 되니 넉넉히. */
+export const SENT_KEEP = 300;
+
+export interface ChamsaeState {
+  version: 1;
+  /** 마지막으로 끝낸 회차(KST 날짜, 그날 21시 회차). 보낼 게 없어서 안 보낸 회차도 끝낸 것이다. */
+  lastSlot: string | null;
+  /** 다음에 읽기 시작할 시각(ISO). 모든 출처를 읽은 회차에서만 앞으로 간다. */
+  since: string | null;
+  /** 마지막으로 보낸 소식. 다음 소식 첫 줄 "어제 소식: 확인함"을 여기서 읽는다. */
+  last: { channel: string; ts: string; slot: string } | null;
+  /** 이미 실은 것. "repo#번호", "repo:경로", "build:id", "handoff:줄". 구간을 못 넘긴 날 다시 싣지 않게. */
+  sent: string[];
+}
+
+export const EMPTY_CHAMSAE_STATE: ChamsaeState = { version: 1, lastSlot: null, since: null, last: null, sent: [] };
+
+export function parseChamsaeState(raw: unknown): ChamsaeState {
+  const r = raw as Partial<ChamsaeState> | null;
+  if (!r || r.version !== 1) return { ...EMPTY_CHAMSAE_STATE, sent: [] };
+  const last =
+    r.last && typeof r.last.channel === "string" && typeof r.last.ts === "string" && typeof r.last.slot === "string"
+      ? { channel: r.last.channel, ts: r.last.ts, slot: r.last.slot }
+      : null;
+  return {
+    version: 1,
+    lastSlot: typeof r.lastSlot === "string" ? r.lastSlot : null,
+    since: typeof r.since === "string" ? r.since : null,
+    last,
+    sent: Array.isArray(r.sent) ? r.sent.filter((x): x is string => typeof x === "string") : [],
+  };
+}
+
+/** 지금 시각에서 가장 최근에 지난 21시 회차의 날짜. 21시 전이면 어제 회차다. */
+export function latestSlot(nowMs: number): string {
+  const today = kstToday(nowMs);
+  return kstHour(nowMs) >= CHAMSAE_HOUR ? today : addDays(today, -1);
+}
+
+/**
+ * 이번에 돌 회차. 없으면 null(이미 끝냈다).
+ * - 21시에 깨어 있으면 그날 회차.
+ * - 잠들어 21시를 놓쳤으면 깨어난 뒤 launchd가 한 번 부르고, 그때 놓친 회차를 지금 보낸다. 며칠을 놓쳤어도 한 번만,
+ *   빠진 기간을 묶어서(읽기 구간이 since부터 지금까지라 저절로 묶인다).
+ * - 처음 돌 때(lastSlot 없음)는 가장 최근 회차.
+ */
+export function dueSlot(state: ChamsaeState, nowMs: number): string | null {
+  const slot = latestSlot(nowMs);
+  if (state.lastSlot && state.lastSlot >= slot) return null;
+  return slot;
+}
+
+/** 소식 제목의 날짜. 놓친 회차가 있으면 "11월 29일~12월 2일". */
+export function slotRangeLabel(lastSlot: string | null, slot: string): string {
+  const label = (iso: string) => {
+    const [, m, d] = iso.split("-").map(Number);
+    return `${m}월 ${d}일`;
+  };
+  const first = lastSlot ? addDays(lastSlot, 1) : slot;
+  return first < slot ? `${label(first)}~${label(slot)}` : label(slot);
+}
+
+/** 읽기 시작 시각. 처음이면 FIRST_RUN_LOOKBACK_HOURS 전부터. --since가 있으면 그 날 0시(KST)부터. */
+export function readSince(state: ChamsaeState, nowMs: number, sinceArg?: string | null): string {
+  if (sinceArg) return new Date(`${sinceArg}T00:00:00+09:00`).toISOString();
+  if (state.since) return state.since;
+  return new Date(nowMs - FIRST_RUN_LOOKBACK_HOURS * 3600_000).toISOString();
+}
+
+/**
+ * 지난 소식을 동업자가 봤나. 소식 메시지에 반응(이모지)이 있거나 스레드에 사람 답장이 있으면 확인한 것이다.
+ * partners가 있으면 그 사람들의 반응과 답장만 센다(Ted 자신의 반응을 확인으로 치지 않게). 비면 봇이 아닌 누구든.
+ * messages는 conversations.replies 결과(부모가 맨 앞). 비어 있으면 읽지 못한 것이라 null.
+ */
+export function wasAcknowledged(messages: SlackMessage[], parentTs: string, partners: string[]): boolean | null {
+  const parent = messages.find((m) => m.ts === parentTs);
+  if (!parent) return null;
+  const counts = (user: string | undefined) => !!user && (partners.length === 0 || partners.includes(user));
+  if ((parent.reactions ?? []).some((r) => r.users.some(counts))) return true;
+  return messages.some((m) => m.ts !== parentTs && !m.bot_id && counts(m.user));
+}
+
+/** 첫 줄 "어제 소식: 확인함". 지난 소식이 어제 회차가 아니면 "지난 소식(11/29)". */
+export function ackLine(last: ChamsaeState["last"], slot: string, acked: boolean | null): string | null {
+  if (!last || acked === null) return null;
+  const [, m, d] = last.slot.split("-").map(Number);
+  const who = last.slot === addDays(slot, -1) ? "어제 소식" : `지난 소식(${m}/${d})`;
+  return `${who}: ${acked ? "확인함" : "아직"}`;
+}
+
+/** 보낸 것 기록을 더하고 오래된 것부터 버린다. */
+export function rememberSent(sent: string[], keys: string[]): string[] {
+  const merged = [...sent.filter((k) => !keys.includes(k)), ...keys];
+  return merged.slice(-SENT_KEEP);
+}
