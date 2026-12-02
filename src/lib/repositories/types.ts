@@ -68,7 +68,18 @@ import type {
   ProfileField,
   ProfileFieldStatus,
   ProfileSubject,
+  AssetTag,
+  AutoTagBatch,
+  BrandTag,
+  BrandTagDetail,
+  TagCandidate,
+  TagCandidateResolution,
+  TagCandidateStatus,
+  TagReviewQueue,
+  TagVerdictInput,
+  TaxonomyTag,
 } from "@/lib/types";
+import type { TaxonomySearchOpts } from "@/lib/tags/review";
 import type { TasteAccuracy } from "@/lib/memory/taste";
 import type { ExhibitorPlan } from "@/lib/exhibitor/plan";
 import type {
@@ -106,6 +117,18 @@ export interface ListBoothQuery {
  * asAdmin으로 전체를 본다. Supabase 구현에서만 의미가 있다(mock은 RLS 없음).
  */
 export type AdminRead = { asAdmin?: boolean };
+
+/** 태그 판단 결과. 다른 태그로 바꿀 수 없으면 이유를 준다(lib/tags/review.ts checkReplacement). */
+export type TagVerdictResult<T> =
+  | { ok: true; tag: T }
+  | { ok: false; reason: "not-found" }
+  | { ok: false; reason: "bad-tag"; code: "NOT_FOUND" | "CONFLICT" | "VALIDATION"; message: string };
+
+export type TagCandidateResult =
+  | { ok: true; candidate: TagCandidate }
+  | { ok: false; reason: "not-found" }
+  | { ok: false; reason: "already-resolved"; candidate: TagCandidate }
+  | { ok: false; reason: "bad-tag"; code: "NOT_FOUND" | "CONFLICT" | "VALIDATION"; message: string };
 
 export interface Repository {
   mode: "mock" | "supabase";
@@ -394,6 +417,43 @@ export interface Repository {
    * 워커가 이 시각으로 슬랙 메시지를 다시 그릴지 정한다. status를 confirmed로 바꾸면 confirmedAt이 붙는다.
    */
   saveOpsFairPlan(exhibitionId: string, patch: OpsFairPlanPatch): Promise<OpsFairPlan>;
+
+  // 취향 태그(0083) — 서비스 롤 전용. 어드민 API와 맥 워커만 부른다. 실패는 던진다(빈 목록으로 위장하지 않는다).
+  /** Roam-design taxonomy 사본 넣기(scripts/taxonomy-load.ts). id 기준으로 덮는다. 깊이 순으로 넣는다. 넣은 수. */
+  upsertTaxonomyTags(tags: TaxonomyTag[]): Promise<number>;
+  /** id로 여러 개. 없는 id는 빠진다. */
+  getTaxonomyTags(ids: string[]): Promise<TaxonomyTag[]>;
+  /** 대표 이름, 영어 이름, 동의어로 찾기(검토 화면의 검색 칸 하나). */
+  searchTaxonomyTags(opts: TaxonomySearchOpts): Promise<TaxonomyTag[]>;
+  /**
+   * 자동 태깅 결과 넣기. 이미 있는 (브랜드, 태그)나 (사진, 태그)는 건너뛴다 — 사람이 "아님"으로 고른 태그를
+   * 다시 살리지 않는다. 근거 없는 태그는 던진다. 새로 넣은 수.
+   */
+  saveAutoTags(batch: AutoTagBatch): Promise<{ brandTags: number; assetTags: number; candidates: number }>;
+  /** 박람회 하나의 검토 큐(확신 낮은 것과 후보가 먼저). */
+  listTagReviewQueue(exhibitionId: string): Promise<TagReviewQueue>;
+  /** 안 본 태그가 남은 브랜드 수(모든 박람회). 어드민 메뉴 옆 숫자. */
+  countBrandsWithPendingTags(): Promise<number>;
+  /**
+   * 브랜드 하나의 태그, 사진 태그, 후보와 근거. 없는 브랜드면 null.
+   * exhibitionId를 주면 그 박람회 참가(표기 이름, 부스 번호)도 붙인다.
+   */
+  getBrandTagDetail(exhibitorId: string, exhibitionId?: string): Promise<BrandTagDetail | null>;
+  /**
+   * 브랜드 태그 판단: 처음으로, 맞음, 아님, 다른 태그로 바꾸기. 줄은 지우지 않고 verdict로 남기고 검토 기록을 한 줄 더한다.
+   * 바꾸기는 그 줄의 replacementTagId가 실제로 붙는 태그가 된다(줄을 새로 만들지 않는다, lib/tags/review.ts effectiveTagId).
+   * 두 사람이 같이 눌러도 막지 않는다 — 마지막 판단이 남고 기록엔 둘 다 남는다.
+   */
+  setBrandTagVerdict(id: string, input: TagVerdictInput, actor: string | null): Promise<TagVerdictResult<BrandTag>>;
+  /** 사진 태그 판단. 규칙은 브랜드 태그와 같다. */
+  setAssetTagVerdict(id: string, input: TagVerdictInput, actor: string | null): Promise<TagVerdictResult<AssetTag>>;
+  /** 후보 목록(오래된 순). exhibitionId를 주면 그 박람회 브랜드에서 나온 후보만. */
+  listTagCandidates(opts?: { status?: TagCandidateStatus[]; exhibitionId?: string; limit?: number }): Promise<TagCandidate[]>;
+  /**
+   * 후보 처리: 넣기(Roam-design taxonomy에 더하기로 함), 버리기, 기존 태그로 합치기.
+   * pending일 때만 바꾼다(compare-and-set). 합치기는 후보가 나온 브랜드나 사진에 그 태그를 사람 태그로 붙인다.
+   */
+  resolveTagCandidate(id: string, resolution: TagCandidateResolution, actor: string | null): Promise<TagCandidateResult>;
 
   /** 변경 이력 적재. **실패해도 도메인 쓰기를 막지 않는다**(loggedWrite) —
    *  900부스 인입이 이력 한 줄 때문에 통째로 멈추면 도구로서 못 쓴다. 대신

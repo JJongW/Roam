@@ -1,4 +1,6 @@
 import { uid, shortId } from "@/lib/utils";
+import { buildReviewQueue, checkReplacement, collectTagPaths, planVerdict, searchTaxonomy, type TaxonomySearchOpts } from "@/lib/tags/review";
+import type { TagCandidateResult, TagVerdictResult } from "@/lib/repositories/types";
 import type { ExhibitorPlan, Ref } from "@/lib/exhibitor/plan";
 import { exhibitionIdFor } from "@/lib/exhibition/id";
 import { isBoothPlaced } from "@/lib/exhibition/openable";
@@ -82,6 +84,18 @@ import type {
   OpsTaskInput,
   OpsTaskPatch,
   OpsTaskStatus,
+  AssetTag,
+  AutoTagBatch,
+  BrandTag,
+  BrandTagDetail,
+  TagCandidate,
+  TagCandidateResolution,
+  TagCandidateStatus,
+  TagReviewLog,
+  TagReviewQueue,
+  TagReviewTarget,
+  TagVerdictInput,
+  TaxonomyTag,
   OpsTemplate,
   OpsTemplateInput,
   OpsFairPlan,
@@ -182,6 +196,12 @@ interface Store {
   /** 0081 — 할 일 틀과 박람회별 제안. */
   opsTemplates: OpsTemplate[];
   opsPlans: OpsFairPlan[];
+  /** 0083 — 취향 태그. */
+  taxonomyTags?: TaxonomyTag[];
+  brandTags?: BrandTag[];
+  assetTags?: AssetTag[];
+  tagCandidates?: TagCandidate[];
+  tagReviewLogs?: TagReviewLog[];
   /** 0071 — 알림 한 줄, 알림 끄기, 잡 기준 시각. */
   notificationLogs: NotificationLog[];
   notificationPrefs: { userId: string; kind: NotificationKind; enabled: boolean }[];
@@ -1297,6 +1317,274 @@ export class MockRepository implements Repository {
     if (i < 0) return false;
     list.splice(i, 1);
     return true;
+  }
+
+  // 취향 태그(0083). HMR로 살아남은 옛 store엔 칸이 없을 수 있다.
+  private tagStore() {
+    const st = store();
+    st.taxonomyTags ??= [];
+    st.brandTags ??= [];
+    st.assetTags ??= [];
+    st.tagCandidates ??= [];
+    st.tagReviewLogs ??= [];
+    return st as Store & Required<Pick<Store, "taxonomyTags" | "brandTags" | "assetTags" | "tagCandidates" | "tagReviewLogs">>;
+  }
+
+  async upsertTaxonomyTags(tags: TaxonomyTag[]): Promise<number> {
+    const st = this.tagStore();
+    const sorted = [...tags].sort((a, b) => a.depth - b.depth);
+    const ids = new Set([...st.taxonomyTags.map((t) => t.id), ...sorted.map((t) => t.id)]);
+    // DB FK(parent_id)와 같은 규칙: 부모가 없으면 넣지 않는다.
+    for (const t of sorted) if (t.parentId && !ids.has(t.parentId)) throw new Error(`태그 넣기 실패: 부모 ${t.parentId}가 없어요(${t.id})`);
+    for (const t of sorted) {
+      const i = st.taxonomyTags.findIndex((x) => x.id === t.id);
+      if (i >= 0) st.taxonomyTags[i] = structuredClone(t);
+      else st.taxonomyTags.push(structuredClone(t));
+    }
+    return sorted.length;
+  }
+
+  async getTaxonomyTags(ids: string[]): Promise<TaxonomyTag[]> {
+    const want = new Set(ids);
+    return structuredClone(this.tagStore().taxonomyTags.filter((t) => want.has(t.id)));
+  }
+
+  async searchTaxonomyTags(opts: TaxonomySearchOpts): Promise<TaxonomyTag[]> {
+    return structuredClone(searchTaxonomy(this.tagStore().taxonomyTags, opts));
+  }
+
+  async saveAutoTags(batch: AutoTagBatch): Promise<{ brandTags: number; assetTags: number; candidates: number }> {
+    const st = this.tagStore();
+    const at = now();
+    const known = new Set(st.taxonomyTags.map((t) => t.id));
+    const exhibitors = new Set(store().exhibitorGraph.exhibitors.map((e) => e.id));
+    const need = (ok: boolean, msg: string) => {
+      if (!ok) throw new Error(`자동 태그 저장 실패: ${msg}`);
+    };
+    let brandTags = 0;
+    let assetTags = 0;
+    for (const t of batch.brandTags) {
+      need(t.evidence.length > 0, "근거 없는 태그예요");
+      need(known.has(t.tagId), `없는 태그 ${t.tagId}`);
+      need(exhibitors.has(t.exhibitorId), `없는 브랜드 ${t.exhibitorId}`);
+      if (st.brandTags.some((x) => x.exhibitorId === t.exhibitorId && x.tagId === t.tagId)) continue;
+      st.brandTags.push({
+        id: uid("btag"),
+        exhibitorId: t.exhibitorId,
+        tagId: t.tagId,
+        confidence: t.confidence,
+        evidence: structuredClone(t.evidence),
+        source: "auto",
+        verdict: "pending",
+        replacementTagId: null,
+        reviewedAt: null,
+        reviewedBy: null,
+        taxonomyVersion: batch.taxonomyVersion,
+        createdAt: at,
+        updatedAt: at,
+      });
+      brandTags += 1;
+    }
+    for (const t of batch.assetTags) {
+      need(known.has(t.tagId), `없는 태그 ${t.tagId}`);
+      need(exhibitors.has(t.exhibitorId), `없는 브랜드 ${t.exhibitorId}`);
+      if (st.assetTags.some((x) => x.assetId === t.assetId && x.tagId === t.tagId)) continue;
+      st.assetTags.push({
+        id: uid("atag"),
+        exhibitorId: t.exhibitorId,
+        assetId: t.assetId,
+        tagId: t.tagId,
+        confidence: t.confidence,
+        evidence: structuredClone(t.evidence),
+        source: "auto",
+        verdict: "pending",
+        replacementTagId: null,
+        reviewedAt: null,
+        reviewedBy: null,
+        taxonomyVersion: batch.taxonomyVersion,
+        createdAt: at,
+        updatedAt: at,
+      });
+      assetTags += 1;
+    }
+    for (const c of batch.candidates) {
+      need(!c.assetId || !!c.exhibitorId, "사진 후보엔 브랜드가 있어야 해요");
+      st.tagCandidates.push({
+        id: uid("tcand"),
+        label: c.label,
+        axis: c.axis ?? null,
+        facet: c.facet ?? null,
+        parentId: c.parentId ?? null,
+        exhibitorId: c.exhibitorId ?? null,
+        assetId: c.assetId ?? null,
+        confidence: c.confidence ?? null,
+        evidence: structuredClone(c.evidence),
+        status: "pending",
+        mergedInto: null,
+        resolvedAt: null,
+        resolvedBy: null,
+        createdAt: at,
+        updatedAt: at,
+      });
+    }
+    return { brandTags, assetTags, candidates: batch.candidates.length };
+  }
+
+  private participantsOf(exhibitionId: string) {
+    return store().exhibitorGraph.participants.filter((p) => p.exhibitionId === exhibitionId);
+  }
+
+  async listTagReviewQueue(exhibitionId: string): Promise<TagReviewQueue> {
+    const st = this.tagStore();
+    const participants = this.participantsOf(exhibitionId);
+    return buildReviewQueue({
+      exhibitionId,
+      participants,
+      brandTags: st.brandTags,
+      assetTags: st.assetTags,
+      candidates: st.tagCandidates,
+    });
+  }
+
+  async countBrandsWithPendingTags(): Promise<number> {
+    const st = this.tagStore();
+    return new Set([...st.brandTags, ...st.assetTags].filter((t) => t.verdict === "pending").map((t) => t.exhibitorId)).size;
+  }
+
+  async getBrandTagDetail(exhibitorId: string, exhibitionId?: string): Promise<BrandTagDetail | null> {
+    const st = this.tagStore();
+    const graph = store().exhibitorGraph;
+    const ex = graph.exhibitors.find((e) => e.id === exhibitorId);
+    if (!ex) return null;
+    const p = exhibitionId ? graph.participants.find((x) => x.exhibitorId === exhibitorId && x.exhibitionId === exhibitionId) : undefined;
+    const boothIds = p ? graph.assignments.filter((a) => a.participantId === p.id).map((a) => a.boothId) : [];
+    const boothCodes = store()
+      .booths.filter((b) => boothIds.includes(b.id) && b.code)
+      .map((b) => b.code!)
+      .sort();
+    const brandTags = st.brandTags.filter((t) => t.exhibitorId === exhibitorId);
+    const assetTags = st.assetTags.filter((t) => t.exhibitorId === exhibitorId);
+    const byId = new Map(st.taxonomyTags.map((t) => [t.id, t]));
+    const used = [...brandTags, ...assetTags].flatMap((t) => [t.tagId, t.replacementTagId]).filter((x): x is string => !!x);
+    const usedTags = [...new Set(used)].map((id) => byId.get(id)).filter((t): t is TaxonomyTag => !!t);
+    const paths = await collectTagPaths(usedTags, (ids) => this.getTaxonomyTags(ids));
+    const withTag = <T extends BrandTag>(t: T) => ({
+      ...structuredClone(t),
+      tag: structuredClone(byId.get(t.tagId) ?? null),
+      replacementTag: t.replacementTagId ? structuredClone(byId.get(t.replacementTagId) ?? null) : null,
+    });
+    return {
+      exhibitor: { id: ex.id, name: ex.canonicalName },
+      participation: p
+        ? { participantId: p.id, exhibitionId: p.exhibitionId, displayName: p.displayName, boothCodes }
+        : null,
+      brandTags: brandTags.map(withTag),
+      assetTags: assetTags.map(withTag),
+      candidates: structuredClone(st.tagCandidates.filter((c) => c.exhibitorId === exhibitorId)),
+      paths,
+    };
+  }
+
+  private async applyVerdict<T extends BrandTag>(
+    kind: TagReviewTarget,
+    list: T[],
+    id: string,
+    input: TagVerdictInput,
+    actor: string | null,
+  ): Promise<TagVerdictResult<T>> {
+    const row = list.find((x) => x.id === id);
+    if (!row) return { ok: false, reason: "not-found" };
+    if (input.verdict === "replace") {
+      const [target] = await this.getTaxonomyTags([input.tagId]);
+      const check = checkReplacement(row, target ?? null);
+      if (!check.ok) return { ok: false, reason: "bad-tag", code: check.code, message: check.message };
+    }
+    const at = now();
+    const plan = planVerdict(row, input, actor, at);
+    Object.assign(row, plan.patch, { updatedAt: at });
+    this.tagStore().tagReviewLogs.push({ id: uid("tlog"), targetKind: kind, ...plan.log });
+    return { ok: true, tag: structuredClone(row) };
+  }
+
+  async setBrandTagVerdict(id: string, input: TagVerdictInput, actor: string | null): Promise<TagVerdictResult<BrandTag>> {
+    return this.applyVerdict("brand_tag", this.tagStore().brandTags, id, input, actor);
+  }
+
+  async setAssetTagVerdict(id: string, input: TagVerdictInput, actor: string | null): Promise<TagVerdictResult<AssetTag>> {
+    return this.applyVerdict("asset_tag", this.tagStore().assetTags, id, input, actor);
+  }
+
+  async listTagCandidates(opts?: { status?: TagCandidateStatus[]; exhibitionId?: string; limit?: number }): Promise<TagCandidate[]> {
+    let rows = [...this.tagStore().tagCandidates].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+    if (opts?.status) rows = rows.filter((c) => opts.status!.includes(c.status));
+    if (opts?.exhibitionId) {
+      const ex = new Set(this.participantsOf(opts.exhibitionId).map((p) => p.exhibitorId));
+      rows = rows.filter((c) => c.exhibitorId && ex.has(c.exhibitorId));
+    }
+    return structuredClone(rows.slice(0, opts?.limit ?? 500));
+  }
+
+  async resolveTagCandidate(id: string, resolution: TagCandidateResolution, actor: string | null): Promise<TagCandidateResult> {
+    const st = this.tagStore();
+    const c = st.tagCandidates.find((x) => x.id === id);
+    if (!c) return { ok: false, reason: "not-found" };
+    if (c.status !== "pending") return { ok: false, reason: "already-resolved", candidate: structuredClone(c) };
+    const at = now();
+    if (resolution.action === "merge") {
+      const [target] = await this.getTaxonomyTags([resolution.tagId]);
+      if (!target) return { ok: false, reason: "bad-tag", code: "NOT_FOUND", message: "태그 데이터베이스에 없는 태그예요" };
+      if (target.deprecatedBy) return { ok: false, reason: "bad-tag", code: "CONFLICT", message: "더 쓰지 않는 태그예요. 대체 태그를 골라 주세요" };
+      // 후보가 나온 브랜드나 사진에 합친 태그를 사람 태그(맞음)로 붙인다. 이미 있으면 맞음으로.
+      if (c.exhibitorId) {
+        const list: BrandTag[] = c.assetId ? st.assetTags : st.brandTags;
+        const existing = c.assetId
+          ? st.assetTags.find((x) => x.assetId === c.assetId && x.tagId === target.id)
+          : st.brandTags.find((x) => x.exhibitorId === c.exhibitorId && x.tagId === target.id);
+        if (existing) Object.assign(existing, { verdict: "correct", replacementTagId: null, reviewedAt: at, reviewedBy: actor, updatedAt: at });
+        else
+          list.push({
+            id: uid(c.assetId ? "atag" : "btag"),
+            exhibitorId: c.exhibitorId,
+            ...(c.assetId ? { assetId: c.assetId } : {}),
+            tagId: target.id,
+            confidence: null,
+            evidence: structuredClone(c.evidence),
+            source: "human",
+            verdict: "correct",
+            replacementTagId: null,
+            reviewedAt: at,
+            reviewedBy: actor,
+            taxonomyVersion: target.version,
+            createdAt: at,
+            updatedAt: at,
+          } as AssetTag);
+      }
+      c.mergedInto = target.id;
+    }
+    c.status = resolution.action === "accept" ? "accepted" : resolution.action === "reject" ? "rejected" : "merged";
+    c.resolvedAt = at;
+    c.resolvedBy = actor;
+    c.updatedAt = at;
+    st.tagReviewLogs.push({
+      id: uid("tlog"),
+      targetKind: "tag_candidate",
+      targetId: c.id,
+      exhibitorId: c.exhibitorId,
+      tagId: null,
+      verdict: c.status as TagReviewLog["verdict"],
+      replacementTagId: c.mergedInto,
+      priorVerdict: "pending",
+      priorSource: "auto",
+      priorConfidence: c.confidence,
+      actor,
+      createdAt: at,
+    });
+    return { ok: true, candidate: structuredClone(c) };
+  }
+
+  /** 검토 기록(테스트용 읽기). 인터페이스 밖이다. */
+  _tagReviewLogs(): TagReviewLog[] {
+    return structuredClone(this.tagStore().tagReviewLogs);
   }
 
   // 할 일 틀과 박람회별 제안(0081). HMR로 살아남은 옛 store엔 칸이 없을 수 있다.

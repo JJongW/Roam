@@ -1340,3 +1340,189 @@ export interface OpsFairPlanPatch {
   slackTs?: string | null;
   confirmedBy?: string | null;
 }
+
+// ---------------------------------------------------------------------------
+// 취향 태그(0083). 기획 Roam-design docs/product/2026-12-02_취향-태그-시스템-PRD.md.
+// 태그 데이터베이스 원천은 Roam-design taxonomy/*.json이고 taxonomy_tag는 그 사본이다.
+// ---------------------------------------------------------------------------
+
+/** what = 무엇(Google 분류 뼈대), form = 어떻게 생겼나(AAT 뼈대, 여섯 갈래). */
+export const TAXONOMY_AXES = ["what", "form"] as const;
+export type TaxonomyAxis = (typeof TAXONOMY_AXES)[number];
+export const TAXONOMY_FACETS = ["style", "material", "color", "motif", "technique", "mood"] as const;
+export type TaxonomyFacet = (typeof TAXONOMY_FACETS)[number];
+export const TAXONOMY_SOURCES = ["google", "aat", "roam"] as const;
+export type TaxonomySource = (typeof TAXONOMY_SOURCES)[number];
+
+export interface TaxonomyTag {
+  id: string;
+  axis: TaxonomyAxis;
+  /** form 축에만 있다. */
+  facet: TaxonomyFacet | null;
+  parentId: string | null;
+  nameKo: string | null;
+  nameEn: string | null;
+  synonymsKo: string[];
+  source: TaxonomySource;
+  sourceId: string | null;
+  depth: number;
+  /** 더 쓰지 않는 태그면 대체 태그 id. 태그는 지우지 않는다. */
+  deprecatedBy: string | null;
+  /** 이 행을 넣은 taxonomy 버전. */
+  version: string;
+}
+
+/** 태그의 근거: 공식 소개 인용 구절이나 허락받은 사진. */
+export type TagEvidence = { kind: "quote"; text: string } | { kind: "photo"; assetId: string };
+
+/** auto = 자동 태깅이 냈다, human = 사람이 골랐다. 사람이 검토한 결과는 verdict에 남는다. */
+export const TAG_ORIGINS = ["auto", "human"] as const;
+export type TagOrigin = (typeof TAG_ORIGINS)[number];
+export const TAG_VERDICTS = ["pending", "correct", "wrong", "replaced"] as const;
+export type TagVerdict = (typeof TAG_VERDICTS)[number];
+
+interface TagAssignmentBase {
+  id: string;
+  exhibitorId: string;
+  tagId: string;
+  /** 자동 태깅의 확신(0~1). 사람이 고른 태그는 null. */
+  confidence: number | null;
+  evidence: TagEvidence[];
+  source: TagOrigin;
+  verdict: TagVerdict;
+  /** verdict=replaced일 때 사람이 대신 고른 태그. */
+  replacementTagId: string | null;
+  reviewedAt: string | null;
+  reviewedBy: string | null;
+  taxonomyVersion: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type BrandTag = TagAssignmentBase;
+
+/** 사진 한 장의 태그. assetId = 사진 주소(brand_profile_field photos 값). */
+export interface AssetTag extends TagAssignmentBase {
+  assetId: string;
+}
+
+export const TAG_CANDIDATE_STATUSES = ["pending", "accepted", "rejected", "merged"] as const;
+export type TagCandidateStatus = (typeof TAG_CANDIDATE_STATUSES)[number];
+
+/** 자동 태깅이 낸, 데이터베이스에 없는 태그. accepted는 "Roam-design taxonomy에 더한다"는 결정이다. */
+export interface TagCandidate {
+  id: string;
+  label: string;
+  axis: TaxonomyAxis | null;
+  facet: TaxonomyFacet | null;
+  parentId: string | null;
+  exhibitorId: string | null;
+  assetId: string | null;
+  confidence: number | null;
+  evidence: TagEvidence[];
+  status: TagCandidateStatus;
+  mergedInto: string | null;
+  resolvedAt: string | null;
+  resolvedBy: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type TagReviewTarget = "brand_tag" | "asset_tag" | "tag_candidate";
+
+/** 검토 기록 한 줄(덧붙이기만). "아님"도 지우지 않고 여기와 verdict에 남는다. */
+export interface TagReviewLog {
+  id: string;
+  targetKind: TagReviewTarget;
+  targetId: string;
+  exhibitorId: string | null;
+  tagId: string | null;
+  /** reset = 다시 눌러 처음(안 봄)으로 되돌림. */
+  verdict: "correct" | "wrong" | "replaced" | "reset" | "accepted" | "rejected" | "merged";
+  replacementTagId: string | null;
+  priorVerdict: string | null;
+  priorSource: string | null;
+  priorConfidence: number | null;
+  actor: string | null;
+  createdAt: string;
+}
+
+/**
+ * 태그 하나에 대한 사람의 판단: 맞음, 아님, 다른 태그 고르기, 처음으로(검토 화면 B안 칩 세 번째 누름).
+ * replace는 줄을 새로 만들지 않고 그 줄의 replacementTagId가 실제로 붙는 태그가 된다.
+ */
+export type TagVerdictInput =
+  | { verdict: "pending" }
+  | { verdict: "correct" }
+  | { verdict: "wrong" }
+  | { verdict: "replace"; tagId: string };
+
+/** 후보 처리: 넣기, 버리기, 기존 태그로 합치기. */
+export type TagCandidateResolution =
+  | { action: "accept" }
+  | { action: "reject" }
+  | { action: "merge"; tagId: string };
+
+/** 자동 태깅 결과 한 묶음(맥 워커가 넣는다). */
+export interface AutoTagBatch {
+  taxonomyVersion: string | null;
+  brandTags: { exhibitorId: string; tagId: string; confidence: number; evidence: TagEvidence[] }[];
+  assetTags: { exhibitorId: string; assetId: string; tagId: string; confidence: number; evidence: TagEvidence[] }[];
+  candidates: {
+    label: string;
+    axis?: TaxonomyAxis | null;
+    facet?: TaxonomyFacet | null;
+    parentId?: string | null;
+    exhibitorId?: string | null;
+    assetId?: string | null;
+    confidence?: number | null;
+    evidence: TagEvidence[];
+  }[];
+}
+
+/** 검토 큐의 브랜드 한 줄. */
+export interface TagReviewQueueItem {
+  exhibitorId: string;
+  /** 이 박람회 표기 이름. */
+  name: string;
+  /** 사람이 아직 안 본 브랜드 태그 수. */
+  pendingTags: number;
+  /** 그중 확신이 낮은 수(lib/tags/review.ts LOW_CONFIDENCE 미만). */
+  lowConfidenceTags: number;
+  pendingAssetTags: number;
+  pendingCandidates: number;
+  /** 안 본 태그 중 가장 낮은 확신. */
+  minConfidence: number | null;
+  /** 확신 낮은 태그나 후보가 있어 사람이 꼭 봐야 하는 브랜드. */
+  needsReview: boolean;
+  /** 이 브랜드의 브랜드 태그 전체 수(본 것 포함). */
+  totalTags: number;
+  /** 안 본 브랜드 태그와 사진 태그가 없다. */
+  done: boolean;
+}
+
+export interface TagReviewQueue {
+  exhibitionId: string;
+  items: TagReviewQueueItem[];
+  /** 안 본 것이 남은 브랜드 수. */
+  remaining: number;
+  /** 오늘(한국 날짜) 이 박람회 브랜드에서 사람이 판단한 태그 수(지금 판단이 남은 줄). */
+  reviewedToday: number;
+  /** 그중 다른 태그로 바꾼 수. */
+  replacedToday: number;
+}
+
+export type BrandTagWithTag = BrandTag & { tag: TaxonomyTag | null; replacementTag: TaxonomyTag | null };
+export type AssetTagWithTag = AssetTag & { tag: TaxonomyTag | null; replacementTag: TaxonomyTag | null };
+
+/** 브랜드 하나의 태그와 근거(검토 화면 하나). */
+export interface BrandTagDetail {
+  exhibitor: { id: string; name: string };
+  /** exhibitionId를 줬을 때 그 박람회 참가(표기 이름, 부스 번호). 참가가 없으면 null. */
+  participation: { participantId: string; exhibitionId: string; displayName: string; boothCodes: string[] } | null;
+  brandTags: BrandTagWithTag[];
+  assetTags: AssetTagWithTag[];
+  candidates: TagCandidate[];
+  /** 붙은 태그와 바꾼 태그의 조상 이름(맨 위부터, 자기 포함). 예: ["문구", "종이 제품", "메모패드"]. */
+  paths: Record<string, string[]>;
+}
