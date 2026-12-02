@@ -1,18 +1,23 @@
-// 달력토끼 [다 했어요] [내일로] 버튼. /api/slack/interactions가 tokki 앱 서명일 때만 부른다.
+// 달력토끼 [다 했어요] [하루 미루기] [되돌리기] 버튼. /api/slack/interactions가 tokki 앱 서명일 때만 부른다.
 //
 // 저장소와 시각은 인자로 받는다(테스트에서 mock 저장소로 돈다).
 // 누른 사람이 승인자(SLACK_APPROVER_USER_IDS)여야 상태가 바뀐다. 아니면 누른 사람에게만 보이는 한 줄로 알린다.
 // 메시지 바꾸기는 response_url(replace_original)로 한다 — 서버에 봇 토큰이 없다.
+// [다 했어요]를 누르면 그 줄 버튼이 [되돌리기] 하나로 바뀌고, [되돌리기]를 누르면 열린 줄과 [다 했어요] [하루 미루기]로 돌아온다(12-02 Ted).
 import { kstToday } from "./dates";
 import {
   TOKKI_DONE,
   TOKKI_TOMORROW,
+  TOKKI_UNDO,
   actBlockId,
   decodeButtonValue,
   doneLine,
+  encodeButtonValue,
   lineBlockId,
+  openActions,
   openLine,
   tomorrowDue,
+  undoActions,
 } from "./format";
 import type { Repository } from "@/lib/repositories/types";
 
@@ -20,19 +25,37 @@ type Block = Record<string, unknown> & { block_id?: string };
 
 const ephemeral = (text: string) => ({ response_type: "ephemeral", replace_original: false, text });
 
-/** 원래 메시지에서 그 할 일 줄만 바꾼다. done이면 버튼 줄도 걷는다. */
+/**
+ * 원래 메시지에서 그 할 일 줄만 바꾼다. actions를 주면 그 줄의 버튼 줄을 이것으로 바꾼다
+ * (버튼 줄이 없으면 줄 바로 아래에 넣는다). 줄 블록을 못 찾으면 null.
+ */
 export function rewriteTaskLine(
   message: { text?: string; blocks?: unknown[] } | undefined,
   taskId: string,
   line: string,
-  removeButtons: boolean,
+  actions?: Block,
 ): { replace_original: true; text: string; blocks: unknown[] } | null {
   const blocks = (message?.blocks ?? []) as Block[];
-  if (!blocks.some((b) => b.block_id === lineBlockId(taskId))) return null;
-  const next = blocks
-    .filter((b) => !(removeButtons && b.block_id === actBlockId(taskId)))
-    .map((b) => (b.block_id === lineBlockId(taskId) ? { ...b, text: { type: "mrkdwn", text: line } } : b));
+  const lineId = lineBlockId(taskId);
+  if (!blocks.some((b) => b.block_id === lineId)) return null;
+  const hasActions = blocks.some((b) => b.block_id === actBlockId(taskId));
+  const next: unknown[] = [];
+  for (const b of blocks) {
+    if (b.block_id === lineId) {
+      next.push({ ...b, text: { type: "mrkdwn", text: line } });
+      if (actions && !hasActions) next.push(actions);
+    } else if (actions && b.block_id === actBlockId(taskId)) {
+      next.push(actions);
+    } else {
+      next.push(b);
+    }
+  }
   return { replace_original: true, text: message?.text ?? "", blocks: next };
+}
+
+/** 조용히 끝나는 길의 이유. 값과 비밀값은 남기지 않는다(Vercel 로그에서 버튼 무반응을 찾으려고). */
+function warn(reason: string, extra: Record<string, unknown>) {
+  console.warn("[slack] tokki 버튼", { reason, ...extra });
 }
 
 export async function handleTokkiButton(input: {
@@ -44,26 +67,57 @@ export async function handleTokkiButton(input: {
   message: { text?: string; blocks?: unknown[] } | undefined;
   nowMs: number;
 }): Promise<Record<string, unknown> | null> {
+  const { actionId } = input;
   const v = decodeButtonValue(input.value);
-  if (!v) return null;
+  if (!v) {
+    warn("value를 읽지 못함", { actionId, valueLength: input.value?.length ?? 0 });
+    return null;
+  }
   if (!input.approvers.includes(input.userId)) {
+    warn("승인자가 아님", { actionId, userId: input.userId, approverCount: input.approvers.length });
     return ephemeral("이 버튼으로 할 일을 바꿀 수 있는 사람이 아니에요. 어드민 할 일에서 고쳐 주세요.");
   }
   const task = await input.repo.getOpsTask(v.id);
-  if (!task) return ephemeral("지워진 할 일이에요.");
+  if (!task) {
+    warn("할 일이 없음", { actionId, taskId: v.id });
+    return ephemeral("지워진 할 일이에요.");
+  }
   const today = kstToday(input.nowMs);
   const actor = `slack:${input.userId}`;
+  const value = encodeButtonValue(v);
+  const rewrite = (line: string, actions: Block | undefined, fallback: string) => {
+    const r = rewriteTaskLine(input.message, task.id, line, actions);
+    if (!r) {
+      warn("메시지에서 그 줄을 못 찾음", { actionId, taskId: task.id, blockCount: input.message?.blocks?.length ?? null });
+      return ephemeral(fallback);
+    }
+    return r;
+  };
 
-  if (input.actionId === TOKKI_DONE) {
+  if (actionId === TOKKI_DONE) {
     if (task.status !== "done") await input.repo.updateOpsTask(task.id, { status: "done" }, actor);
-    return rewriteTaskLine(input.message, task.id, doneLine(v.h, input.userId), true) ?? ephemeral("다 했어요로 바꿨어요.");
+    return rewrite(doneLine(v.h, input.userId), undoActions(task.id, value), "다 했어요로 바꿨어요.");
   }
-  if (input.actionId === TOKKI_TOMORROW) {
+  if (actionId === TOKKI_UNDO) {
+    // 할 일 상태는 open과 done 둘뿐이다(OpsTaskStatus). open으로 돌리면 doneAt, doneBy도 지워진다.
+    let dueOn = task.dueOn;
+    if (task.status !== "open") {
+      const updated = await input.repo.updateOpsTask(task.id, { status: "open" }, actor);
+      if (!updated) {
+        warn("할 일이 없음", { actionId, taskId: task.id });
+        return ephemeral("지워진 할 일이에요.");
+      }
+      dueOn = updated.dueOn;
+    }
+    return rewrite(openLine(v.h, dueOn, today), openActions(task.id, value), "다시 열었어요.");
+  }
+  if (actionId === TOKKI_TOMORROW) {
     if (task.status === "done") return ephemeral("이미 다 한 할 일이에요.");
     const dueOn = tomorrowDue(task.dueOn, today);
     const updated = await input.repo.updateOpsTask(task.id, { dueOn }, actor);
     if (!updated) return ephemeral("지워진 할 일이에요.");
-    return rewriteTaskLine(input.message, task.id, openLine(v.h, dueOn, today), false) ?? ephemeral("마감을 미뤘어요.");
+    return rewrite(openLine(v.h, dueOn, today), undefined, "하루 미뤘어요.");
   }
+  warn("모르는 버튼", { actionId });
   return null;
 }
