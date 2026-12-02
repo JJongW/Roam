@@ -35,6 +35,8 @@ import type {
   AnalyticsEvent,
   AppEventRow,
   AppEventBrief,
+  AppEventStat,
+  NewAccount,
   PushDevice,
   BrandHeart,
   BrandHeartSource,
@@ -2394,6 +2396,64 @@ export class MockRepository implements Repository {
         appVersion: a.appVersion ?? null,
         createdAt: a.createdAt,
       }));
+  }
+
+  async listAppEventStats(fromIso: string, toIso: string, opts?: { exhibitionId?: string }): Promise<AppEventStat[]> {
+    return store()
+      .analytics.filter(
+        (a) =>
+          a.type === "app" &&
+          a.createdAt >= fromIso &&
+          a.createdAt < toIso &&
+          (!opts?.exhibitionId || a.exhibitionId === opts.exhibitionId),
+      )
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+      .map((a) => ({
+        name: a.name ?? "",
+        platform: a.platform ?? "",
+        anonId: a.anonId ?? null,
+        userId: a.userId ?? null,
+        exhibitionId: a.exhibitionId || null,
+        boothId: a.boothId ?? null,
+        undo: (a.meta as Record<string, unknown> | undefined)?.undo === true,
+        createdAt: a.createdAt,
+      }));
+  }
+
+  async listAccountsCreated(fromIso: string, toIso: string): Promise<NewAccount[]> {
+    return store()
+      .users.filter((u) => u.createdAt >= fromIso && u.createdAt < toIso)
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+      .map((u) => ({ id: u.id, provider: u.provider ?? null, createdAt: u.createdAt }));
+  }
+
+  /**
+   * 테스트와 `npm run owl -- --mock` 표본 전용(인터페이스 밖). recordAppEvents는 받은 시각을 지금으로 찍어서
+   * 지난 날 이벤트를 만들 수 없다. 여기서는 createdAt을 그대로 넣는다.
+   */
+  seedAppEvents(rows: (AppEventRow & { createdAt: string })[], users: NewAccount[] = []): void {
+    const st = store();
+    for (const r of rows) {
+      st.analytics.push({
+        id: uid("an"),
+        sessionId: "",
+        userId: r.userId,
+        exhibitionId: r.exhibitionId ?? "",
+        type: "app",
+        boothId: r.boothId ?? undefined,
+        meta: r.props,
+        createdAt: r.createdAt,
+        name: r.name,
+        platform: r.platform,
+        appVersion: r.appVersion,
+        anonId: r.anonId,
+        appSessionId: r.appSessionId,
+        screenId: r.screenId,
+        clientTs: r.clientTs,
+        eventId: r.eventId,
+      });
+    }
+    for (const u of users) st.users.push({ id: u.id, nickname: u.id, createdAt: u.createdAt, provider: u.provider ?? undefined });
   }
 
   async _allAnalytics(exhibitionId: string): Promise<AnalyticsEvent[]> {

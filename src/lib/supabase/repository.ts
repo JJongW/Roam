@@ -24,6 +24,8 @@ import type {
   AnalyticsEvent,
   AppEventRow,
   AppEventBrief,
+  AppEventStat,
+  NewAccount,
   PushDevice,
   BrandHeart,
   BrandHeartSource,
@@ -4090,6 +4092,50 @@ export class SupabaseRepository implements Repository {
       appVersion: (r.app_version as string | null) ?? null,
       createdAt: r.created_at as string,
     }));
+  }
+
+  async listAppEventStats(fromIso: string, toIso: string, opts?: { exhibitionId?: string }): Promise<AppEventStat[]> {
+    // 읽기만. analytics_event엔 select 정책이 없어 서비스 롤로 읽는다(listAppEventsSince와 같다).
+    // 속성(meta)은 통째로 받지 않고 undo 하나만 꺼낸다. 1천 행씩 끝까지 읽는다(readAll).
+    const db = createServiceClient();
+    const rows = await readAll<Row>((a, b) => {
+      let q = db
+        .from("analytics_event")
+        .select("id, name, platform, anon_id, user_id, exhibition_id, booth_id, undo:meta->undo, created_at")
+        .eq("type", "app")
+        .gte("created_at", fromIso)
+        .lt("created_at", toIso);
+      if (opts?.exhibitionId) q = q.eq("exhibition_id", opts.exhibitionId);
+      return q.order("created_at").order("id").range(a, b);
+    }, "앱 이벤트(지표)");
+    return rows.map((r) => ({
+      name: (r.name as string | null) ?? "",
+      platform: (r.platform as string | null) ?? "",
+      anonId: (r.anon_id as string | null) ?? null,
+      userId: (r.user_id as string | null) ?? null,
+      exhibitionId: (r.exhibition_id as string | null) ?? null,
+      boothId: (r.booth_id as string | null) ?? null,
+      undo: r.undo === true,
+      createdAt: r.created_at as string,
+    }));
+  }
+
+  async listAccountsCreated(fromIso: string, toIso: string): Promise<NewAccount[]> {
+    // app_user는 0041 이후 RLS라 서비스 롤로 읽는다. 닉네임과 이메일은 가져오지 않는다.
+    const db = createServiceClient();
+    const rows = await readAll<Row>(
+      (a, b) =>
+        db
+          .from("app_user")
+          .select("id, provider, created_at")
+          .gte("created_at", fromIso)
+          .lt("created_at", toIso)
+          .order("created_at")
+          .order("id")
+          .range(a, b),
+      "새 계정(지표)",
+    );
+    return rows.map((r) => ({ id: str(r.id), provider: optStr(r.provider) ?? null, createdAt: str(r.created_at) }));
   }
 
   async _allAnalytics(exhibitionId: string): Promise<AnalyticsEvent[]> {

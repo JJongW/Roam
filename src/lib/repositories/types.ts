@@ -4,6 +4,8 @@ import type {
   AnalyticsEvent,
   AppEventRow,
   AppEventBrief,
+  AppEventStat,
+  NewAccount,
   PushDevice,
   BrandHeart,
   BrandHeartSource,
@@ -716,4 +718,11 @@ export interface Repository {
   recordAppEvents(rows: AppEventRow[]): Promise<void>;
   /** 운영 콘솔 "앱 이벤트": since 이후 앱 이벤트(type app), 최신순 limit개. */
   listAppEventsSince(sinceIso: string, limit: number): Promise<AppEventBrief[]>;
+  /**
+   * 지표부엉이: [fromIso, toIso) 사이에 받은 앱 이벤트(type app) 전부. 페이지를 넘겨 끝까지 읽고 실패는 던진다
+   * (잘린 결과를 "0건"으로 읽으면 측정 점검이 거짓 경보를 낸다). exhibitionId를 주면 그 박람회 것만.
+   */
+  listAppEventStats(fromIso: string, toIso: string, opts?: { exhibitionId?: string }): Promise<AppEventStat[]>;
+  /** 지표부엉이: [fromIso, toIso) 사이에 만든 계정(app_user). 실패는 던진다. */
+  listAccountsCreated(fromIso: string, toIso: string): Promise<NewAccount[]>;
 }

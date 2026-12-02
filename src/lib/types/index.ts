@@ -534,6 +534,29 @@ export interface AppEventBrief {
 }
 
 /**
+ * 지표부엉이(#지표)가 세는 앱 이벤트 한 줄(type app). 속성은 되돌리기(undo) 하나만 읽는다.
+ * createdAt은 서버가 받은 시각이다(iOS가 모았다 늦게 보낸 것은 받은 날에 센다).
+ */
+export interface AppEventStat {
+  name: string;
+  platform: string;
+  anonId: string | null;
+  userId: string | null;
+  exhibitionId: string | null;
+  boothId: string | null;
+  /** 스낵바 되돌리기로 다시 남긴 것(props.undo === true). */
+  undo: boolean;
+  createdAt: string;
+}
+
+/** 지표부엉이가 세는 새 계정(app_user) 한 줄. provider로 플랫폼을 가른다. */
+export interface NewAccount {
+  id: string;
+  provider: string | null;
+  createdAt: string;
+}
+
+/**
  * 지도 "AI 추천" 채팅창에 사용자가 입력한 자유 텍스트 로그. 누적해서 자주 나오는
  * 키워드를 추적하고(RAG), 이후 추천 프롬프트에 트렌딩 신호로 주입한다.
  */
