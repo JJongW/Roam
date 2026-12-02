@@ -21,6 +21,18 @@ const group = (key: string, lastSeenAt: string, count = 1): IssueGroup => ({
 const NOW = "2026-12-02T05:00:00Z";
 
 describe("점검비버 고르기", () => {
+  it("주소에 이미 ?가 있으면 박람회는 &fair=로 붙인다", () => {
+    const d = diffAdminToday({
+      items: items({ dataIssues: { state: "ok", count: 3, byFair: [fair("e1", "새해준비상점", 3)] } }),
+      issues: [],
+      state: EMPTY_BEAVER_STATE,
+      now: NOW,
+    });
+    const r = d.rises.find((x) => x.unit.startsWith("dataIssues"))!;
+    expect(r.href.split("?").length).toBe(2);
+    expect(r.href).toContain("&fair=s-e1");
+  });
+
   it("처음엔 쌓인 것을 다 늘어난 것으로 보고, 다음엔 늘어난 것만 고른다", () => {
     const first = diffAdminToday({
       items: items({ drafts: { state: "ok", count: 5, byFair: [fair("e1", "새해준비상점", 3), fair("e2", "서울디자인페스티벌", 2)] }, brandLinks: { state: "ok", count: 1 } }),

@@ -97,7 +97,7 @@ export function diffAdminToday(input: {
           unit: `${prefix}:${f.exhibitionId}`,
           count: f.count,
           fairName: f.name,
-          href: `${item.href}?fair=${encodeURIComponent(f.slug)}`,
+          href: `${item.href}${item.href.includes("?") ? "&" : "?"}fair=${encodeURIComponent(f.slug)}`,
         }))
       : [{ unit: prefix, count: item.count.count, fairName: undefined, href: item.href }];
     for (const u of units) {
