@@ -16,6 +16,7 @@
     "beaver": "ROAM_WORKER=1 vite-node -c worker/vite.config.ts worker/beaver.ts --",
     "tokki": "ROAM_WORKER=1 vite-node -c worker/vite.config.ts worker/tokki.ts --",
     "chamsae": "ROAM_WORKER=1 vite-node -c worker/vite.config.ts worker/chamsae.ts --",
+    "owl": "ROAM_WORKER=1 vite-node -c worker/vite.config.ts worker/owl.ts --",
     "article:dry-run": "vite-node -c worker/vite.config.ts scripts/article-dry-run.ts --",
     "smoke:prod": "node scripts/smoke-prod.mjs",
     "ig:publish": "vite-node -c worker/vite.config.ts scripts/ig-publish.ts --",

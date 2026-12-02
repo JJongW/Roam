@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  지표부엉이 하루 지표 - 매일 9시(맥 시간대, KST라고 본다)에 어제 지표를 #지표로 한 통 보낸다.
+  박람회가 끝난 다음 날이면 그 회차 요약을 따로 한 통 더 보낸다.
+  install.sh는 이 파일을 등록하지 않는다. 설치 명령은 docs/decisions/2026-12-02_지표부엉이-하루-지표.md.
+  로그: ~/Library/Logs/roam-owl.log
+
+  맥이 잠들어 있던 시각은 어떻게 되나(소식참새와 같다):
+  - launchd는 잠든 사이 지나간 StartCalendarInterval을 깨어난 뒤 한 번으로 합쳐 돌린다.
+  - 꺼져 있었으면 RunAtLoad로 로그인하자마자 한 번 돈다.
+  - 스크립트는 "가장 최근 9시 회차를 아직 안 끝냈으면"만 보내고, 빠진 날(최대 7일)을 한 통에 묶는다.
+-->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>kr.roam.owl</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/zsh</string>
+    <string>__WORKTREE__/worker/launchd/owl.sh</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <!-- launchd의 PATH는 비어 있다. nvm 경로라 node 버전을 바꾸면 다시 설치한다. -->
+    <key>PATH</key><string>__NODE_BIN__:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+  </dict>
+  <key>StartCalendarInterval</key>
+  <dict><key>Hour</key><integer>9</integer><key>Minute</key><integer>0</integer></dict>
+  <key>RunAtLoad</key><true/>
+  <key>StandardOutPath</key><string>__HOME__/Library/Logs/roam-owl.log</string>
+  <key>StandardErrorPath</key><string>__HOME__/Library/Logs/roam-owl.log</string>
+</dict>
+</plist>
