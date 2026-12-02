@@ -10,6 +10,7 @@ import { PENGUIN_ACTIONS } from "@/lib/penguin/format";
 import { handlePenguinButton } from "@/lib/penguin/button";
 import { getPenguinStore } from "@/lib/penguin/store";
 import { penguinSlack } from "@/lib/penguin/server";
+import { TOKKI_CONFIRM, TOKKI_DUE, TOKKI_PICK, TOKKI_TEMPLATE, runTokkiPlanAction } from "@/lib/tokki/plan-action";
 
 /**
  * 슬랙 앱 인터랙티브 버튼. 슬랙 앱의 Interactivity Request URL이 여기다.
@@ -105,6 +106,11 @@ const HANDLERS: Record<string, Handler> = {
   [TOKKI_UNDO]: { apps: ["tokki"], run: tokkiButton },
   // 우편펭귄 초안 버튼. 승인자만.
   ...Object.fromEntries(PENGUIN_ACTIONS.map((id) => [id, { apps: ["penguin"], run: penguinButton } satisfies Handler])),
+  // 달력토끼 추천안 제안(0081): 틀 고르기, 넣기/빼기, 마감, 고른 것 확정. 승인자만 바꾼다(lib/tokki/plan-action.ts).
+  [TOKKI_TEMPLATE]: { apps: ["tokki"], run: runTokkiPlanAction },
+  [TOKKI_PICK]: { apps: ["tokki"], run: runTokkiPlanAction },
+  [TOKKI_DUE]: { apps: ["tokki"], run: runTokkiPlanAction },
+  [TOKKI_CONFIRM]: { apps: ["tokki"], run: runTokkiPlanAction },
 };
 
 const FAILED_TEXT = "버튼을 처리하지 못했어요. 잠시 뒤 다시 눌러 주세요.";

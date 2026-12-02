@@ -58,6 +58,11 @@ import type {
   OpsTaskInput,
   OpsTaskPatch,
   OpsTaskStatus,
+  OpsTemplate,
+  OpsTemplateInput,
+  OpsTemplateStep,
+  OpsFairPlan,
+  OpsFairPlanPatch,
   CommunityPost,
   DeletePostResult,
   ReportResult,
@@ -394,12 +399,52 @@ function mapOpsTask(r: Row): OpsTask {
     exhibitionId: (r.exhibition_id as string | null) ?? null,
     assignee: (r.assignee as string | null) ?? null,
     status: str(r.status) as OpsTask["status"],
+    // 0081 전 행에는 칸이 없다 — 그때 줄은 전부 넣은 것이다.
+    picked: r.picked !== false,
     source: str(r.source) as OpsTask["source"],
     recipeKey: (r.recipe_key as string | null) ?? null,
     slackTs: (r.slack_ts as string | null) ?? null,
     slackNo: typeof r.slack_no === "number" ? r.slack_no : null,
     doneAt: (r.done_at as string | null) ?? null,
     doneBy: (r.done_by as string | null) ?? null,
+    createdAt: str(r.created_at),
+    updatedAt: str(r.updated_at),
+  };
+}
+
+/** ops_template.steps(jsonb) → 단계. 모양이 틀린 단계는 던진다(조용히 빼면 틀이 줄어든 것처럼 보인다). */
+function mapTemplateSteps(raw: unknown, id: string): OpsTemplateStep[] {
+  if (!Array.isArray(raw)) throw new Error(`틀 ${id}의 단계가 배열이 아니에요`);
+  return raw.map((x, i) => {
+    const s = x as Partial<OpsTemplateStep>;
+    if (typeof s.key !== "string" || typeof s.title !== "string" || (s.from !== "start" && s.from !== "end") || typeof s.offset !== "number") {
+      throw new Error(`틀 ${id}의 ${i + 1}번째 단계 모양이 틀려요`);
+    }
+    return { key: s.key, title: s.title, from: s.from, offset: s.offset };
+  });
+}
+
+function mapOpsTemplate(r: Row): OpsTemplate {
+  return {
+    id: str(r.id),
+    name: str(r.name),
+    steps: mapTemplateSteps(r.steps, str(r.id)),
+    isDefault: r.is_default === true,
+    position: typeof r.position === "number" ? r.position : 0,
+    createdAt: str(r.created_at),
+    updatedAt: str(r.updated_at),
+  };
+}
+
+function mapOpsFairPlan(r: Row): OpsFairPlan {
+  return {
+    exhibitionId: str(r.exhibition_id),
+    templateId: (r.template_id as string | null) ?? null,
+    status: str(r.status) as OpsFairPlan["status"],
+    skipped: Array.isArray(r.skipped) ? (r.skipped as unknown[]).filter((x): x is string => typeof x === "string") : [],
+    slackTs: (r.slack_ts as string | null) ?? null,
+    confirmedAt: (r.confirmed_at as string | null) ?? null,
+    confirmedBy: (r.confirmed_by as string | null) ?? null,
     createdAt: str(r.created_at),
     updatedAt: str(r.updated_at),
   };
@@ -2317,6 +2362,7 @@ export class SupabaseRepository implements Repository {
   async listOpsTasks(opts?: {
     status?: OpsTaskStatus[];
     dueOnOrBefore?: string;
+    dueOnOrAfter?: string;
     exhibitionId?: string;
     slackTs?: string;
     limit?: number;
@@ -2330,6 +2376,7 @@ export class SupabaseRepository implements Repository {
       .limit(opts?.limit ?? 500);
     if (opts?.status) q = q.in("status", opts.status);
     if (opts?.dueOnOrBefore) q = q.lte("due_on", opts.dueOnOrBefore);
+    if (opts?.dueOnOrAfter) q = q.gte("due_on", opts.dueOnOrAfter);
     if (opts?.exhibitionId) q = q.eq("exhibition_id", opts.exhibitionId);
     if (opts?.slackTs) q = q.eq("slack_ts", opts.slackTs);
     const { data, error } = await q;
@@ -2355,7 +2402,9 @@ export class SupabaseRepository implements Repository {
       due_on: i.dueOn,
       exhibition_id: i.exhibitionId ?? null,
       assignee: i.assignee ?? null,
-      status: "open",
+      status: i.status ?? "open",
+      // 0081의 칸. open 줄엔 보내지 않는다 — 0081 전 DB에서도 지금처럼 만들어지게(제안은 0081이 있어야 한다).
+      ...(i.status === "proposed" ? { picked: i.picked ?? true } : {}),
       source: i.source,
       recipe_key: i.recipeKey ?? null,
       slack_ts: i.slackTs ?? null,
@@ -2382,6 +2431,7 @@ export class SupabaseRepository implements Repository {
     if (patch.assignee !== undefined) row.assignee = patch.assignee;
     if (patch.slackTs !== undefined) row.slack_ts = patch.slackTs;
     if (patch.slackNo !== undefined) row.slack_no = patch.slackNo;
+    if (patch.picked !== undefined) row.picked = patch.picked;
     if (patch.status !== undefined) {
       row.status = patch.status;
       row.done_at = patch.status === "done" ? at : null;
@@ -2397,6 +2447,112 @@ export class SupabaseRepository implements Repository {
     const res = await db.from("ops_task").delete().eq("id", id).select("id");
     const rows = maybeWrote(res, "할 일 지우기") as Row[] | null;
     return !!rows && rows.length > 0;
+  }
+
+  // 할 일 틀과 박람회별 제안(0081) — 서비스 롤 전용.
+  async listOpsTemplates(): Promise<OpsTemplate[]> {
+    const db = createServiceClient();
+    const { data, error } = await db
+      .from("ops_template")
+      .select("*")
+      .order("position", { ascending: true })
+      .order("name", { ascending: true });
+    // "틀 0개"와 "표 없음(0081 전)"이 같아 보이면 안 된다.
+    if (error) throw new Error(`틀 조회 실패: ${error.message}`);
+    return (data ?? []).map((r) => mapOpsTemplate(r as Row));
+  }
+
+  async getOpsTemplate(id: string): Promise<OpsTemplate | null> {
+    const db = createServiceClient();
+    const { data, error } = await db.from("ops_template").select("*").eq("id", id).maybeSingle();
+    if (error) throw new Error(`틀 조회 실패: ${error.message}`);
+    return data ? mapOpsTemplate(data as Row) : null;
+  }
+
+  /** 기본 틀은 하나뿐(ops_template_default_uq). 새 기본을 켜기 전에 다른 틀의 기본을 끈다. */
+  private async clearDefaultTemplate(exceptId: string | null): Promise<void> {
+    const db = createServiceClient();
+    let q = db.from("ops_template").update({ is_default: false, updated_at: now() }).eq("is_default", true);
+    if (exceptId) q = q.neq("id", exceptId);
+    maybeWrote(await q.select("id"), "기본 틀 끄기");
+  }
+
+  async createOpsTemplate(input: OpsTemplateInput): Promise<OpsTemplate> {
+    const db = createServiceClient();
+    if (input.isDefault) await this.clearDefaultTemplate(null);
+    let position = input.position;
+    if (position === undefined) {
+      const { data, error } = await db.from("ops_template").select("position").order("position", { ascending: false }).limit(1);
+      if (error) throw new Error(`틀 조회 실패: ${error.message}`);
+      position = data && data.length ? Number((data[0] as Row).position) + 1 : 0;
+    }
+    const at = now();
+    const res = await db
+      .from("ops_template")
+      .insert({ id: uid("tpl"), name: input.name, steps: input.steps, is_default: input.isDefault ?? false, position, created_at: at, updated_at: at })
+      .select("*");
+    const rows = wrote(res, "틀 만들기") as Row[];
+    return mapOpsTemplate(rows[0]);
+  }
+
+  async updateOpsTemplate(id: string, input: Partial<OpsTemplateInput>): Promise<OpsTemplate | null> {
+    const db = createServiceClient();
+    if (input.isDefault) await this.clearDefaultTemplate(id);
+    const row: Row = { updated_at: now() };
+    if (input.name !== undefined) row.name = input.name;
+    if (input.steps !== undefined) row.steps = input.steps;
+    if (input.isDefault !== undefined) row.is_default = input.isDefault;
+    if (input.position !== undefined) row.position = input.position;
+    const res = await db.from("ops_template").update(row).eq("id", id).select("*");
+    const rows = maybeWrote(res, "틀 고치기") as Row[] | null;
+    return rows && rows.length > 0 ? mapOpsTemplate(rows[0]) : null;
+  }
+
+  async deleteOpsTemplate(id: string): Promise<boolean> {
+    const db = createServiceClient();
+    const res = await db.from("ops_template").delete().eq("id", id).select("id");
+    const rows = maybeWrote(res, "틀 지우기") as Row[] | null;
+    return !!rows && rows.length > 0;
+  }
+
+  async getOpsFairPlan(exhibitionId: string): Promise<OpsFairPlan | null> {
+    const db = createServiceClient();
+    const { data, error } = await db.from("ops_fair_plan").select("*").eq("exhibition_id", exhibitionId).maybeSingle();
+    if (error) throw new Error(`할 일 제안 조회 실패: ${error.message}`);
+    return data ? mapOpsFairPlan(data as Row) : null;
+  }
+
+  async listOpsFairPlans(): Promise<OpsFairPlan[]> {
+    const db = createServiceClient();
+    const { data, error } = await db.from("ops_fair_plan").select("*").limit(1000);
+    if (error) throw new Error(`할 일 제안 조회 실패: ${error.message}`);
+    return (data ?? []).map((r) => mapOpsFairPlan(r as Row));
+  }
+
+  async saveOpsFairPlan(exhibitionId: string, patch: OpsFairPlanPatch): Promise<OpsFairPlan> {
+    const db = createServiceClient();
+    const at = now();
+    const cur = await this.getOpsFairPlan(exhibitionId);
+    const row: Row = { updated_at: at };
+    if (patch.templateId !== undefined) row.template_id = patch.templateId;
+    if (patch.skipped !== undefined) row.skipped = patch.skipped;
+    if (patch.slackTs !== undefined) row.slack_ts = patch.slackTs;
+    if (patch.status !== undefined && patch.status !== cur?.status) {
+      row.status = patch.status;
+      row.confirmed_at = patch.status === "confirmed" ? at : null;
+      row.confirmed_by = patch.status === "confirmed" ? (patch.confirmedBy ?? null) : null;
+    }
+    if (!cur) {
+      const res = await db
+        .from("ops_fair_plan")
+        .insert({ exhibition_id: exhibitionId, status: "proposed", skipped: [], created_at: at, ...row })
+        .select("*");
+      return mapOpsFairPlan((wrote(res, "할 일 제안 만들기") as Row[])[0]);
+    }
+    const res = await db.from("ops_fair_plan").update(row).eq("exhibition_id", exhibitionId).select("*");
+    const rows = wrote(res, "할 일 제안 고치기") as Row[];
+    if (!rows.length) throw new Error("할 일 제안 고치기 실패: 행이 없어요");
+    return mapOpsFairPlan(rows[0]);
   }
 
   async recordChange(entry: ChangeEntry): Promise<void> {

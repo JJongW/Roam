@@ -1,4 +1,4 @@
-import { getAdminActor, noContent, notFound, ok, parseBody, requireAdmin, withErrorBoundary } from "@/lib/api/http";
+import { fail, getAdminActor, noContent, notFound, ok, parseBody, requireAdmin, withErrorBoundary } from "@/lib/api/http";
 import { getRepository } from "@/lib/repositories";
 import { opsTaskPatchSchema } from "@/lib/tokki/schema";
 
@@ -16,6 +16,10 @@ export async function PATCH(req: Request, { params }: Ctx) {
     const parsed = await parseBody(req, opsTaskPatchSchema);
     if (!parsed.ok) return parsed.res;
     const repo = await getRepository();
+    // 제안 줄(0081)은 확정으로만 할 일이 된다. 마감 바꾸기는 /api/admin/tasks/plans로.
+    if ((await repo.getOpsTask(id))?.status === "proposed") {
+      return fail("CONFLICT", "확정 전 제안이에요. 박람회 할 일 틀에서 고치거나 확정해 주세요");
+    }
     const patch = { ...parsed.data, ...(parsed.data.assignee !== undefined ? { assignee: parsed.data.assignee || null } : {}) };
     const task = await repo.updateOpsTask(id, patch, await getAdminActor());
     if (!task) return notFound("할 일을 찾을 수 없어요");

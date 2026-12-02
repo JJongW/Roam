@@ -1231,7 +1231,11 @@ export type ArticleInput = Omit<Article, "id" | "status" | "decidedBy" | "decide
 // 운영 할 일(0079, 달력토끼). 설계 docs/decisions/2026-12-02_달력토끼-일정과-할-일.md
 export const OPS_TASK_SOURCES = ["auto", "manual", "slack"] as const;
 export type OpsTaskSource = (typeof OPS_TASK_SOURCES)[number];
-export type OpsTaskStatus = "open" | "done";
+/**
+ * proposed = 추천안에 올라 있지만 아직 확정 전(0081). 시각별 알림과 어드민 할 일 목록에 실리지 않는다.
+ * [고른 것 확정]을 누르면 picked인 줄은 open이 되고, 뺀 줄은 지워진다.
+ */
+export type OpsTaskStatus = "proposed" | "open" | "done";
 
 export interface OpsTask {
   id: string;
@@ -1241,6 +1245,8 @@ export interface OpsTask {
   exhibitionId: string | null;
   assignee: string | null;
   status: OpsTaskStatus;
+  /** 제안(proposed)일 때 넣을지 뺄지(0081). 확정된 줄은 늘 true. */
+  picked: boolean;
   source: OpsTaskSource;
   /** auto일 때 추천 틀 열쇠(예: 'D-30'). */
   recipeKey: string | null;
@@ -1262,6 +1268,10 @@ export interface OpsTaskInput {
   recipeKey?: string | null;
   slackTs?: string | null;
   slackNo?: number | null;
+  /** 기본 open. 추천안 제안은 proposed(0081). */
+  status?: "proposed" | "open";
+  /** 제안일 때만 뜻이 있다. 기본 true. */
+  picked?: boolean;
 }
 
 /** 고칠 수 있는 칸. 안 보낸 칸은 그대로 둔다. status를 done으로 바꾸면 doneAt과 doneBy가 붙고, open으로 되돌리면 지워진다. */
@@ -1271,6 +1281,62 @@ export interface OpsTaskPatch {
   exhibitionId?: string | null;
   assignee?: string | null;
   status?: OpsTaskStatus;
+  picked?: boolean;
   slackTs?: string | null;
   slackNo?: number | null;
+}
+
+// 할 일 틀과 박람회별 제안(0081). 설계 docs/decisions/2026-12-02_달력토끼-일정과-할-일.md
+export interface OpsTemplateStep {
+  /** 같은 박람회에 같은 단계를 두 번 만들지 않는 열쇠(ops_task.recipe_key). 틀 안에서 겹치지 않는다. 화면에 보이지 않는다. */
+  key: string;
+  title: string;
+  /** 기준일. start = 박람회 첫날(D-day), end = 마지막 날. */
+  from: "start" | "end";
+  /** 기준일에서 며칠(음수면 전). */
+  offset: number;
+}
+
+export interface OpsTemplate {
+  id: string;
+  name: string;
+  steps: OpsTemplateStep[];
+  /** 새 박람회 추천안이 처음 고르는 틀. 하나뿐이다. */
+  isDefault: boolean;
+  position: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface OpsTemplateInput {
+  name: string;
+  steps: OpsTemplateStep[];
+  isDefault?: boolean;
+  position?: number;
+}
+
+export type OpsFairPlanStatus = "proposed" | "confirmed";
+
+/** 박람회 하나의 할 일 제안. 어느 틀을 골랐는지, 확정했는지, 슬랙 어느 메시지에 실렸는지. */
+export interface OpsFairPlan {
+  exhibitionId: string;
+  /** 고른 틀. 틀이 지워지면 null. */
+  templateId: string | null;
+  status: OpsFairPlanStatus;
+  /** 마감이 이미 지나 만들지 않은 단계 이름. 메시지에 "지난 단계 N건은 뺐어요"로 알린다. */
+  skipped: string[];
+  /** 추천안 메시지 ts. 없으면 아직 슬랙에 안 올렸다. */
+  slackTs: string | null;
+  confirmedAt: string | null;
+  confirmedBy: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface OpsFairPlanPatch {
+  templateId?: string | null;
+  status?: OpsFairPlanStatus;
+  skipped?: string[];
+  slackTs?: string | null;
+  confirmedBy?: string | null;
 }

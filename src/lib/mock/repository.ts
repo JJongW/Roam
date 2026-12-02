@@ -82,6 +82,10 @@ import type {
   OpsTaskInput,
   OpsTaskPatch,
   OpsTaskStatus,
+  OpsTemplate,
+  OpsTemplateInput,
+  OpsFairPlan,
+  OpsFairPlanPatch,
   VisitorSession,
   WelcomeKit,
   ExhibitorGraph,
@@ -108,6 +112,7 @@ import {
 import { planFieldMerge, profileFieldId } from "@/lib/brands/profile";
 import { carryIdentity } from "@/lib/exhibitor/merge";
 import { applyNoteInput, heartOf, type NoteState } from "@/lib/notes/apply";
+import { TOKKI_SEED_TEMPLATES } from "@/lib/tokki/templates";
 import type {
   AnalyticsEventInput,
   BookmarkInput,
@@ -174,10 +179,19 @@ interface Store {
   articles: Article[];
   /** 0079 — 운영 할 일(달력토끼). */
   opsTasks: OpsTask[];
+  /** 0081 — 할 일 틀과 박람회별 제안. */
+  opsTemplates: OpsTemplate[];
+  opsPlans: OpsFairPlan[];
   /** 0071 — 알림 한 줄, 알림 끄기, 잡 기준 시각. */
   notificationLogs: NotificationLog[];
   notificationPrefs: { userId: string; kind: NotificationKind; enabled: boolean }[];
   jobCursors: Record<string, string>;
+}
+
+/** 0081 seed와 같은 처음 셋(lib/tokki/templates.ts). */
+function seedOpsTemplates(): OpsTemplate[] {
+  const at = new Date().toISOString();
+  return TOKKI_SEED_TEMPLATES.map((t) => ({ ...structuredClone(t), steps: structuredClone(t.steps), createdAt: at, updatedAt: at }));
 }
 
 // Persist across HMR / route invocations in a single Node process.
@@ -244,6 +258,8 @@ function buildStore(): Store {
     brandHearts: [],
     articles: [],
     opsTasks: [],
+    opsTemplates: seedOpsTemplates(),
+    opsPlans: [],
     notificationLogs: [],
     notificationPrefs: [],
     jobCursors: {},
@@ -1198,6 +1214,7 @@ export class MockRepository implements Repository {
   async listOpsTasks(opts?: {
     status?: OpsTaskStatus[];
     dueOnOrBefore?: string;
+    dueOnOrAfter?: string;
     exhibitionId?: string;
     slackTs?: string;
     limit?: number;
@@ -1207,6 +1224,7 @@ export class MockRepository implements Repository {
     );
     if (opts?.status) rows = rows.filter((t) => opts.status!.includes(t.status));
     if (opts?.dueOnOrBefore) rows = rows.filter((t) => t.dueOn <= opts.dueOnOrBefore!);
+    if (opts?.dueOnOrAfter) rows = rows.filter((t) => t.dueOn >= opts.dueOnOrAfter!);
     if (opts?.exhibitionId) rows = rows.filter((t) => t.exhibitionId === opts.exhibitionId);
     if (opts?.slackTs) rows = rows.filter((t) => t.slackTs === opts.slackTs);
     return structuredClone(rows.slice(0, opts?.limit ?? 500));
@@ -1234,7 +1252,8 @@ export class MockRepository implements Repository {
         dueOn: i.dueOn,
         exhibitionId: i.exhibitionId ?? null,
         assignee: i.assignee ?? null,
-        status: "open",
+        status: i.status ?? "open",
+        picked: i.status === "proposed" ? (i.picked ?? true) : true,
         source: i.source,
         recipeKey: i.recipeKey ?? null,
         slackTs: i.slackTs ?? null,
@@ -1260,11 +1279,14 @@ export class MockRepository implements Repository {
     if (patch.assignee !== undefined) t.assignee = patch.assignee;
     if (patch.slackTs !== undefined) t.slackTs = patch.slackTs;
     if (patch.slackNo !== undefined) t.slackNo = patch.slackNo;
+    if (patch.picked !== undefined) t.picked = patch.picked;
     if (patch.status !== undefined) {
       t.status = patch.status;
       t.doneAt = patch.status === "done" ? at : null;
       t.doneBy = patch.status === "done" ? (actor ?? null) : null;
     }
+    // DB check(ops_task_picked_check)와 같은 규칙: 뺀 줄은 제안에만 있다.
+    if (!t.picked && t.status !== "proposed") throw new Error("할 일 고치기 실패: 뺀 줄은 제안 상태여야 해요");
     t.updatedAt = at;
     return structuredClone(t);
   }
@@ -1275,6 +1297,115 @@ export class MockRepository implements Repository {
     if (i < 0) return false;
     list.splice(i, 1);
     return true;
+  }
+
+  // 할 일 틀과 박람회별 제안(0081). HMR로 살아남은 옛 store엔 칸이 없을 수 있다.
+  private opsTemplates(): OpsTemplate[] {
+    const st = store();
+    st.opsTemplates ??= seedOpsTemplates();
+    return st.opsTemplates;
+  }
+
+  private opsPlans(): OpsFairPlan[] {
+    const st = store();
+    st.opsPlans ??= [];
+    return st.opsPlans;
+  }
+
+  async listOpsTemplates(): Promise<OpsTemplate[]> {
+    return structuredClone(
+      [...this.opsTemplates()].sort((a, b) => a.position - b.position || a.name.localeCompare(b.name)),
+    );
+  }
+
+  async getOpsTemplate(id: string): Promise<OpsTemplate | null> {
+    const t = this.opsTemplates().find((x) => x.id === id);
+    return t ? structuredClone(t) : null;
+  }
+
+  async createOpsTemplate(input: OpsTemplateInput): Promise<OpsTemplate> {
+    const list = this.opsTemplates();
+    // DB의 ops_template_name_uq와 같은 규칙.
+    if (list.some((t) => t.name === input.name)) throw new Error("틀 저장 실패: 같은 이름의 틀이 있어요");
+    if (input.isDefault) for (const t of list) t.isDefault = false;
+    const at = now();
+    const row: OpsTemplate = {
+      id: uid("tpl"),
+      name: input.name,
+      steps: structuredClone(input.steps),
+      isDefault: input.isDefault ?? false,
+      position: input.position ?? Math.max(-1, ...list.map((t) => t.position)) + 1,
+      createdAt: at,
+      updatedAt: at,
+    };
+    list.push(row);
+    return structuredClone(row);
+  }
+
+  async updateOpsTemplate(id: string, input: Partial<OpsTemplateInput>): Promise<OpsTemplate | null> {
+    const list = this.opsTemplates();
+    const t = list.find((x) => x.id === id);
+    if (!t) return null;
+    if (input.name !== undefined && list.some((x) => x.id !== id && x.name === input.name)) {
+      throw new Error("틀 저장 실패: 같은 이름의 틀이 있어요");
+    }
+    if (input.isDefault) for (const x of list) x.isDefault = false;
+    if (input.name !== undefined) t.name = input.name;
+    if (input.steps !== undefined) t.steps = structuredClone(input.steps);
+    if (input.isDefault !== undefined) t.isDefault = input.isDefault;
+    if (input.position !== undefined) t.position = input.position;
+    t.updatedAt = now();
+    return structuredClone(t);
+  }
+
+  async deleteOpsTemplate(id: string): Promise<boolean> {
+    const list = this.opsTemplates();
+    const i = list.findIndex((x) => x.id === id);
+    if (i < 0) return false;
+    list.splice(i, 1);
+    for (const p of this.opsPlans()) if (p.templateId === id) p.templateId = null; // on delete set null
+    return true;
+  }
+
+  async getOpsFairPlan(exhibitionId: string): Promise<OpsFairPlan | null> {
+    const p = this.opsPlans().find((x) => x.exhibitionId === exhibitionId);
+    return p ? structuredClone(p) : null;
+  }
+
+  async listOpsFairPlans(): Promise<OpsFairPlan[]> {
+    return structuredClone(this.opsPlans());
+  }
+
+  async saveOpsFairPlan(exhibitionId: string, patch: OpsFairPlanPatch): Promise<OpsFairPlan> {
+    const list = this.opsPlans();
+    // 같은 밀리초에 두 번 고쳐도 updatedAt이 앞으로 가게(워커가 이 시각을 비교한다).
+    const prev = list.find((x) => x.exhibitionId === exhibitionId);
+    const at = prev && now() <= prev.updatedAt ? new Date(Date.parse(prev.updatedAt) + 1).toISOString() : now();
+    let p = prev;
+    if (!p) {
+      p = {
+        exhibitionId,
+        templateId: null,
+        status: "proposed",
+        skipped: [],
+        slackTs: null,
+        confirmedAt: null,
+        confirmedBy: null,
+        createdAt: at,
+        updatedAt: at,
+      };
+      list.push(p);
+    }
+    if (patch.templateId !== undefined) p.templateId = patch.templateId;
+    if (patch.skipped !== undefined) p.skipped = [...patch.skipped];
+    if (patch.slackTs !== undefined) p.slackTs = patch.slackTs;
+    if (patch.status !== undefined && patch.status !== p.status) {
+      p.status = patch.status;
+      p.confirmedAt = patch.status === "confirmed" ? at : null;
+      p.confirmedBy = patch.status === "confirmed" ? (patch.confirmedBy ?? null) : null;
+    }
+    p.updatedAt = at;
+    return structuredClone(p);
   }
 
   async recordChange(entry: ChangeEntry): Promise<void> {

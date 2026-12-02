@@ -14,6 +14,8 @@ export interface WatchedThread {
   lastReplyTs: string;
   /** 마감이 지나 뺀 추천 단계 이름. 고친 뒤 다시 그릴 때 같은 줄을 남긴다. */
   skipped?: string[];
+  /** 메시지를 마지막으로 그린 때의 제안 updatedAt(0081). 제안이 이보다 뒤에 바뀌면 다시 그린다. */
+  renderedAt?: string;
 }
 
 export interface TokkiPollState {
@@ -43,6 +45,7 @@ export function parsePollState(raw: unknown): TokkiPollState {
       postedOn: t.postedOn,
       lastReplyTs: t.lastReplyTs,
       ...(Array.isArray(t.skipped) ? { skipped: t.skipped.filter((x): x is string => typeof x === "string") } : {}),
+      ...(typeof t.renderedAt === "string" ? { renderedAt: t.renderedAt } : {}),
     };
   }
   return { version: 1, fairIds: r.fairIds.filter((x): x is string => typeof x === "string"), threads };

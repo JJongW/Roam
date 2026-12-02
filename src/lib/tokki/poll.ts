@@ -1,14 +1,17 @@
-// 달력토끼 읽기 한 회차: 새 박람회 추천안과 추천안 스레드 답장 반영.
+// 달력토끼 읽기 한 회차: 새 박람회 추천안(제안), 추천안 스레드 답장 반영, 어드민에서 고친 제안을 메시지에 다시 그리기.
 // 저장소, 슬랙, 시각, 상태 저장은 인자로 받는다(worker/tokki.ts가 맥에서 부르고, 테스트는 mock 저장소와 가짜 슬랙으로 돈다).
 import { kstStamp } from "@/lib/slack/ack";
 import type { SlackClient } from "@/lib/slack/client";
 import { kstToday } from "./dates";
 import { recommendTasks } from "./recipe";
 import { parseReply, planReply, TOKKI_REPLY_HELP } from "./reply";
-import { editedReply, formatRecommendation } from "./format";
+import { editedReply, type TokkiMessage } from "./format";
+import { formatProposal } from "./plan-format";
+import { planRows, renderPlanMessage, startPlan } from "./plan";
 import { pickNewFairs, threadsToWatch, tsAfter, type TokkiPollState } from "./state";
+import { defaultTemplate } from "./templates";
 import type { Repository } from "@/lib/repositories/types";
-import type { Exhibition, OpsTask } from "@/lib/types";
+import type { Exhibition, OpsTask, OpsTemplate } from "@/lib/types";
 
 export interface PollDeps {
   repo: Repository;
@@ -23,15 +26,18 @@ export interface PollDeps {
   log: (msg: string, extra?: Record<string, unknown>) => void;
 }
 
-/** dry-run에서 DB 없이 추천안 모양을 보이려고 만드는 가짜 행. */
-function previewTasks(fair: Exhibition, rec: ReturnType<typeof recommendTasks>): OpsTask[] {
-  return rec.tasks.map((t, i) => ({
+/** dry-run에서 DB 없이 제안 모양을 보이려고 만드는 가짜 행. */
+function previewProposal(fair: Exhibition, templates: OpsTemplate[], today: string): TokkiMessage {
+  const tpl = defaultTemplate(templates);
+  const rec = tpl ? recommendTasks(fair, today, tpl.steps) : { tasks: [], skipped: [] };
+  const tasks: OpsTask[] = rec.tasks.map((t, i) => ({
     id: `dry-${i + 1}`,
     title: t.title,
     dueOn: t.dueOn,
     exhibitionId: fair.id,
     assignee: null,
-    status: "open",
+    status: "proposed",
+    picked: true,
     source: "auto",
     recipeKey: t.recipeKey,
     slackTs: null,
@@ -41,36 +47,55 @@ function previewTasks(fair: Exhibition, rec: ReturnType<typeof recommendTasks>):
     createdAt: "",
     updatedAt: "",
   }));
+  return formatProposal({ fair, plan: { templateId: tpl?.id ?? null, skipped: rec.skipped.map((s) => s.title) }, templates, tasks });
 }
 
+/**
+ * 0079 때 만들고 보내다 실패한 추천 할 일(마이그레이션이 확정으로 옮긴 것)에 번호를 붙인다.
+ * 0079는 보낼 때 번호를 매겼다. 번호가 없으면 메시지에 실리지 않는다.
+ */
+async function numberLegacyRows(repo: Repository, fairId: string): Promise<void> {
+  const rows = (await repo.listOpsTasks({ exhibitionId: fairId }))
+    .filter((t) => t.source === "auto" && !t.slackTs && t.slackNo == null)
+    .sort((a, b) => a.dueOn.localeCompare(b.dueOn));
+  for (const [i, t] of rows.entries()) await repo.updateOpsTask(t.id, { slackNo: i + 1 });
+}
+
+/**
+ * 새 박람회 추천안. 0081부터는 제안(proposed)으로 올린다: 기본 틀로 제안을 만들고, 고르기가 달린 메시지를 보낸다.
+ * 할 일(open)은 [고른 것 확정] 뒤에 생긴다. 이미 슬랙에 올린 제안(slackTs)은 다시 올리지 않는다.
+ * 어드민에서 먼저 틀을 골랐거나 확정했으면 그 제안을 그대로 올린다.
+ */
 export async function announceFair(deps: PollDeps, fair: Exhibition, state: TokkiPollState): Promise<void> {
   const { repo, slack } = deps;
   const today = kstToday(deps.nowMs);
-  const rec = recommendTasks(fair, today);
   if (deps.dryRun) {
-    const msg = formatRecommendation({ fair, tasks: previewTasks(fair, rec), skipped: rec.skipped, today });
+    const existing = await repo.getOpsFairPlan(fair.id);
+    const msg = existing ? await renderPlanMessage(repo, fair, deps.nowMs) : previewProposal(fair, await repo.listOpsTemplates(), today);
     await slack.postMessage({ text: msg.text, blocks: msg.blocks });
     return;
   }
-  await repo.createOpsTasks(rec.tasks);
-  // 이번에 만든 것만이 아니라 아직 슬랙에 안 실린 추천 전부. 지난번에 만들고 보내다 죽었어도 여기서 이어 보낸다.
-  const pending = (await repo.listOpsTasks({ exhibitionId: fair.id })).filter((t) => t.source === "auto" && !t.slackTs);
-  if (pending.length) {
-    pending.sort((a, b) => a.dueOn.localeCompare(b.dueOn));
-    const numbered = pending.map((t, i) => ({ ...t, slackNo: i + 1 }));
-    const msg = formatRecommendation({ fair, tasks: numbered, skipped: rec.skipped, today });
+  const started = await startPlan(repo, fair, today);
+  if (!started.ok) throw new Error(started.message);
+  const plan = started.plan;
+  if (plan.slackTs) {
+    deps.log("추천안 건너뜀 — 이미 슬랙에 실린 박람회", { fair: fair.slug });
+  } else {
+    if (plan.status === "confirmed") await numberLegacyRows(repo, fair.id);
+    const msg = await renderPlanMessage(repo, fair, deps.nowMs);
     const posted = await slack.postMessage({ text: msg.text, blocks: msg.blocks });
-    for (const t of numbered) await repo.updateOpsTask(t.id, { slackTs: posted.ts, slackNo: t.slackNo });
+    const saved = await repo.saveOpsFairPlan(fair.id, { slackTs: posted.ts });
+    // 스레드 답장이 메시지 ts로 줄을 찾는다.
+    for (const t of await planRows(repo, fair.id)) if (!t.slackTs) await repo.updateOpsTask(t.id, { slackTs: posted.ts });
     state.threads[posted.ts] = {
       exhibitionId: fair.id,
       channel: posted.channel,
       postedOn: today,
       lastReplyTs: posted.ts,
-      skipped: rec.skipped.map((s) => s.title),
+      skipped: saved.skipped,
+      renderedAt: saved.updatedAt,
     };
-    deps.log("추천안 보냄", { fair: fair.slug, tasks: numbered.length, ts: posted.ts });
-  } else {
-    deps.log("추천안 건너뜀 — 이미 슬랙에 실린 박람회", { fair: fair.slug });
+    deps.log("추천안 보냄", { fair: fair.slug, status: saved.status, ts: posted.ts });
   }
   state.fairIds.push(fair.id);
   deps.save(state);
@@ -93,29 +118,42 @@ export async function readThread(deps: PollDeps, ts: string, state: TokkiPollSta
         const what = parsed.line ? `못 알아들은 줄: "${parsed.line}". ` : "";
         await slack.postMessage({ channel: thread.channel, threadTs: ts, text: `${what}${TOKKI_REPLY_HELP}` });
       } else {
-        const plan = planReply(parsed.commands, await repo.listOpsTasks({ slackTs: ts }));
+        const rows = await repo.listOpsTasks({ slackTs: ts });
+        const plan = planReply(parsed.commands, rows);
         if (!plan.ok) {
           await slack.postMessage({ channel: thread.channel, threadTs: ts, text: plan.message });
         } else if (!deps.dryRun) {
+          // 확정 전 제안(0081)이면: 더한 줄도 제안으로, "빼기"는 지우지 않고 뺀 것으로 둔다(체크박스로 다시 넣을 수 있게).
+          const proposing = thread.exhibitionId ? (await repo.getOpsFairPlan(thread.exhibitionId))?.status === "proposed" : false;
+          const statusOf = new Map(rows.map((t) => [t.id, t.status]));
           for (const op of plan.ops) {
             if (op.kind === "update") await repo.updateOpsTask(op.taskId, { dueOn: op.dueOn }, `slack:${m.user}`);
-            else if (op.kind === "delete") await repo.deleteOpsTask(op.taskId);
-            else
+            else if (op.kind === "delete") {
+              if (statusOf.get(op.taskId) === "proposed") await repo.updateOpsTask(op.taskId, { picked: false });
+              else await repo.deleteOpsTask(op.taskId);
+            } else
               await repo.createOpsTasks([
-                { title: op.title, dueOn: op.dueOn, exhibitionId: thread.exhibitionId, source: "slack", slackTs: ts, slackNo: op.slackNo },
+                {
+                  title: op.title,
+                  dueOn: op.dueOn,
+                  exhibitionId: thread.exhibitionId,
+                  source: "slack",
+                  slackTs: ts,
+                  slackNo: op.slackNo,
+                  ...(proposing ? { status: "proposed" as const, picked: true } : {}),
+                },
               ]);
           }
           // 원 메시지를 지금 할 일로 다시 그리고, 스레드에 고친 것을 한 줄로 단다.
           const fair = fairs.find((f) => f.id === thread.exhibitionId);
           if (fair) {
-            const msg = formatRecommendation({
-              fair,
-              tasks: await repo.listOpsTasks({ slackTs: ts }),
-              skipped: (thread.skipped ?? []).map((title) => ({ title })),
-              today,
+            const msg = await renderPlanMessage(repo, fair, deps.nowMs, {
               editedNote: `${kstStamp(deps.nowMs)}에 스레드 답장으로 고쳤어요.`,
+              skippedFallback: thread.skipped,
             });
             await slack.updateMessage({ channel: thread.channel, ts, text: msg.text, blocks: msg.blocks });
+            const after = await repo.getOpsFairPlan(fair.id);
+            if (after) thread.renderedAt = after.updatedAt;
           }
           await slack.postMessage({ channel: thread.channel, threadTs: ts, text: editedReply(plan.summary) });
           deps.log("스레드 반영", { ts, reply: m.ts, ops: plan.ops.length });
@@ -160,6 +198,42 @@ export async function runPoll(deps: PollDeps, state: TokkiPollState, fairs: Exhi
       }
     }
   }
+
+  // ③ 어드민에서 고친 제안을 슬랙 메시지에도. 서버엔 봇 토큰이 없어 여기(맥)서 다시 그린다.
+  for (const [ts] of watch) {
+    try {
+      await syncThread(deps, ts, state, fairs);
+    } catch (e) {
+      deps.log("추천안 다시 그리기 실패", { ts, error: e instanceof Error ? e.message : String(e) });
+    }
+  }
   deps.save(state);
   return state;
+}
+
+/**
+ * 제안(ops_fair_plan)이 마지막으로 그린 뒤 바뀌었으면 메시지를 다시 그린다(chat.update).
+ * 제안은 틀 고르기, 넣기/빼기, 마감, 줄 더하기, 확정 때만 바뀐다. 확정 뒤 [다 했어요]나 [하루 미루기]는 제안을 건드리지 않아
+ * 그 줄의 [되돌리기]를 지우지 않는다.
+ * renderedAt이 없는 스레드(0081 전에 보낸 추천안)는 지금 시각만 적고 다시 그리지 않는다 — 옛 메시지를 한꺼번에 바꾸지 않게.
+ */
+export async function syncThread(deps: PollDeps, ts: string, state: TokkiPollState, fairs: Exhibition[]): Promise<void> {
+  const thread = state.threads[ts];
+  if (!thread?.exhibitionId) return;
+  const plan = await deps.repo.getOpsFairPlan(thread.exhibitionId);
+  if (!plan || plan.slackTs !== ts) return;
+  if (!thread.renderedAt) {
+    thread.renderedAt = plan.updatedAt;
+    deps.save(state);
+    return;
+  }
+  if (!(Date.parse(plan.updatedAt) > Date.parse(thread.renderedAt))) return;
+  const fair = fairs.find((f) => f.id === thread.exhibitionId);
+  if (!fair) return;
+  const msg = await renderPlanMessage(deps.repo, fair, deps.nowMs, { skippedFallback: thread.skipped });
+  await deps.slack.updateMessage({ channel: thread.channel, ts, text: msg.text, blocks: msg.blocks });
+  if (deps.dryRun) return;
+  thread.renderedAt = plan.updatedAt;
+  deps.save(state);
+  deps.log("추천안 다시 그림", { ts, status: plan.status });
 }

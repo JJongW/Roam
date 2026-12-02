@@ -1,7 +1,7 @@
-// 박람회가 등록되면 만드는 할 일 추천 틀. 순수.
+// 틀 단계 → 할 일 날짜 계산. 순수.
 //
-// Ted가 고칠 곳은 TOKKI_RECIPE 한 곳이다(2026-12-02 Ted). 줄을 더하거나 빼거나 날짜를 바꾸면
-// 그 뒤에 등록되는 박람회부터 그대로 만들어진다. 이미 만든 할 일은 바뀌지 않는다.
+// 틀은 0081부터 DB(ops_template)에 여러 벌 두고 어드민에서 고친다(lib/tokki/templates.ts).
+// TOKKI_RECIPE는 그중 "큰 박람회" 틀의 원본이다(0081 seed가 이 값을 옮겨 적었다). 운영 틀을 바꾸려면 어드민에서 고친다.
 // 설계: docs/decisions/2026-12-02_달력토끼-일정과-할-일.md
 import { addDays } from "./dates";
 import type { Exhibition, OpsTaskInput } from "@/lib/types";
