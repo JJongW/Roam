@@ -14,6 +14,7 @@ function task(id: string, dueOn: string, over: Partial<OpsTask> = {}): OpsTask {
     exhibitionId: null,
     assignee: null,
     status: "open",
+    picked: true,
     source: "manual",
     recipeKey: null,
     slackTs: null,

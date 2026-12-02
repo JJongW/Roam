@@ -82,6 +82,11 @@ export async function handleTokkiButton(input: {
     warn("할 일이 없음", { actionId, taskId: v.id });
     return ephemeral("지워진 할 일이에요.");
   }
+  // 제안 줄(0081)은 아직 할 일이 아니다. 지금 메시지엔 이 버튼이 달리지 않지만 옛 메시지나 흉내 낸 요청을 막는다.
+  if (task.status === "proposed") {
+    warn("제안 상태", { actionId, taskId: task.id });
+    return ephemeral("아직 확정 전인 제안이에요. 추천안에서 [고른 것 확정]을 먼저 눌러 주세요.");
+  }
   const today = kstToday(input.nowMs);
   const actor = `slack:${input.userId}`;
   const value = encodeButtonValue(v);

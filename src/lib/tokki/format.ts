@@ -234,10 +234,15 @@ export function formatRecommendation(input: {
   today: string;
   /** 스레드로 고친 뒤 다시 그릴 때 끝에 붙는 한 줄. */
   editedNote?: string;
+  /** 제안을 확정한 뒤(0081): 첫 줄의 틀 이름과 "언제 확정했어요" 한 줄. 없으면 0079 모양 그대로. */
+  confirmed?: { templateName: string | null; note: string };
 }): TokkiMessage {
   const { fair, today } = input;
-  const tasks = [...input.tasks].sort((a, b) => (a.slackNo ?? 0) - (b.slackNo ?? 0));
-  const head = `새 박람회 1건, 할 일 추천 ${tasks.length}건`;
+  // 제안 줄(확정 전)은 싣지 않는다. 확정하면 넣은 줄은 open이 되고 뺀 줄은 지워진다.
+  const tasks = input.tasks.filter((t) => t.status !== "proposed").sort((a, b) => (a.slackNo ?? 0) - (b.slackNo ?? 0));
+  const head = input.confirmed
+    ? `새 박람회 1건, 할 일 ${tasks.length}건 확정${input.confirmed.templateName ? `(${slackEscape(input.confirmed.templateName)})` : ""}`
+    : `새 박람회 1건, 할 일 추천 ${tasks.length}건`;
   const period = periodLabel(fair.startDate.slice(0, 10), (fair.endDate || fair.startDate).slice(0, 10));
   const where = [period, fair.venue?.trim()].filter(Boolean).join(", ");
   const fairLine = `${slackEscape(fair.name)}(${slackEscape(where)})`;
@@ -254,6 +259,7 @@ export function formatRecommendation(input: {
   if (input.skipped.length) {
     notes.push(`마감이 이미 지난 단계 ${input.skipped.length}건은 뺐어요(${input.skipped.map((s) => s.title).join(", ")}).`);
   }
+  if (input.confirmed) notes.push(input.confirmed.note);
   if (input.editedNote) notes.push(input.editedNote);
   notes.push("할 일: 마감이 다르면 이 스레드에 `2 12/10`처럼 답해 주세요. 빼려면 `3 빼기`, 더하려면 `+ 할 일 12/12`예요.");
   blocks.push(section(notes.join("\n")));

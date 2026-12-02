@@ -34,6 +34,10 @@ import type {
   OpsTaskInput,
   OpsTaskPatch,
   OpsTaskStatus,
+  OpsTemplate,
+  OpsTemplateInput,
+  OpsFairPlan,
+  OpsFairPlanPatch,
   CommunityPost,
   DeletePostResult,
   ReportResult,
@@ -358,6 +362,7 @@ export interface Repository {
   listOpsTasks(opts?: {
     status?: OpsTaskStatus[];
     dueOnOrBefore?: string;
+    dueOnOrAfter?: string;
     exhibitionId?: string;
     slackTs?: string;
     limit?: number;
@@ -372,6 +377,23 @@ export interface Repository {
   updateOpsTask(id: string, patch: OpsTaskPatch, actor?: string | null): Promise<OpsTask | null>;
   /** 지웠으면 true, 없던 id면 false. */
   deleteOpsTask(id: string): Promise<boolean>;
+
+  // 할 일 틀과 박람회별 제안(0081). 실패는 던진다(틀 0개로 위장하지 않는다).
+  /** 순서(position), 이름 순. */
+  listOpsTemplates(): Promise<OpsTemplate[]>;
+  getOpsTemplate(id: string): Promise<OpsTemplate | null>;
+  /** isDefault=true면 다른 틀의 기본 표시를 먼저 끈다(기본은 하나뿐). */
+  createOpsTemplate(input: OpsTemplateInput): Promise<OpsTemplate>;
+  updateOpsTemplate(id: string, input: Partial<OpsTemplateInput>): Promise<OpsTemplate | null>;
+  /** 이 틀을 고른 제안은 templateId가 null이 된다. 지웠으면 true. */
+  deleteOpsTemplate(id: string): Promise<boolean>;
+  getOpsFairPlan(exhibitionId: string): Promise<OpsFairPlan | null>;
+  listOpsFairPlans(): Promise<OpsFairPlan[]>;
+  /**
+   * 없으면 만들고(status 기본 proposed) 있으면 준 칸만 고친다. 늘 updatedAt을 지금으로 맞춘다 —
+   * 워커가 이 시각으로 슬랙 메시지를 다시 그릴지 정한다. status를 confirmed로 바꾸면 confirmedAt이 붙는다.
+   */
+  saveOpsFairPlan(exhibitionId: string, patch: OpsFairPlanPatch): Promise<OpsFairPlan>;
 
   /** 변경 이력 적재. **실패해도 도메인 쓰기를 막지 않는다**(loggedWrite) —
    *  900부스 인입이 이력 한 줄 때문에 통째로 멈추면 도구로서 못 쓴다. 대신
