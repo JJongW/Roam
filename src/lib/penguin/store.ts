@@ -1,0 +1,316 @@
+import { hasSupabase } from "@/lib/env";
+import { createServiceClient } from "@/lib/supabase/server";
+import type { AsideKind } from "./aside";
+
+/**
+ * 우편펭귄의 대화 상태(0080). 연락 상태와 기록은 여기 두지 않는다 — 현황판 저장소(outreach-store.ts)가 주인이다.
+ * Supabase가 없으면 메모리(로컬 개발과 테스트 전용). 서버리스 인스턴스마다 따로라 운영에선 쓰지 않는다.
+ * PostgREST는 실패해도 throw하지 않는다 — error를 직접 보고 던진다(CLAUDE.md 쓰기 규약).
+ */
+
+export interface PenguinListItem {
+  no: number;
+  participantId: string;
+  exhibitionId: string;
+  name: string;
+  exhibitionName: string;
+}
+
+export type DraftStatus = "draft" | "handed" | "sent" | "discarded";
+
+export interface PenguinDraft {
+  id: string;
+  channel: string;
+  threadTs: string;
+  listNo: number | null;
+  participantId: string;
+  exhibitionId: string;
+  brand: string;
+  kind: AsideKind;
+  recipient: string;
+  subject: string | null;
+  body: string;
+  warnings: string[];
+  status: DraftStatus;
+  messageTs: string | null;
+  createdBy: string | null;
+  createdAt: string;
+}
+
+export type NewDraft = Omit<PenguinDraft, "id" | "status" | "messageTs" | "createdAt">;
+export type DraftPatch = Partial<Pick<PenguinDraft, "body" | "warnings" | "status" | "messageTs">>;
+
+export interface PenguinInbound {
+  id: string;
+  participantId: string;
+  exhibitionId: string;
+  kind: AsideKind;
+  sender: string;
+  subject: string | null;
+  body: string;
+  channel: string;
+  ts: string;
+  createdAt: string;
+}
+
+export interface PenguinStore {
+  /** 처음 보는 event_id면 true(선점함), 이미 본 것이면 false. */
+  claimEvent(eventId: string): Promise<boolean>;
+  saveList(channel: string, ts: string, items: PenguinListItem[]): Promise<void>;
+  /** 그 스레드에 올린 목록이 있으면 그것, 없으면 채널의 마지막 목록. */
+  latestList(channel: string, threadTs: string | null): Promise<PenguinListItem[] | null>;
+  createDraft(d: NewDraft): Promise<PenguinDraft>;
+  updateDraft(id: string, patch: DraftPatch): Promise<PenguinDraft | null>;
+  getDraft(id: string): Promise<PenguinDraft | null>;
+  /** 그 스레드에서 가장 최근 초안 가운데 status가 맞는 것. */
+  latestDraftInThread(channel: string, threadTs: string, statuses: DraftStatus[]): Promise<PenguinDraft | null>;
+  saveInbound(i: Omit<PenguinInbound, "id" | "createdAt">): Promise<PenguinInbound>;
+  inboundAt(channel: string, ts: string): Promise<PenguinInbound | null>;
+  latestInbound(participantId: string): Promise<PenguinInbound | null>;
+}
+
+const newId = () => globalThis.crypto.randomUUID();
+
+export function createMemoryPenguinStore(): PenguinStore {
+  const seen = new Set<string>();
+  const lists: { channel: string; ts: string; items: PenguinListItem[]; at: number }[] = [];
+  const drafts: PenguinDraft[] = [];
+  const inbound: PenguinInbound[] = [];
+  let clock = 0;
+  const stamp = () => new Date(Date.UTC(2026, 0, 1) + ++clock).toISOString();
+  return {
+    async claimEvent(id) {
+      if (seen.has(id)) return false;
+      seen.add(id);
+      return true;
+    },
+    async saveList(channel, ts, items) {
+      lists.push({ channel, ts, items, at: ++clock });
+    },
+    async latestList(channel, threadTs) {
+      const inChannel = lists.filter((l) => l.channel === channel).sort((a, b) => b.at - a.at);
+      return (threadTs ? inChannel.find((l) => l.ts === threadTs) : undefined)?.items ?? inChannel[0]?.items ?? null;
+    },
+    async createDraft(d) {
+      const row: PenguinDraft = { ...d, id: newId(), status: "draft", messageTs: null, createdAt: stamp() };
+      drafts.push(row);
+      return { ...row };
+    },
+    async updateDraft(id, patch) {
+      const row = drafts.find((d) => d.id === id);
+      if (!row) return null;
+      Object.assign(row, patch);
+      return { ...row };
+    },
+    async getDraft(id) {
+      const row = drafts.find((d) => d.id === id);
+      return row ? { ...row } : null;
+    },
+    async latestDraftInThread(channel, threadTs, statuses) {
+      const hit = [...drafts]
+        .reverse()
+        .find((d) => d.channel === channel && d.threadTs === threadTs && statuses.includes(d.status));
+      return hit ? { ...hit } : null;
+    },
+    async saveInbound(i) {
+      const row: PenguinInbound = { ...i, id: newId(), createdAt: stamp() };
+      inbound.push(row);
+      return row;
+    },
+    async inboundAt(channel, ts) {
+      return inbound.find((i) => i.channel === channel && i.ts === ts) ?? null;
+    },
+    async latestInbound(participantId) {
+      return [...inbound].reverse().find((i) => i.participantId === participantId) ?? null;
+    },
+  };
+}
+
+type DraftRow = {
+  id: string;
+  channel: string;
+  thread_ts: string;
+  list_no: number | null;
+  participant_id: string;
+  exhibition_id: string;
+  brand: string;
+  kind: AsideKind;
+  recipient: string;
+  subject: string | null;
+  body: string;
+  warnings: string[] | null;
+  status: DraftStatus;
+  message_ts: string | null;
+  created_by: string | null;
+  created_at: string;
+};
+
+const fromDraftRow = (r: DraftRow): PenguinDraft => ({
+  id: r.id,
+  channel: r.channel,
+  threadTs: r.thread_ts,
+  listNo: r.list_no,
+  participantId: r.participant_id,
+  exhibitionId: r.exhibition_id,
+  brand: r.brand,
+  kind: r.kind,
+  recipient: r.recipient,
+  subject: r.subject,
+  body: r.body,
+  warnings: Array.isArray(r.warnings) ? r.warnings : [],
+  status: r.status,
+  messageTs: r.message_ts,
+  createdBy: r.created_by,
+  createdAt: r.created_at,
+});
+
+type InboundRow = {
+  id: string;
+  participant_id: string;
+  exhibition_id: string;
+  kind: AsideKind;
+  sender: string;
+  subject: string | null;
+  body: string;
+  channel: string;
+  ts: string;
+  created_at: string;
+};
+
+const fromInboundRow = (r: InboundRow): PenguinInbound => ({
+  id: r.id,
+  participantId: r.participant_id,
+  exhibitionId: r.exhibition_id,
+  kind: r.kind,
+  sender: r.sender,
+  subject: r.subject,
+  body: r.body,
+  channel: r.channel,
+  ts: r.ts,
+  createdAt: r.created_at,
+});
+
+function fail(what: string, error: { message: string }): never {
+  throw new Error(`[penguin] ${what} 실패: ${error.message}`);
+}
+
+function supabaseStore(): PenguinStore {
+  const db = () => createServiceClient();
+  return {
+    async claimEvent(eventId) {
+      const { error } = await db().from("slack_event_seen").insert({ event_id: eventId, app: "penguin" });
+      if (!error) return true;
+      if (error.code === "23505") return false;
+      fail("event 선점", error);
+    },
+    async saveList(channel, ts, items) {
+      const { error } = await db().from("penguin_list").insert({ channel, ts, items });
+      if (error) fail("목록 저장", error);
+    },
+    async latestList(channel, threadTs) {
+      if (threadTs) {
+        const { data, error } = await db().from("penguin_list").select("items").eq("channel", channel).eq("ts", threadTs).limit(1);
+        if (error) fail("목록 읽기", error);
+        if (data?.[0]) return data[0].items as PenguinListItem[];
+      }
+      const { data, error } = await db()
+        .from("penguin_list")
+        .select("items")
+        .eq("channel", channel)
+        .order("created_at", { ascending: false })
+        .limit(1);
+      if (error) fail("목록 읽기", error);
+      return (data?.[0]?.items as PenguinListItem[] | undefined) ?? null;
+    },
+    async createDraft(d) {
+      const { data, error } = await db()
+        .from("penguin_draft")
+        .insert({
+          channel: d.channel,
+          thread_ts: d.threadTs,
+          list_no: d.listNo,
+          participant_id: d.participantId,
+          exhibition_id: d.exhibitionId,
+          brand: d.brand,
+          kind: d.kind,
+          recipient: d.recipient,
+          subject: d.subject,
+          body: d.body,
+          warnings: d.warnings,
+          created_by: d.createdBy,
+        })
+        .select("*")
+        .single();
+      if (error || !data) fail("초안 저장", error ?? { message: "행 없음" });
+      return fromDraftRow(data as DraftRow);
+    },
+    async updateDraft(id, patch) {
+      const row: Record<string, unknown> = { updated_at: new Date().toISOString() };
+      if (patch.body !== undefined) row.body = patch.body;
+      if (patch.warnings !== undefined) row.warnings = patch.warnings;
+      if (patch.status !== undefined) row.status = patch.status;
+      if (patch.messageTs !== undefined) row.message_ts = patch.messageTs;
+      const { data, error } = await db().from("penguin_draft").update(row).eq("id", id).select("*");
+      if (error) fail("초안 고치기", error);
+      return data?.[0] ? fromDraftRow(data[0] as DraftRow) : null;
+    },
+    async getDraft(id) {
+      const { data, error } = await db().from("penguin_draft").select("*").eq("id", id).limit(1);
+      if (error) fail("초안 읽기", error);
+      return data?.[0] ? fromDraftRow(data[0] as DraftRow) : null;
+    },
+    async latestDraftInThread(channel, threadTs, statuses) {
+      const { data, error } = await db()
+        .from("penguin_draft")
+        .select("*")
+        .eq("channel", channel)
+        .eq("thread_ts", threadTs)
+        .in("status", statuses)
+        .order("created_at", { ascending: false })
+        .limit(1);
+      if (error) fail("초안 찾기", error);
+      return data?.[0] ? fromDraftRow(data[0] as DraftRow) : null;
+    },
+    async saveInbound(i) {
+      const { data, error } = await db()
+        .from("penguin_inbound")
+        .insert({
+          participant_id: i.participantId,
+          exhibition_id: i.exhibitionId,
+          kind: i.kind,
+          sender: i.sender,
+          subject: i.subject,
+          body: i.body,
+          channel: i.channel,
+          ts: i.ts,
+        })
+        .select("*")
+        .single();
+      if (error || !data) fail("받은 글 저장", error ?? { message: "행 없음" });
+      return fromInboundRow(data as InboundRow);
+    },
+    async inboundAt(channel, ts) {
+      const { data, error } = await db().from("penguin_inbound").select("*").eq("channel", channel).eq("ts", ts).limit(1);
+      if (error) fail("받은 글 읽기", error);
+      return data?.[0] ? fromInboundRow(data[0] as InboundRow) : null;
+    },
+    async latestInbound(participantId) {
+      const { data, error } = await db()
+        .from("penguin_inbound")
+        .select("*")
+        .eq("participant_id", participantId)
+        .order("created_at", { ascending: false })
+        .limit(1);
+      if (error) fail("받은 글 읽기", error);
+      return data?.[0] ? fromInboundRow(data[0] as InboundRow) : null;
+    },
+  };
+}
+
+let memory: PenguinStore | null = null;
+
+export function getPenguinStore(): PenguinStore {
+  if (hasSupabase) return supabaseStore();
+  memory ??= createMemoryPenguinStore();
+  return memory;
+}

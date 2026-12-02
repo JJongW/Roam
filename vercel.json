@@ -15,6 +15,10 @@
     {
       "path": "/api/cron/brand-appear",
       "schedule": "0 1 * * *"
+    },
+    {
+      "path": "/api/cron/penguin-morning",
+      "schedule": "0 0 * * *"
     }
   ]
 }
