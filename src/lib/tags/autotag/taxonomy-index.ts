@@ -1,15 +1,9 @@
 // 자동 태깅이 쓰는 태그 데이터베이스 색인(순수). 원천은 Roam-design taxonomy/*.json(P0, PR #73)이다.
-// 불러오기(scripts/taxonomy-load.ts)와 같은 항목 검사(taxonomyEntrySchema)를 쓰고, 자동 태깅에만 필요한
-// selectable(고를 수 있는지)을 더 읽는다. AAT 계층 뿌리와 <...> 안내 용어는 selectable=false라 고를 수 없다.
+// 불러오기(scripts/taxonomy-load.ts)와 같은 항목 검사(taxonomyEntrySchema, selectable 포함)를 쓴다.
+// AAT 계층 뿌리와 <...> 안내 용어는 selectable=false라 고를 수 없다.
 // 설계: docs/decisions/2026-12-03_취향-태그-자동-태깅.md
-import { z } from "zod";
 import { taxonomyEntrySchema } from "@/lib/tags/taxonomy-file";
 import type { TaxonomyAxis, TaxonomyFacet } from "@/lib/types";
-
-const autotagEntrySchema = taxonomyEntrySchema.extend({
-  // 칸이 없으면 고를 수 있다고 본다(옛 파일). false만 막는다.
-  selectable: z.boolean().nullish().transform((v) => v !== false),
-});
 
 export interface IndexedTag {
   id: string;
@@ -58,7 +52,7 @@ export function buildTaxonomyIndex(files: RawTaxonomyFile[]): { index: TaxonomyI
     }
     if (got.version) versions.add(got.version);
     for (const e of got.entries) {
-      const r = autotagEntrySchema.safeParse(e);
+      const r = taxonomyEntrySchema.safeParse(e);
       if (!r.success) {
         errors.push(`${f.path}: ${(e as { id?: unknown })?.id ?? "?"} 모양이 틀려요`);
         continue;

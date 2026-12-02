@@ -4,6 +4,7 @@
 //
 // 메뉴 = ① 늘 넣는 B축 기본(Roam 손 목록 color, motif, mood 전부 + 한글 이름이 있는 AAT 항목)
 //       ② 주최 측 분류 → A축 씨앗 하위 나무(씨앗에서 두 단 아래까지)
+//          모델이 글과 사진에서 "무엇" 태그를 하나도 못 찾으면 씨앗 자체를 주최 측 분류 근거로 붙인다(organizerCategoryTags, 12-03 헤더 결정).
 //       ③ 소개 글 낱말 맞추기(한글 이름, 동의어, 영어 이름)로 걸린 태그와 그 A축 조상
 // 같은 입력이면 늘 같은 메뉴가 나온다(정렬 고정). 두 번째 단계(refineMenu)는 고른 A축 태그의 더 세부 자식을 낸다.
 import {
@@ -56,6 +57,59 @@ export const CATEGORY_SEEDS: Record<string, string[]> = {
   "ny-worry": ["g:783"],
   "불안/걱정": ["g:783"],
 };
+
+/** 부스 분류 slug → 주최 측이 붙인 분류 이름(근거로 보여 줄 말). 한글 키는 그 자체가 이름이다. */
+export const CATEGORY_NAMES: Record<string, string> = {
+  "ny-stationery": "새해 문구전",
+  "ny-calendar": "캘린더전",
+  "ny-book": "새해 도서전",
+  "ny-hobby-wellness": "취미/웰니스",
+  "ny-life-health": "생활/건강",
+  "ny-language": "외국어/학습",
+  "ny-finance": "재테크/금융",
+  "ny-worry": "불안/걱정",
+};
+
+/**
+ * 주최 측 분류로만 붙인 태그의 확신. 0.5 이하라 늘 사람 검토 큐(LOW_CONFIDENCE 0.7 미만)로 간다.
+ * 분류는 브랜드가 아니라 주최 측이 정한 구역이라 브랜드가 실제로 무엇을 파는지와 어긋날 수 있다.
+ */
+export const ORGANIZER_CATEGORY_CONFIDENCE = 0.4;
+
+export interface OrganizerCategoryTag {
+  id: string;
+  axis: TaxonomyAxis;
+  facet: TaxonomyFacet | null;
+  /** 이 태그를 낸 주최 측 분류 이름들(근거 value). */
+  categories: string[];
+}
+
+/** 분류 키(slug나 한글 이름)를 보여 줄 이름으로. 모르는 slug는 그대로. */
+export function categoryDisplayName(c: string): string {
+  const k = c.trim();
+  return CATEGORY_NAMES[k] ?? k;
+}
+
+/**
+ * 주최 측 분류 → A축 씨앗 태그(결정적). 씨앗 자체만 낸다(하위 나무는 메뉴에만). 같은 씨앗이 여러 분류에서 오면 분류 이름을 모은다.
+ * 고를 수 없거나 옛 태그면 대체 태그로, 그것도 없으면 뺀다.
+ */
+export function organizerCategoryTags(index: TaxonomyIndex, categories: string[]): OrganizerCategoryTag[] {
+  const byId = new Map<string, OrganizerCategoryTag>();
+  for (const c of categories) {
+    const seeds = CATEGORY_SEEDS[c.trim()];
+    if (!seeds) continue;
+    const name = categoryDisplayName(c);
+    for (const s of seeds) {
+      const t = resolveSelectable(index, s);
+      if (!t || t.axis !== "what") continue;
+      const prev = byId.get(t.id);
+      if (!prev) byId.set(t.id, { id: t.id, axis: t.axis, facet: t.facet, categories: [name] });
+      else if (!prev.categories.includes(name)) prev.categories.push(name);
+    }
+  }
+  return [...byId.values()];
+}
 
 /** 씨앗 하나에서 몇 단 아래까지, 몇 개까지 넣나. */
 export const SEED_EXTRA_DEPTH = 2;

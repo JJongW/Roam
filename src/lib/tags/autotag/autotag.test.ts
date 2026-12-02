@@ -1,7 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { autoTagBatchSchema } from "@/lib/schemas";
 import { autotagClaudeArgs, parseStreamResult, TaggerUnavailableError, userMessageLine } from "./claude";
-import { baseFormMenu, buildTerms, lexicalHits, lookupCandidateTags, menuLine, narrow, refineMenu } from "./narrow";
+import {
+  baseFormMenu,
+  buildTerms,
+  lexicalHits,
+  lookupCandidateTags,
+  menuLine,
+  narrow,
+  organizerCategoryTags,
+  ORGANIZER_CATEGORY_CONFIDENCE,
+  refineMenu,
+} from "./narrow";
 import { buildTaxonomyIndex, resolveSelectable } from "./taxonomy-index";
 import { checkPicks, parseModelJson, toAutoTagBatch } from "./validate";
 import { readLocalPhoto } from "./photos";
@@ -258,6 +268,42 @@ describe("브랜드 하나 태깅(가짜 모델)", () => {
     expect(r.calls).toHaveLength(2);
     expect(prompts[1]).toContain("g:961");
     expect(prompts[0]).toContain("<소개>");
+  });
+  it("\"무엇\" 태그를 못 찾으면 주최 측 분류로 씨앗 태그를 낮은 확신으로 붙인다", async () => {
+    const reply = '{"tags":[{"id":"roam:mood:witty","confidence":0.6,"evidence":[{"quote":"재치"}]}],"candidates":[]}';
+    const r = await tagBrand(
+      prepare(index),
+      { exhibitorId: "exr_1", name: "가게", categories: ["ny-book", "새해 도서전"], intro: "재치 있는 이야기를 모아요.", photos: [] },
+      async () => ({ text: reply, durationMs: 1, costUsd: 0, model: null }),
+    );
+    if (r.status !== "tagged") throw new Error("태깅 안 됨");
+    expect(ORGANIZER_CATEGORY_CONFIDENCE).toBeLessThanOrEqual(0.5);
+    expect(r.organizerFallback).toEqual(["g:783"]);
+    expect(r.tags.find((t) => t.id === "g:783")).toMatchObject({
+      axis: "what",
+      confidence: ORGANIZER_CATEGORY_CONFIDENCE,
+      evidence: [{ kind: "organizer_category", value: "새해 도서전" }],
+    });
+    expect(r.batch.brandTags.find((t) => t.tagId === "g:783")?.evidence).toEqual([{ kind: "organizer_category", value: "새해 도서전" }]);
+    expect(r.batch.assetTags).toEqual([]);
+    expect(autoTagBatchSchema.safeParse(r.batch).success).toBe(true);
+  });
+  it("모델이 \"무엇\" 태그를 하나라도 찾았으면 주최 측 분류로 붙이지 않는다", async () => {
+    const replies = ['{"tags":[{"id":"g:784","confidence":0.8,"evidence":[{"quote":"그림 책"}]}],"candidates":[]}', '{"tags":[]}'];
+    let n = 0;
+    const r = await tagBrand(
+      prepare(index),
+      { exhibitorId: "exr_1", name: "가게", categories: ["ny-stationery"], intro: "그림 책을 만들어요.", photos: [] },
+      async () => ({ text: replies[n++], durationMs: 1, costUsd: 0, model: null }),
+    );
+    if (r.status !== "tagged") throw new Error("태깅 안 됨");
+    expect(r.organizerFallback).toEqual([]);
+    expect(r.tags.map((t) => t.id)).toEqual(["g:784"]);
+  });
+  it("주최 측 분류 씨앗: 모르는 분류와 데이터베이스에 없는 씨앗은 뺀다", () => {
+    // ny-stationery 씨앗 g:922, g:2559, g:16 중 고정 데이터에는 g:922만 있다.
+    expect(organizerCategoryTags(index, ["ny-stationery", "모르는 분류"])).toEqual([{ id: "g:922", axis: "what", facet: null, categories: ["새해 문구전"] }]);
+    expect(organizerCategoryTags(index, [])).toEqual([]);
   });
   it("소개도 사진도 없으면 모델을 부르지 않는다", async () => {
     const r = await tagBrand(prepare(index), { exhibitorId: "x", name: "x", categories: [], intro: "  ", photos: [] }, async () => {

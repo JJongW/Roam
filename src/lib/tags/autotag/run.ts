@@ -2,7 +2,17 @@
 // 둘째 단계는 고른 "무엇" 태그의 더 세부 자식과, 모델이 낸 후보와 이름이 비슷한 데이터베이스 태그(lookupCandidateTags)만 보인다.
 // 저장은 부르는 쪽(워커)이 한다. 여기서는 DB를 읽지도 쓰지도 않는다.
 import type { AutoTagBatch } from "@/lib/types";
-import { baseFormMenu, buildTerms, lookupCandidateTags, narrow, refineMenu, type LexicalHit, type MenuItem } from "./narrow";
+import {
+  baseFormMenu,
+  buildTerms,
+  lookupCandidateTags,
+  narrow,
+  organizerCategoryTags,
+  ORGANIZER_CATEGORY_CONFIDENCE,
+  refineMenu,
+  type LexicalHit,
+  type MenuItem,
+} from "./narrow";
 import { firstPassPrompt, secondPassPrompt, TAG_SYSTEM, type BrandPromptInput, type SecondPassGroup } from "./prompt";
 import { TaggerUnavailableError, type Tagger, type TaggerImage } from "./claude";
 import { ancestorIds, pathNames, type IndexedTag, type TaxonomyIndex } from "./taxonomy-index";
@@ -49,6 +59,8 @@ export type TagBrandResult =
       hits: LexicalHit[];
       unknownCategories: string[];
       refineMenuSize: number;
+      /** 모델이 "무엇" 태그를 못 찾아 주최 측 분류로 붙인 태그 id. */
+      organizerFallback: string[];
       calls: CallStat[];
     };
 
@@ -134,6 +146,24 @@ export async function tagBrand(p: Prepared, b: BrandMaterialInput, tagger: Tagge
     }
   }
 
+  // 글과 사진에서 "무엇" 태그를 하나도 못 찾았으면 주최 측 분류(PRD 4절 1 재료)를 근거로 씨앗 태그를 붙인다.
+  // 확신은 0.5 이하로 묶어 사람 검토 큐에 가게 한다. 모델이 하나라도 찾았으면 붙이지 않는다(12-03 헤더 결정).
+  const organizerFallback: string[] = [];
+  if (!tags.some((t) => t.axis === "what")) {
+    const fallback = organizerCategoryTags(p.index, b.categories).slice(0, MAX_WHAT_TAGS);
+    tags = [
+      ...fallback.map((t) => ({
+        id: t.id,
+        axis: t.axis,
+        facet: t.facet,
+        confidence: ORGANIZER_CATEGORY_CONFIDENCE,
+        evidence: t.categories.map((value) => ({ kind: "organizer_category" as const, value })),
+      })),
+      ...tags,
+    ];
+    organizerFallback.push(...fallback.map((t) => t.id));
+  }
+
   const batch = toAutoTagBatch(b.exhibitorId, p.index.version, { tags, candidates });
   return {
     status: "tagged",
@@ -145,6 +175,7 @@ export async function tagBrand(p: Prepared, b: BrandMaterialInput, tagger: Tagge
     hits,
     unknownCategories,
     refineMenuSize,
+    organizerFallback,
     calls,
   };
 }

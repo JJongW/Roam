@@ -14,8 +14,9 @@
  * 브랜드 파일에는 허락 기록이 없어서 파일 드라이런은 사진을 보내지 않는다(글만).
  */
 import os from "node:os";
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { readTaxonomyDir } from "@/lib/tags/taxonomy-dir";
 
 const argv = process.argv.slice(2).filter((a) => a !== "--");
 const one = (name: string) => {
@@ -56,23 +57,15 @@ function log(msg: string, extra?: Record<string, unknown>) {
   console.log(JSON.stringify({ t: new Date().toISOString(), worker: WORKER, msg, ...extra }));
 }
 
-/** taxonomy 폴더의 생성 파일(what.json, form/*.json). src/(사람이 고치는 원천)와 숨김, ._ 파일은 뺀다. */
+/** taxonomy 폴더의 생성 파일(what.json, form/*.json)만. 불러오기와 같은 규칙(lib/tags/taxonomy-dir.ts). */
 function readTaxonomy(dir: string) {
   if (!existsSync(dir) || !statSync(dir).isDirectory()) {
     console.error(`✗ taxonomy 폴더가 없어요: ${dir} (Roam-design taxonomy/, --taxonomy로 줄 수 있어요)`);
     process.exit(1);
   }
-  const out: { path: string; json: unknown }[] = [];
-  const walk = (d: string) => {
-    for (const name of readdirSync(d).sort()) {
-      if (name.startsWith(".") || name === "src") continue;
-      const p = join(d, name);
-      if (statSync(p).isDirectory()) walk(p);
-      else if (name.endsWith(".json") && name !== "manifest.json") out.push({ path: p, json: JSON.parse(readFileSync(p, "utf8")) as unknown });
-    }
-  };
-  walk(dir);
-  return out;
+  const r = readTaxonomyDir(dir);
+  if (r.errors.length) log("태그 데이터베이스 파일 경고", { errors: r.errors.slice(0, 5) });
+  return r.files;
 }
 
 async function main() {
@@ -194,6 +187,7 @@ async function main() {
           refineMenuSize: r.refineMenuSize,
           lexicalHits: r.hits,
           unknownCategories: r.unknownCategories,
+          organizerFallback: r.organizerFallback,
           tags: r.tags.map((x) => ({ id: x.id, path: x.path.join(" > "), axis: x.axis, facet: x.facet, confidence: x.confidence, evidence: x.evidence, ...(x.from ? { from: x.from } : {}) })),
           candidates: r.candidates,
           dropped: r.dropped,
@@ -201,7 +195,11 @@ async function main() {
         });
         console.log(`\n■ ${t.name} (${t.key}) ${t.categories.join(", ")}  메뉴 ${r.menuSize}${r.refineMenuSize ? ` + 세부 ${r.refineMenuSize}` : ""}, ${(wall / 1000).toFixed(1)}초, 정가 환산 $${c.toFixed(3)}`);
         for (const x of r.tags) {
-          const ev = x.evidence.map((e) => (e.kind === "quote" ? `"${e.text}"` : `사진 ${photos.findIndex((p) => p.assetId === e.assetId) + 1}`)).join(" / ");
+          const ev = x.evidence
+            .map((e) =>
+              e.kind === "quote" ? `"${e.text}"` : e.kind === "photo" ? `사진 ${photos.findIndex((p) => p.assetId === e.assetId) + 1}` : `주최 측 분류: ${e.value}`,
+            )
+            .join(" / ");
           console.log(`  ${x.confidence.toFixed(2)}  ${x.id}  ${x.path.slice(-3).join(" > ")}  ← ${ev}`);
         }
         for (const c2 of r.candidates) console.log(`  후보  ${c2.label} (${c2.axis ?? "?"}${c2.facet ? `/${c2.facet}` : ""})  ← ${c2.evidence.map((e) => (e.kind === "quote" ? `"${e.text}"` : "사진")).join(" / ")}`);
