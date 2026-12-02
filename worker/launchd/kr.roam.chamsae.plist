@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  소식참새 하루 소식 - 매일 21시(맥 시간대, KST라고 본다)에 세 레포 소식을 #소식으로 한 번 묶어 보낸다.
+  install.sh는 이 파일을 등록하지 않는다. 설치 명령은 docs/decisions/2026-12-02_소식참새-하루-소식.md.
+  로그: ~/Library/Logs/roam-chamsae.log
+
+  맥이 잠들어 있던 시각은 어떻게 되나:
+  - launchd는 잠든 사이 지나간 StartCalendarInterval을 깨어난 뒤 한 번으로 합쳐 돌린다(며칠이 지나갔어도 한 번).
+  - 꺼져 있었으면(잠이 아니라 종료) 그 회차는 launchd가 잊는다. 그래서 RunAtLoad로 로그인하자마자 한 번 돈다.
+  - 어느 쪽이든 스크립트는 "가장 최근 21시 회차를 아직 안 끝냈으면"만 보내고, 읽기 구간이 지난 소식 이후 전부라
+    빠진 기간이 한 통으로 묶인다(제목 "11월 29일~12월 2일 소식"). 끝낸 회차는 chamsae-state.json에 적힌다.
+  - gh는 /opt/homebrew/bin에 있다. PATH에서 빠지면 PR 칸이 "읽지 못했어요"가 된다.
+-->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>kr.roam.chamsae</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/zsh</string>
+    <string>__WORKTREE__/worker/launchd/chamsae.sh</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <!-- launchd의 PATH는 비어 있다. nvm 경로라 node 버전을 바꾸면 다시 설치한다. -->
+    <key>PATH</key><string>__NODE_BIN__:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+  </dict>
+  <key>StartCalendarInterval</key>
+  <dict><key>Hour</key><integer>21</integer><key>Minute</key><integer>0</integer></dict>
+  <key>RunAtLoad</key><true/>
+  <key>StandardOutPath</key><string>__HOME__/Library/Logs/roam-chamsae.log</string>
+  <key>StandardErrorPath</key><string>__HOME__/Library/Logs/roam-chamsae.log</string>
+</dict>
+</plist>
