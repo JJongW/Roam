@@ -339,6 +339,18 @@ export interface Repository {
     | { ok: false; reason: "not-draft"; article: Article }
   >;
 
+  /**
+   * 결정 되돌리기: approved나 rejected를 draft로(12-02 Ted). 읽은 상태일 때만 바꾼다(compare-and-set) —
+   * 두 사람이 같이 눌러도 한 번만 바뀐다. decided_by, decided_at, reject_reason은 비운다(0070 check:
+   * draft엔 결정 시각이 없어야 한다). 누가 언제 되돌렸는지는 호출부가 change_log에 남긴다.
+   * 같은 주제의 열린 글(draft, approved)이 이미 있으면 바꾸지 않고 subject-taken(article_open_subject_uq).
+   */
+  reopenArticle(id: string): Promise<
+    | { ok: true; article: Article; before: Article }
+    | { ok: false; reason: "not-found" }
+    | { ok: false; reason: "already-draft" | "subject-taken"; article: Article }
+  >;
+
   // 운영 할 일(0079, 달력토끼) — 서비스 롤 전용. 맥 launchd, 슬랙 버튼, 어드민만 부른다.
   /** 마감 빠른 순(같으면 만든 순). 조건을 주면 그것만. 실패는 던진다(빈 목록으로 위장하지 않는다). */
   listOpsTasks(opts?: {

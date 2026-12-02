@@ -88,4 +88,9 @@ export const AUDIT_SPECS: Record<AuditEntity, EntitySpec> = {
     fields: ["exhibitorId", "exhibitionId", "displayName", "aliases", "sourceUrls", "metadata"],
     emptyFor: (field) => (field === "aliases" || field === "sourceUrls" ? [] : field === "metadata" ? {} : ""),
   },
+  // 아티클 결정 되돌리기(12-02, lib/articles/decision.ts reopenArticle). 본문은 바뀌지 않아 상태 전이만 남긴다.
+  article: {
+    fields: ["status", "decidedBy", "decidedAt", "rejectReason"],
+    emptyFor: () => null,
+  },
 };

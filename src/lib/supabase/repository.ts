@@ -2286,6 +2286,31 @@ export class SupabaseRepository implements Repository {
     return { ok: false, reason: "not-draft", article: cur };
   }
 
+  async reopenArticle(id: string): Promise<
+    | { ok: true; article: Article; before: Article }
+    | { ok: false; reason: "not-found" }
+    | { ok: false; reason: "already-draft" | "subject-taken"; article: Article }
+  > {
+    const cur = await this.getArticle(id);
+    if (!cur) return { ok: false, reason: "not-found" };
+    if (cur.status === "draft") return { ok: false, reason: "already-draft", article: cur };
+    const db = createServiceClient();
+    // status = 읽은 상태일 때만 바꾼다(compare-and-set). 그 사이 다른 사람이 되돌렸으면 0행.
+    const res = await db
+      .from("article")
+      .update({ status: "draft", decided_by: null, decided_at: null, reject_reason: null, updated_at: now() })
+      .eq("id", id)
+      .eq("status", cur.status)
+      .select("*");
+    // 23505 = 같은 주제의 draft나 approved가 이미 있다(article_open_subject_uq).
+    if (res.error?.code === "23505") return { ok: false, reason: "subject-taken", article: cur };
+    const rows = maybeWrote(res, "아티클 되돌리기") as Row[] | null;
+    if (rows && rows.length > 0) return { ok: true, article: mapArticle(rows[0]), before: cur };
+    const again = await this.getArticle(id);
+    if (!again) return { ok: false, reason: "not-found" };
+    return { ok: false, reason: "already-draft", article: again };
+  }
+
   // 운영 할 일(0079) — 서비스 롤 전용(정책 없음 = anon 차단).
   async listOpsTasks(opts?: {
     status?: OpsTaskStatus[];

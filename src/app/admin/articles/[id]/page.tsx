@@ -31,6 +31,8 @@ export default async function AdminArticlePage({ params, searchParams }: Props) 
   const repo = await getRepository();
   const article = await repo.getArticle(id);
   if (!article) notFound();
+  // 결정 되돌리기 기록(슬랙 [되돌리기], 12-02). 되돌리면 decidedBy, decidedAt이 비므로 누가 언제인지는 여기서만 보인다.
+  const reopens = (await repo.listChanges({ entity: "article", entityId: id, limit: 5 })).filter((c) => c.fieldDiffs.status?.after === "draft");
 
   let intent: ArticleAction | null = null;
   let linkProblem: string | null = null;
@@ -49,6 +51,16 @@ export default async function AdminArticlePage({ params, searchParams }: Props) 
         {STATUS_LABEL[article.status]}, {KIND_LABEL[article.kind]}, {article.generatedFor}, 글쓴이 {article.gate.writer}
         {article.decidedAt ? `, ${article.decidedBy ?? "알 수 없음"} ${article.decidedAt.slice(0, 16).replace("T", " ")}` : ""}
       </p>
+      {reopens.length > 0 && (
+        <ul className="space-y-1 text-xs text-muted-foreground">
+          {reopens.map((c) => (
+            <li key={c.id}>
+              되돌림({STATUS_LABEL[c.fieldDiffs.status.before as keyof typeof STATUS_LABEL] ?? String(c.fieldDiffs.status.before)} → 승인 대기),{" "}
+              {c.actor ?? "알 수 없음"} {c.createdAt.slice(0, 16).replace("T", " ")}
+            </li>
+          ))}
+        </ul>
+      )}
       {article.status === "draft" ? (
         <DecisionPanel id={article.id} intent={intent} linkProblem={linkProblem} />
       ) : (
