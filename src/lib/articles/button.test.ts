@@ -117,10 +117,52 @@ describe("아티클 슬랙 버튼", () => {
     warn.mockRestore();
   });
 
-  it("이미 결정된 글에 [승인] [반려]를 누르면 메시지는 그대로 두고 누른 사람에게만 알린다", async () => {
+  it("반려된 글의 옛 [반려]를 다시 누르면 상태와 기록은 그대로 두고 버튼 줄만 [되돌리기]로 바꾼다", async () => {
     const { repo, a, msg } = await setup();
     await press(repo, SLACK_ACTION.reject, a.id, msg);
-    const r = await press(repo, SLACK_ACTION.approve, a.id, msg, "UB");
+    const before = await repo.getArticle(a.id);
+    // #259 전 메시지처럼 [승인] [반려]가 그대로 남은 msg에서 다시 누른다.
+    const r = (await press(repo, SLACK_ACTION.reject, a.id, msg, "UB")) as unknown[];
+    expect(Array.isArray(r)).toBe(true);
+    const [replaced, note] = r as [{ replace_original: boolean; blocks: Blocks }, unknown];
+    expect(replaced.replace_original).toBe(true);
+    expect(actionIds(replaced)).toEqual([SLACK_ACTION.undo]);
+    expect(statusText(replaced, a.id)).toBe("반려됨(관리자 화면이나 다른 사람이 결정)");
+    expect(replaced.blocks.map((b) => b.type)).toEqual(["section", "image", "context", "actions"]);
+    expect(note).toEqual({ response_type: "ephemeral", replace_original: false, text: "이미 반려된 글이라 [되돌리기]로 바꿨어요." });
+    expect(await repo.getArticle(a.id)).toEqual(before);
+    expect(await repo.listChanges({ entity: "article", entityId: a.id })).toHaveLength(0);
+
+    // 바뀐 [되돌리기]로 되돌릴 수 있다.
+    const undone = await press(repo, SLACK_ACTION.undo, a.id, replaced);
+    expect(actionIds(undone)).toEqual([SLACK_ACTION.approve, SLACK_ACTION.reject]);
+    expect((await repo.getArticle(a.id))?.status).toBe("draft");
+  });
+
+  it("승인된 글의 옛 [승인]을 누르면 [되돌리기]로 바꾸고 승인됨 상태 줄을 넣는다", async () => {
+    const { repo, a, msg } = await setup();
+    await repo.decideArticle(a.id, { status: "approved", actor: "admin:ted", reason: null });
+    const r = (await press(repo, SLACK_ACTION.approve, a.id, msg)) as [{ blocks: Blocks }, { text: string }];
+    expect(actionIds(r[0])).toEqual([SLACK_ACTION.undo]);
+    expect(statusText(r[0], a.id)).toBe("승인됨(관리자 화면이나 다른 사람이 결정)");
+    expect(r[1].text).toBe("이미 승인된 글이라 [되돌리기]로 바꿨어요.");
+    expect(await repo.getArticle(a.id)).toMatchObject({ status: "approved", decidedBy: "admin:ted" });
+  });
+
+  it("이미 결정된 글이라도 승인자가 아니면 버튼을 바꾸지 않고 거절한다", async () => {
+    const { repo, a, msg } = await setup();
+    await press(repo, SLACK_ACTION.reject, a.id, msg);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const r = await press(repo, SLACK_ACTION.reject, a.id, msg, "UX");
+    expect(r).toMatchObject({ response_type: "ephemeral", replace_original: false, text: expect.stringContaining("결정할 수 있는 사람이 아니에요") });
+    expect((await repo.getArticle(a.id))?.status).toBe("rejected");
+    warn.mockRestore();
+  });
+
+  it("이미 결정된 글인데 버튼 줄을 못 찾는 옛 메시지면 누른 사람에게만 한 줄로 알린다", async () => {
+    const { repo, a, msg } = await setup();
+    await press(repo, SLACK_ACTION.reject, a.id, msg);
+    const r = await press(repo, SLACK_ACTION.approve, a.id, { text: "옛 메시지", blocks: [] }, "UB");
     expect(r).toEqual({ response_type: "ephemeral", replace_original: false, text: "이미 결정된 아티클이에요(반려됨)." });
     expect((await repo.getArticle(a.id))?.status).toBe("rejected");
   });

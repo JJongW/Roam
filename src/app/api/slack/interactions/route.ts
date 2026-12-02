@@ -21,6 +21,7 @@ import { handleTokkiButton } from "@/lib/tokki/button";
  * - 아티클 결정은 누른 사람이 SLACK_APPROVER_USER_IDS에 있어야 한다. 비어 있으면 아무도 못 누른다.
  *   결정은 관리자 화면과 같은 decideArticle(draft일 때만 바뀜)을 지난다. 결정하면 원래 메시지의 버튼 줄이
  *   [되돌리기]로 바뀌고, [되돌리기]는 다시 draft로 돌려 [승인] [반려]를 되살린다(lib/articles/button.ts, 12-02 Ted).
+ *   이미 결정된 글의 옛 [승인] [반려]도 버튼 줄을 [되돌리기]로 바꾸고 누른 사람에게만 한 줄 알린다(상태는 그대로).
  * - 달력토끼 [다 했어요] [하루 미루기] [되돌리기]도 승인자만 할 일을 바꾼다(lib/tokki/button.ts).
  * 슬랙은 3초 안에 200을 기다린다. 결과 알림과 메시지 바꾸기는 response_url로 보낸다.
  * 조용히 끝나는 길마다 "[slack]" 머리로 이유를 남긴다(값과 비밀값은 빼고 이름과 이유만). 버튼이 무반응이면 Vercel 로그에서 이 머리를 찾는다.
@@ -38,7 +39,8 @@ interface Payload {
 
 type Handler = {
   apps: SlackApp[];
-  run: (p: Payload, act: { action_id?: string; value?: string }) => Promise<Record<string, unknown> | null>;
+  // 여러 개를 돌려주면 response_url로 차례대로 보낸다(예: 메시지 바꾸기 다음 누른 사람에게만 보이는 한 줄).
+  run: (p: Payload, act: { action_id?: string; value?: string }) => Promise<Record<string, unknown> | Record<string, unknown>[] | null>;
 };
 
 async function tokkiButton(p: Payload, act: { action_id?: string; value?: string }) {
@@ -127,7 +129,7 @@ export async function POST(req: Request) {
     return new NextResponse(null, { status: 200 });
   }
   const actionId = act.action_id;
-  let body: Record<string, unknown> | null;
+  let body: Record<string, unknown> | Record<string, unknown>[] | null;
   try {
     body = await HANDLERS[actionId].run(payload, act);
   } catch (e) {
@@ -139,7 +141,7 @@ export async function POST(req: Request) {
     });
     body = { response_type: "ephemeral", replace_original: false, text: FAILED_TEXT };
   }
-  if (!body) {
+  if (!body || (Array.isArray(body) && body.length === 0)) {
     console.warn("[slack] 처리기가 보낼 것이 없음", { reason: "no-body", app: v.app, actionId });
     return new NextResponse(null, { status: 200 });
   }
@@ -149,21 +151,23 @@ export async function POST(req: Request) {
     console.warn("[slack] response_url 없음이나 슬랙 주소 아님", { reason: "response-url", app: v.app, actionId, present: !!payload.response_url });
     return new NextResponse(null, { status: 200 });
   }
-  try {
-    const res = await fetch(payload.response_url, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    // 슬랙은 실패를 4xx와 짧은 글(invalid_blocks, expired_url 등)로, 가끔 200의 {"ok":false}로 알린다.
-    const text = await res.text().catch(() => "");
-    if (!res.ok || /"ok"\s*:\s*false/.test(text)) {
-      console.warn("[slack] response_url 응답이 ok가 아님", { reason: "response-url-status", app: v.app, actionId, status: res.status, body: text.slice(0, 200) });
-    } else {
-      console.info("[slack] 처리함", { app: v.app, actionId });
+  for (const one of Array.isArray(body) ? body : [body]) {
+    try {
+      const res = await fetch(payload.response_url, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(one),
+      });
+      // 슬랙은 실패를 4xx와 짧은 글(invalid_blocks, expired_url 등)로, 가끔 200의 {"ok":false}로 알린다.
+      const text = await res.text().catch(() => "");
+      if (!res.ok || /"ok"\s*:\s*false/.test(text)) {
+        console.warn("[slack] response_url 응답이 ok가 아님", { reason: "response-url-status", app: v.app, actionId, status: res.status, body: text.slice(0, 200) });
+      } else {
+        console.info("[slack] 처리함", { app: v.app, actionId });
+      }
+    } catch (e) {
+      console.error("[slack] response_url 실패", { reason: "response-url-fetch", app: v.app, actionId, error: e instanceof Error ? e.message : String(e) });
     }
-  } catch (e) {
-    console.error("[slack] response_url 실패", { reason: "response-url-fetch", app: v.app, actionId, error: e instanceof Error ? e.message : String(e) });
   }
   return new NextResponse(null, { status: 200 });
 }

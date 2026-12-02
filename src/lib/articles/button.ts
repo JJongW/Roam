@@ -6,6 +6,8 @@
 //   [승인]이나 [반려] → 그 아티클 버튼 줄이 [되돌리기] 하나로 바뀌고, 바로 위에 "반려함(<@누른 사람>)" 줄이 생긴다.
 //   [되돌리기] → 아티클이 다시 승인 대기(draft)가 되고 [승인] [반려]가 돌아온다. 위 줄은 "되돌림(<@누른 사람>)".
 // 승인과 반려는 관리자 화면과 같은 decideArticle(draft일 때만 바뀜)을, 되돌리기는 reopenArticle을 지난다.
+//   이미 결정된 글의 옛 [승인] [반려](관리자 화면에서 결정했거나 [되돌리기]가 생기기 전 메시지) → 상태와 기록은 그대로 두고
+//   버튼 줄만 [되돌리기]로 바꾼 뒤, 누른 사람에게만 한 줄로 알린다(12-02 Ted). 그래서 돌려주는 값이 둘일 수 있다(차례대로 보냄).
 import { decideArticle, reopenArticle, STATUS_LABEL } from "./decision";
 import {
   SLACK_ACTION,
@@ -20,6 +22,9 @@ import type { Repository } from "@/lib/repositories/types";
 type Block = Record<string, unknown> & { block_id?: string };
 
 const ephemeral = (text: string) => ({ response_type: "ephemeral", replace_original: false, text });
+
+/** "이미 반려된 글이라" 같은 문장에 쓰는 꼴. */
+const DECIDED_ADJ = { approved: "승인된", rejected: "반려된" } as const;
 
 /**
  * 원래 메시지에서 그 아티클의 버튼 줄만 바꾼다. status를 주면 버튼 줄 바로 위 상태 줄을 그 글로 바꾸거나 새로 넣는다
@@ -62,7 +67,7 @@ export async function handleArticleButton(input: {
   userId: string;
   approvers: string[];
   message: { text?: string; blocks?: unknown[] } | undefined;
-}): Promise<Record<string, unknown> | null> {
+}): Promise<Record<string, unknown> | Record<string, unknown>[] | null> {
   const { actionId, value: id, userId } = input;
   if (!id) {
     warn("value 없음", { actionId });
@@ -86,8 +91,17 @@ export async function handleArticleButton(input: {
     const approve = actionId === SLACK_ACTION.approve;
     const r = await decideArticle(input.repo, id, approve ? "approve" : "reject", actor);
     if (!r.ok && r.reason === "not-found") return ephemeral("아티클을 찾을 수 없어요.");
-    // 이미 결정된 글(관리자 화면이나 다른 사람이 먼저 결정함). 메시지는 그대로 두고 누른 사람에게만 알린다.
-    if (!r.ok) return ephemeral(`이미 결정된 아티클이에요(${STATUS_LABEL[r.article.status]}).`);
+    // 이미 결정된 글(관리자 화면이나 다른 사람이 먼저 결정함). 상태와 기록은 그대로 두고 버튼 줄만 [되돌리기]로 바꾼다.
+    // 버튼 줄을 못 찾는 옛 메시지는 누른 사람에게만 한 줄로 알린다.
+    if (!r.ok) {
+      const status = r.article.status;
+      const label = STATUS_LABEL[status];
+      const fallback = `이미 결정된 아티클이에요(${label}).`;
+      if (status === "draft") return ephemeral(fallback);
+      const replaced = rewriteArticleActions(input.message, id, articleUndoActions(id), `${label}(관리자 화면이나 다른 사람이 결정)`);
+      if (!replaced) return ephemeral(fallback);
+      return [replaced, ephemeral(`이미 ${DECIDED_ADJ[status]} 글이라 [되돌리기]로 바꿨어요.`)];
+    }
     const done = approve ? "승인했어요" : "반려했어요";
     return rewrite(
       articleUndoActions(id),
