@@ -1,6 +1,10 @@
 import { createHmac } from "node:crypto";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { createSlackClient, SlackApiError } from "./client";
+import { botIdentity, createSlackClient, iconFileExists, SlackApiError } from "./client";
+import { SLACK_BOT_NAMES, botIconUrl } from "./bots";
 import { matchSlackApp, signingSecrets, appIdMatches } from "./bots";
 import { ackedMessage, kstStamp } from "./ack";
 
@@ -83,6 +87,48 @@ describe("슬랙 클라이언트", () => {
     expect(calls).toHaveLength(0);
     expect(lines.join("\n")).toContain("우편펭귄 → #연락");
     expect(lines.join("\n")).toContain("연락 1건");
+  });
+});
+
+describe("한글 이름과 아이콘", () => {
+  it("보내기와 고치기에 한글 이름과 아이콘 주소를 붙인다", async () => {
+    const { f, calls } = fakeFetch({
+      "chat.postMessage": [{ ok: true, channel: "C0AAAAAAA", ts: "1.2" }],
+      "chat.update": [{ ok: true }],
+    });
+    const slack = createSlackClient({ bot: "tokki", env: { SLACK_TOKKI_BOT_TOKEN: "x" }, fetch: f, hasIcon: () => true });
+    await slack.postMessage({ text: "t", channel: "C0AAAAAAA" });
+    await slack.updateMessage({ channel: "C0AAAAAAA", ts: "1.2", text: "u" });
+    for (const c of calls) {
+      expect(JSON.parse(String(c.init.body))).toMatchObject({ username: "달력토끼", icon_url: "https://roam.ai.kr/slack-bots/tokki.png" });
+    }
+  });
+
+  it("아이콘 파일이 없으면 icon_url을 빼고 이름만 붙인다", async () => {
+    const { f, calls } = fakeFetch({ "chat.postMessage": [{ ok: true, channel: "C0AAAAAAA", ts: "1" }] });
+    const slack = createSlackClient({ bot: "owl", env: { SLACK_OWL_BOT_TOKEN: "x" }, fetch: f, hasIcon: () => false });
+    await slack.postMessage({ text: "t", channel: "C0AAAAAAA" });
+    const body = JSON.parse(String(calls[0].init.body));
+    expect(body.username).toBe("지표부엉이");
+    expect(body).not.toHaveProperty("icon_url");
+  });
+
+  it("봇 다섯 모두 한글 이름, 주소는 봇 코드 이름", () => {
+    expect(SLACK_BOT_NAMES.map((b) => botIdentity(b, () => true))).toEqual([
+      { username: "달력토끼", icon_url: botIconUrl("tokki") },
+      { username: "우편펭귄", icon_url: "https://roam.ai.kr/slack-bots/penguin.png" },
+      { username: "소식참새", icon_url: "https://roam.ai.kr/slack-bots/chamsae.png" },
+      { username: "점검비버", icon_url: "https://roam.ai.kr/slack-bots/beaver.png" },
+      { username: "지표부엉이", icon_url: "https://roam.ai.kr/slack-bots/owl.png" },
+    ]);
+  });
+
+  it("기본 판단은 레포 루트의 public/slack-bots/{bot}.png가 있는지 본다", () => {
+    const root = mkdtempSync(path.join(tmpdir(), "slack-icons-"));
+    mkdirSync(path.join(root, "public/slack-bots"), { recursive: true });
+    writeFileSync(path.join(root, "public/slack-bots/beaver.png"), "");
+    expect(iconFileExists("beaver", root)).toBe(true);
+    expect(iconFileExists("owl", root)).toBe(false);
   });
 });
 

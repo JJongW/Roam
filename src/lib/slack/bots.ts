@@ -25,6 +25,15 @@ export const botSigningEnv = (bot: SlackBot) => `SLACK_${up(bot)}_SIGNING_SECRET
 export const botAppIdEnv = (bot: SlackBot) => `SLACK_${up(bot)}_APP_ID`;
 
 /**
+ * 메시지 위에 보일 프로필 사진 주소. env로 받지 않고 고정한다(사이트 주소와 파일 자리가 바뀌지 않는다).
+ * 파일은 레포 `public/slack-bots/{bot}.png`에 두고 Vercel이 roam.ai.kr로 내보낸다.
+ */
+export const SLACK_BOT_ICON_BASE = "https://roam.ai.kr/slack-bots";
+export const botIconUrl = (bot: SlackBot) => `${SLACK_BOT_ICON_BASE}/${bot}.png`;
+/** 레포 안 아이콘 파일 자리(레포 루트 기준). */
+export const botIconRepoPath = (bot: SlackBot) => `public/slack-bots/${bot}.png`;
+
+/**
  * 버튼을 받는 앱. "legacy"는 옛 워크스페이스 앱(SLACK_SIGNING_SECRET)이다 — Ted가 끌 때까지 아티클 버튼이 그대로 돈다.
  * 버튼 없는 봇(소식참새, 지표부엉이)은 서명 비밀값이 없으니 여기 오지 않는다.
  */

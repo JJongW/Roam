@@ -88,6 +88,7 @@ framer-motion · zustand · Zod · Supabase(Postgres) · Google Gemini(@google/g
 - **앱 이벤트**: `POST /api/analytics/events`가 iOS 묶음(`events[]`, `type='app'` + `name`)도 받는다(0066).
   위치, 메모, 회고 글은 속성에서 지운다(`lib/analytics/app-events.ts`). 설계 `docs/decisions/2026-11-17_ios-기반-api.md`.
 - **슬랙 봇 다섯(새 워크스페이스, 2026-12-02)**: 봇 이름 → env 이름은 `src/lib/slack/bots.ts`, 보내기는 `src/lib/slack/client.ts`(맥 launchd에서만).
+  메시지마다 `username`(한글 이름)과 `icon_url`(`https://roam.ai.kr/slack-bots/{bot}.png`, 레포 `public/slack-bots/{bot}.png`가 있을 때만)을 붙인다(`chat:write.customize` 필요).
   버튼 주소 `/api/slack/interactions` 하나를 옛 앱과 토끼, 펭귄, 비버가 같이 쓰고, 맞은 서명 비밀값으로 앱을 가른다.
   점검비버 `npm run beaver -- --dry-run`. 문장은 틀에 사실만(LLM 금지). `docs/decisions/2026-12-02_슬랙-봇-다섯과-점검비버.md`.
   달력토끼 `npm run tokki -- --slot|--poll --dry-run`: 할 일 표 `ops_task`(0079), 추천 틀은 `lib/tokki/recipe.ts`의 상수 하나,
