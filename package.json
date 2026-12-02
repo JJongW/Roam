@@ -19,6 +19,7 @@
     "ig:publish": "vite-node -c worker/vite.config.ts scripts/ig-publish.ts --",
     "brands:sdf": "vite-node -c worker/vite.config.ts scripts/brands-from-sdf.ts --",
     "brands:comicw": "vite-node -c worker/vite.config.ts scripts/brands-from-comicw.ts --",
+    "brands:htd": "vite-node -c worker/vite.config.ts scripts/brands-from-htd.ts --",
     "tokens:sync": "node scripts/tokens-sync.mjs",
     "tokens:check": "node scripts/tokens-sync.mjs --check",
     "dm-rules:sync": "node scripts/dm-rules-sync.mjs",
