@@ -90,7 +90,7 @@ export async function readDecision(gh: GhRun, repo: RepoKey, path: string, ref: 
   const file = path.slice(DECISIONS_DIR.length);
   const dated = /^(\d{4}-\d{2}-\d{2})/.exec(file);
   const fallbackTitle = file.replace(/\.md$/, "").replace(/^\d{4}-\d{2}-\d{2}[_-]?/, "").replace(/[-_]/g, " ");
-  return { repo, path, title: head.title ?? fallbackTitle, lead: head.lead, date: dated ? dated[1] : mergedAt.slice(0, 10) };
+  return { repo, path, title: head.title ?? fallbackTitle, lead: head.lead, date: dated ? dated[1] : mergedAt.slice(0, 10), mergedAt };
 }
 
 /**

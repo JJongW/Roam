@@ -1,7 +1,7 @@
 import { generateKeyPairSync, verify } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { ascToken, buildsSince, missingAscEnv } from "./asc";
-import { formatChamsae, SECTION_MAX, type ChamsaeInput, type MergedPr } from "./format";
+import { escapeSlack, formatChamsae, newsTimes, SECTION_MAX, type ChamsaeInput, type MergedPr } from "./format";
 import { allowedContentPath, readGithubNews, type GhRun } from "./github";
 
 const pr = (repo: MergedPr["repo"], number: number, over: Partial<MergedPr> = {}): MergedPr => ({
@@ -33,7 +33,7 @@ describe("소식 틀", () => {
       items: [pr("roam", 251, { title: "feat(slack): 슬랙 봇 다섯 클라이언트와 점검비버 1차", body: "## 무엇\n새 워크스페이스 #어드민에 어드민 현황을 10분마다 보내요" })],
     };
     input.builds = { ok: true, items: [{ id: "b1", version: "1.0.1", build: "7", uploadedAt: "2026-12-02T01:00:00Z" }] };
-    input.decisions = { ok: true, items: [{ repo: "roam", path: "docs/decisions/a.md", title: "슬랙 봇 다섯과 점검비버", lead: null, date: "2026-12-02" }] };
+    input.decisions = { ok: true, items: [{ repo: "roam", path: "docs/decisions/a.md", title: "슬랙 봇 다섯과 점검비버", lead: null, date: "2026-12-02", mergedAt: "2026-12-02T03:00:00Z" }] };
     expect(formatChamsae(input)).toBe(
       [
         "*12월 2일 소식: PR 1건, 결정 1건, iOS 빌드 1건*",
@@ -80,6 +80,46 @@ describe("소식 틀", () => {
   });
 });
 
+describe("슬랙 글자 바꾸기는 정확히 한 번", () => {
+  it("날 글자는 한 번 바꾼다", () => {
+    expect(escapeSlack("?가 있으면 &fair=로 붙여요")).toBe("?가 있으면 &amp;fair=로 붙여요");
+    expect(escapeSlack("a<b>c")).toBe("a&lt;b&gt;c");
+  });
+
+  it("이미 엔티티로 들어온 글자를 두 번 바꾸지 않는다(&amp;amp; 금지)", () => {
+    expect(escapeSlack("&amp;fair=")).toBe("&amp;fair=");
+    expect(escapeSlack("&lt;b&gt; &quot;x&quot; &#39;y&#39;")).toBe("&lt;b&gt; \"x\" 'y'");
+    // 같은 글에 두 번 불러도 같다.
+    expect(escapeSlack(escapeSlack("a & b < c"))).toBe("a &amp; b &lt; c");
+    // 되돌리기는 한 번만: &amp;lt;는 글자 "&lt;"로 보이므로 그대로 보이게 바꾼다.
+    expect(escapeSlack("&amp;lt;")).toBe("&amp;lt;");
+  });
+
+  it("PR #252 본문이 소식 줄에서 &amp;fair=로 한 번만 바뀐다", () => {
+    const body = "점검비버 첫 dry-run에서 링크가 깨진 것을 고쳐요. 주소에 이미 `?`가 있으면 `&fair=`로 붙여요.";
+    const input = empty();
+    input.prs.roam = { ok: true, items: [pr("roam", 252, { title: "fix: 물음표 두 개 고치기", body })] };
+    const text = formatChamsae(input)!;
+    expect(text).toContain("?가 있으면 &amp;fair=로 붙여요.");
+    expect(text).not.toContain("&amp;amp;");
+    // gh가 엔티티로 준 본문이어도 결과가 같다.
+    input.prs.roam = { ok: true, items: [pr("roam", 252, { title: "fix: 물음표 두 개 고치기", body: body.replace("&", "&amp;") })] };
+    expect(formatChamsae(input)).toBe(text);
+  });
+});
+
+describe("제목 날짜에 쓰는 항목 시각", () => {
+  it("PR 머지, 결정 문서의 PR 머지, TestFlight 업로드를 모은다(읽지 못한 칸과 인계 현황은 빼고)", () => {
+    const input = empty();
+    input.prs.roam = { ok: true, items: [pr("roam", 1, { mergedAt: "2026-12-02T03:00:00Z" })] };
+    input.prs.design = { ok: false };
+    input.decisions = { ok: true, items: [{ repo: "ios", path: "docs/decisions/a.md", title: "a", lead: null, date: "2026-11-20", mergedAt: "2026-12-01T10:00:00Z" }] };
+    input.builds = { ok: true, items: [{ id: "b", version: null, build: "3", uploadedAt: "2026-12-02T09:00:00Z" }] };
+    input.handoff = { ok: true, items: ["줄"] };
+    expect(newsTimes(input).sort()).toEqual(["2026-12-01T10:00:00Z", "2026-12-02T03:00:00Z", "2026-12-02T09:00:00Z"]);
+  });
+});
+
 describe("GitHub 읽기", () => {
   it("허용한 경로만 연다", () => {
     expect(allowedContentPath("JJongW/Roam", "docs/decisions/2026-12-02_a.md")).toBe(true);
@@ -116,7 +156,7 @@ describe("GitHub 읽기", () => {
     expect(news.prs.design).toEqual({ ok: false });
     expect(news.decisions).toEqual({
       ok: true,
-      items: [{ repo: "roam", path: "docs/decisions/2026-12-02_a.md", title: "결정 A", lead: "첫 문단이에요.", date: "2026-12-02" }],
+      items: [{ repo: "roam", path: "docs/decisions/2026-12-02_a.md", title: "결정 A", lead: "첫 문단이에요.", date: "2026-12-02", mergedAt: "2026-12-02T05:00:00Z" }],
     });
     expect(news.handoff).toEqual({ ok: true, items: [] });
     expect(news.complete).toBe(false);
