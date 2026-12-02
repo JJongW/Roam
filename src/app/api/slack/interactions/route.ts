@@ -1,51 +1,45 @@
 import { NextResponse } from "next/server";
 import { getRepository } from "@/lib/repositories";
 import { decideArticle } from "@/lib/articles/decision";
-import { parseApprovers, SLACK_ACTION, slackEscape, verifySlackSignature } from "@/lib/articles/slack";
+import { parseApprovers, SLACK_ACTION, slackEscape } from "@/lib/articles/slack";
 import type { ArticleAction } from "@/lib/articles/signed-link";
+import { appIdMatches, matchSlackApp, type SlackApp } from "@/lib/slack/bots";
+import { ACK_ACTION, ackedMessage } from "@/lib/slack/ack";
 
 /**
- * 슬랙 앱 인터랙티브 버튼(아티클 승인, 반려). 슬랙 앱의 Interactivity Request URL이 여기다.
+ * 슬랙 앱 인터랙티브 버튼. 슬랙 앱의 Interactivity Request URL이 여기다.
+ * 버튼이 있는 새 봇 셋(달력토끼, 우편펭귄, 점검비버)과 옛 워크스페이스 앱이 이 주소 하나를 같이 쓴다
+ * (docs/decisions/2026-12-02_슬랙-봇-다섯과-점검비버.md).
  *
- * 켜지는 조건: SLACK_SIGNING_SECRET이 있어야 한다. 없으면 404 — 설정 전엔 아무 요청도 받지 않는다.
+ * 켜지는 조건: SLACK_SIGNING_SECRET(옛 앱)이나 SLACK_{TOKKI,PENGUIN,BEAVER}_SIGNING_SECRET 중 하나라도 있어야 한다.
+ * 하나도 없으면 404 — 설정 전엔 아무 요청도 받지 않는다.
  * 지키는 것:
- * - 서명(v0)과 5분 안의 시각을 검사한다(verifySlackSignature). 원문 본문으로 검사하므로 먼저 text로 읽는다.
- * - 누른 사람이 SLACK_APPROVER_USER_IDS에 있어야 한다. 비어 있으면 아무도 못 누른다.
- *   채널에 있는 누구나 공개를 결정하면 안 된다 — 결정은 Ted 몫이다.
- * - 결정은 관리자 화면과 같은 decideArticle(draft일 때만 바뀜)을 지난다.
- * 슬랙은 3초 안에 200을 기다린다. 결과 알림은 response_url로 보낸다.
+ * - 서명(v0)과 5분 안의 시각을 검사한다. 맞은 비밀값이 곧 어느 앱인지다(matchSlackApp).
+ *   SLACK_<BOT>_APP_ID를 넣었으면 payload의 api_app_id도 맞아야 한다.
+ * - 처리기는 앱마다 허락된 것만 돈다(HANDLERS의 apps). 다른 앱의 버튼 이름을 흉내 내도 안 돈다.
+ * - 아티클 결정은 누른 사람이 SLACK_APPROVER_USER_IDS에 있어야 한다. 비어 있으면 아무도 못 누른다.
+ *   결정은 관리자 화면과 같은 decideArticle(draft일 때만 바뀜)을 지난다.
+ * 슬랙은 3초 안에 200을 기다린다. 결과 알림과 메시지 바꾸기는 response_url로 보낸다.
  */
-export async function POST(req: Request) {
-  const secret = process.env.SLACK_SIGNING_SECRET;
-  if (!secret) return new NextResponse(null, { status: 404 });
 
-  const rawBody = await req.text();
-  const v = verifySlackSignature({
-    secret,
-    timestamp: req.headers.get("x-slack-request-timestamp"),
-    signature: req.headers.get("x-slack-signature"),
-    rawBody,
-  });
-  if (!v.ok) return NextResponse.json({ error: v.reason }, { status: 401 });
+interface Payload {
+  type?: string;
+  api_app_id?: string;
+  user?: { id?: string };
+  actions?: { action_id?: string; value?: string }[];
+  response_url?: string;
+  message?: { text?: string; blocks?: unknown[] };
+}
 
-  let payload: {
-    type?: string;
-    user?: { id?: string };
-    actions?: { action_id?: string; value?: string }[];
-    response_url?: string;
-  };
-  try {
-    payload = JSON.parse(new URLSearchParams(rawBody).get("payload") ?? "");
-  } catch {
-    return NextResponse.json({ error: "payload" }, { status: 400 });
-  }
-  if (payload.type !== "block_actions") return new NextResponse(null, { status: 200 });
+type Handler = {
+  apps: SlackApp[];
+  run: (p: Payload, act: { action_id?: string; value?: string }) => Promise<Record<string, unknown> | null>;
+};
 
-  const act = payload.actions?.find((a) => a.action_id === SLACK_ACTION.approve || a.action_id === SLACK_ACTION.reject);
-  if (!act?.value) return new NextResponse(null, { status: 200 });
+async function articleDecision(p: Payload, act: { action_id?: string; value?: string }) {
+  if (!act.value) return null;
   const action: ArticleAction = act.action_id === SLACK_ACTION.approve ? "approve" : "reject";
-
-  const userId = payload.user?.id ?? "";
+  const userId = p.user?.id ?? "";
   let reply: string;
   if (!parseApprovers(process.env.SLACK_APPROVER_USER_IDS).includes(userId)) {
     reply = "이 버튼으로 결정할 수 있는 사람이 아니에요. 관리자 화면에서 결정해 주세요.";
@@ -56,14 +50,48 @@ export async function POST(req: Request) {
     else if (r.reason === "not-found") reply = "아티클을 찾을 수 없어요.";
     else reply = `이미 결정된 아티클이에요(${r.article.status === "approved" ? "승인됨" : "반려됨"}).`;
   }
+  return { response_type: "in_channel", replace_original: false, text: reply };
+}
+
+/** 버튼 이름(action_id) → 처리기. apps에 없는 앱에서 온 같은 이름은 무시한다. */
+const HANDLERS: Record<string, Handler> = {
+  [SLACK_ACTION.approve]: { apps: ["legacy", "beaver"], run: articleDecision },
+  [SLACK_ACTION.reject]: { apps: ["legacy", "beaver"], run: articleDecision },
+  // 확인했어요: 누구나 누를 수 있다(결정이 아니라 읽었다는 표시). 누른 사람과 시각이 메시지에 남는다.
+  [ACK_ACTION]: { apps: ["tokki", "penguin", "beaver"], run: async (p) => ackedMessage(p.message, p.user?.id ?? "", Date.now()) },
+};
+
+export async function POST(req: Request) {
+  const rawBody = await req.text();
+  const v = matchSlackApp({
+    env: process.env,
+    timestamp: req.headers.get("x-slack-request-timestamp"),
+    signature: req.headers.get("x-slack-signature"),
+    rawBody,
+  });
+  if (!v.ok && v.reason === "no-secret") return new NextResponse(null, { status: 404 });
+  if (!v.ok) return NextResponse.json({ error: v.reason }, { status: 401 });
+
+  let payload: Payload;
+  try {
+    payload = JSON.parse(new URLSearchParams(rawBody).get("payload") ?? "");
+  } catch {
+    return NextResponse.json({ error: "payload" }, { status: 400 });
+  }
+  if (!appIdMatches(v.app, payload.api_app_id, process.env)) return NextResponse.json({ error: "app" }, { status: 401 });
+  if (payload.type !== "block_actions") return new NextResponse(null, { status: 200 });
+
+  const act = payload.actions?.find((a) => a.action_id && HANDLERS[a.action_id]?.apps.includes(v.app));
+  if (!act?.action_id) return new NextResponse(null, { status: 200 });
+  const body = await HANDLERS[act.action_id].run(payload, act);
 
   // response_url은 슬랙 도메인일 때만 부른다(다른 곳으로 요청을 흘리지 않게).
-  if (payload.response_url && /^https:\/\/hooks\.slack\.com\//.test(payload.response_url)) {
+  if (body && payload.response_url && /^https:\/\/hooks\.slack\.com\//.test(payload.response_url)) {
     try {
       await fetch(payload.response_url, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ response_type: "in_channel", replace_original: false, text: reply }),
+        body: JSON.stringify(body),
       });
     } catch (e) {
       console.error("[slack] response_url 실패", e);
