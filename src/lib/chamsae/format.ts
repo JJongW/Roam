@@ -40,6 +40,8 @@ export interface NewDecision {
   lead: string | null;
   /** 파일 이름의 날짜(YYYY-MM-DD) 또는 머지 날짜. */
   date: string;
+  /** 이 문서를 들여온 PR의 머지 시각(ISO). 제목 날짜를 실린 항목으로 정할 때 쓴다. */
+  mergedAt: string;
 }
 
 export interface TestflightBuild {
@@ -67,9 +69,21 @@ export const SECTION_MAX = 15;
 
 const FAILED = "- 읽지 못했어요";
 
-/** 슬랙 mrkdwn에서 뜻이 있는 글자(&, <, >)를 바꾼다. */
+/** 이미 엔티티로 들어온 글자. GitHub 본문에 `&amp;`처럼 적혀 있으면 화면(PR 페이지)에는 `&`로 보인다. */
+const ENTITY = /&(amp|lt|gt|quot|#39|#x27);/gi;
+const ENTITY_CHAR: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', "#39": "'", "#x27": "'" };
+
+/**
+ * 슬랙 mrkdwn에서 뜻이 있는 글자(&, <, >)를 정확히 한 번 바꾼다.
+ * 원문에 이미 엔티티(`&amp;`)가 있으면 먼저 글자로 되돌린 뒤 바꾼다. 안 그러면 `&amp;amp;`가 되어 슬랙에 `&amp;`가 그대로 보인다.
+ * 되돌리기는 한 번만 훑는다(`&amp;lt;` → `&lt;` 글자 그대로 → `&amp;lt;`). 같은 글에 두 번 불러도 결과가 같다.
+ */
 export function escapeSlack(s: string): string {
-  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  return s
+    .replace(ENTITY, (_, name: string) => ENTITY_CHAR[name.toLowerCase()])
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
 }
 
 function md(iso: string): string {
@@ -91,6 +105,21 @@ function fold(lines: string[]): string[] {
 }
 
 const count = <T>(s: Section<T> | null) => (s && s.ok ? s.items.length : 0);
+
+/**
+ * 실린 항목의 실제 시각: PR 머지, 결정 문서를 들여온 PR 머지, TestFlight 업로드. 제목 날짜는 이것으로 정한다.
+ * 인계 현황 줄은 시각이 없어 넣지 않는다.
+ */
+export function newsTimes(input: Pick<ChamsaeInput, "prs" | "decisions" | "builds">): string[] {
+  const out: string[] = [];
+  for (const k of REPO_KEYS) {
+    const s = input.prs[k];
+    if (s.ok) out.push(...s.items.map((p) => p.mergedAt));
+  }
+  if (input.decisions.ok) out.push(...input.decisions.items.map((d) => d.mergedAt));
+  if (input.builds?.ok) out.push(...input.builds.items.map((b) => b.uploadedAt));
+  return out;
+}
 
 export function formatChamsae(input: ChamsaeInput): string | null {
   const prCount = REPO_KEYS.reduce((n, k) => n + count(input.prs[k]), 0);

@@ -19,7 +19,7 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { createSlackClient } from "@/lib/slack/client";
 import { missingAscEnv, readTestflightBuilds } from "@/lib/chamsae/asc";
-import { formatChamsae, type Section, type TestflightBuild } from "@/lib/chamsae/format";
+import { formatChamsae, newsTimes, type Section, type TestflightBuild } from "@/lib/chamsae/format";
 import { decisionKey, handoffKey, prKey, readGithubNews, type GhRun } from "@/lib/chamsae/github";
 import {
   ackLine,
@@ -27,13 +27,13 @@ import {
   parseChamsaeState,
   readSince,
   rememberSent,
-  slotRangeLabel,
+  newsDateLabel,
   wasAcknowledged,
   EMPTY_CHAMSAE_STATE,
   type ChamsaeState,
 } from "@/lib/chamsae/state";
 import { REPO_KEYS } from "@/lib/chamsae/format";
-import { addDays, kstToday } from "@/lib/tokki/dates";
+import { kstToday } from "@/lib/tokki/dates";
 
 // .env를 process.env에 통째로 풀지 않고 이 봇이 쓰는 이름만 옮긴다. 다른 비밀값(DB 등)은 이 프로세스에 들어오지 않는다.
 const USED_ENV = [
@@ -140,8 +140,8 @@ async function main() {
   }
 
   const text = formatChamsae({
-    // --since로 돌리면 그날부터 오늘까지를 제목에 적는다.
-    dateLabel: sinceArg ? slotRangeLabel(addDays(sinceArg, -1), kstToday(NOW_MS)) : slotRangeLabel(state.lastSlot, runSlot),
+    // 제목 날짜는 실린 항목의 실제 날짜 범위다. 회차(runSlot)는 중복 전송을 막는 열쇠로만 쓴다.
+    dateLabel: newsDateLabel(newsTimes({ prs: news.prs, decisions: news.decisions, builds }), NOW_MS),
     ackLine: ackLine(state.last, runSlot, acked),
     prs: news.prs,
     decisions: news.decisions,

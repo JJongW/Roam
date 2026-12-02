@@ -62,14 +62,26 @@ export function dueSlot(state: ChamsaeState, nowMs: number): string | null {
   return slot;
 }
 
-/** 소식 제목의 날짜. 놓친 회차가 있으면 "11월 29일~12월 2일". */
-export function slotRangeLabel(lastSlot: string | null, slot: string): string {
-  const label = (iso: string) => {
-    const [, m, d] = iso.split("-").map(Number);
-    return `${m}월 ${d}일`;
-  };
-  const first = lastSlot ? addDays(lastSlot, 1) : slot;
-  return first < slot ? `${label(first)}~${label(slot)}` : label(slot);
+/**
+ * 소식 제목의 날짜. 실린 항목의 실제 시각(KST 날짜)의 처음과 끝이다. 하루면 "12월 2일", 여러 날이면 "12월 1일~12월 2일".
+ * 회차(slot)는 중복 전송을 막는 열쇠일 뿐이라 제목에 쓰지 않는다. 21시 전에 처음 돌면 회차가 어제라 제목이 내용보다 하루 앞섰다(12-02).
+ * 읽기 구간(since부터 지금)도 쓰지 않는다. 21시 회차는 늘 전날 21시부터라 매일 "어제~오늘"이 되어 버린다.
+ * 시각이 있는 항목이 없으면(인계 현황 줄만) 지금의 KST 날짜.
+ */
+export function newsDateLabel(times: string[], nowMs: number): string {
+  const days = times
+    .map((t) => Date.parse(t))
+    .filter((ms) => !Number.isNaN(ms))
+    .map(kstToday)
+    .sort();
+  const first = days[0] ?? kstToday(nowMs);
+  const last = days[days.length - 1] ?? first;
+  return first < last ? `${dayLabel(first)}~${dayLabel(last)}` : dayLabel(first);
+}
+
+function dayLabel(iso: string): string {
+  const [, m, d] = iso.split("-").map(Number);
+  return `${m}월 ${d}일`;
 }
 
 /** 읽기 시작 시각. 처음이면 FIRST_RUN_LOOKBACK_HOURS 전부터. --since가 있으면 그 날 0시(KST)부터. */

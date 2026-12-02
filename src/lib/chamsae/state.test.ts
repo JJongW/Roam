@@ -6,7 +6,7 @@ import {
   parseChamsaeState,
   readSince,
   rememberSent,
-  slotRangeLabel,
+  newsDateLabel,
   wasAcknowledged,
   EMPTY_CHAMSAE_STATE,
   SENT_KEEP,
@@ -24,12 +24,9 @@ describe("하루 한 번 회차", () => {
     expect(dueSlot(st({ lastSlot: "2026-12-01" }), at("2026-12-02T10:00:00"))).toBeNull();
   });
 
-  it("잠들어 놓쳤으면 깨어난 뒤 한 번, 놓친 기간을 제목에 묶는다", () => {
+  it("잠들어 놓쳤으면 깨어난 뒤 한 번 돈다", () => {
     const s = st({ lastSlot: "2026-11-28" });
-    const slot = dueSlot(s, at("2026-12-03T08:00:00"));
-    expect(slot).toBe("2026-12-02");
-    expect(slotRangeLabel(s.lastSlot, slot!)).toBe("11월 29일~12월 2일");
-    expect(slotRangeLabel("2026-12-01", "2026-12-02")).toBe("12월 2일");
+    expect(dueSlot(s, at("2026-12-03T08:00:00"))).toBe("2026-12-02");
   });
 
   it("처음이면 가장 최근 회차, 하루치만 읽는다", () => {
@@ -38,6 +35,28 @@ describe("하루 한 번 회차", () => {
     expect(readSince(st({}), now)).toBe("2026-12-01T12:00:00.000Z");
     expect(readSince(st({ since: "2026-11-30T12:00:00.000Z" }), now)).toBe("2026-11-30T12:00:00.000Z");
     expect(readSince(st({}), now, "2026-12-01")).toBe("2026-11-30T15:00:00.000Z");
+  });
+});
+
+describe("제목 날짜 = 실린 항목의 실제 날짜(KST)", () => {
+  it("12-02 14:33 첫 실행: 회차는 12-01이어도 항목이 전부 12/2 머지면 \"12월 2일\"", () => {
+    const now = at("2026-12-02T14:33:00");
+    expect(dueSlot(st({}), now)).toBe("2026-12-01");
+    expect(newsDateLabel(["2026-12-02T01:10:00Z", "2026-12-02T04:20:00Z"], now)).toBe("12월 2일");
+  });
+
+  it("KST 날짜로 센다(UTC로는 12/1이어도 KST 12/2)", () => {
+    expect(newsDateLabel(["2026-12-01T15:30:00Z"], at("2026-12-02T21:00:00"))).toBe("12월 2일");
+  });
+
+  it("여러 날이면 처음~끝, 순서는 상관없다", () => {
+    const now = at("2026-12-03T08:00:00");
+    expect(newsDateLabel(["2026-12-02T03:00:00Z", "2026-11-29T03:00:00Z", "2026-12-01T03:00:00Z"], now)).toBe("11월 29일~12월 2일");
+  });
+
+  it("시각 있는 항목이 없으면(인계 현황 줄만) 지금의 KST 날짜", () => {
+    expect(newsDateLabel([], at("2026-12-02T21:00:00"))).toBe("12월 2일");
+    expect(newsDateLabel(["?"], at("2026-12-02T21:00:00"))).toBe("12월 2일");
   });
 });
 
