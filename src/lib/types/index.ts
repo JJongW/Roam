@@ -1365,15 +1365,25 @@ export interface TaxonomyTag {
   synonymsKo: string[];
   source: TaxonomySource;
   sourceId: string | null;
+  /** 뿌리가 1, 자식은 부모 + 1(Roam-design #73 그대로). */
   depth: number;
+  /** false면 나무에는 있지만 붙일 수 없다(AAT 계층 뿌리, <...> 안내 용어). 검색과 바꾸기에서 뺀다. */
+  selectable: boolean;
   /** 더 쓰지 않는 태그면 대체 태그 id. 태그는 지우지 않는다. */
   deprecatedBy: string | null;
   /** 이 행을 넣은 taxonomy 버전. */
   version: string;
 }
 
-/** 태그의 근거: 공식 소개 인용 구절이나 허락받은 사진. */
-export type TagEvidence = { kind: "quote"; text: string } | { kind: "photo"; assetId: string };
+/**
+ * 태그의 근거: 공식 소개 인용 구절, 허락받은 사진, 주최 측 분류(PRD 4절 1 재료).
+ * organizer_category는 브랜드 태그에만 붙는다. value = 주최 측이 정한 분류 이름(예: "새해 도서전").
+ */
+export type TagEvidence =
+  | { kind: "quote"; text: string }
+  | { kind: "photo"; assetId: string }
+  | { kind: "organizer_category"; value: string };
+export const TAG_EVIDENCE_KINDS = ["quote", "photo", "organizer_category"] as const;
 
 /** auto = 자동 태깅이 냈다, human = 사람이 골랐다. 사람이 검토한 결과는 verdict에 남는다. */
 export const TAG_ORIGINS = ["auto", "human"] as const;

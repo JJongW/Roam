@@ -1,10 +1,11 @@
 {
   "version": "2026-12-02-test",
-  "tags": [
-    { "id": "f-style", "axis": "form", "facet": "style", "parent_id": null, "name_ko": "스타일", "name_en": "styles", "synonyms_ko": [], "source": "aat", "source_id": "300015646", "depth": 0, "deprecated_by": null },
-    { "id": "f-style-retro", "axis": "form", "facet": "style", "parent_id": "f-style", "name_ko": "빈티지", "name_en": "vintage", "synonyms_ko": ["레트로", "옛날 느낌"], "source": "roam", "source_id": null, "depth": 1, "deprecated_by": null },
-    { "id": "f-material", "axis": "form", "facet": "material", "parent_id": null, "name_ko": "재료", "name_en": "materials", "synonyms_ko": [], "source": "aat", "source_id": "300010358", "depth": 0, "deprecated_by": null },
-    { "id": "f-mat-paper", "axis": "form", "facet": "material", "parent_id": "f-material", "name_ko": "종이", "name_en": "paper", "synonyms_ko": [], "source": "aat", "source_id": "300014109", "depth": 1, "deprecated_by": null },
-    { "id": "f-mood-cozy", "axis": "form", "facet": "mood", "parent_id": null, "name_ko": "포근한 일상", "name_en": null, "synonyms_ko": [], "source": "roam", "source_id": null, "depth": 0, "deprecated_by": null }
+  "axis": "form",
+  "entries": [
+    { "id": "f-style", "axis": "form", "facet": "style", "parent_id": null, "name_ko": "스타일", "name_en": "styles", "synonyms_ko": [], "source": "aat", "source_id": "300015646", "depth": 1, "selectable": false, "deprecated_by": null },
+    { "id": "f-style-retro", "axis": "form", "facet": "style", "parent_id": "f-style", "name_ko": "빈티지", "name_en": "vintage", "synonyms_ko": ["레트로", "옛날 느낌"], "source": "roam", "source_id": null, "depth": 2, "selectable": true, "deprecated_by": null },
+    { "id": "f-material", "axis": "form", "facet": "material", "parent_id": null, "name_ko": "재료", "name_en": "materials", "synonyms_ko": [], "source": "aat", "source_id": "300010358", "depth": 1, "selectable": false, "deprecated_by": null },
+    { "id": "f-mat-paper", "axis": "form", "facet": "material", "parent_id": "f-material", "name_ko": "종이", "name_en": "paper", "synonyms_ko": [], "source": "aat", "source_id": "300014109", "depth": 2, "selectable": true, "deprecated_by": null },
+    { "id": "f-mood-cozy", "axis": "form", "facet": "mood", "parent_id": null, "name_ko": "포근한 일상", "name_en": null, "synonyms_ko": [], "source": "roam", "source_id": null, "depth": 1, "selectable": true, "deprecated_by": null }
   ]
 }

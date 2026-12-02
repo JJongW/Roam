@@ -210,6 +210,7 @@ export function checkReplacement(
   if (!target) return { ok: false, code: "NOT_FOUND", message: "태그 데이터베이스에 없는 태그예요" };
   if (target.id === current.tagId) return { ok: false, code: "VALIDATION", message: "지금 붙은 태그와 같은 태그예요" };
   if (target.deprecatedBy) return { ok: false, code: "CONFLICT", message: "더 쓰지 않는 태그예요. 대체 태그를 골라 주세요" };
+  if (!target.selectable) return { ok: false, code: "CONFLICT", message: "묶음용 태그라 붙일 수 없어요. 아래 단계 태그를 골라 주세요" };
   return { ok: true };
 }
 
@@ -228,7 +229,7 @@ export interface TaxonomySearchOpts {
 
 /**
  * 태그 이름 찾기(대표 이름, 영어 이름, 동의어). 같은 이름 → 앞부분이 같은 이름 → 들어 있는 이름 순,
- * 같으면 얕은 태그 먼저. 더 쓰지 않는 태그는 기본으로 뺀다.
+ * 같으면 얕은 태그 먼저. 더 쓰지 않는 태그는 기본으로 빼고, 붙일 수 없는 태그(selectable=false)는 늘 뺀다.
  */
 export function searchTaxonomy(tags: TaxonomyTag[], opts: TaxonomySearchOpts): TaxonomyTag[] {
   const q = normalizeTagQuery(opts.q);
@@ -238,6 +239,8 @@ export function searchTaxonomy(tags: TaxonomyTag[], opts: TaxonomySearchOpts): T
     if (opts.axis && t.axis !== opts.axis) continue;
     if (opts.facet && t.facet !== opts.facet) continue;
     if (!opts.includeDeprecated && t.deprecatedBy) continue;
+    // 붙일 수 없는 태그(selectable=false)는 고르기 목록에 내지 않는다.
+    if (!t.selectable) continue;
     const names = [t.nameKo, t.nameEn, ...t.synonymsKo].filter((x): x is string => !!x).map(normalizeTagQuery);
     let score = -1;
     for (const n of names) {

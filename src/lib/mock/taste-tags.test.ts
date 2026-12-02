@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { MockRepository } from "./repository";
 import { getRepository } from "@/lib/repositories";
+import { autoTagBatchSchema } from "@/lib/schemas";
 import { BRAND_A, BRAND_B, EXHIBITION_ID, PHOTO_A1, seedTagFixture } from "@/lib/tags/__fixtures__/mock-seed";
 
 beforeEach(() => {
@@ -36,6 +37,25 @@ describe("취향 태그 mock 저장소", () => {
     await expect(
       repo.saveAutoTags({ taxonomyVersion: "v", brandTags: [{ exhibitorId: BRAND_A, tagId: "g-calendar", confidence: 0.5, evidence: [] }], assetTags: [], candidates: [] }),
     ).rejects.toThrow("근거 없는 태그");
+  });
+
+  it("주최 측 분류 근거: 브랜드 태그에만 받고 상세에 그대로 나온다", async () => {
+    const repo = await setup();
+    const organizer = { kind: "organizer_category" as const, value: "새해 문구전" };
+    const batch = {
+      taxonomyVersion: "v",
+      brandTags: [{ exhibitorId: BRAND_B, tagId: "g-calendar", confidence: 0.4, evidence: [organizer] }],
+      assetTags: [],
+      candidates: [],
+    };
+    expect(autoTagBatchSchema.safeParse(batch).success).toBe(true);
+    expect(
+      autoTagBatchSchema.safeParse({ ...batch, brandTags: [], assetTags: [{ exhibitorId: BRAND_B, assetId: "p", tagId: "g-calendar", confidence: 0.4, evidence: [organizer] }] }).success,
+    ).toBe(false);
+    expect(autoTagBatchSchema.safeParse({ ...batch, brandTags: [{ ...batch.brandTags[0], evidence: [{ kind: "organizer_category", value: "" }] }] }).success).toBe(false);
+    expect((await repo.saveAutoTags(batch)).brandTags).toBe(1);
+    const d = (await repo.getBrandTagDetail(BRAND_B))!;
+    expect(d.brandTags.find((x) => x.tagId === "g-calendar")).toMatchObject({ confidence: 0.4, evidence: [organizer] });
   });
 
   it("상세: 태그, 근거, 경로, 후보", async () => {
@@ -76,6 +96,8 @@ describe("취향 태그 mock 저장소", () => {
     expect(await repo.setBrandTagVerdict(t.id, { verdict: "replace", tagId: "ghost" }, null)).toMatchObject({ ok: false, code: "NOT_FOUND" });
     expect(await repo.setBrandTagVerdict(t.id, { verdict: "replace", tagId: "g-memopad" }, null)).toMatchObject({ ok: false, code: "VALIDATION" });
     expect(await repo.setBrandTagVerdict(t.id, { verdict: "replace", tagId: "g-notepad-old" }, null)).toMatchObject({ ok: false, code: "CONFLICT" });
+    // 붙일 수 없는 묶음 태그(selectable=false).
+    expect(await repo.setBrandTagVerdict(t.id, { verdict: "replace", tagId: "f-style" }, null)).toMatchObject({ ok: false, code: "CONFLICT" });
     expect(await repo.setBrandTagVerdict("nope", { verdict: "correct" }, null)).toEqual({ ok: false, reason: "not-found" });
   });
 

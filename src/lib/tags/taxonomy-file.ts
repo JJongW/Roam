@@ -2,8 +2,10 @@
 // 원천은 Roam-design이다 — 여기서 고치지 않고, 틀리면 Roam-design 파일을 고친다.
 // 항목 모양(Roam-design feat/taxonomy-p0, 2026-12-02 헤더 전달):
 //   id, axis(what|form), facet(style|material|color|motif|technique|mood|null), parent_id, name_ko, name_en,
-//   synonyms_ko[], source(google|aat|roam), source_id, depth, deprecated_by
-// 파일은 항목 배열이거나 { version?, tags | entries | items: [...] } 모양을 받는다.
+//   synonyms_ko[], source(google|aat|roam), source_id, depth, selectable, deprecated_by
+// 뿌리(부모 없음)의 깊이는 1이고 자식은 부모보다 하나 깊다(#73 그대로, 12-03 헤더 결정).
+// selectable=false는 AAT 계층 뿌리와 <...> 안내 용어처럼 나무에는 있지만 붙일 수 없는 태그다.
+// 파일은 항목 배열이거나 { version?, entries | tags | items: [...] } 모양을 받는다. 어느 파일을 읽을지는 taxonomy-dir.ts가 정한다.
 import { z } from "zod";
 import { TAXONOMY_AXES, TAXONOMY_FACETS, TAXONOMY_SOURCES, type TaxonomyTag } from "@/lib/types";
 
@@ -28,7 +30,12 @@ export const taxonomyEntrySchema = z.object({
     .union([z.string(), z.number()])
     .nullish()
     .transform((v) => (v == null || String(v).trim() === "" ? null : String(v).trim())),
-  depth: z.number().int().min(0).max(20),
+  depth: z.number().int().min(1).max(20),
+  // 칸이 없으면 고를 수 있다고 본다. false만 막는다(자동 태깅 색인과 같은 규칙).
+  selectable: z
+    .boolean()
+    .nullish()
+    .transform((v) => v !== false),
   deprecated_by: optText,
 });
 
@@ -51,6 +58,8 @@ export interface TaxonomyParseResult {
     bySource: Record<string, number>;
     byDepth: Record<string, number>;
     deprecated: number;
+    /** 나무에는 있지만 붙일 수 없는 태그(selectable=false). */
+    unselectable: number;
     withoutNameKo: number;
     withSynonyms: number;
   };
@@ -74,6 +83,9 @@ const bump = (m: Record<string, number>, k: string) => {
 function capped(list: string[], max = 20): string[] {
   return list.length <= max ? list : [...list.slice(0, max), `그 밖에 ${list.length - max}건 더`];
 }
+
+/** 뿌리 깊이. 자식은 부모 깊이 + 1. */
+export const ROOT_DEPTH = 1;
 
 export function parseTaxonomyFiles(files: TaxonomyFileInput[], opts: { version?: string } = {}): TaxonomyParseResult {
   const errors: string[] = [];
@@ -119,7 +131,7 @@ export function parseTaxonomyFiles(files: TaxonomyFileInput[], opts: { version?:
         if (parent.axis !== r.axis) errors.push(`${r.id}: 부모(${parent.id})와 축이 달라요`);
         if (parent.depth + 1 !== r.depth) errors.push(`${r.id}: 깊이 ${r.depth}가 부모 깊이 ${parent.depth}보다 하나 깊지 않아요`);
       }
-    } else if (r.depth !== 0) errors.push(`${r.id}: 부모가 없는데 깊이가 ${r.depth}예요`);
+    } else if (r.depth !== ROOT_DEPTH) errors.push(`${r.id}: 부모가 없는데 깊이가 ${r.depth}예요(뿌리는 ${ROOT_DEPTH})`);
     if (r.deprecated_by) {
       if (r.deprecated_by === r.id) errors.push(`${r.id}: 대체 태그가 자기 자신이에요`);
       else if (!byId.has(r.deprecated_by)) errors.push(`${r.id}: 대체 태그 ${r.deprecated_by}가 파일에 없어요`);
@@ -156,6 +168,7 @@ export function parseTaxonomyFiles(files: TaxonomyFileInput[], opts: { version?:
       source: r.source,
       sourceId: r.source_id,
       depth: r.depth,
+      selectable: r.selectable,
       deprecatedBy: r.deprecated_by,
       version: version ?? "",
     }));
@@ -167,6 +180,7 @@ export function parseTaxonomyFiles(files: TaxonomyFileInput[], opts: { version?:
     bySource: {},
     byDepth: {},
     deprecated: 0,
+    unselectable: 0,
     withoutNameKo: 0,
     withSynonyms: 0,
   };
@@ -176,6 +190,7 @@ export function parseTaxonomyFiles(files: TaxonomyFileInput[], opts: { version?:
     bump(counts.bySource, t.source);
     bump(counts.byDepth, String(t.depth));
     if (t.deprecatedBy) counts.deprecated += 1;
+    if (!t.selectable) counts.unselectable += 1;
     if (!t.nameKo) counts.withoutNameKo += 1;
     if (t.synonymsKo.length) counts.withSynonyms += 1;
   }

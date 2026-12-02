@@ -629,10 +629,12 @@ export const tagCandidateListQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(500).optional(),
 });
 
-const tagEvidenceSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("quote"), text: z.string().trim().min(1).max(500) }).strict(),
-  z.object({ kind: z.literal("photo"), assetId: z.string().trim().min(1).max(1000) }).strict(),
-]);
+const quoteEvidence = z.object({ kind: z.literal("quote"), text: z.string().trim().min(1).max(500) }).strict();
+const photoEvidence = z.object({ kind: z.literal("photo"), assetId: z.string().trim().min(1).max(1000) }).strict();
+/** 주최 측 분류(브랜드 태그에만). value = 분류 이름. */
+const organizerCategoryEvidence = z.object({ kind: z.literal("organizer_category"), value: z.string().trim().min(1).max(80) }).strict();
+const tagEvidenceSchema = z.discriminatedUnion("kind", [quoteEvidence, photoEvidence]);
+const brandTagEvidenceSchema = z.discriminatedUnion("kind", [quoteEvidence, photoEvidence, organizerCategoryEvidence]);
 const confidence = z.number().min(0).max(1);
 
 /** 자동 태깅 결과 한 묶음(맥 워커). 근거 없는 브랜드 태그는 받지 않는다(PRD 10절). */
@@ -640,7 +642,7 @@ export const autoTagBatchSchema = z
   .object({
     taxonomyVersion: z.string().trim().min(1).max(60).nullable(),
     brandTags: z
-      .array(z.object({ exhibitorId: z.string().min(1), tagId, confidence, evidence: z.array(tagEvidenceSchema).min(1).max(10) }).strict())
+      .array(z.object({ exhibitorId: z.string().min(1), tagId, confidence, evidence: z.array(brandTagEvidenceSchema).min(1).max(10) }).strict())
       .max(500),
     assetTags: z
       .array(

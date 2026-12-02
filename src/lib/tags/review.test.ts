@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildReviewQueue, collectTagPaths, effectiveTagId, kstDayStartIso, planVerdict, searchTaxonomy } from "./review";
+import { buildReviewQueue, checkReplacement, collectTagPaths, effectiveTagId, kstDayStartIso, planVerdict, searchTaxonomy } from "./review";
 import { fixtureTaxonomy } from "./__fixtures__/mock-seed";
 
 const tags = fixtureTaxonomy().tags;
@@ -70,6 +70,14 @@ describe("태그 찾기", () => {
     expect(searchTaxonomy(tags, { q: "종이" }).map((t) => t.id)).toEqual(["f-mat-paper", "g-paper"]);
     expect(searchTaxonomy(tags, { q: "종이", axis: "what" }).map((t) => t.id)).toEqual(["g-paper"]);
     expect(searchTaxonomy(tags, { q: "  " })).toEqual([]);
+  });
+
+  it("붙일 수 없는 태그(selectable=false)는 찾기에도 바꾸기에도 안 나온다", () => {
+    expect(searchTaxonomy(tags, { q: "스타일" })).toEqual([]);
+    expect(searchTaxonomy(tags, { q: "재료", includeDeprecated: true })).toEqual([]);
+    const root = tags.find((t) => t.id === "f-style")!;
+    expect(checkReplacement({ tagId: "g-memopad" }, root)).toMatchObject({ ok: false, code: "CONFLICT" });
+    expect(checkReplacement({ tagId: "g-memopad" }, tags.find((t) => t.id === "f-style-retro")!)).toEqual({ ok: true });
   });
 
   it("조상 이름 경로", async () => {

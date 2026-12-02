@@ -4,8 +4,9 @@
 -- 기획: Roam-design docs/product/2026-12-02_취향-태그-시스템-PRD.md(3, 4, 4-1, 7, 11절)
 -- 결정 기록: docs/decisions/2026-12-02_취향-태그-데이터.md
 --
--- taxonomy_tag   : Roam-design taxonomy/*.json의 사본. 원천은 Roam-design이고 여기서 손으로 고치지 않는다.
+-- taxonomy_tag   : Roam-design taxonomy/(what.json, form/*.json)의 사본. 원천은 Roam-design이고 여기서 손으로 고치지 않는다.
 --                  scripts/taxonomy-load.ts가 넣는다(기본 드라이런). 태그는 지우지 않고 deprecated_by로 옮긴다.
+--                  뿌리 깊이는 1이고(#73 그대로), selectable=false는 나무에는 있지만 붙일 수 없는 태그다(12-03 헤더 결정).
 -- brand_tag      : 브랜드(exhibitor) 하나에 붙은 태그. 자동 태깅(auto)이 내거나 사람이 고른다(human).
 --                  source = 처음 낸 쪽, verdict/reviewed_* = 사람이 본 결과. "아님"은 지우지 않고 verdict=wrong으로 남긴다.
 --                  다른 태그로 바꾸면(replaced) 그 줄의 replacement_tag_id가 실제로 붙는 태그다(줄을 새로 만들지 않는다 —
@@ -30,7 +31,10 @@ create table if not exists taxonomy_tag (
   synonyms_ko    jsonb not null default '[]'::jsonb check (jsonb_typeof(synonyms_ko) = 'array'),
   source         text not null check (source in ('google', 'aat', 'roam')),
   source_id      text,
-  depth          integer not null check (depth >= 0),
+  -- 뿌리 1, 자식은 부모 + 1(불러오기가 검사한다).
+  depth          integer not null check (depth >= 1),
+  -- false면 붙일 수 없다(AAT 계층 뿌리, <...> 안내 용어). 검색과 바꾸기, 자동 태깅 메뉴에서 뺀다.
+  selectable     boolean not null default true,
   -- 대체 태그. FK를 두지 않는다 — 불러오기가 깊이 순으로 나눠 넣어서 더 깊은 대체 태그가 아직 없을 수 있다.
   -- 대상이 있는지는 불러오기(lib/tags/taxonomy-file.ts)가 검사한다.
   deprecated_by  text,
@@ -55,8 +59,12 @@ create table if not exists brand_tag (
   tag_id              text not null references taxonomy_tag(id) on delete restrict,
   -- 자동 태깅의 확신(0~1). 사람이 고른 태그는 비운다.
   confidence          real check (confidence is null or (confidence >= 0 and confidence <= 1)),
-  -- 근거 목록: [{"kind":"quote","text":"소개 인용 구절"} | {"kind":"photo","assetId":"사진 주소"}]
-  evidence            jsonb not null default '[]'::jsonb check (jsonb_typeof(evidence) = 'array'),
+  -- 근거 목록: [{"kind":"quote","text":"소개 인용 구절"} | {"kind":"photo","assetId":"사진 주소"}
+  --            | {"kind":"organizer_category","value":"주최 측 분류 이름"}]
+  -- 주최 측 분류 근거는 자동 태깅이 글과 사진에서 "무엇" 태그를 못 찾았을 때만 붙고 확신은 0.5 이하다(사람 검토로 간다).
+  evidence            jsonb not null default '[]'::jsonb
+                      check (jsonb_typeof(evidence) = 'array')
+                      check (not jsonb_path_exists(evidence, '$[*] ? (!exists(@.kind) || !(@.kind == "quote" || @.kind == "photo" || @.kind == "organizer_category"))')),
   source              text not null check (source in ('auto', 'human')),
   verdict             text not null default 'pending'
                       check (verdict in ('pending', 'correct', 'wrong', 'replaced')),
@@ -86,7 +94,10 @@ create table if not exists asset_tag (
   asset_id            text not null,
   tag_id              text not null references taxonomy_tag(id) on delete restrict,
   confidence          real check (confidence is null or (confidence >= 0 and confidence <= 1)),
-  evidence            jsonb not null default '[]'::jsonb check (jsonb_typeof(evidence) = 'array'),
+  -- 사진 태그 근거는 인용 구절이나 사진만.
+  evidence            jsonb not null default '[]'::jsonb
+                      check (jsonb_typeof(evidence) = 'array')
+                      check (not jsonb_path_exists(evidence, '$[*] ? (!exists(@.kind) || !(@.kind == "quote" || @.kind == "photo"))')),
   source              text not null check (source in ('auto', 'human')),
   verdict             text not null default 'pending'
                       check (verdict in ('pending', 'correct', 'wrong', 'replaced')),
@@ -117,7 +128,9 @@ create table if not exists tag_candidate (
   exhibitor_id   text references exhibitor(id) on delete cascade,
   asset_id       text,
   confidence     real check (confidence is null or (confidence >= 0 and confidence <= 1)),
-  evidence       jsonb not null default '[]'::jsonb check (jsonb_typeof(evidence) = 'array'),
+  evidence       jsonb not null default '[]'::jsonb
+                 check (jsonb_typeof(evidence) = 'array')
+                 check (not jsonb_path_exists(evidence, '$[*] ? (!exists(@.kind) || !(@.kind == "quote" || @.kind == "photo"))')),
   status         text not null default 'pending'
                  check (status in ('pending', 'accepted', 'rejected', 'merged')),
   merged_into    text references taxonomy_tag(id) on delete restrict,

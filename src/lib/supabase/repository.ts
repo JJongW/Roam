@@ -431,6 +431,7 @@ function mapTaxonomyTag(r: Row): TaxonomyTag {
     source: str(r.source) as TaxonomyTag["source"],
     sourceId: (r.source_id as string | null) ?? null,
     depth: num(r.depth),
+    selectable: r.selectable !== false,
     deprecatedBy: (r.deprecated_by as string | null) ?? null,
     version: str(r.version),
   };
@@ -448,6 +449,7 @@ function taxonomyRow(t: TaxonomyTag, at: string): Row {
     source: t.source,
     source_id: t.sourceId,
     depth: t.depth,
+    selectable: t.selectable,
     deprecated_by: t.deprecatedBy,
     version: t.version,
     updated_at: at,
@@ -2613,6 +2615,7 @@ export class SupabaseRepository implements Repository {
     if (opts.axis) q = q.eq("axis", opts.axis);
     if (opts.facet) q = q.eq("facet", opts.facet);
     if (!opts.includeDeprecated) q = q.is("deprecated_by", null);
+    q = q.eq("selectable", true);
     const { data, error } = await q;
     if (error) throw new Error(`태그 찾기 실패: ${error.message}`);
     return searchTaxonomy((data ?? []).map((r) => mapTaxonomyTag(r as Row)), opts);
@@ -2829,6 +2832,7 @@ export class SupabaseRepository implements Repository {
       [target] = await this.getTaxonomyTags([resolution.tagId]);
       if (!target) return { ok: false, reason: "bad-tag", code: "NOT_FOUND", message: "태그 데이터베이스에 없는 태그예요" };
       if (target.deprecatedBy) return { ok: false, reason: "bad-tag", code: "CONFLICT", message: "더 쓰지 않는 태그예요. 대체 태그를 골라 주세요" };
+      if (!target.selectable) return { ok: false, reason: "bad-tag", code: "CONFLICT", message: "묶음용 태그라 붙일 수 없어요. 아래 단계 태그를 골라 주세요" };
     }
     const at = now();
     const status = resolution.action === "accept" ? "accepted" : resolution.action === "reject" ? "rejected" : "merged";

@@ -1,10 +1,11 @@
 {
   "version": "2026-12-02-test",
-  "tags": [
-    { "id": "g-stationery", "axis": "what", "facet": null, "parent_id": null, "name_ko": "문구", "name_en": "Office Supplies", "synonyms_ko": [], "source": "google", "source_id": "922", "depth": 0, "deprecated_by": null },
-    { "id": "g-paper", "axis": "what", "facet": null, "parent_id": "g-stationery", "name_ko": "종이 제품", "name_en": "Paper Products", "synonyms_ko": [], "source": "google", "source_id": "956", "depth": 1, "deprecated_by": null },
-    { "id": "g-memopad", "axis": "what", "facet": null, "parent_id": "g-paper", "name_ko": "떡메모지", "name_en": "Memo Pads", "synonyms_ko": ["떡메", "메모패드"], "source": "roam", "source_id": null, "depth": 2, "deprecated_by": null },
-    { "id": "g-notepad-old", "axis": "what", "facet": null, "parent_id": "g-paper", "name_ko": "메모장", "name_en": "Notepads", "synonyms_ko": [], "source": "google", "source_id": "960", "depth": 2, "deprecated_by": "g-memopad" },
-    { "id": "g-calendar", "axis": "what", "facet": null, "parent_id": "g-stationery", "name_ko": "탁상달력", "name_en": "Desk Calendars", "synonyms_ko": ["달력"], "source": "google", "source_id": "5530", "depth": 1, "deprecated_by": null }
+  "axis": "what",
+  "entries": [
+    { "id": "g-stationery", "axis": "what", "facet": null, "parent_id": null, "name_ko": "문구", "name_en": "Office Supplies", "synonyms_ko": [], "source": "google", "source_id": "922", "depth": 1, "selectable": true, "deprecated_by": null },
+    { "id": "g-paper", "axis": "what", "facet": null, "parent_id": "g-stationery", "name_ko": "종이 제품", "name_en": "Paper Products", "synonyms_ko": [], "source": "google", "source_id": "956", "depth": 2, "selectable": true, "deprecated_by": null },
+    { "id": "g-memopad", "axis": "what", "facet": null, "parent_id": "g-paper", "name_ko": "떡메모지", "name_en": "Memo Pads", "synonyms_ko": ["떡메", "메모패드"], "source": "roam", "source_id": null, "depth": 3, "selectable": true, "deprecated_by": null },
+    { "id": "g-notepad-old", "axis": "what", "facet": null, "parent_id": "g-paper", "name_ko": "메모장", "name_en": "Notepads", "synonyms_ko": [], "source": "google", "source_id": "960", "depth": 3, "selectable": true, "deprecated_by": "g-memopad" },
+    { "id": "g-calendar", "axis": "what", "facet": null, "parent_id": "g-stationery", "name_ko": "탁상달력", "name_en": "Desk Calendars", "synonyms_ko": ["달력"], "source": "google", "source_id": "5530", "depth": 2, "selectable": true, "deprecated_by": null }
   ]
 }

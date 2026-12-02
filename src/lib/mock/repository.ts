@@ -1534,6 +1534,7 @@ export class MockRepository implements Repository {
       const [target] = await this.getTaxonomyTags([resolution.tagId]);
       if (!target) return { ok: false, reason: "bad-tag", code: "NOT_FOUND", message: "태그 데이터베이스에 없는 태그예요" };
       if (target.deprecatedBy) return { ok: false, reason: "bad-tag", code: "CONFLICT", message: "더 쓰지 않는 태그예요. 대체 태그를 골라 주세요" };
+      if (!target.selectable) return { ok: false, reason: "bad-tag", code: "CONFLICT", message: "묶음용 태그라 붙일 수 없어요. 아래 단계 태그를 골라 주세요" };
       // 후보가 나온 브랜드나 사진에 합친 태그를 사람 태그(맞음)로 붙인다. 이미 있으면 맞음으로.
       if (c.exhibitorId) {
         const list: BrandTag[] = c.assetId ? st.assetTags : st.brandTags;

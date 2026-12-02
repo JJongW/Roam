@@ -185,6 +185,8 @@ export function TagReviewB({ exhibitionId, initialQueue }: { exhibitionId: strin
     t.evidence
       .map((e) => {
         if (e.kind === "quote") return `근거: 소개 "${e.text}"`;
+        // 글과 사진에서 못 찾아 주최 측 분류로만 붙인 태그(확신 0.5 이하라 늘 검토 큐에 온다).
+        if (e.kind === "organizer_category") return `주최 측 분류: ${e.value}`;
         const n = photos.indexOf(e.assetId);
         return n >= 0 ? `근거: 사진 ${n + 1}` : "근거: 허락 목록에 없는 사진";
       })
@@ -325,7 +327,11 @@ export function TagReviewB({ exhibitionId, initialQueue }: { exhibitionId: strin
               <span>
                 {c.label}
                 {c.evidence.length > 0 &&
-                  `, ${c.evidence.map((e) => (e.kind === "quote" ? `소개 "${e.text}"` : `사진 ${photos.indexOf(e.assetId) + 1 || "?"}`)).join(", ")}`}
+                  `, ${c.evidence
+                    .map((e) =>
+                      e.kind === "quote" ? `소개 "${e.text}"` : e.kind === "photo" ? `사진 ${photos.indexOf(e.assetId) + 1 || "?"}` : `주최 측 분류: ${e.value}`,
+                    )
+                    .join(", ")}`}
               </span>
             </div>
           ))}

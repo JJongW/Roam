@@ -107,7 +107,8 @@ framer-motion · zustand · Zod · Supabase(Postgres) · Google Gemini(@google/g
   지표부엉이 `npm run owl -- --dry-run [--date 2026-12-01] [--mock]`: 매일 9시 어제 지표(웹, iOS 나눠서, 기기=anon_id)와 끝난 박람회 회차 요약을 #지표에.
   운영 DB는 읽기만(`listAppEventStats`, `listAccountsCreated`). 웹과 iOS가 실제로 보내는 이벤트 이름은 `lib/owl/events.ts`에 고정하고
   **웹에 `track()`을 더하면 `WEB_EVENTS`도 같이 고친다**(`owl.test.ts`가 `src/`를 훑어 대조). `docs/decisions/2026-12-02_지표부엉이-하루-지표.md`.
-- **취향 태그(0083)**: 태그 데이터베이스 원천은 Roam-design `taxonomy/*.json`이고 `taxonomy_tag`는 사본이다(`npm run taxonomy:load`, 기본 드라이런, `--apply`는 Ted만).
+- **취향 태그(0083)**: 태그 데이터베이스 원천은 Roam-design `taxonomy/`(what.json, form/*.json만, manifest는 버전만)이고 `taxonomy_tag`는 사본이다(`npm run taxonomy:load`, 기본 드라이런, `--apply`는 Ted만).
+  뿌리 깊이 1, `selectable=false`는 붙일 수 없다. 근거는 인용 구절, 사진, 주최 측 분류(브랜드 태그에만, 확신 0.5 이하).
   `brand_tag`/`asset_tag`의 source는 처음 낸 쪽, 사람 판단은 verdict와 reviewed_by에 둔다. 아님은 지우지 않고 `tag_review_log`에 덧붙인다.
   바꾸기는 그 줄의 replacement_tag_id가 실제 태그다(`lib/tags/review.ts` `effectiveTagId`). 검토 화면 `/admin/tags/review`는 B안(12-02 Ted).
   `docs/decisions/2026-12-02_취향-태그-데이터.md`.
