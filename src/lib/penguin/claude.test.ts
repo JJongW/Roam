@@ -3,6 +3,7 @@ import { PassThrough, Writable } from "node:stream";
 import type { ChildProcessWithoutNullStreams } from "node:child_process";
 import { describe, expect, it, vi } from "vitest";
 import { claudeArgs, claudeChildEnv, createClaudeCliWriter, DraftUnavailableError, parseClaudeOutput, type SpawnFn } from "./claude";
+import { CHAT_SYSTEM } from "./intent";
 
 const ok = (result: string) => JSON.stringify({ type: "result", subtype: "success", is_error: false, result });
 
@@ -73,6 +74,14 @@ describe("claude 실행 인자", () => {
     expect(args).not.toContain("--dangerously-skip-permissions");
     // 시스템 프롬프트는 코드의 상수(합니다체 규칙)다.
     expect(args[args.indexOf("--system-prompt") + 1]).toContain("합니다체로 쓴다");
+  });
+
+  it("대화 읽기는 시스템 프롬프트만 CHAT_SYSTEM이고 안전 플래그는 초안과 같다", () => {
+    const draft = claudeArgs({});
+    const chat = claudeArgs({}, CHAT_SYSTEM);
+    const at = chat.indexOf("--system-prompt") + 1;
+    expect(chat[at]).toBe(CHAT_SYSTEM);
+    expect(chat.filter((_, i) => i !== at)).toEqual(draft.filter((_, i) => i !== at));
   });
 
   it("모델은 PENGUIN_CLAUDE_MODEL이 있을 때만 넘긴다", () => {

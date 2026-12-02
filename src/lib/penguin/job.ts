@@ -50,6 +50,31 @@ export const penguinJobSchema = z.discriminatedUnion("mode", [
 
 export type PenguinJob = z.infer<typeof penguinJobSchema>;
 
+/**
+ * 대화 읽기 잡(2026-12-02 Ted, 결정 1-A 대체). 명령으로 안 읽힌 말을 맥 워커가 claude -p로 읽어 의도를 고른다(chat.ts).
+ * payload에는 사람이 쓴 그 한 줄과 스레드 참조만 둔다. 목록, 초안, 최근 대화는 워커가 집은 뒤 읽는다.
+ */
+export const PENGUIN_CHAT_JOB = "penguin_chat";
+
+export const penguinChatJobSchema = z.object({
+  channel: z.string().min(1),
+  /** 사람이 쓴 글의 스레드(채널 글이면 null). */
+  threadTs: z.string().min(1).nullable(),
+  /** 사람이 쓴 글의 ts. 답은 threadTs ?? messageTs 스레드에 단다. */
+  messageTs: z.string().min(1),
+  requestedBy: z.string().min(1),
+  text: z.string().min(1).max(1000),
+  /** Vercel이 바로 단 "잠깐만요, 읽어 볼게요." 글. 워커의 첫 답이 이 글을 바꾼다. */
+  ackTs: z.string().min(1).nullable(),
+});
+
+export type PenguinChatJob = z.infer<typeof penguinChatJobSchema>;
+
+/** 대화 잡은 다시 하지 않는다. 늦게 온 답은 대화를 헷갈리게 해서, 실패하면 그 자리에 다시 써 달라고 한다. */
+export async function enqueuePenguinChatJob(repo: Pick<Repository, "enqueueJob">, job: PenguinChatJob): Promise<Job> {
+  return repo.enqueueJob({ type: PENGUIN_CHAT_JOB, payload: job, maxAttempts: 1 });
+}
+
 export async function enqueuePenguinJob(repo: Pick<Repository, "enqueueJob">, job: PenguinJob): Promise<Job> {
   return repo.enqueueJob({ type: PENGUIN_DRAFT_JOB, payload: job, maxAttempts: PENGUIN_JOB_MAX_ATTEMPTS });
 }

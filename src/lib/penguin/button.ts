@@ -1,8 +1,20 @@
 import "server-only";
-// 우편펭귄 초안 버튼 [보내 주세요] [고치기] [버리기]. /api/slack/interactions가 penguin 앱일 때만 부른다.
+// 우편펭귄 초안 버튼 [보내 주세요] [고치기] [버리기]와 대화 확인 [네] [아니요]. /api/slack/interactions가 penguin 앱일 때만 부른다.
 // 돌려주는 본문은 response_url로 간다(누른 메시지를 바꾸거나, 누른 사람에게만 보이는 한 줄).
-import { PENGUIN_DISCARD, PENGUIN_EDIT, PENGUIN_SEND, discardedLine, handedLine, settledDraftMessage } from "./format";
-import { handOff } from "./handle";
+import { kstStamp } from "@/lib/slack/ack";
+import {
+  PENGUIN_CONFIRM_NO,
+  PENGUIN_CONFIRM_YES,
+  PENGUIN_DISCARD,
+  PENGUIN_EDIT,
+  PENGUIN_SEND,
+  discardedLine,
+  handedLine,
+  settledConfirmMessage,
+  settledDraftMessage,
+} from "./format";
+import { handOff, markDone, setStatus, type PenguinDeps } from "./handle";
+import { decodeConfirm } from "./intent";
 import type { PenguinStore } from "./store";
 
 export interface PenguinButtonInput {
@@ -46,4 +58,62 @@ export async function handlePenguinButton(input: PenguinButtonInput): Promise<Re
     return done ? settledDraftMessage(input.message, handedLine(input.userId, input.nowMs)) : null;
   }
   return null;
+}
+
+export interface PenguinConfirmInput {
+  actionId: string;
+  value: string | undefined;
+  userId: string;
+  message: { text?: string; blocks?: unknown[] } | undefined;
+  nowMs: number;
+  /** 서버 펭귄 의존성(server.ts penguinDeps). approvers, 현황판, 초안 표, 스레드 글 올리기. */
+  deps: PenguinDeps;
+}
+
+/**
+ * 대화로 읽은 상태 바꾸기의 [네] [아니요](2026-12-02 Ted). 승인자만 누른다.
+ * [네]면 정규식 명령과 같은 함수(setStatus, markDone, handOff)로 실행하고, 묻던 글을 결과 한 줄로 바꾼다.
+ * 버튼 value는 번호가 아니라 출전 id(초안 id)라 그사이 목록이 바뀌어도 물었던 그곳에 쓴다.
+ */
+export async function handlePenguinConfirm(input: PenguinConfirmInput): Promise<Record<string, unknown> | null> {
+  const { deps } = input;
+  if (!deps.approvers.includes(input.userId)) return ephemeral("확인 버튼은 승인자만 누를 수 있어요.");
+  const action = decodeConfirm(input.value);
+  if (!action) return ephemeral("무엇을 확인하는지 몰라요. 다시 말해 주세요.");
+  const who = `<@${input.userId}>, ${kstStamp(input.nowMs)}`;
+  if (input.actionId === PENGUIN_CONFIRM_NO) return settledConfirmMessage(input.message, `안 하기로 했어요(${who})`);
+  if (input.actionId !== PENGUIN_CONFIRM_YES) return null;
+
+  const lines: string[] = [];
+  const collect = async (text: string) => {
+    lines.push(text);
+    return { ts: "" };
+  };
+  switch (action.k) {
+    case "status":
+      await setStatus({ participantId: action.pid, name: action.name }, action.no, action.word, input.userId, collect, deps);
+      break;
+    case "done":
+      await markDone({ participantId: action.pid, name: action.name }, action.no, input.userId, collect, deps);
+      break;
+    case "send": {
+      const draft = await deps.store.getDraft(action.draftId);
+      if (!draft) lines.push("초안을 찾지 못했어요.");
+      else if (await handOff(draft, (text) => deps.post({ channel: draft.channel, threadTs: draft.threadTs, text }), deps))
+        lines.push("Aside에 넘겼어요.");
+      else lines.push("넘기지 못했어요. 스레드를 봐 주세요.");
+      break;
+    }
+    case "discard": {
+      const draft = await deps.store.getDraft(action.draftId);
+      if (!draft) lines.push("초안을 찾지 못했어요.");
+      else if (draft.status !== "draft") lines.push("이미 넘기거나 버린 초안이에요.");
+      else {
+        await deps.store.updateDraft(draft.id, { status: "discarded" });
+        lines.push("초안을 버렸어요.");
+      }
+      break;
+    }
+  }
+  return settledConfirmMessage(input.message, `${lines.join(" ") || "처리했어요."}(${who})`);
 }
