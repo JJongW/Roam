@@ -112,6 +112,8 @@ framer-motion · zustand · Zod · Supabase(Postgres) · Google Gemini(@google/g
   `brand_tag`/`asset_tag`의 source는 처음 낸 쪽, 사람 판단은 verdict와 reviewed_by에 둔다. 아님은 지우지 않고 `tag_review_log`에 덧붙인다.
   바꾸기는 그 줄의 replacement_tag_id가 실제 태그다(`lib/tags/review.ts` `effectiveTagId`). 검토 화면 `/admin/tags/review`는 B안(12-02 Ted).
   `docs/decisions/2026-12-02_취향-태그-데이터.md`.
+  자동 태깅은 맥 `npm run autotag`(기본 드라이런, `--enqueue --apply`로 잡, launchd `kr.roam.autotag`가 `--worker --apply`)이고 펭귄과 같은 `claude -p` 안전 플래그다.
+  목록은 서비스가 결정적으로 좁히고(`lib/tags/autotag/narrow.ts`) 모델은 그 안에서만 고른다. 근거 구절은 소개 원문에 그대로 있어야 받는다. `docs/decisions/2026-12-03_취향-태그-자동-태깅.md`.
 - **인스타 댓글 자동 DM**: `/api/instagram/webhook`(서명 검증 → 키워드 매칭 → Private Reply). 규칙 원천은
   Roam-design `docs/content/instagram/comment-dm-rules.json`이고 여기엔 고정 커밋 사본 `src/lib/instagram/dm-rules.generated.json`만 둔다
   (손으로 고치지 않음, `npm run dm-rules:sync -- --commit <sha>`, `dm-rules:check`). 규칙은 `mediaIds`나 캡션 글 `captionIncludes`(모두 들어 있어야 함)로 게시물을 고르고,
