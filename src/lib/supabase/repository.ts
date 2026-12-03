@@ -58,6 +58,19 @@ import type {
   OpsTaskInput,
   OpsTaskPatch,
   OpsTaskStatus,
+  AssetTag,
+  AutoTagBatch,
+  BrandTag,
+  BrandTagDetail,
+  TagCandidate,
+  TagCandidateResolution,
+  TagCandidateStatus,
+  TagEvidence,
+  TagReviewLog,
+  TagReviewQueue,
+  TagReviewTarget,
+  TagVerdictInput,
+  TaxonomyTag,
   OpsTemplate,
   OpsTemplateInput,
   OpsTemplateStep,
@@ -103,6 +116,16 @@ import type {
   ProfileSubject,
 } from "@/lib/types";
 import { profileFieldId } from "@/lib/brands/profile";
+import {
+  buildReviewQueue,
+  checkReplacement,
+  collectTagPaths,
+  normalizeTagQuery,
+  planVerdict,
+  searchTaxonomy,
+  type TaxonomySearchOpts,
+} from "@/lib/tags/review";
+import type { TagCandidateResult, TagVerdictResult } from "@/lib/repositories/types";
 import type { ExhibitorPlan, Ref } from "@/lib/exhibitor/plan";
 import { exhibitionIdFor } from "@/lib/exhibition/id";
 import { applyNoteInput, heartOf, type NoteState } from "@/lib/notes/apply";
@@ -389,6 +412,129 @@ function mapCategory(r: Row): Category {
 // lean. mapBooth defaults the omitted fields to "" / [].
 const BOOTH_LIST_COLS =
   "id,exhibition_id,hall_id,category_id,code,kind,name,company,aliases,description,images,logo_url,instagram_url,website_url,tags,x,y,popularity,created_at";
+
+// --- 취향 태그(0083) ----------------------------------------------------------
+
+function numOrNull(v: unknown): number | null {
+  return v == null ? null : Number(v);
+}
+
+function mapTaxonomyTag(r: Row): TaxonomyTag {
+  return {
+    id: str(r.id),
+    axis: str(r.axis) as TaxonomyTag["axis"],
+    facet: (r.facet as TaxonomyTag["facet"]) ?? null,
+    parentId: (r.parent_id as string | null) ?? null,
+    nameKo: (r.name_ko as string | null) ?? null,
+    nameEn: (r.name_en as string | null) ?? null,
+    synonymsKo: strArr(r.synonyms_ko),
+    source: str(r.source) as TaxonomyTag["source"],
+    sourceId: (r.source_id as string | null) ?? null,
+    depth: num(r.depth),
+    selectable: r.selectable !== false,
+    deprecatedBy: (r.deprecated_by as string | null) ?? null,
+    version: str(r.version),
+  };
+}
+
+function taxonomyRow(t: TaxonomyTag, at: string): Row {
+  return {
+    id: t.id,
+    axis: t.axis,
+    facet: t.facet,
+    parent_id: t.parentId,
+    name_ko: t.nameKo,
+    name_en: t.nameEn,
+    synonyms_ko: t.synonymsKo,
+    source: t.source,
+    source_id: t.sourceId,
+    depth: t.depth,
+    selectable: t.selectable,
+    deprecated_by: t.deprecatedBy,
+    version: t.version,
+    updated_at: at,
+  };
+}
+
+function mapEvidence(v: unknown): TagEvidence[] {
+  return Array.isArray(v) ? (v as TagEvidence[]) : [];
+}
+
+function mapBrandTag(r: Row): BrandTag {
+  return {
+    id: str(r.id),
+    exhibitorId: str(r.exhibitor_id),
+    tagId: str(r.tag_id),
+    confidence: numOrNull(r.confidence),
+    evidence: mapEvidence(r.evidence),
+    source: str(r.source) as BrandTag["source"],
+    verdict: str(r.verdict) as BrandTag["verdict"],
+    replacementTagId: (r.replacement_tag_id as string | null) ?? null,
+    reviewedAt: (r.reviewed_at as string | null) ?? null,
+    reviewedBy: (r.reviewed_by as string | null) ?? null,
+    taxonomyVersion: (r.taxonomy_version as string | null) ?? null,
+    createdAt: str(r.created_at),
+    updatedAt: str(r.updated_at),
+  };
+}
+
+function mapAssetTag(r: Row): AssetTag {
+  return { ...mapBrandTag(r), assetId: str(r.asset_id) };
+}
+
+function mapTagCandidate(r: Row): TagCandidate {
+  return {
+    id: str(r.id),
+    label: str(r.label),
+    axis: (r.axis as TagCandidate["axis"]) ?? null,
+    facet: (r.facet as TagCandidate["facet"]) ?? null,
+    parentId: (r.parent_id as string | null) ?? null,
+    exhibitorId: (r.exhibitor_id as string | null) ?? null,
+    assetId: (r.asset_id as string | null) ?? null,
+    confidence: numOrNull(r.confidence),
+    evidence: mapEvidence(r.evidence),
+    status: str(r.status) as TagCandidate["status"],
+    mergedInto: (r.merged_into as string | null) ?? null,
+    resolvedAt: (r.resolved_at as string | null) ?? null,
+    resolvedBy: (r.resolved_by as string | null) ?? null,
+    createdAt: str(r.created_at),
+    updatedAt: str(r.updated_at),
+  };
+}
+
+function reviewLogRow(kind: TagReviewTarget, log: Omit<TagReviewLog, "id" | "targetKind">): Row {
+  return {
+    id: uid("tlog"),
+    target_kind: kind,
+    target_id: log.targetId,
+    exhibitor_id: log.exhibitorId,
+    tag_id: log.tagId,
+    verdict: log.verdict,
+    replacement_tag_id: log.replacementTagId,
+    prior_verdict: log.priorVerdict,
+    prior_source: log.priorSource,
+    prior_confidence: log.priorConfidence,
+    actor: log.actor,
+    created_at: log.createdAt,
+  };
+}
+
+/** ilike 틀: 글자 사이마다 %를 넣어 띄어쓰기가 달라도 걸리게 한다. 정확한 순위는 searchTaxonomy가 다시 매긴다. */
+function looseLikePattern(q: string): string {
+  const chars = [...normalizeTagQuery(q)].map((c) => (/[%_\\]/.test(c) ? `\\${c}` : c));
+  return `%${chars.join("%")}%`;
+}
+
+/** 브랜드 태그 판단 칸(lib/tags/review.ts VerdictPlan.patch) → 행. */
+function verdictRow(patch: Pick<BrandTag, "verdict" | "replacementTagId" | "reviewedAt" | "reviewedBy">, at: string): Row {
+  return {
+    verdict: patch.verdict,
+    replacement_tag_id: patch.replacementTagId,
+    reviewed_at: patch.reviewedAt,
+    reviewed_by: patch.reviewedBy,
+    updated_at: at,
+  };
+}
 
 /** ops_task 행 → OpsTask(0079). due_on은 date라 'YYYY-MM-DD'로 온다. */
 function mapOpsTask(r: Row): OpsTask {
@@ -2440,6 +2586,321 @@ export class SupabaseRepository implements Repository {
     const res = await db.from("ops_task").update(row).eq("id", id).select("*");
     const rows = maybeWrote(res, "할 일 고치기") as Row[] | null;
     return rows && rows.length > 0 ? mapOpsTask(rows[0]) : null;
+  }
+
+  // 취향 태그(0083) — 서비스 롤 전용(정책 없음 = anon 차단).
+  async upsertTaxonomyTags(tags: TaxonomyTag[]): Promise<number> {
+    if (tags.length === 0) return 0;
+    const db = createServiceClient();
+    const at = now();
+    // 깊이 순으로 나눠 넣는다 — 부모(parent_id FK)가 먼저 있어야 한다.
+    const rows = [...tags].sort((a, b) => a.depth - b.depth).map((t) => taxonomyRow(t, at));
+    return insertChunked(rows, "태그 데이터베이스 넣기", (slice) =>
+      db.from("taxonomy_tag").upsert(slice, { onConflict: "id" }).select("id"),
+    );
+  }
+
+  async getTaxonomyTags(ids: string[]): Promise<TaxonomyTag[]> {
+    const db = createServiceClient();
+    const rows = await inChunks<Row>([...new Set(ids)], "태그", (slice) =>
+      db.from("taxonomy_tag").select("*").in("id", slice),
+    );
+    return rows.map(mapTaxonomyTag);
+  }
+
+  async searchTaxonomyTags(opts: TaxonomySearchOpts): Promise<TaxonomyTag[]> {
+    if (!normalizeTagQuery(opts.q)) return [];
+    const db = createServiceClient();
+    let q = db.from("taxonomy_tag").select("*").ilike("search_text", looseLikePattern(opts.q)).order("depth").limit(300);
+    if (opts.axis) q = q.eq("axis", opts.axis);
+    if (opts.facet) q = q.eq("facet", opts.facet);
+    if (!opts.includeDeprecated) q = q.is("deprecated_by", null);
+    q = q.eq("selectable", true);
+    const { data, error } = await q;
+    if (error) throw new Error(`태그 찾기 실패: ${error.message}`);
+    return searchTaxonomy((data ?? []).map((r) => mapTaxonomyTag(r as Row)), opts);
+  }
+
+  async saveAutoTags(batch: AutoTagBatch): Promise<{ brandTags: number; assetTags: number; candidates: number }> {
+    for (const t of batch.brandTags) if (t.evidence.length === 0) throw new Error("자동 태그 저장 실패: 근거 없는 태그예요");
+    for (const c of batch.candidates) if (c.assetId && !c.exhibitorId) throw new Error("자동 태그 저장 실패: 사진 후보엔 브랜드가 있어야 해요");
+    const db = createServiceClient();
+    const at = now();
+    const base = { source: "auto", verdict: "pending", taxonomy_version: batch.taxonomyVersion, created_at: at, updated_at: at };
+    // 이미 있는 (브랜드, 태그)와 (사진, 태그)는 건너뛴다 — 사람이 "아님"으로 고른 줄을 덮지 않는다.
+    const brandTags = await insertChunked(
+      batch.brandTags.map((t) => ({ ...base, id: uid("btag"), exhibitor_id: t.exhibitorId, tag_id: t.tagId, confidence: t.confidence, evidence: t.evidence })),
+      "브랜드 태그 저장",
+      (slice) => db.from("brand_tag").upsert(slice, { onConflict: "exhibitor_id,tag_id", ignoreDuplicates: true }).select("id"),
+    );
+    const assetTags = await insertChunked(
+      batch.assetTags.map((t) => ({ ...base, id: uid("atag"), exhibitor_id: t.exhibitorId, asset_id: t.assetId, tag_id: t.tagId, confidence: t.confidence, evidence: t.evidence })),
+      "사진 태그 저장",
+      (slice) => db.from("asset_tag").upsert(slice, { onConflict: "asset_id,tag_id", ignoreDuplicates: true }).select("id"),
+    );
+    const candidates = await insertChunked(
+      batch.candidates.map((c) => ({
+        id: uid("tcand"),
+        label: c.label,
+        axis: c.axis ?? null,
+        facet: c.facet ?? null,
+        parent_id: c.parentId ?? null,
+        exhibitor_id: c.exhibitorId ?? null,
+        asset_id: c.assetId ?? null,
+        confidence: c.confidence ?? null,
+        evidence: c.evidence,
+        status: "pending",
+        created_at: at,
+        updated_at: at,
+      })),
+      "태그 후보 저장",
+      (slice) => db.from("tag_candidate").insert(slice).select("id"),
+    );
+    return { brandTags, assetTags, candidates };
+  }
+
+  /** 박람회 참가 브랜드(표기 이름). 실패는 던진다. */
+  private async tagParticipants(exhibitionId: string): Promise<{ exhibitorId: string; displayName: string }[]> {
+    const db = createServiceClient();
+    const rows = await readAll<Row>(
+      (a, b) =>
+        db.from("exhibition_participant").select("id,exhibitor_id,display_name").eq("exhibition_id", exhibitionId).order("id").range(a, b),
+      "참가 사실",
+    );
+    return rows.map((r) => ({ exhibitorId: str(r.exhibitor_id), displayName: str(r.display_name) }));
+  }
+
+  async listTagReviewQueue(exhibitionId: string): Promise<TagReviewQueue> {
+    const db = createServiceClient();
+    const participants = await this.tagParticipants(exhibitionId);
+    const ids = [...new Set(participants.map((p) => p.exhibitorId))];
+    const [brandTags, assetTags, candidates] = await Promise.all([
+      inChunks<Row>(ids, "브랜드 태그", (slice) =>
+        db.from("brand_tag").select("exhibitor_id,verdict,confidence,reviewed_at").in("exhibitor_id", slice).limit(10000),
+      ),
+      inChunks<Row>(ids, "사진 태그", (slice) =>
+        db.from("asset_tag").select("exhibitor_id,verdict,confidence,reviewed_at").in("exhibitor_id", slice).limit(10000),
+      ),
+      inChunks<Row>(ids, "태그 후보", (slice) =>
+        db.from("tag_candidate").select("exhibitor_id,status").eq("status", "pending").in("exhibitor_id", slice).limit(10000),
+      ),
+    ]);
+    const tagRow = (r: Row) => ({
+      exhibitorId: str(r.exhibitor_id),
+      verdict: str(r.verdict) as BrandTag["verdict"],
+      confidence: numOrNull(r.confidence),
+      reviewedAt: (r.reviewed_at as string | null) ?? null,
+    });
+    return buildReviewQueue({
+      exhibitionId,
+      participants,
+      brandTags: brandTags.map(tagRow),
+      assetTags: assetTags.map(tagRow),
+      candidates: candidates.map((r) => ({ exhibitorId: str(r.exhibitor_id), status: "pending" as const })),
+    });
+  }
+
+  async countBrandsWithPendingTags(): Promise<number> {
+    const db = createServiceClient();
+    const read = (table: "brand_tag" | "asset_tag") =>
+      readAll<Row>((a, b) => db.from(table).select("exhibitor_id").eq("verdict", "pending").order("id").range(a, b), "안 본 태그");
+    const [b, a] = await Promise.all([read("brand_tag"), read("asset_tag")]);
+    return new Set([...b, ...a].map((r) => str(r.exhibitor_id))).size;
+  }
+
+  async getBrandTagDetail(exhibitorId: string, exhibitionId?: string): Promise<BrandTagDetail | null> {
+    const db = createServiceClient();
+    const ex = await db.from("exhibitor").select("id,canonical_name").eq("id", exhibitorId).maybeSingle();
+    if (ex.error) throw new Error(`브랜드 조회 실패: ${ex.error.message}`);
+    if (!ex.data) return null;
+    const [bt, at, cand, part] = await Promise.all([
+      db.from("brand_tag").select("*").eq("exhibitor_id", exhibitorId).order("created_at"),
+      db.from("asset_tag").select("*").eq("exhibitor_id", exhibitorId).order("created_at"),
+      db.from("tag_candidate").select("*").eq("exhibitor_id", exhibitorId).order("created_at"),
+      exhibitionId
+        ? db
+            .from("exhibition_participant")
+            .select("id,exhibition_id,display_name")
+            .eq("exhibitor_id", exhibitorId)
+            .eq("exhibition_id", exhibitionId)
+            .maybeSingle()
+        : Promise.resolve({ data: null, error: null }),
+    ]);
+    for (const [what, r] of [["브랜드 태그", bt], ["사진 태그", at], ["태그 후보", cand], ["참가 사실", part]] as const) {
+      if (r.error) throw new Error(`${what} 조회 실패: ${r.error.message}`);
+    }
+    const brandTags = (bt.data ?? []).map((r) => mapBrandTag(r as Row));
+    const assetTags = (at.data ?? []).map((r) => mapAssetTag(r as Row));
+    let participation: BrandTagDetail["participation"] = null;
+    const p = part.data as Row | null;
+    if (p) {
+      const bp = await db.from("booth_participant").select("booth_id").eq("participant_id", str(p.id));
+      if (bp.error) throw new Error(`부스 연결 조회 실패: ${bp.error.message}`);
+      const boothIds = (bp.data ?? []).map((r) => str((r as Row).booth_id));
+      const booths = await inChunks<Row>(boothIds, "부스", (slice) => db.from("booth").select("id,code").in("id", slice));
+      participation = {
+        participantId: str(p.id),
+        exhibitionId: str(p.exhibition_id),
+        displayName: str(p.display_name),
+        boothCodes: booths.map((b) => str(b.code)).filter(Boolean).sort(),
+      };
+    }
+    const used = [...brandTags, ...assetTags].flatMap((t) => [t.tagId, t.replacementTagId]).filter((x): x is string => !!x);
+    const tags = await this.getTaxonomyTags(used);
+    const byId = new Map(tags.map((t) => [t.id, t]));
+    const paths = await collectTagPaths(tags, (ids) => this.getTaxonomyTags(ids));
+    const withTag = <T extends BrandTag>(t: T) => ({
+      ...t,
+      tag: byId.get(t.tagId) ?? null,
+      replacementTag: t.replacementTagId ? (byId.get(t.replacementTagId) ?? null) : null,
+    });
+    return {
+      exhibitor: { id: str((ex.data as Row).id), name: str((ex.data as Row).canonical_name) },
+      participation,
+      brandTags: brandTags.map(withTag),
+      assetTags: assetTags.map(withTag),
+      candidates: (cand.data ?? []).map((r) => mapTagCandidate(r as Row)),
+      paths,
+    };
+  }
+
+  private async applyTagVerdict<T extends BrandTag>(
+    table: "brand_tag" | "asset_tag",
+    map: (r: Row) => T,
+    id: string,
+    input: TagVerdictInput,
+    actor: string | null,
+  ): Promise<TagVerdictResult<T>> {
+    const db = createServiceClient();
+    const cur = await db.from(table).select("*").eq("id", id).maybeSingle();
+    if (cur.error) throw new Error(`태그 조회 실패: ${cur.error.message}`);
+    if (!cur.data) return { ok: false, reason: "not-found" };
+    const row = map(cur.data as Row);
+    if (input.verdict === "replace") {
+      const [target] = await this.getTaxonomyTags([input.tagId]);
+      const check = checkReplacement(row, target ?? null);
+      if (!check.ok) return { ok: false, reason: "bad-tag", code: check.code, message: check.message };
+    }
+    const at = now();
+    const plan = planVerdict(row, input, actor, at);
+    const res = await db.from(table).update(verdictRow(plan.patch, at)).eq("id", id).select("*");
+    const rows = maybeWrote(res, "태그 판단 저장") as Row[] | null;
+    if (!rows || rows.length === 0) return { ok: false, reason: "not-found" };
+    // 기록은 도메인 쓰기다 — "아님"을 남기는 것이 이 표의 목적이라 실패하면 던진다.
+    wrote(await db.from("tag_review_log").insert(reviewLogRow(table, plan.log)).select("id"), "태그 검토 기록");
+    return { ok: true, tag: map(rows[0]) };
+  }
+
+  async setBrandTagVerdict(id: string, input: TagVerdictInput, actor: string | null): Promise<TagVerdictResult<BrandTag>> {
+    return this.applyTagVerdict("brand_tag", mapBrandTag, id, input, actor);
+  }
+
+  async setAssetTagVerdict(id: string, input: TagVerdictInput, actor: string | null): Promise<TagVerdictResult<AssetTag>> {
+    return this.applyTagVerdict("asset_tag", mapAssetTag, id, input, actor);
+  }
+
+  async listTagCandidates(opts?: { status?: TagCandidateStatus[]; exhibitionId?: string; limit?: number }): Promise<TagCandidate[]> {
+    const db = createServiceClient();
+    const limit = opts?.limit ?? 500;
+    const build = () => {
+      let q = db.from("tag_candidate").select("*").order("created_at", { ascending: true }).limit(limit);
+      if (opts?.status) q = q.in("status", opts.status);
+      return q;
+    };
+    if (opts?.exhibitionId) {
+      const ids = [...new Set((await this.tagParticipants(opts.exhibitionId)).map((p) => p.exhibitorId))];
+      const rows = await inChunks<Row>(ids, "태그 후보", (slice) => build().in("exhibitor_id", slice));
+      return rows
+        .map(mapTagCandidate)
+        .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+        .slice(0, limit);
+    }
+    const { data, error } = await build();
+    if (error) throw new Error(`태그 후보 조회 실패: ${error.message}`);
+    return (data ?? []).map((r) => mapTagCandidate(r as Row));
+  }
+
+  async resolveTagCandidate(id: string, resolution: TagCandidateResolution, actor: string | null): Promise<TagCandidateResult> {
+    const db = createServiceClient();
+    const cur = await db.from("tag_candidate").select("*").eq("id", id).maybeSingle();
+    if (cur.error) throw new Error(`태그 후보 조회 실패: ${cur.error.message}`);
+    if (!cur.data) return { ok: false, reason: "not-found" };
+    const c = mapTagCandidate(cur.data as Row);
+    if (c.status !== "pending") return { ok: false, reason: "already-resolved", candidate: c };
+    let target: TaxonomyTag | null = null;
+    if (resolution.action === "merge") {
+      [target] = await this.getTaxonomyTags([resolution.tagId]);
+      if (!target) return { ok: false, reason: "bad-tag", code: "NOT_FOUND", message: "태그 데이터베이스에 없는 태그예요" };
+      if (target.deprecatedBy) return { ok: false, reason: "bad-tag", code: "CONFLICT", message: "더 쓰지 않는 태그예요. 대체 태그를 골라 주세요" };
+      if (!target.selectable) return { ok: false, reason: "bad-tag", code: "CONFLICT", message: "묶음용 태그라 붙일 수 없어요. 아래 단계 태그를 골라 주세요" };
+    }
+    const at = now();
+    const status = resolution.action === "accept" ? "accepted" : resolution.action === "reject" ? "rejected" : "merged";
+    // pending일 때만 바꾼다(compare-and-set). 두 사람이 같이 눌러도 한 번만 처리된다.
+    const res = await db
+      .from("tag_candidate")
+      .update({ status, merged_into: target?.id ?? null, resolved_at: at, resolved_by: actor, updated_at: at })
+      .eq("id", id)
+      .eq("status", "pending")
+      .select("*");
+    const rows = maybeWrote(res, "태그 후보 처리") as Row[] | null;
+    if (!rows || rows.length === 0) {
+      const again = await db.from("tag_candidate").select("*").eq("id", id).maybeSingle();
+      if (again.error) throw new Error(`태그 후보 조회 실패: ${again.error.message}`);
+      return again.data ? { ok: false, reason: "already-resolved", candidate: mapTagCandidate(again.data as Row) } : { ok: false, reason: "not-found" };
+    }
+    if (target && c.exhibitorId) {
+      // 후보가 나온 브랜드나 사진에 합친 태그를 사람 태그(맞음)로 붙인다. 이미 있으면 그 줄을 맞음으로 바꾼다
+      // (upsert로 덮으면 id와 처음 낸 쪽까지 바뀐다).
+      const table = c.assetId ? "asset_tag" : "brand_tag";
+      let existing = db.from(table).select("id").eq("tag_id", target.id);
+      existing = c.assetId ? existing.eq("asset_id", c.assetId) : existing.eq("exhibitor_id", c.exhibitorId);
+      const found = await existing.maybeSingle();
+      if (found.error) throw new Error(`합칠 태그 조회 실패: ${found.error.message}`);
+      const human = { verdict: "correct", replacement_tag_id: null, reviewed_at: at, reviewed_by: actor, updated_at: at };
+      if (found.data) {
+        wrote(await db.from(table).update(human).eq("id", str((found.data as Row).id)).select("id"), "합친 태그 저장");
+      } else {
+        wrote(
+          await db
+            .from(table)
+            .insert({
+              id: uid(c.assetId ? "atag" : "btag"),
+              exhibitor_id: c.exhibitorId,
+              ...(c.assetId ? { asset_id: c.assetId } : {}),
+              tag_id: target.id,
+              evidence: c.evidence,
+              source: "human",
+              taxonomy_version: target.version,
+              created_at: at,
+              ...human,
+            })
+            .select("id"),
+          "합친 태그 저장",
+        );
+      }
+    }
+    wrote(
+      await db
+        .from("tag_review_log")
+        .insert(
+          reviewLogRow("tag_candidate", {
+            targetId: c.id,
+            exhibitorId: c.exhibitorId,
+            tagId: null,
+            verdict: status,
+            replacementTagId: target?.id ?? null,
+            priorVerdict: "pending",
+            priorSource: "auto",
+            priorConfidence: c.confidence,
+            actor,
+            createdAt: at,
+          }),
+        )
+        .select("id"),
+      "태그 검토 기록",
+    );
+    return { ok: true, candidate: mapTagCandidate(rows[0]) };
   }
 
   async deleteOpsTask(id: string): Promise<boolean> {

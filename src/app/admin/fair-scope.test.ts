@@ -29,6 +29,7 @@ const FAIR_SCOPED = [
   "/admin/enrichment",
   "/admin/errors",
   "/admin/events",
+  "/admin/tags/review",
   "/admin/timeline",
   "/admin/verify",
 ].sort();

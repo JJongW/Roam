@@ -77,6 +77,21 @@ export async function parseBody<T>(
   return { ok: true, data: result.data };
 }
 
+/** 쿼리 문자열을 Zod로 검사한다. 틀리면 400 응답. 같은 키가 여러 번이면 첫 값만 본다. */
+export function parseQuery<T>(
+  req: Request,
+  schema: ZodType<T>,
+): { ok: true; data: T } | { ok: false; res: NextResponse } {
+  const params = new URL(req.url).searchParams;
+  const raw: Record<string, string> = {};
+  for (const [k, v] of params) if (!(k in raw)) raw[k] = v;
+  const result = schema.safeParse(raw);
+  if (!result.success) {
+    return { ok: false, res: fail("VALIDATION", "입력값을 확인해 주세요", flattenZod(result.error)) };
+  }
+  return { ok: true, data: result.data };
+}
+
 /** Read the anonymous session id from the cookie (or null). */
 export async function getSessionId(): Promise<string | null> {
   const store = await cookies();

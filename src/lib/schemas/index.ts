@@ -13,6 +13,9 @@ import {
   MOVEMENT_PREFERENCES,
   ROUTE_STATUSES,
   VISIT_PURPOSES,
+  TAG_CANDIDATE_STATUSES,
+  TAXONOMY_AXES,
+  TAXONOMY_FACETS,
 } from "@/lib/types";
 import {
   SURVEY_COMMENT_MAX,
@@ -580,5 +583,95 @@ export const linkDecisionBatchSchema = z
   .object({
     ids: z.array(z.string().min(1)).min(1).max(200),
     decision: z.enum(["approved", "rejected"]),
+  })
+  .strict();
+
+// --- 취향 태그(0083) ---------------------------------------------------------
+// 어드민 태그 검토 API와 자동 태깅 결과가 같은 스키마를 쓴다. 입력 칸은 태그 검색 하나뿐이다(어드민 입력 0 원칙).
+
+const tagId = z.string().trim().min(1).max(200);
+
+/** 태그 하나 판단: 처음으로, 맞음, 아님, 다른 태그로 바꾸기. */
+export const tagVerdictSchema = z.discriminatedUnion("verdict", [
+  z.object({ verdict: z.literal("pending") }).strict(),
+  z.object({ verdict: z.literal("correct") }).strict(),
+  z.object({ verdict: z.literal("wrong") }).strict(),
+  z.object({ verdict: z.literal("replace"), tagId }).strict(),
+]);
+
+/** 후보 처리: 넣기, 버리기, 기존 태그로 합치기. */
+export const tagCandidateResolutionSchema = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("accept") }).strict(),
+  z.object({ action: z.literal("reject") }).strict(),
+  z.object({ action: z.literal("merge"), tagId }).strict(),
+]);
+
+/** 태그 데이터베이스 찾기(쿼리 문자열). */
+export const taxonomySearchQuerySchema = z.object({
+  q: z.string().trim().min(1, "찾을 말을 적어 주세요").max(60),
+  axis: z.enum(TAXONOMY_AXES).optional(),
+  facet: z.enum(TAXONOMY_FACETS).optional(),
+  limit: z.coerce.number().int().min(1).max(50).optional(),
+});
+
+export const tagReviewQueueQuerySchema = z.object({
+  exhibitionId: z.string().trim().min(1, "박람회를 골라 주세요").max(200),
+});
+
+export const tagCandidateListQuerySchema = z.object({
+  /** 쉼표로 여러 개. 없으면 pending만. */
+  status: z
+    .string()
+    .optional()
+    .transform((v) => (v ? v.split(",").map((x) => x.trim()).filter(Boolean) : ["pending"]))
+    .pipe(z.array(z.enum(TAG_CANDIDATE_STATUSES)).min(1)),
+  exhibitionId: z.string().trim().min(1).max(200).optional(),
+  limit: z.coerce.number().int().min(1).max(500).optional(),
+});
+
+const quoteEvidence = z.object({ kind: z.literal("quote"), text: z.string().trim().min(1).max(500) }).strict();
+const photoEvidence = z.object({ kind: z.literal("photo"), assetId: z.string().trim().min(1).max(1000) }).strict();
+/** 주최 측 분류(브랜드 태그에만). value = 분류 이름. */
+const organizerCategoryEvidence = z.object({ kind: z.literal("organizer_category"), value: z.string().trim().min(1).max(80) }).strict();
+const tagEvidenceSchema = z.discriminatedUnion("kind", [quoteEvidence, photoEvidence]);
+const brandTagEvidenceSchema = z.discriminatedUnion("kind", [quoteEvidence, photoEvidence, organizerCategoryEvidence]);
+const confidence = z.number().min(0).max(1);
+
+/** 자동 태깅 결과 한 묶음(맥 워커). 근거 없는 브랜드 태그는 받지 않는다(PRD 10절). */
+export const autoTagBatchSchema = z
+  .object({
+    taxonomyVersion: z.string().trim().min(1).max(60).nullable(),
+    brandTags: z
+      .array(z.object({ exhibitorId: z.string().min(1), tagId, confidence, evidence: z.array(brandTagEvidenceSchema).min(1).max(10) }).strict())
+      .max(500),
+    assetTags: z
+      .array(
+        z
+          .object({
+            exhibitorId: z.string().min(1),
+            assetId: z.string().trim().min(1).max(1000),
+            tagId,
+            confidence,
+            evidence: z.array(tagEvidenceSchema).max(10),
+          })
+          .strict(),
+      )
+      .max(1000),
+    candidates: z
+      .array(
+        z
+          .object({
+            label: z.string().trim().min(1).max(80),
+            axis: z.enum(TAXONOMY_AXES).nullable().optional(),
+            facet: z.enum(TAXONOMY_FACETS).nullable().optional(),
+            parentId: tagId.nullable().optional(),
+            exhibitorId: z.string().min(1).nullable().optional(),
+            assetId: z.string().trim().min(1).max(1000).nullable().optional(),
+            confidence: confidence.nullable().optional(),
+            evidence: z.array(tagEvidenceSchema).max(10),
+          })
+          .strict(),
+      )
+      .max(200),
   })
   .strict();

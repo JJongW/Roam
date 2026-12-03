@@ -23,6 +23,7 @@ import {
   Newspaper,
   Activity,
   ListTodo,
+  Tag,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ThemeToggle } from "@/components/common/theme-toggle";
@@ -37,6 +38,8 @@ const ITEMS = [
   { href: "/admin/brands/contacts", label: "브랜드 연락", icon: Send },
   { href: "/admin/intake", label: "인입", icon: Upload },
   { href: "/admin/enrichment", label: "초안 검수", icon: Sparkles },
+  // 자동 태깅이 단 태그 확인(0083, B안 2026-12-02). 옆 숫자는 안 본 태그가 남은 곳 수.
+  { href: "/admin/tags/review", label: "태그 검토", icon: Tag },
   { href: "/admin/articles", label: "아티클", icon: Newspaper },
   // 운영 할 일(달력토끼, 0079). 박람회 날짜로 만든 추천과 직접 더한 할 일.
   { href: "/admin/tasks", label: "할 일", icon: ListTodo },
@@ -63,7 +66,19 @@ function useActive() {
       : matches(href) && !ITEMS.some((it) => it.href.length > href.length && it.href.startsWith(href) && matches(it.href));
 }
 
-export function AdminSidebar() {
+/** 메뉴 옆 숫자(주소 → 수). 레이아웃이 센다. 못 세면 비운다. */
+export type AdminNavCounts = Partial<Record<string, number>>;
+
+function CountBadge({ n, active }: { n: number | undefined; active: boolean }) {
+  if (!n) return null;
+  return (
+    <span className={cn("ml-auto font-mono text-xs tabular-nums", active ? "text-primary-foreground" : "text-muted-foreground")}>
+      {n}
+    </span>
+  );
+}
+
+export function AdminSidebar({ counts = {} }: { counts?: AdminNavCounts }) {
   const isActive = useActive();
   return (
     <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-border bg-card px-3 py-5 md:flex">
@@ -96,6 +111,7 @@ export function AdminSidebar() {
             >
               <it.icon className="size-5" />
               {it.label}
+              <CountBadge n={counts[it.href]} active={active} />
             </Link>
           );
         })}
@@ -113,7 +129,7 @@ export function AdminSidebar() {
   );
 }
 
-export function AdminTopNav() {
+export function AdminTopNav({ counts = {} }: { counts?: AdminNavCounts }) {
   const isActive = useActive();
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-background/90 backdrop-blur-xl md:hidden">
@@ -145,6 +161,7 @@ export function AdminTopNav() {
             >
               <it.icon className="size-4" />
               {it.label}
+              <CountBadge n={counts[it.href]} active={active} />
             </Link>
           );
         })}
