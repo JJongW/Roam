@@ -114,6 +114,9 @@ framer-motion · zustand · Zod · Supabase(Postgres) · Google Gemini(@google/g
   `docs/decisions/2026-12-02_취향-태그-데이터.md`.
   자동 태깅은 맥 `npm run autotag`(기본 드라이런, `--enqueue --apply`로 잡, launchd `kr.roam.autotag`가 `--worker --apply`)이고 펭귄과 같은 `claude -p` 안전 플래그다.
   목록은 서비스가 결정적으로 좁히고(`lib/tags/autotag/narrow.ts`) 모델은 그 안에서만 고른다. 근거 구절은 소개 원문에 그대로 있어야 받는다. "무엇" 태그를 못 찾으면 주최 측 분류 씨앗을 확신 0.4로 붙인다(근거 organizer_category). `docs/decisions/2026-12-03_취향-태그-자동-태깅.md`.
+  박람회에만 맞는 규칙(분류 씨앗)은 `lib/tags/autotag/adapters/<slug>.ts`에만 둔다. 핵심(narrow, run, prompt, validate)에 박람회 id, slug, 분류 이름을 넣지 않는다.
+  품질 재기 `npm run tags:quality`(운영 읽기만), 정답 묶음 `data/tag-gold/gold-v1.json`(여러 박람회, `npm run tags:gold`), 평가 `npm run autotag -- --eval --gold ... --holdout ...`.
+  규칙이나 프롬프트 바꿈은 떼어 둔 박람회가 나빠지지 않을 때만 받는다. 한 박람회에서만 배우지 않는다(12-03 Ted). `docs/decisions/2026-12-03_태그-학습-고리.md`.
 - **인스타 댓글 자동 DM**: `/api/instagram/webhook`(서명 검증 → 키워드 매칭 → Private Reply). 규칙 원천은
   Roam-design `docs/content/instagram/comment-dm-rules.json`이고 여기엔 고정 커밋 사본 `src/lib/instagram/dm-rules.generated.json`만 둔다
   (손으로 고치지 않음, `npm run dm-rules:sync -- --commit <sha>`, `dm-rules:check`). 규칙은 `mediaIds`나 캡션 글 `captionIncludes`(모두 들어 있어야 함)로 게시물을 고르고,

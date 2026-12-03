@@ -36,6 +36,35 @@ describe("검토 큐", () => {
     expect(q.items.find((i) => i.exhibitorId === "done")).toMatchObject({ done: true, totalTags: 2 });
   });
 
+  it("정답 묶음 브랜드는 안 본 곳 사이에서만 앞으로, 안 주면 순서가 같다", () => {
+    const base = {
+      exhibitionId: "e",
+      participants: [
+        { exhibitorId: "low", displayName: "가 낮은 확신" },
+        { exhibitorId: "gold", displayName: "나 정답 묶음" },
+        { exhibitorId: "gold-done", displayName: "다 정답 묶음 다 봄" },
+        { exhibitorId: "done", displayName: "라 다 봄" },
+      ],
+      brandTags: [
+        { exhibitorId: "low", verdict: "pending" as const, confidence: 0.4, reviewedAt: null },
+        { exhibitorId: "gold", verdict: "pending" as const, confidence: 0.95, reviewedAt: null },
+        { exhibitorId: "gold-done", verdict: "correct" as const, confidence: 0.9, reviewedAt: "2026-12-01T16:00:00.000Z" },
+        { exhibitorId: "done", verdict: "correct" as const, confidence: 0.2, reviewedAt: "2026-12-01T16:00:00.000Z" },
+      ],
+      assetTags: [],
+      candidates: [],
+      todayStartIso: "2026-12-01T15:00:00.000Z",
+    };
+    expect(buildReviewQueue(base).items.map((i) => i.exhibitorId)).toEqual(["low", "gold", "gold-done", "done"]);
+    expect(buildReviewQueue({ ...base, priorityExhibitorIds: ["gold", "gold-done"] }).items.map((i) => i.exhibitorId)).toEqual([
+      "gold",
+      "low",
+      // 다 본 곳은 정답 묶음이어도 앞으로 오지 않는다(이름 순).
+      "gold-done",
+      "done",
+    ]);
+  });
+
   it("한국 날짜 하루 시작", () => {
     expect(kstDayStartIso(new Date("2026-12-02T01:00:00Z"))).toBe("2026-12-01T15:00:00.000Z");
     expect(kstDayStartIso(new Date("2026-12-02T16:00:00Z"))).toBe("2026-12-02T15:00:00.000Z");

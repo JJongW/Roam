@@ -2722,6 +2722,25 @@ export class SupabaseRepository implements Repository {
     });
   }
 
+  async listBrandTags(opts?: { exhibitorIds?: string[] }): Promise<BrandTag[]> {
+    const db = createServiceClient();
+    if (opts?.exhibitorIds) {
+      const ids = [...new Set(opts.exhibitorIds)];
+      // 조각마다 브랜드 200곳이라 한 번에 1천 줄을 넘을 수 있다. 조각 안에서도 끝까지 읽는다.
+      const rows = await inChunks<Row>(ids, "브랜드 태그", async (slice) => {
+        try {
+          const data = await readAll<Row>((a, b) => db.from("brand_tag").select("*").in("exhibitor_id", slice).order("id").range(a, b), "브랜드 태그");
+          return { data, error: null };
+        } catch (e) {
+          return { data: null, error: e };
+        }
+      });
+      return rows.map(mapBrandTag);
+    }
+    const rows = await readAll<Row>((a, b) => db.from("brand_tag").select("*").order("id").range(a, b), "브랜드 태그");
+    return rows.map(mapBrandTag);
+  }
+
   async countBrandsWithPendingTags(): Promise<number> {
     const db = createServiceClient();
     const read = (table: "brand_tag" | "asset_tag") =>

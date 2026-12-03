@@ -7,6 +7,7 @@ import { z } from "zod";
 import type { Repository } from "@/lib/repositories/types";
 import type { Job } from "@/lib/types";
 import { loadBrandMaterial } from "@/lib/tags/brand-context";
+import { adapterFor } from "./adapters";
 import { TaggerUnavailableError, type Tagger, type TaggerImage } from "./claude";
 import { MAX_PHOTOS } from "./photos";
 import { tagBrand, type Prepared } from "./run";
@@ -121,7 +122,7 @@ export async function runAutotagJob(job: Job, deps: AutotagJobDeps): Promise<Aut
       if ("image" in r) photos.push({ assetId, image: r.image });
       else log("사진을 못 읽음", { jobId: job.id, why: r.why });
     }
-    const r = await tagBrand(deps.prepared, { exhibitorId: p.exhibitorId, name: p.name, categories: p.categories, intro: material.intro, photos }, deps.tagger);
+    const r = await tagBrand(deps.prepared, { exhibitorId: p.exhibitorId, name: p.name, categories: p.categories, intro: material.intro, photos, adapter: adapterFor({ exhibitionId: p.exhibitionId }) }, deps.tagger);
     if (r.status === "skipped") {
       await deps.repo.finishJob(job.id, { ok: true, result: { skipped: r.reason } });
       return "skipped";

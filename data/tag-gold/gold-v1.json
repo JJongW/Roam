@@ -1,0 +1,328 @@
+{
+  "version": "tag-gold.v1",
+  "perFair": 20,
+  "rule": "박람회마다 소개 원문(status collected)이 있는 브랜드 중 브랜드 key의 FNV-1a 해시 순 앞 20곳",
+  "fairs": [
+    {
+      "slug": "hometabledeco-2026",
+      "exhibitionId": null,
+      "population": 228,
+      "brands": [
+        {
+          "key": "htd-05c899d9",
+          "name": "로우리트 콜렉티브",
+          "exhibitorId": null
+        },
+        {
+          "key": "htd-fdae6411",
+          "name": "함채윤",
+          "exhibitorId": null
+        },
+        {
+          "key": "htd-6857083e",
+          "name": "굿인터내셔널",
+          "exhibitorId": null
+        },
+        {
+          "key": "htd-a44f1e0c",
+          "name": "티퓨저",
+          "exhibitorId": null
+        },
+        {
+          "key": "htd-7e59d258",
+          "name": "마리슈타이거",
+          "exhibitorId": null
+        },
+        {
+          "key": "htd-efb0d82c",
+          "name": "까사무띠",
+          "exhibitorId": null
+        },
+        {
+          "key": "htd-5234e00b",
+          "name": "SUN SHINE",
+          "exhibitorId": null
+        },
+        {
+          "key": "htd-ad9b7c8c",
+          "name": "이스턴에디션",
+          "exhibitorId": null
+        },
+        {
+          "key": "htd-74d932c3",
+          "name": "흙내가마",
+          "exhibitorId": null
+        },
+        {
+          "key": "htd-262bf4c1",
+          "name": "달앤",
+          "exhibitorId": null
+        },
+        {
+          "key": "htd-6390370f",
+          "name": "내셔널지오그래픽 프래그런스",
+          "exhibitorId": null
+        },
+        {
+          "key": "htd-b4b0da48",
+          "name": "진주실크",
+          "exhibitorId": null
+        },
+        {
+          "key": "htd-a8ad76f6",
+          "name": "오그리",
+          "exhibitorId": null
+        },
+        {
+          "key": "htd-4364b533",
+          "name": "소록",
+          "exhibitorId": null
+        },
+        {
+          "key": "htd-43b2c10d",
+          "name": "월간도예",
+          "exhibitorId": null
+        },
+        {
+          "key": "htd-d90fc7de",
+          "name": "브리즈우드가든",
+          "exhibitorId": null
+        },
+        {
+          "key": "htd-a2f444c0",
+          "name": "KNIK 크닉",
+          "exhibitorId": null
+        },
+        {
+          "key": "htd-be2fa5e8",
+          "name": "하이라 스튜디오",
+          "exhibitorId": null
+        },
+        {
+          "key": "htd-f61863c3",
+          "name": "밸루드",
+          "exhibitorId": null
+        },
+        {
+          "key": "htd-79020b36",
+          "name": "TIAN GAN",
+          "exhibitorId": null
+        }
+      ]
+    },
+    {
+      "slug": "newyear-store-2026",
+      "exhibitionId": "exh_newyear_store_2026",
+      "population": 262,
+      "brands": [
+        {
+          "key": "ny-72",
+          "name": "빅퀘스천",
+          "exhibitorId": null
+        },
+        {
+          "key": "ny-73",
+          "name": "BILLYBEANMILLIM",
+          "exhibitorId": null
+        },
+        {
+          "key": "ny-63",
+          "name": "큐라프록스",
+          "exhibitorId": null
+        },
+        {
+          "key": "ny-74",
+          "name": "핀드 Pinned",
+          "exhibitorId": "exr_ui3eo262mupq9q24"
+        },
+        {
+          "key": "ny-62",
+          "name": "느슨작업실",
+          "exhibitorId": null
+        },
+        {
+          "key": "ny-58",
+          "name": "신자매만물상",
+          "exhibitorId": null
+        },
+        {
+          "key": "ny-75",
+          "name": "오늘두들",
+          "exhibitorId": null
+        },
+        {
+          "key": "ny-61",
+          "name": "루업",
+          "exhibitorId": null
+        },
+        {
+          "key": "ny-76",
+          "name": "아웃오브디스월드",
+          "exhibitorId": null
+        },
+        {
+          "key": "ny-60",
+          "name": "마롱즈",
+          "exhibitorId": null
+        },
+        {
+          "key": "ny-56",
+          "name": "아뜨아추",
+          "exhibitorId": "exr_nnypunk7mupq9q25"
+        },
+        {
+          "key": "ny-77",
+          "name": "도잠 dozamm",
+          "exhibitorId": null
+        },
+        {
+          "key": "ny-66",
+          "name": "도니조아",
+          "exhibitorId": null
+        },
+        {
+          "key": "ny-54",
+          "name": "페이퍼어스",
+          "exhibitorId": null
+        },
+        {
+          "key": "ny-65",
+          "name": "크레마클럽",
+          "exhibitorId": null
+        },
+        {
+          "key": "ny-55",
+          "name": "웃차",
+          "exhibitorId": "exr_9ptta0czmupq9q24"
+        },
+        {
+          "key": "ny-52",
+          "name": "단단라이프",
+          "exhibitorId": null
+        },
+        {
+          "key": "ny-53",
+          "name": "계단뿌셔단 모집 본부",
+          "exhibitorId": null
+        },
+        {
+          "key": "ny-50",
+          "name": "도서출판 도반",
+          "exhibitorId": "exr_qjg4iasemupq9q24"
+        },
+        {
+          "key": "ny-51",
+          "name": "파이오니어커피",
+          "exhibitorId": null
+        }
+      ]
+    },
+    {
+      "slug": "sdf-2026",
+      "exhibitionId": null,
+      "population": 146,
+      "brands": [
+        {
+          "key": "sdf-20165",
+          "name": "다숲 × 도도리",
+          "exhibitorId": null
+        },
+        {
+          "key": "sdf-20463",
+          "name": "오수민",
+          "exhibitorId": null
+        },
+        {
+          "key": "sdf-20413",
+          "name": "피스오브토마로우",
+          "exhibitorId": null
+        },
+        {
+          "key": "sdf-20475",
+          "name": "정지원",
+          "exhibitorId": null
+        },
+        {
+          "key": "sdf-20461",
+          "name": "박혜진",
+          "exhibitorId": null
+        },
+        {
+          "key": "sdf-20477",
+          "name": "이승재",
+          "exhibitorId": null
+        },
+        {
+          "key": "sdf-20467",
+          "name": "이지원",
+          "exhibitorId": null
+        },
+        {
+          "key": "sdf-20457",
+          "name": "정지수",
+          "exhibitorId": null
+        },
+        {
+          "key": "sdf-20479",
+          "name": "이윤하, 류형래",
+          "exhibitorId": null
+        },
+        {
+          "key": "sdf-20465",
+          "name": "키쉬케이브",
+          "exhibitorId": null
+        },
+        {
+          "key": "sdf-20455",
+          "name": "박지선",
+          "exhibitorId": null
+        },
+        {
+          "key": "sdf-20415",
+          "name": "눈에뜰",
+          "exhibitorId": null
+        },
+        {
+          "key": "sdf-20453",
+          "name": "노승현",
+          "exhibitorId": null
+        },
+        {
+          "key": "sdf-20451",
+          "name": "문정미",
+          "exhibitorId": null
+        },
+        {
+          "key": "sdf-20419",
+          "name": "스튜디오 오그루",
+          "exhibitorId": null
+        },
+        {
+          "key": "sdf-20499",
+          "name": "문지희",
+          "exhibitorId": null
+        },
+        {
+          "key": "sdf-20409",
+          "name": "모비오",
+          "exhibitorId": null
+        },
+        {
+          "key": "sdf-20489",
+          "name": "유동환",
+          "exhibitorId": null
+        },
+        {
+          "key": "sdf-20493",
+          "name": "김유진, 이한나",
+          "exhibitorId": null
+        },
+        {
+          "key": "sdf-20491",
+          "name": "허정우, 최수아",
+          "exhibitorId": null
+        }
+      ]
+    }
+  ]
+}

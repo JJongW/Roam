@@ -72,7 +72,8 @@ export function kstDayStartIso(at: Date = new Date()): string {
 
 /**
  * 박람회 하나의 검토 큐. 태그나 후보가 하나라도 있는 브랜드를 담는다(다 본 곳도 담아 "N / 전체"를 센다).
- * 순서: 안 본 것이 남은 곳 → 꼭 볼 곳(확신 낮은 태그나 후보) → 가장 낮은 확신이 낮은 순 → 후보 많은 순 → 이름 순.
+ * 순서: 안 본 것이 남은 곳 → (priorityExhibitorIds를 주면) 정답 묶음 브랜드 → 꼭 볼 곳(확신 낮은 태그나 후보)
+ * → 가장 낮은 확신이 낮은 순 → 후보 많은 순 → 이름 순. priorityExhibitorIds를 안 주면 순서는 예전과 같다.
  */
 export function buildReviewQueue(input: {
   exhibitionId: string;
@@ -82,6 +83,11 @@ export function buildReviewQueue(input: {
   candidates: Pick<TagCandidate, "exhibitorId" | "status">[];
   /** "오늘"의 시작(UTC ISO). 기본은 지금의 한국 날짜. */
   todayStartIso?: string;
+  /**
+   * 먼저 볼 브랜드(정답 묶음, lib/tags/learning/gold.ts). 안 본 것이 남은 곳 사이에서만 앞으로 온다.
+   * 박람회를 넘는 정답 묶음을 먼저 채워야 규칙을 바꿀 때 잴 기준이 생긴다(docs/decisions/2026-12-03_태그-학습-고리.md).
+   */
+  priorityExhibitorIds?: string[];
 }): TagReviewQueue {
   const names = new Map<string, string>();
   for (const p of input.participants) if (!names.has(p.exhibitorId)) names.set(p.exhibitorId, p.displayName);
@@ -145,9 +151,12 @@ export function buildReviewQueue(input: {
     r.done = r.pendingTags === 0 && r.pendingAssetTags === 0;
     r.needsReview = r.lowConfidenceTags > 0 || r.pendingCandidates > 0;
   }
+  const priority = new Set(input.priorityExhibitorIds ?? []);
+  const first = (r: TagReviewQueueItem) => Number(!r.done && priority.has(r.exhibitorId));
   items.sort(
     (a, b) =>
       Number(a.done) - Number(b.done) ||
+      first(b) - first(a) ||
       Number(b.needsReview) - Number(a.needsReview) ||
       (a.minConfidence ?? -1) - (b.minConfidence ?? -1) ||
       b.pendingCandidates - a.pendingCandidates ||

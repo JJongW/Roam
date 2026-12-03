@@ -99,3 +99,5 @@ public/Coex_도면/
 
 # 자동 태깅 드라이런 결과(브랜드 소개 원문과 모델 답이 든다) — 로컬에서만 본다(worker/autotag.ts).
 /data/autotag-runs/
+# 태그 품질 재기 결과(운영 검토 결과가 든다) — 로컬에서만 본다(scripts/tag-quality.ts).
+/data/tag-quality/

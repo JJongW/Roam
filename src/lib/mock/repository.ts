@@ -1457,6 +1457,11 @@ export class MockRepository implements Repository {
     });
   }
 
+  async listBrandTags(opts?: { exhibitorIds?: string[] }): Promise<BrandTag[]> {
+    const only = opts?.exhibitorIds ? new Set(opts.exhibitorIds) : null;
+    return structuredClone(this.tagStore().brandTags.filter((t) => !only || only.has(t.exhibitorId)));
+  }
+
   async countBrandsWithPendingTags(): Promise<number> {
     const st = this.tagStore();
     return new Set([...st.brandTags, ...st.assetTags].filter((t) => t.verdict === "pending").map((t) => t.exhibitorId)).size;
