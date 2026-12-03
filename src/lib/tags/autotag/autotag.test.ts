@@ -7,6 +7,8 @@ import {
   lexicalHits,
   lookupCandidateTags,
   menuLine,
+  CATEGORY_FALLBACK_SEEDS,
+  CATEGORY_SEEDS,
   narrow,
   organizerCategoryTags,
   ORGANIZER_CATEGORY_CONFIDENCE,
@@ -304,6 +306,11 @@ describe("브랜드 하나 태깅(가짜 모델)", () => {
     // ny-stationery 씨앗 g:922, g:2559, g:16 중 고정 데이터에는 g:922만 있다.
     expect(organizerCategoryTags(index, ["ny-stationery", "모르는 분류"])).toEqual([{ id: "g:922", axis: "what", facet: null, categories: ["새해 문구전"] }]);
     expect(organizerCategoryTags(index, [])).toEqual([]);
+  });
+  it("취미/웰니스는 분류만으로 취미와 창작 하나만 붙이고, 메뉴에는 운동과 건강 씨앗을 남긴다", () => {
+    expect(CATEGORY_FALLBACK_SEEDS["ny-hobby-wellness"]).toEqual(["g:5710"]);
+    expect(CATEGORY_FALLBACK_SEEDS["취미/웰니스"]).toEqual(["g:5710"]);
+    expect(CATEGORY_SEEDS["ny-hobby-wellness"]).toEqual(expect.arrayContaining(["g:5710", "g:990", "g:491"]));
   });
   it("소개도 사진도 없으면 모델을 부르지 않는다", async () => {
     const r = await tagBrand(prepare(index), { exhibitorId: "x", name: "x", categories: [], intro: "  ", photos: [] }, async () => {

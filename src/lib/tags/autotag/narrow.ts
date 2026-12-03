@@ -58,6 +58,17 @@ export const CATEGORY_SEEDS: Record<string, string[]> = {
   "불안/걱정": ["g:783"],
 };
 
+/**
+ * 모델이 "무엇" 태그를 못 찾았을 때 분류만 보고 붙이는 씨앗. 없으면 CATEGORY_SEEDS를 그대로 쓴다.
+ * 메뉴 씨앗보다 좁다. 취미/웰니스는 취미와 창작만 붙이고, 운동과 피트니스(g:990), 건강 관리(g:491)는
+ * 메뉴에만 남겨 소개 글에 운동이나 건강 얘기가 있을 때 모델이 고르게 한다
+ * (12-03 시험: 팬 서비스 피켓, 불교 소품 번뇌상사에 운동, 건강 태그가 붙음. Ted "분류 더 쪼개자").
+ */
+export const CATEGORY_FALLBACK_SEEDS: Record<string, string[]> = {
+  "ny-hobby-wellness": ["g:5710"],
+  "취미/웰니스": ["g:5710"],
+};
+
 /** 부스 분류 slug → 주최 측이 붙인 분류 이름(근거로 보여 줄 말). 한글 키는 그 자체가 이름이다. */
 export const CATEGORY_NAMES: Record<string, string> = {
   "ny-stationery": "새해 문구전",
@@ -97,7 +108,7 @@ export function categoryDisplayName(c: string): string {
 export function organizerCategoryTags(index: TaxonomyIndex, categories: string[]): OrganizerCategoryTag[] {
   const byId = new Map<string, OrganizerCategoryTag>();
   for (const c of categories) {
-    const seeds = CATEGORY_SEEDS[c.trim()];
+    const seeds = CATEGORY_FALLBACK_SEEDS[c.trim()] ?? CATEGORY_SEEDS[c.trim()];
     if (!seeds) continue;
     const name = categoryDisplayName(c);
     for (const s of seeds) {
