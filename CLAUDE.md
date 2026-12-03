@@ -102,6 +102,8 @@ framer-motion · zustand · Zod · Supabase(Postgres) · Google Gemini(@google/g
   달력토끼 `npm run tokki -- --slot|--poll --dry-run`: 할 일 표 `ops_task`(0079), 틀은 DB `ops_template`(0081, 어드민 `/admin/tasks/templates`).
   새 박람회 추천안은 **제안**(`status=proposed`, `ops_fair_plan`)이고 [고른 것 확정] 뒤에야 open이 돼 알림에 실린다. 제안 규칙은 `lib/tokki/plan.ts` 한 곳(슬랙 버튼, 맥 스레드, 어드민이 같이 쓴다).
   스레드 답장 문법은 `lib/tokki/reply.ts`(결정적, LLM 금지), 어드민 `/admin/tasks`(달력). `docs/decisions/2026-12-02_달력토끼-일정과-할-일.md`.
+  카드뉴스 편(0084)은 `/admin/tasks/card-news`. 원천은 `data/card-news/<slug>.json`(card-news.v1, 헤더가 고침)이고 `npm run card-news -- --file <파일>`(드라이런 기본, `--apply`는 Ted만)로 맞춘다.
+  파일에 적은 칸만 맞추고 편을 지우지 않는다. `ig:publish --episode <slug>:<번호>`는 실제 게시 뒤에만 올림으로 표시한다. `docs/decisions/2026-12-03_카드뉴스-편-관리.md`.
   소식참새 `npm run chamsae -- --dry-run [--since 2026-12-01]`: 하루 한 번(21시) 세 레포 머지 PR, 새 결정 문서, 인계 현황, TestFlight를 #소식에.
   **허용한 출처만 읽는다**(`lib/chamsae/github.ts`의 `allowedContentPath`, DB와 `docs/outreach/` 금지). `docs/decisions/2026-12-02_소식참새-하루-소식.md`.
   지표부엉이 `npm run owl -- --dry-run [--date 2026-12-01] [--mock]`: 매일 9시 어제 지표(웹, iOS 나눠서, 기기=anon_id)와 끝난 박람회 회차 요약을 #지표에.

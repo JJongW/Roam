@@ -38,6 +38,10 @@ import type {
   OpsTemplateInput,
   OpsFairPlan,
   OpsFairPlanPatch,
+  CardNewsEpisode,
+  CardNewsEpisodeBrand,
+  CardNewsEpisodePatch,
+  CardNewsBrandPatch,
   CommunityPost,
   DeletePostResult,
   ReportResult,
@@ -417,6 +421,18 @@ export interface Repository {
    * 워커가 이 시각으로 슬랙 메시지를 다시 그릴지 정한다. status를 confirmed로 바꾸면 confirmedAt이 붙는다.
    */
   saveOpsFairPlan(exhibitionId: string, patch: OpsFairPlanPatch): Promise<OpsFairPlan>;
+
+  // 인스타 카드뉴스 편(0084) — 서비스 롤 전용. 어드민, npm run card-news, ig:publish --episode만 부른다.
+  // 실패는 던진다(편 0개로 위장하지 않는다).
+  /** 박람회를 주면 그 박람회만. 박람회, 편 번호 순. 브랜드 줄과 출전 표기 이름을 붙여 돌려준다. */
+  listCardNewsEpisodes(opts?: { exhibitionId?: string }): Promise<CardNewsEpisode[]>;
+  getCardNewsEpisode(id: string): Promise<CardNewsEpisode | null>;
+  /** (박람회, 번호)로 없으면 만들고(title 필수) 있으면 준 칸만 고친다. 브랜드 줄은 건드리지 않는다. */
+  upsertCardNewsEpisode(exhibitionId: string, no: number, patch: CardNewsEpisodePatch): Promise<CardNewsEpisode>;
+  /** 없는 id면 null. */
+  updateCardNewsEpisode(id: string, patch: CardNewsEpisodePatch): Promise<CardNewsEpisode | null>;
+  /** 브랜드 줄이 없으면 만들고(confirm 기본 not_sent) 있으면 준 칸만 고친다. 편이 없으면 null. */
+  upsertCardNewsEpisodeBrand(episodeId: string, participantId: string, patch: CardNewsBrandPatch): Promise<CardNewsEpisodeBrand | null>;
 
   // 취향 태그(0083) — 서비스 롤 전용. 어드민 API와 맥 워커만 부른다. 실패는 던진다(빈 목록으로 위장하지 않는다).
   /** Roam-design taxonomy 사본 넣기(scripts/taxonomy-load.ts). id 기준으로 덮는다. 깊이 순으로 넣는다. 넣은 수. */

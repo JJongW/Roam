@@ -87,7 +87,10 @@ export default async function AdminTasksPage({ searchParams }: { searchParams: P
       <header className="space-y-2">
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="text-2xl font-extrabold">할 일</h1>
-          <Link href="/admin/tasks/templates" className="ml-auto text-sm font-medium text-primary hover:underline">
+          <Link href="/admin/tasks/card-news" className="ml-auto text-sm font-medium text-primary hover:underline">
+            카드뉴스
+          </Link>
+          <Link href="/admin/tasks/templates" className="text-sm font-medium text-primary hover:underline">
             틀 고치기
           </Link>
         </div>

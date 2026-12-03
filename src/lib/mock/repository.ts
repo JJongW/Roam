@@ -10,6 +10,7 @@ import { AUDIT_SPECS } from "@/lib/audit/entities";
 import type { CurveInput } from "@/lib/memory/learning-curve";
 import { REPORT_HIDE_THRESHOLD } from "@/lib/constants";
 import { freshSeed } from "@/lib/mock/seed";
+import { compareCardNewsBrands } from "@/lib/card-news/model";
 import {
   sifExhibition,
   sifHalls,
@@ -100,6 +101,10 @@ import type {
   OpsTemplateInput,
   OpsFairPlan,
   OpsFairPlanPatch,
+  CardNewsEpisode,
+  CardNewsEpisodeBrand,
+  CardNewsEpisodePatch,
+  CardNewsBrandPatch,
   VisitorSession,
   WelcomeKit,
   ExhibitorGraph,
@@ -196,6 +201,9 @@ interface Store {
   /** 0081 — 할 일 틀과 박람회별 제안. */
   opsTemplates: OpsTemplate[];
   opsPlans: OpsFairPlan[];
+  /** 0084 — 카드뉴스 편과 편마다 브랜드 줄. 브랜드 이름은 읽을 때 출전에서 붙인다. */
+  cardNewsEpisodes?: Omit<CardNewsEpisode, "brands">[];
+  cardNewsBrands?: Omit<CardNewsEpisodeBrand, "name">[];
   /** 0083 — 취향 태그. */
   taxonomyTags?: TaxonomyTag[];
   brandTags?: BrandTag[];
@@ -1713,6 +1721,97 @@ export class MockRepository implements Repository {
     return structuredClone(p);
   }
 
+  // 인스타 카드뉴스 편(0084). HMR로 살아남은 옛 store엔 칸이 없을 수 있다.
+  private cardNewsStore() {
+    const st = store();
+    st.cardNewsEpisodes ??= [];
+    st.cardNewsBrands ??= [];
+    return st as Store & Required<Pick<Store, "cardNewsEpisodes" | "cardNewsBrands">>;
+  }
+
+  private cardNewsWithBrands(e: Omit<CardNewsEpisode, "brands">): CardNewsEpisode {
+    const st = this.cardNewsStore();
+    const names = new Map(st.exhibitorGraph.participants.map((p) => [p.id, p.displayName]));
+    const brands = st.cardNewsBrands
+      .filter((b) => b.episodeId === e.id)
+      .map((b) => ({ ...b, name: names.get(b.participantId) ?? "" }))
+      .sort(compareCardNewsBrands);
+    return structuredClone({ ...e, brands });
+  }
+
+  async listCardNewsEpisodes(opts?: { exhibitionId?: string }): Promise<CardNewsEpisode[]> {
+    return this.cardNewsStore()
+      .cardNewsEpisodes.filter((e) => !opts?.exhibitionId || e.exhibitionId === opts.exhibitionId)
+      .sort((a, b) => a.exhibitionId.localeCompare(b.exhibitionId) || a.no - b.no)
+      .map((e) => this.cardNewsWithBrands(e));
+  }
+
+  async getCardNewsEpisode(id: string): Promise<CardNewsEpisode | null> {
+    const e = this.cardNewsStore().cardNewsEpisodes.find((x) => x.id === id);
+    return e ? this.cardNewsWithBrands(e) : null;
+  }
+
+  async upsertCardNewsEpisode(exhibitionId: string, no: number, patch: CardNewsEpisodePatch): Promise<CardNewsEpisode> {
+    const st = this.cardNewsStore();
+    // DB FK와 같은 규칙: 없는 박람회엔 만들지 않는다.
+    if (!st.exhibitions.some((x) => x.id === exhibitionId)) throw new Error(`카드뉴스 편 저장 실패: 박람회 ${exhibitionId}가 없어요`);
+    let e = st.cardNewsEpisodes.find((x) => x.exhibitionId === exhibitionId && x.no === no);
+    if (!e) {
+      if (!patch.title) throw new Error("카드뉴스 편 저장 실패: 새 편엔 제목이 있어야 해요");
+      const at = now();
+      e = {
+        id: uid("cne"),
+        exhibitionId,
+        no,
+        title: patch.title,
+        status: "planning",
+        slideCount: null,
+        plannedAt: null,
+        postedAt: null,
+        permalink: null,
+        mediaId: null,
+        exportDir: null,
+        note: null,
+        createdAt: at,
+        updatedAt: at,
+      };
+      st.cardNewsEpisodes.push(e);
+    }
+    applyCardNewsPatch(e, patch);
+    e.updatedAt = now();
+    return this.cardNewsWithBrands(e);
+  }
+
+  async updateCardNewsEpisode(id: string, patch: CardNewsEpisodePatch): Promise<CardNewsEpisode | null> {
+    const e = this.cardNewsStore().cardNewsEpisodes.find((x) => x.id === id);
+    if (!e) return null;
+    applyCardNewsPatch(e, patch);
+    e.updatedAt = now();
+    return this.cardNewsWithBrands(e);
+  }
+
+  async upsertCardNewsEpisodeBrand(
+    episodeId: string,
+    participantId: string,
+    patch: CardNewsBrandPatch,
+  ): Promise<CardNewsEpisodeBrand | null> {
+    const st = this.cardNewsStore();
+    if (!st.cardNewsEpisodes.some((x) => x.id === episodeId)) return null;
+    // DB FK와 같은 규칙: 없는 출전은 넣지 않는다.
+    const p = st.exhibitorGraph.participants.find((x) => x.id === participantId);
+    if (!p) throw new Error(`카드뉴스 브랜드 저장 실패: 출전 ${participantId}가 없어요`);
+    let b = st.cardNewsBrands.find((x) => x.episodeId === episodeId && x.participantId === participantId);
+    if (!b) {
+      b = { episodeId, participantId, slideNo: null, confirm: "not_sent", note: null, updatedAt: now() };
+      st.cardNewsBrands.push(b);
+    }
+    if (patch.slideNo !== undefined) b.slideNo = patch.slideNo;
+    if (patch.confirm !== undefined) b.confirm = patch.confirm;
+    if (patch.note !== undefined) b.note = patch.note;
+    b.updatedAt = now();
+    return structuredClone({ ...b, name: p.displayName });
+  }
+
   async recordChange(entry: ChangeEntry): Promise<void> {
     if (Object.keys(entry.fieldDiffs).length === 0) return; // 바뀐 게 없으면 안 남긴다
     store().changes.push({
@@ -3089,4 +3188,17 @@ export class MockRepository implements Repository {
     const reflected = await this.listReflectedUserIds(exhibitionId);
     return computeJourneyFunnel(signals, new Set(reflected));
   }
+}
+
+/** 카드뉴스 편 칸 고치기(0084). 안 보낸 칸은 그대로. */
+function applyCardNewsPatch(e: Omit<CardNewsEpisode, "brands">, patch: CardNewsEpisodePatch): void {
+  if (patch.title !== undefined) e.title = patch.title;
+  if (patch.status !== undefined) e.status = patch.status;
+  if (patch.slideCount !== undefined) e.slideCount = patch.slideCount;
+  if (patch.plannedAt !== undefined) e.plannedAt = patch.plannedAt;
+  if (patch.postedAt !== undefined) e.postedAt = patch.postedAt;
+  if (patch.permalink !== undefined) e.permalink = patch.permalink;
+  if (patch.mediaId !== undefined) e.mediaId = patch.mediaId;
+  if (patch.exportDir !== undefined) e.exportDir = patch.exportDir;
+  if (patch.note !== undefined) e.note = patch.note;
 }

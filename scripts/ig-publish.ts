@@ -9,6 +9,9 @@
  * `ig-publish`에 올리고 Graph API로 게시한다. 결정 근거:
  * docs/decisions/2026-10-14_instagram-auto-publish.md
  *
+ * `--episode <박람회 slug>:<번호>`를 붙이면 실제 게시가 끝난 뒤 그 카드뉴스 편(0084)을 올림으로 표시한다.
+ * 드라이런과 --check에선 편이 있는지 읽기만 한다.
+ *
  * 토큰은 env(IG_ACCESS_TOKEN, 없으면 META_TOKEN)에서만 읽고 출력하지 않는다.
  */
 import { readdir, readFile } from "node:fs/promises";
@@ -83,6 +86,20 @@ const code = await runPublishCli(process.argv.slice(2), {
   checkPermissions: async (featured) => {
     const { getRepository } = await import("@/lib/repositories");
     return loadPublishGate(await getRepository(), featured);
+  },
+  // 카드뉴스 편(0084, --episode). 확인은 읽기만, 올림 표시는 실제 게시가 끝난 뒤에만 불린다.
+  episode: {
+    check: async (ref) => {
+      const { getRepository } = await import("@/lib/repositories");
+      const { findEpisode } = await import("@/lib/card-news/posted");
+      const r = await findEpisode(await getRepository(), ref);
+      return r.ok ? { ok: true, label: `${r.episode.no}편 ${r.episode.title}` } : r;
+    },
+    markPosted: async (ref, res) => {
+      const { getRepository } = await import("@/lib/repositories");
+      const { markEpisodePosted } = await import("@/lib/card-news/posted");
+      return markEpisodePosted(await getRepository(), ref, res, new Date().toISOString());
+    },
   },
 }).catch((e: unknown) => {
   console.error(`✗ ${e instanceof Error ? e.message : String(e)}`);

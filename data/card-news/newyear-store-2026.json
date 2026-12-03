@@ -1,0 +1,752 @@
+{
+  "version": "card-news.v1",
+  "exhibitionId": "exh_newyear_store_2026",
+  "slug": "newyear-store-2026",
+  "episodes": [
+    {
+      "no": 1,
+      "title": "행사 소개",
+      "status": "posted",
+      "slideCount": 8,
+      "postedAt": null,
+      "mediaId": "18345858754260830",
+      "exportDir": "/Volumes/One Touch/작업 폴더/Roam/card-news/newyear-store-2026-01/export",
+      "note": "11-30 게시, 시각 모름",
+      "brands": [
+        {
+          "participantId": "xpt_519liueqmwa3huon",
+          "name": "들요다",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_5htac156mwa3huon",
+          "name": "일미터",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_8ls0aqsbmwa3huoo",
+          "name": "큐라프록스",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_nd0tczunmwzs4l4v",
+          "name": "걱정말랑상점 Good News Haus(몰댄룩)",
+          "confirm": "confirmed"
+        }
+      ]
+    },
+    {
+      "no": 2,
+      "title": "행사 소개 2(북토크)",
+      "status": "posted",
+      "slideCount": 8,
+      "postedAt": "2026-11-30T20:03:00+09:00",
+      "permalink": "https://www.instagram.com/p/DgXQJarFESZ/",
+      "mediaId": "18501388090110212",
+      "exportDir": "/Volumes/One Touch/작업 폴더/Roam/card-news/newyear-store-2026-02/export",
+      "note": null
+    },
+    {
+      "no": 3,
+      "title": "새해 문구전 1",
+      "status": "posted",
+      "slideCount": 20,
+      "postedAt": "2026-12-03T14:00:00+09:00",
+      "exportDir": "/Volumes/One Touch/작업 폴더/Roam/card-news/newyear-store-2026-03/export",
+      "note": null,
+      "brands": [
+        {
+          "participantId": "xpt_519liueqmwa3huon",
+          "name": "들요다",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_qmr6nqbmmwa3huon",
+          "name": "라툴",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_lp5s9n4omwa3huoo",
+          "name": "도잠",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_jz85dxnamwa3huon",
+          "name": "리본냥",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_qbbzuhzimwa3huon",
+          "name": "아크식스랩",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_99u33f5pmwa3huoo",
+          "name": "에브리데이위켄드",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_792kujczmwa3huon",
+          "name": "파류와",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_weiiimhdmwa3huon",
+          "name": "피치페어페이퍼",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_l7cfuw2xmwa3huoo",
+          "name": "단단라이프",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_rv5qiykhmwa3huon",
+          "name": "유디",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_etimmir4mwa3huon",
+          "name": "지니퍼센트",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_ctegsygxmwa3huon",
+          "name": "파인트리",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_tdvlx0rymwa3huon",
+          "name": "페페브릭",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_6lxl0lzimwobxcpb",
+          "name": "소모보울X둥지얌",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_qu0dz2dtmwa3huoo",
+          "name": "마디틈사이",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_t5fhnqaamwa3huon",
+          "name": "프롬마이데이",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_7t3dw057mwa3huon",
+          "name": "DOWON",
+          "confirm": "confirmed"
+        }
+      ]
+    },
+    {
+      "no": 4,
+      "title": "새해 문구전 2",
+      "status": "posted",
+      "slideCount": 19,
+      "postedAt": null,
+      "exportDir": "/Volumes/One Touch/작업 폴더/Roam/card-news/newyear-store-2026-04/export",
+      "note": "12-02 게시, 시각 모름",
+      "brands": [
+        {
+          "participantId": "xpt_3piyobpimwa3huon",
+          "name": "푸치랜드",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_ev97pa53mwa3huon",
+          "name": "CottonProse",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_2nl2urkxmwa3huoo",
+          "name": "도시오리 올리의 잡화점",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_47hosw3dmwa3huon",
+          "name": "머무는시간",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_6sdwny56mwa3huon",
+          "name": "소프티포그 Softyfog",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_aglw19x8mwa3huoo",
+          "name": "아웃오브디스월드",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_8o8jcxp9mwa3huon",
+          "name": "포레모레",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_kaw10hovmwa3huon",
+          "name": "하치",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_5htac156mwa3huon",
+          "name": "일미터",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_2127ghyemwa3huon",
+          "name": "은가비클럽",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_6i7djal0mwa3huon",
+          "name": "순정민화",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_xbqplx43mwa3huon",
+          "name": "해피레이지데이",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_gbhjvzpzmwa3huon",
+          "name": "댕댕백과",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_qzr7bytamwa3huon",
+          "name": "레빗카우",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_s0yssw2qmwa3huon",
+          "name": "라고미네집",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_8qq37xa5mwa3huon",
+          "name": "508page",
+          "confirm": "confirmed"
+        }
+      ]
+    },
+    {
+      "no": 5,
+      "title": "새해 도서전 1",
+      "status": "posted",
+      "slideCount": 19,
+      "postedAt": null,
+      "exportDir": "/Volumes/One Touch/작업 폴더/Roam/card-news/newyear-store-2026-05/export",
+      "note": "12-02 게시, 시각 모름",
+      "brands": [
+        {
+          "participantId": "xpt_idxp2gb8mwa3huon",
+          "name": "샌드위치 프레스",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_iy05rd97mwa3huon",
+          "name": "mood.disk",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_ywvcl8ommwa3huon",
+          "name": "도서출판 혜윰터",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_10ngci6tmwa3huon",
+          "name": "독서도구점 모멘츠",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_x3iorw5ymwa3huon",
+          "name": "메이애플 출판사",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_n4cejbaimwa3huoo",
+          "name": "빅퀘스천",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_u0mpctywmwa3huon",
+          "name": "연필과머그",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_p4bmxp9mmwa3huon",
+          "name": "유유",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_gzdordohmwa3huon",
+          "name": "일인칭시점",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_hcsjvsodmwa3huon",
+          "name": "자기만의 방",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_tqb4az8gmwa3huon",
+          "name": "두잇프레스",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_7u5e8hw5mwa3huon",
+          "name": "코스모 프레스",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_y7sy6vbjmwa3huon",
+          "name": "문장변주",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_ojkwy664mwa3huon",
+          "name": "루토",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_ms27c26qmwa3huon",
+          "name": "푸름",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_ls2rnglpmwa3huon",
+          "name": "왓츠뉴X비엔우숨",
+          "confirm": "confirmed"
+        }
+      ]
+    },
+    {
+      "no": 6,
+      "title": "새해 도서전 2",
+      "status": "scheduled",
+      "slideCount": 16,
+      "plannedAt": "2026-12-04T10:00:00+09:00",
+      "exportDir": "/Volumes/One Touch/작업 폴더/Roam/card-news/newyear-store-2026-06/export",
+      "note": "16장, 앱으로 직접 올림",
+      "brands": [
+        {
+          "participantId": "xpt_60bxntprmwa3huon",
+          "name": "장유정",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_orjdquwxmwa3huoo",
+          "name": "핀드 Pinned",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_ff4c2d69mwa3huon",
+          "name": "핌",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_n6fsrg9pmwa3huon",
+          "name": "S Family",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_ia6eubp6mwa3huon",
+          "name": "도파닌x이름서재",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_ra08lucdmwa3huon",
+          "name": "재미공작소",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_abi6lggsmwa3huon",
+          "name": "지구불시착",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_0rsydhjdmwa3huon",
+          "name": "태와민",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_yf65kvlfmwa3huon",
+          "name": "더 작업실",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_5yedkas9mwa3huon",
+          "name": "허밍북스",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_k3grrwc7mwa3huon",
+          "name": "휴 X 알코올 플레져",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_bndu3uqamwa3huoo",
+          "name": "디자인이음",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_qr1cz19zmwa3huoo",
+          "name": "사적인사과지적인수박",
+          "confirm": "confirmed"
+        }
+      ]
+    },
+    {
+      "no": 7,
+      "title": "취미와 웰니스",
+      "status": "posted",
+      "slideCount": 20,
+      "postedAt": "2026-12-03T19:15:00+09:00",
+      "exportDir": "/Volumes/One Touch/작업 폴더/Roam/card-news/newyear-store-2026-07/export",
+      "note": "20장, 앱으로 직접 올림",
+      "brands": [
+        {
+          "participantId": "xpt_u19zo56zmwa3huon",
+          "name": "오페퍼",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_an9pzte1mwa3huoo",
+          "name": "BILLYBEANMILLIM",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_ks8ju7znmwobxcpb",
+          "name": "티무드 연남",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_5bjdplpkmwobxcpb",
+          "name": "파삭",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_p6jgourmmwa3huoo",
+          "name": "파이오니어커피",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_qxu15zxomwa3huoo",
+          "name": "담초",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_f80c1fvzmwa3huon",
+          "name": "레드이어스클럽",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_too34shnmwa3huon",
+          "name": "번뇌상사",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_1aws8sp8mwobxcpb",
+          "name": "뷰릿",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_3wa65kuemwa3huon",
+          "name": "엠더블유엠",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_gh53mb0vmwa3huon",
+          "name": "포테이토교",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_s04hun5hmwa3huon",
+          "name": "슬로운 콤부차",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_9u9y0gbtmwa3huon",
+          "name": "오론느",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_v9wll9tpmwa3huoo",
+          "name": "웃차",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_4zoj7onxmwa3huon",
+          "name": "사유",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_clji7n3lmwa3huoo",
+          "name": "마롱즈",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_yk3n7xpymwa3huoo",
+          "name": "페이퍼어스",
+          "confirm": "confirmed"
+        }
+      ]
+    },
+    {
+      "no": 8,
+      "title": "캘린더전",
+      "status": "posted",
+      "slideCount": 20,
+      "postedAt": "2026-12-03T11:00:00+09:00",
+      "exportDir": "/Volumes/One Touch/작업 폴더/Roam/card-news/newyear-store-2026-08/export",
+      "note": null,
+      "brands": [
+        {
+          "participantId": "xpt_jhsklb54mwa3huon",
+          "name": "리피워크스",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_unc5qekzmwa3huon",
+          "name": "티케킴",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_49rtuim1mwa3huoo",
+          "name": "파이카 디.웍스",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_x2w1wp29mwa3huon",
+          "name": "할방이네",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_gkesm4eemwa3huon",
+          "name": "그림 그리는 에이치h",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_fdvekq8jmwa3huon",
+          "name": "니지 NIJI",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_f12bz9wvmwa3huon",
+          "name": "삐롱커피",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_6kbqsmpumwa3huon",
+          "name": "쏘잉어스",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_a2qadnpimwa3huon",
+          "name": "illustrator yellmehan",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_w1ojfkp7mwa3huon",
+          "name": "숨숨랜드",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_x20wdphxmwa3huoo",
+          "name": "와글와글맨숀",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_toqicxwsmwa3huon",
+          "name": "일랑빛",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_q02mi4jxmwa3huoo",
+          "name": "커버서울",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_0goyp2aomwa3huon",
+          "name": "워터리스타리",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_wob56l6vmwa3huon",
+          "name": "마음스윔",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_aanndw77mwa3huon",
+          "name": "수호",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_0vyqgmimmwa3huon",
+          "name": "쫑니그림",
+          "confirm": "confirmed"
+        }
+      ]
+    },
+    {
+      "no": 9,
+      "title": "생활 구역과 그 밖의 브랜드",
+      "status": "brand_review",
+      "slideCount": 20,
+      "exportDir": "/Volumes/One Touch/작업 폴더/Roam/card-news/newyear-store-2026-09/export",
+      "note": null,
+      "brands": [
+        {
+          "participantId": "xpt_0ffxfqvgmwa3huon",
+          "name": "감도",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_7ihekll7mwa3huon",
+          "name": "오오아포터리",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_rx7dnh74mwa3huon",
+          "name": "유어뮤즈",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_ka74yoitmwobxcpb",
+          "name": "키므 & 더로바",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_y77tojgimwobxcpb",
+          "name": "한포매실",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_96arpezbmwa3huoo",
+          "name": "느슨작업실",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_jjmj96aemwa3huon",
+          "name": "아바로떼스베",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_bpuzojjpmwa3huoo",
+          "name": "도니조아",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_l7paihqqmwa3huon",
+          "name": "Physical Bakery",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_azml5cvlmwa3huon",
+          "name": "꽃꽃",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_aay7fekrmwobxcpb",
+          "name": "일루",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_yme11slymwa3huon",
+          "name": "마음날씨예보소",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_4n8lk3vomwa3huon",
+          "name": "바삭바삭신문",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_4b5kjpdsmwobxcpb",
+          "name": "네츄럴굿띵스",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_n2hx3nxqmwa3huon",
+          "name": "김진주 KIM JINJOO",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_a4vnu35wmwa3huon",
+          "name": "지금창작단",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_jiy3mkysmwa3huon",
+          "name": "메바럽ㅣMADE BY LOVE",
+          "confirm": "sent",
+          "slideNo": 18,
+          "note": "고친 장 12-03 12:21 다시 보냄, 답 기다림"
+        }
+      ]
+    },
+    {
+      "no": 10,
+      "title": "브랜드 일곱 곳 더",
+      "status": "brand_review",
+      "slideCount": 10,
+      "exportDir": "/Volumes/One Touch/작업 폴더/Roam/card-news/newyear-store-2026-10/export",
+      "note": "늦게 자료를 보낸 브랜드 모음. 올릴 자리 아직 안 정함",
+      "brands": [
+        {
+          "participantId": "xpt_wagaegkfmwa3huon",
+          "name": "배지혜",
+          "slideNo": 2,
+          "confirm": "confirmed",
+          "note": null
+        },
+        {
+          "participantId": "xpt_ospqlhbvmwa3huon",
+          "name": "마인드 다이어리",
+          "slideNo": 3,
+          "confirm": "confirmed",
+          "note": null
+        },
+        {
+          "participantId": "xpt_pxjzzguimwa3huon",
+          "name": "피스낫디",
+          "slideNo": 4,
+          "confirm": "confirmed",
+          "note": null
+        },
+        {
+          "participantId": null,
+          "name": "신자매만물상",
+          "slideNo": 5,
+          "confirm": "confirmed",
+          "note": null
+        },
+        {
+          "participantId": null,
+          "name": "다나트",
+          "slideNo": 6,
+          "confirm": "confirmed",
+          "note": null
+        },
+        {
+          "participantId": null,
+          "name": "가가77페이지x새벽감성1집",
+          "slideNo": 7,
+          "confirm": "confirmed",
+          "note": "읽음으로 확인"
+        },
+        {
+          "participantId": null,
+          "name": "섬타임즈",
+          "slideNo": 8,
+          "confirm": "sent",
+          "note": null
+        }
+      ]
+    }
+  ]
+}

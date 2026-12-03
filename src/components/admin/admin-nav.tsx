@@ -24,6 +24,7 @@ import {
   Activity,
   ListTodo,
   Tag,
+  GalleryHorizontal,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ThemeToggle } from "@/components/common/theme-toggle";
@@ -43,6 +44,8 @@ const ITEMS = [
   { href: "/admin/articles", label: "아티클", icon: Newspaper },
   // 운영 할 일(달력토끼, 0079). 박람회 날짜로 만든 추천과 직접 더한 할 일.
   { href: "/admin/tasks", label: "할 일", icon: ListTodo },
+  // 인스타 카드뉴스 편 현황(0084). 할 일의 하위 화면이다.
+  { href: "/admin/tasks/card-news", label: "카드뉴스", icon: GalleryHorizontal },
   { href: "/admin/verify", label: "대조 검수", icon: ScanSearch, exact: true },
   { href: "/admin/changes", label: "변경 이력", icon: GitCompare },
   { href: "/admin/events", label: "이벤트", icon: CalendarClock },
