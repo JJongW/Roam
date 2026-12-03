@@ -5,6 +5,7 @@
  *   npm run autotag -- [--slug newyear-store-2026] [--keys ny-303,ny-299] [--limit 5]       드라이런(기본). 브랜드 파일(data/brands/<slug>.json)만 읽는다. .env, DB 없음
  *   npm run autotag -- --source db [--exhibition exh_newyear_store_2026] [--limit 5]        드라이런. 운영 DB를 읽기만 한다(허락받은 사진 포함). 쓰지 않는다
  *   npm run autotag -- --enqueue [--exhibition ...] --apply                                  브랜드마다 잡(taste_autotag)을 넣는다(Ted만)
+ *   npm run autotag -- --enqueue --retag [--exhibition ...] --apply                          이미 태깅한 브랜드도 다시 넣는다. 사람이 본 태그는 남기고 안 본 자동 태그와 후보만 바꾼다
  *   npm run autotag -- --worker --apply [--once]                                             잡을 집어 태깅하고 저장한다(launchd kr.roam.autotag, 0083 적용 뒤)
  *
  * 공통: [--taxonomy ../Roam-design/taxonomy] [--out data/autotag-runs] [--no-refine]
@@ -36,12 +37,17 @@ const TAXONOMY_DIR = resolve(one("--taxonomy") ?? "../Roam-design/taxonomy");
 const OUT_DIR = resolve(one("--out") ?? "data/autotag-runs");
 const REFINE = !has("--no-refine");
 const ONCE = has("--once");
+const RETAG = has("--retag");
 const POLL_MS = Number(process.env.AUTOTAG_POLL_MS ?? 60_000);
 const STALE_MS = 15 * 60_000;
 const WORKER = `${os.hostname()}:${process.pid}:autotag`;
 
 if ((MODE === "enqueue" || MODE === "worker") && !APPLY) {
   console.error(`✗ --${MODE}은 운영 DB에 써요. --apply를 같이 줘야 해요.`);
+  process.exit(1);
+}
+if (RETAG && MODE !== "enqueue") {
+  console.error("✗ --retag은 --enqueue와 같이 써요. 워커는 잡에 적힌 대로 다시 태깅해요.");
   process.exit(1);
 }
 if (MODE === "dry-run" && APPLY) {
@@ -102,8 +108,8 @@ async function main() {
   const job = await import("@/lib/tags/autotag/job");
   if (MODE === "enqueue") {
     const targets = await job.listAutotagTargets(repo, EXHIBITION);
-    const r = await job.enqueueAutotag(repo, LIMIT ? targets.slice(0, LIMIT) : targets);
-    log("잡을 넣었어요", { exhibitionId: EXHIBITION, brands: targets.length, ...r });
+    const r = await job.enqueueAutotag(repo, LIMIT ? targets.slice(0, LIMIT) : targets, { retag: RETAG });
+    log("잡을 넣었어요", { exhibitionId: EXHIBITION, brands: targets.length, retag: RETAG, ...r });
     return;
   }
   return workerLoop();
