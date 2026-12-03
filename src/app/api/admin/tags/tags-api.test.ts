@@ -60,7 +60,7 @@ describe("검토 큐와 브랜드 상세", () => {
     const res = await getBrand(new Request(url(`/brands/${BRAND_A}?exhibitionId=${EXHIBITION_ID}`)), params({ exhibitorId: BRAND_A }));
     const body = await json(res);
     expect(res.status).toBe(200);
-    expect(body.data!.material).toEqual({ photos: [], intro: null });
+    expect(body.data!.material).toEqual({ photos: [], unpermitted: [], intro: null });
     expect((body.data!.detail as { brandTags: unknown[] }).brandTags).toHaveLength(2);
     expect((await getBrand(new Request(url("/brands/ghost")), params({ exhibitorId: "ghost" }))).status).toBe(404);
   });
