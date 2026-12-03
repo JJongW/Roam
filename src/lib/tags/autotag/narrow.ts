@@ -3,10 +3,12 @@
 // 설계와 버린 안: docs/decisions/2026-12-03_취향-태그-자동-태깅.md
 //
 // 메뉴 = ① 늘 넣는 B축 기본(Roam 손 목록 color, motif, mood 전부 + 한글 이름이 있는 AAT 항목)
-//       ② 주최 측 분류 → A축 씨앗 하위 나무(씨앗에서 두 단 아래까지)
+//       ② 주최 측 분류 → A축 씨앗 하위 나무(씨앗에서 두 단 아래까지). 씨앗은 박람회 어댑터(adapters/)가 준다.
 //          모델이 글과 사진에서 "무엇" 태그를 하나도 못 찾으면 씨앗 자체를 주최 측 분류 근거로 붙인다(organizerCategoryTags, 12-03 헤더 결정).
 //       ③ 소개 글 낱말 맞추기(한글 이름, 동의어, 영어 이름)로 걸린 태그와 그 A축 조상
 // 같은 입력이면 늘 같은 메뉴가 나온다(정렬 고정). 두 번째 단계(refineMenu)는 고른 A축 태그의 더 세부 자식을 낸다.
+// 이 파일에는 박람회 id, slug, 분류 이름을 두지 않는다(docs/decisions/2026-12-03_태그-학습-고리.md).
+import type { FairAdapter } from "./adapters/types";
 import {
   ancestorIds,
   descendantIds,
@@ -35,53 +37,6 @@ export interface MenuItem {
 }
 
 /**
- * 주최 측 분류 → A축 씨앗(Google 분류 id). 새해 준비상점 시범(2026-12)용.
- * 키는 부스 분류 slug(booth.tags)와 브랜드 파일의 한글 분류 이름 둘 다 받는다.
- * 씨앗이 없으면 낱말 맞추기만으로 메뉴를 만든다(주최 프로그램 같은 분류).
- */
-export const CATEGORY_SEEDS: Record<string, string[]> = {
-  "ny-stationery": ["g:922", "g:2559", "g:16"],
-  "새해 문구전": ["g:922", "g:2559", "g:16"],
-  "ny-calendar": ["g:927", "g:922"],
-  캘린더전: ["g:927", "g:922"],
-  "ny-book": ["g:783"],
-  "새해 도서전": ["g:783"],
-  "ny-hobby-wellness": ["g:5710", "g:990", "g:491"],
-  "취미/웰니스": ["g:5710", "g:990", "g:491"],
-  "ny-life-health": ["g:469", "g:696"],
-  "생활/건강": ["g:469", "g:696"],
-  "ny-language": ["g:783"],
-  "외국어/학습": ["g:783"],
-  "ny-finance": ["g:783"],
-  "재테크/금융": ["g:783"],
-  "ny-worry": ["g:783"],
-  "불안/걱정": ["g:783"],
-};
-
-/**
- * 모델이 "무엇" 태그를 못 찾았을 때 분류만 보고 붙이는 씨앗. 없으면 CATEGORY_SEEDS를 그대로 쓴다.
- * 메뉴 씨앗보다 좁다. 취미/웰니스는 취미와 창작만 붙이고, 운동과 피트니스(g:990), 건강 관리(g:491)는
- * 메뉴에만 남겨 소개 글에 운동이나 건강 얘기가 있을 때 모델이 고르게 한다
- * (12-03 시험: 팬 서비스 피켓, 불교 소품 번뇌상사에 운동, 건강 태그가 붙음. Ted "분류 더 쪼개자").
- */
-export const CATEGORY_FALLBACK_SEEDS: Record<string, string[]> = {
-  "ny-hobby-wellness": ["g:5710"],
-  "취미/웰니스": ["g:5710"],
-};
-
-/** 부스 분류 slug → 주최 측이 붙인 분류 이름(근거로 보여 줄 말). 한글 키는 그 자체가 이름이다. */
-export const CATEGORY_NAMES: Record<string, string> = {
-  "ny-stationery": "새해 문구전",
-  "ny-calendar": "캘린더전",
-  "ny-book": "새해 도서전",
-  "ny-hobby-wellness": "취미/웰니스",
-  "ny-life-health": "생활/건강",
-  "ny-language": "외국어/학습",
-  "ny-finance": "재테크/금융",
-  "ny-worry": "불안/걱정",
-};
-
-/**
  * 주최 측 분류로만 붙인 태그의 확신. 0.5 이하라 늘 사람 검토 큐(LOW_CONFIDENCE 0.7 미만)로 간다.
  * 분류는 브랜드가 아니라 주최 측이 정한 구역이라 브랜드가 실제로 무엇을 파는지와 어긋날 수 있다.
  */
@@ -95,22 +50,22 @@ export interface OrganizerCategoryTag {
   categories: string[];
 }
 
-/** 분류 키(slug나 한글 이름)를 보여 줄 이름으로. 모르는 slug는 그대로. */
-export function categoryDisplayName(c: string): string {
+/** 분류 키(slug나 한글 이름)를 보여 줄 이름으로. 어댑터가 모르는 slug는 그대로. */
+export function categoryDisplayName(adapter: FairAdapter, c: string): string {
   const k = c.trim();
-  return CATEGORY_NAMES[k] ?? k;
+  return adapter.categoryNames[k] ?? k;
 }
 
 /**
  * 주최 측 분류 → A축 씨앗 태그(결정적). 씨앗 자체만 낸다(하위 나무는 메뉴에만). 같은 씨앗이 여러 분류에서 오면 분류 이름을 모은다.
  * 고를 수 없거나 옛 태그면 대체 태그로, 그것도 없으면 뺀다.
  */
-export function organizerCategoryTags(index: TaxonomyIndex, categories: string[]): OrganizerCategoryTag[] {
+export function organizerCategoryTags(index: TaxonomyIndex, adapter: FairAdapter, categories: string[]): OrganizerCategoryTag[] {
   const byId = new Map<string, OrganizerCategoryTag>();
   for (const c of categories) {
-    const seeds = CATEGORY_FALLBACK_SEEDS[c.trim()] ?? CATEGORY_SEEDS[c.trim()];
+    const seeds = adapter.fallbackSeeds[c.trim()] ?? adapter.categorySeeds[c.trim()];
     if (!seeds) continue;
-    const name = categoryDisplayName(c);
+    const name = categoryDisplayName(adapter, c);
     for (const s of seeds) {
       const t = resolveSelectable(index, s);
       if (!t || t.axis !== "what") continue;
@@ -259,6 +214,8 @@ export interface NarrowInput {
   name?: string | null;
   /** 주최 측 분류(slug나 한글 이름). 여러 개면 모두. */
   categories: string[];
+  /** 박람회 어댑터(분류 → 씨앗). 모르는 박람회는 EMPTY_ADAPTER. */
+  adapter: FairAdapter;
 }
 
 export interface NarrowResult {
@@ -302,7 +259,7 @@ export function narrow(index: TaxonomyIndex, terms: Term[], input: NarrowInput, 
 
   const unknownCategories: string[] = [];
   for (const c of input.categories) {
-    const seeds = CATEGORY_SEEDS[c.trim()];
+    const seeds = input.adapter.categorySeeds[c.trim()];
     if (!seeds) {
       unknownCategories.push(c);
       continue;

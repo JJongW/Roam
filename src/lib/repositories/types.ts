@@ -437,6 +437,11 @@ export interface Repository {
   clearPendingAutoTags(exhibitorId: string): Promise<{ brandTags: number; assetTags: number; candidates: number }>;
   /** 박람회 하나의 검토 큐(확신 낮은 것과 후보가 먼저). */
   listTagReviewQueue(exhibitionId: string): Promise<TagReviewQueue>;
+  /**
+   * 브랜드 태그 줄 전부(자동, 사람, 안 본 것 포함). 품질 재기와 정답 묶음 평가가 읽기만 한다(lib/tags/learning).
+   * exhibitorIds를 주면 그 브랜드만. 실패는 던진다.
+   */
+  listBrandTags(opts?: { exhibitorIds?: string[] }): Promise<BrandTag[]>;
   /** 안 본 태그가 남은 브랜드 수(모든 박람회). 어드민 메뉴 옆 숫자. */
   countBrandsWithPendingTags(): Promise<number>;
   /**

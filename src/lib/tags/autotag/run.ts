@@ -2,6 +2,7 @@
 // 둘째 단계는 고른 "무엇" 태그의 더 세부 자식과, 모델이 낸 후보와 이름이 비슷한 데이터베이스 태그(lookupCandidateTags)만 보인다.
 // 저장은 부르는 쪽(워커)이 한다. 여기서는 DB를 읽지도 쓰지도 않는다.
 import type { AutoTagBatch } from "@/lib/types";
+import type { FairAdapter } from "./adapters/types";
 import {
   baseFormMenu,
   buildTerms,
@@ -27,6 +28,8 @@ export interface BrandMaterialInput {
   intro: string | null;
   /** 허락받은 사진만. 보낼 그림이 있는 것만 번호가 붙는다. */
   photos: { assetId: string; image: TaggerImage }[];
+  /** 박람회 어댑터(분류 → 씨앗). 부르는 쪽이 adapters/adapterFor로 고른다. 모르는 박람회는 EMPTY_ADAPTER. */
+  adapter: FairAdapter;
 }
 
 export interface Prepared {
@@ -79,7 +82,7 @@ export async function tagBrand(p: Prepared, b: BrandMaterialInput, tagger: Tagge
   const intro = b.intro?.trim() || null;
   if (!intro && b.photos.length === 0) return { status: "skipped", reason: "소개 글과 허락받은 사진이 없어요" };
 
-  const { menu, hits, unknownCategories } = narrow(p.index, p.terms, { intro, name: b.name, categories: b.categories }, p.base);
+  const { menu, hits, unknownCategories } = narrow(p.index, p.terms, { intro, name: b.name, categories: b.categories, adapter: b.adapter }, p.base);
   const promptInput: BrandPromptInput = { name: b.name, categories: b.categories, intro, photoCount: b.photos.length };
   const images = b.photos.map((x) => x.image);
   const ctxBase = { index: p.index, intro, photos: b.photos.map((x) => x.assetId) };
@@ -150,7 +153,7 @@ export async function tagBrand(p: Prepared, b: BrandMaterialInput, tagger: Tagge
   // 확신은 0.5 이하로 묶어 사람 검토 큐에 가게 한다. 모델이 하나라도 찾았으면 붙이지 않는다(12-03 헤더 결정).
   const organizerFallback: string[] = [];
   if (!tags.some((t) => t.axis === "what")) {
-    const fallback = organizerCategoryTags(p.index, b.categories).slice(0, MAX_WHAT_TAGS);
+    const fallback = organizerCategoryTags(p.index, b.adapter, b.categories).slice(0, MAX_WHAT_TAGS);
     tags = [
       ...fallback.map((t) => ({
         id: t.id,

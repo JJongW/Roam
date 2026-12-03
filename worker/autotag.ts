@@ -7,12 +7,18 @@
  *   npm run autotag -- --enqueue [--exhibition ...] --apply                                  브랜드마다 잡(taste_autotag)을 넣는다(Ted만)
  *   npm run autotag -- --enqueue --retag [--exhibition ...] --apply                          이미 태깅한 브랜드도 다시 넣는다. 사람이 본 태그는 남기고 안 본 자동 태그와 후보만 바꾼다
  *   npm run autotag -- --worker --apply [--once]                                             잡을 집어 태깅하고 저장한다(launchd kr.roam.autotag, 0083 적용 뒤)
+ *   npm run autotag -- --eval --gold data/tag-gold/gold-v1.json [--holdout <박람회 id나 slug>] [--baseline <지난 평가 JSON>] [--limit 5]
+ *       정답 묶음 평가. 운영 DB를 읽기만 하고 정답 묶음 브랜드를 드라이런으로 다시 태깅해 사람이 본 결과와 맞춘다.
+ *       떼어 둔 박람회는 따로 보고, --baseline이 있으면 바꾼 것을 받을지 판단한다. 결과는 --out 폴더에 JSON 하나
  *
  * 공통: [--taxonomy ../Roam-design/taxonomy] [--out data/autotag-runs] [--no-refine]
  * 드라이런 결과는 --out 폴더(gitignore)에 JSON 하나로 남고 요약을 찍는다.
  *
  * 재료 규칙(PRD 4절 1, 11절 6): 브랜드나 주최 측이 쓴 소개 원문과 브랜드가 허락한 사진만. Roam이 쓴 글은 넣지 않는다.
  * 브랜드 파일에는 허락 기록이 없어서 파일 드라이런은 사진을 보내지 않는다(글만).
+ *
+ * 박람회에만 맞는 규칙(주최 측 분류 씨앗)은 박람회 어댑터(lib/tags/autotag/adapters)가 준다. 파일 드라이런은 --slug, DB는 --exhibition, 잡은 payload의 박람회 id로 고른다.
+ * 떼어 둔 박람회 규칙: 규칙이나 프롬프트를 바꾸면 --eval --holdout으로 재고, 떼어 둔 박람회가 나빠지면 받지 않는다(docs/decisions/2026-12-03_태그-학습-고리.md).
  */
 import os from "node:os";
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
@@ -27,8 +33,11 @@ const one = (name: string) => {
 const has = (name: string) => argv.includes(name);
 
 const APPLY = has("--apply");
-const MODE: "dry-run" | "enqueue" | "worker" = has("--worker") ? "worker" : has("--enqueue") ? "enqueue" : "dry-run";
+const MODE: "dry-run" | "enqueue" | "worker" | "eval" = has("--worker") ? "worker" : has("--enqueue") ? "enqueue" : has("--eval") ? "eval" : "dry-run";
 const SOURCE = MODE === "dry-run" ? (one("--source") ?? "file") : "db";
+const GOLD = one("--gold");
+const HOLDOUT = one("--holdout");
+const BASELINE = one("--baseline");
 const SLUG = one("--slug") ?? "newyear-store-2026";
 const EXHIBITION = one("--exhibition") ?? "exh_newyear_store_2026";
 const LIMIT = one("--limit") ? Number(one("--limit")) : undefined;
@@ -50,8 +59,16 @@ if (RETAG && MODE !== "enqueue") {
   console.error("✗ --retag은 --enqueue와 같이 써요. 워커는 잡에 적힌 대로 다시 태깅해요.");
   process.exit(1);
 }
-if (MODE === "dry-run" && APPLY) {
-  console.error("✗ 드라이런엔 --apply가 없어요. 저장은 --enqueue로 잡을 넣고 --worker가 해요.");
+if ((MODE === "dry-run" || MODE === "eval") && APPLY) {
+  console.error("✗ 드라이런과 평가엔 --apply가 없어요. 저장은 --enqueue로 잡을 넣고 --worker가 해요.");
+  process.exit(1);
+}
+if (MODE === "eval" && one("--source") && one("--source") !== "db") {
+  console.error("✗ 평가는 운영 DB의 검토 결과가 정답이라 --source db로만 돌아요.");
+  process.exit(1);
+}
+if (MODE === "eval" && !GOLD) {
+  console.error("✗ --eval엔 --gold <정답 묶음 파일>이 있어야 해요(npm run tags:gold로 만든다).");
   process.exit(1);
 }
 if (SOURCE !== "file" && SOURCE !== "db") {
@@ -85,6 +102,8 @@ async function main() {
   const { prepare, tagBrand } = await import("@/lib/tags/autotag/run");
   const { createClaudeTagger, autotagModel } = await import("@/lib/tags/autotag/claude");
   const { readLocalPhoto, MAX_PHOTOS } = await import("@/lib/tags/autotag/photos");
+  const { adapterFor } = await import("@/lib/tags/autotag/adapters");
+  type TaggerImage = import("@/lib/tags/autotag/claude").TaggerImage;
 
   const started = Date.now();
   const { index, errors } = buildTaxonomyIndex(readTaxonomy(TAXONOMY_DIR));
@@ -96,9 +115,19 @@ async function main() {
   const prepared = prepare(index);
   const tagger = createClaudeTagger();
   const publicDir = resolve("public");
+  /** 허락받은 사진부터 앞 MAX_PHOTOS장. public 안 파일만 읽는다. */
+  const loadPhotos = (paths: string[]) => {
+    const out: { assetId: string; image: TaggerImage }[] = [];
+    for (const p of paths.slice(0, MAX_PHOTOS)) {
+      const r = readLocalPhoto(publicDir, p);
+      if ("image" in r) out.push({ assetId: p, image: r.image });
+    }
+    return out;
+  };
   log("자동 태깅 시작", { mode: MODE, source: SOURCE, taxonomy: TAXONOMY_DIR, version: index.version, tags: index.byId.size, terms: prepared.terms.length, model: autotagModel() ?? "claude 기본값", prepMs: Date.now() - started });
 
   if (MODE === "dry-run") return dryRun();
+  if (MODE === "eval") return evalRun();
   const { getRepository } = await import("@/lib/repositories");
   const repo = await getRepository();
   if (repo.mode !== "supabase") {
@@ -118,22 +147,19 @@ async function main() {
     type Target = { key: string; exhibitorId: string; name: string; categories: string[]; intro: string | null; photos: string[] };
     let targets: Target[] = [];
     let photosAllowed = false;
+    const adapter = SOURCE === "file" ? adapterFor({ slug: SLUG }) : adapterFor({ exhibitionId: EXHIBITION });
     if (SOURCE === "file") {
+      const { fileBrandsWithIntro } = await import("@/lib/tags/learning/gold");
       const file = resolve(`data/brands/${SLUG}.json`);
-      const json = JSON.parse(readFileSync(file, "utf8")) as {
-        brands: { key: string; name: string; exhibitorId?: string; category?: string; intro?: { text?: string; status?: string; source?: string } }[];
-      };
-      targets = json.brands
-        // 브랜드 파일의 소개는 주최 측 사이트에서 모은 원문(status collected)이다. 그 밖의 상태는 쓰지 않는다.
-        .filter((b) => b.intro?.status === "collected" && (b.intro.text?.trim().length ?? 0) > 0)
-        .map((b) => ({
-          key: b.key,
-          exhibitorId: b.exhibitorId ?? `dry-run:${b.key}`,
-          name: b.name,
-          categories: b.category ? [b.category] : [],
-          intro: b.intro?.text?.trim() ?? null,
-          photos: [],
-        }));
+      // 브랜드 파일의 소개는 주최 측 사이트에서 모은 원문(status collected)이다. 그 밖의 상태는 쓰지 않는다(정답 묶음과 같은 규칙).
+      targets = fileBrandsWithIntro(JSON.parse(readFileSync(file, "utf8"))).map((b) => ({
+        key: b.key,
+        exhibitorId: b.exhibitorId ?? `dry-run:${b.key}`,
+        name: b.name,
+        categories: b.categories,
+        intro: b.intro,
+        photos: [],
+      }));
     } else {
       const { getRepository } = await import("@/lib/repositories");
       const { listAutotagTargets } = await import("@/lib/tags/autotag/job");
@@ -160,19 +186,15 @@ async function main() {
       process.exit(1);
     }
 
+    log("박람회 어댑터", { adapter: adapter.id });
     const results: unknown[] = [];
     let ms = 0;
     let cost = 0;
     for (const t of targets) {
-      const photos: { assetId: string; image: import("@/lib/tags/autotag/claude").TaggerImage }[] = [];
-      if (photosAllowed)
-        for (const p of t.photos.slice(0, MAX_PHOTOS)) {
-          const r = readLocalPhoto(publicDir, p);
-          if ("image" in r) photos.push({ assetId: p, image: r.image });
-        }
+      const photos = photosAllowed ? loadPhotos(t.photos) : [];
       const t0 = Date.now();
       try {
-        const r = await tagBrand(prepared, { exhibitorId: t.exhibitorId, name: t.name, categories: t.categories, intro: t.intro, photos }, tagger, { refine: REFINE });
+        const r = await tagBrand(prepared, { exhibitorId: t.exhibitorId, name: t.name, categories: t.categories, intro: t.intro, photos, adapter }, tagger, { refine: REFINE });
         const wall = Date.now() - t0;
         ms += wall;
         if (r.status === "skipped") {
@@ -220,9 +242,133 @@ async function main() {
     const out = join(OUT_DIR, `${SOURCE === "file" ? SLUG : EXHIBITION}-${new Date().toISOString().replace(/[:.]/g, "-")}.json`);
     writeFileSync(
       out,
-      JSON.stringify({ mode: "dry-run", source: SOURCE, taxonomyDir: TAXONOMY_DIR, taxonomyVersion: index.version, model: autotagModel(), refine: REFINE, brands: results.length, totalMs: ms, totalCostUsd: cost, results }, null, 2),
+      JSON.stringify(
+        { mode: "dry-run", source: SOURCE, adapter: adapter.id, taxonomyDir: TAXONOMY_DIR, taxonomyVersion: index.version, model: autotagModel(), refine: REFINE, brands: results.length, totalMs: ms, totalCostUsd: cost, results },
+        null,
+        2,
+      ),
     );
     console.log(`\n브랜드 ${results.length}곳, ${(ms / 1000).toFixed(1)}초(한 곳 평균 ${(ms / results.length / 1000).toFixed(1)}초), 정가 환산 $${cost.toFixed(3)}(구독이라 청구 없음)`);
+    console.log(`결과: ${out}`);
+  }
+
+  /** 정답 묶음 평가(읽기만). 정답 묶음 브랜드를 드라이런으로 다시 태깅하고 운영 DB의 검토 결과와 맞춘다. 운영에 쓰지 않는다. */
+  async function evalRun() {
+    const { getRepository } = await import("@/lib/repositories");
+    const { listAutotagTargets } = await import("@/lib/tags/autotag/job");
+    const { loadBrandMaterial } = await import("@/lib/tags/brand-context");
+    const { parseGoldSet, mapGoldToExhibitors } = await import("@/lib/tags/learning/gold");
+    const { evaluateAgainstGold, formatEvalReport, judgeChange } = await import("@/lib/tags/learning/evaluate");
+    type Predicted = import("@/lib/tags/learning/evaluate").PredictedBrand;
+    type Report = import("@/lib/tags/learning/evaluate").EvalReport;
+    const gold = parseGoldSet(JSON.parse(readFileSync(resolve(GOLD!), "utf8")));
+    const repo = await getRepository();
+    if (repo.mode !== "supabase") {
+      console.error("✗ 운영 DB 자격증명이 없어요(.env). 평가는 운영의 검토 결과가 정답이에요.");
+      process.exit(1);
+    }
+    const mapping = mapGoldToExhibitors(gold, await repo.loadExhibitorGraph());
+    if (mapping.missing.length) log("정답 묶음 브랜드 중 운영에서 못 찾은 곳", { count: mapping.missing.length, first: mapping.missing.slice(0, 10) });
+
+    const fairIds: Record<string, string> = {};
+    const predicted: Predicted[] = [];
+    const runs: unknown[] = [];
+    let ms = 0;
+    for (const fair of gold.fairs) {
+      const exhibitionId = fair.exhibitionId ?? (await repo.getExhibitionIdBySlug(fair.slug));
+      if (!exhibitionId) {
+        log("운영에 없는 박람회라 건너뜀", { slug: fair.slug });
+        continue;
+      }
+      fairIds[fair.slug] = exhibitionId;
+      const adapter = adapterFor({ exhibitionId, slug: fair.slug });
+      const want = mapping.exhibitorIdsBySlug[fair.slug] ?? [];
+      const wanted = new Set(want);
+      // 정답 묶음에 뽑힌 순서대로(다시 돌려도 같은 순서).
+      let targets = (await listAutotagTargets(repo, exhibitionId))
+        .filter((t) => wanted.has(t.exhibitorId))
+        .sort((a, b) => want.indexOf(a.exhibitorId) - want.indexOf(b.exhibitorId));
+      if (LIMIT) targets = targets.slice(0, LIMIT);
+      log("박람회 평가 시작", { slug: fair.slug, exhibitionId, adapter: adapter.id, brands: targets.length, gold: fair.brands.length });
+      for (const t of targets) {
+        const m = await loadBrandMaterial(repo, t.exhibitorId, { participantId: t.participantId, exhibitionId });
+        const t0 = Date.now();
+        try {
+          const r = await tagBrand(
+            prepared,
+            { exhibitorId: t.exhibitorId, name: t.name, categories: t.categories, intro: m.intro, photos: loadPhotos(m.photos), adapter },
+            tagger,
+            { refine: REFINE },
+          );
+          ms += Date.now() - t0;
+          // 건너뛴 곳(소개도 사진도 없음)은 아무것도 못 낸 것으로 센다(재현율에 들어간다).
+          const tagIds = r.status === "tagged" ? r.batch.brandTags.map((x) => x.tagId) : [];
+          predicted.push({ exhibitionId, exhibitorId: t.exhibitorId, tagIds });
+          runs.push(
+            r.status === "tagged"
+              ? {
+                  slug: fair.slug,
+                  exhibitorId: t.exhibitorId,
+                  name: t.name,
+                  tags: r.tags.map((x) => ({ id: x.id, path: x.path.join(" > "), confidence: x.confidence, evidence: x.evidence })),
+                  organizerFallback: r.organizerFallback,
+                  dropped: r.dropped,
+                  calls: r.calls,
+                }
+              : { slug: fair.slug, exhibitorId: t.exhibitorId, name: t.name, status: "skipped", reason: r.reason },
+          );
+          console.log(`■ ${fair.slug} ${t.name}: ${tagIds.join(", ") || "(없음)"}`);
+        } catch (e) {
+          ms += Date.now() - t0;
+          // 모델 실패는 평가에서 뺀다(아무것도 못 낸 것과 다르다).
+          runs.push({ slug: fair.slug, exhibitorId: t.exhibitorId, name: t.name, status: "error", error: e instanceof Error ? e.message : String(e) });
+          console.log(`■ ${fair.slug} ${t.name} 실패: ${e instanceof Error ? e.message : String(e)}`);
+        }
+      }
+    }
+    if (!predicted.length) {
+      console.error("✗ 평가할 브랜드가 없어요(정답 묶음 브랜드를 운영에서 못 찾았거나 모두 실패).");
+      process.exit(1);
+    }
+    const holdoutId = HOLDOUT ? (fairIds[HOLDOUT] ?? HOLDOUT) : null;
+    const truth = await repo.listBrandTags({ exhibitorIds: [...new Set(predicted.map((p) => p.exhibitorId))] });
+    const report = evaluateAgainstGold(predicted, truth, { holdoutExhibitionId: holdoutId });
+    console.log(`\n${formatEvalReport(report)}`);
+    let judgement: ReturnType<typeof judgeChange> | null = null;
+    if (BASELINE) {
+      if (!holdoutId) console.log("\n--baseline은 --holdout과 같이 줘야 받을지 판단해요.");
+      else {
+        const before = JSON.parse(readFileSync(resolve(BASELINE), "utf8")) as { report: Report };
+        judgement = judgeChange(before.report, report, holdoutId);
+        console.log(judgement.accept ? `\n✓ 떼어 둔 박람회 ${holdoutId}가 나빠지지 않았어요. 받을 수 있어요.` : `\n✗ 받지 않아요: ${judgement.reasons.join(" / ")}`);
+      }
+    }
+    mkdirSync(OUT_DIR, { recursive: true });
+    const out = join(OUT_DIR, `eval-${new Date().toISOString().replace(/[:.]/g, "-")}.json`);
+    writeFileSync(
+      out,
+      JSON.stringify(
+        {
+          mode: "eval",
+          gold: GOLD,
+          goldVersion: gold.version,
+          holdout: holdoutId,
+          baseline: BASELINE ?? null,
+          fairIds,
+          taxonomyVersion: index.version,
+          model: autotagModel(),
+          refine: REFINE,
+          totalMs: ms,
+          missing: mapping.missing,
+          predicted,
+          report,
+          judgement,
+          runs,
+        },
+        null,
+        2,
+      ),
+    );
     console.log(`결과: ${out}`);
   }
 

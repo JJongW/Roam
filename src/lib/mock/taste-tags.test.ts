@@ -4,6 +4,7 @@ import { MockRepository } from "./repository";
 import { getRepository } from "@/lib/repositories";
 import { autoTagBatchSchema } from "@/lib/schemas";
 import { BRAND_A, BRAND_B, EXHIBITION_ID, PHOTO_A1, seedTagFixture } from "@/lib/tags/__fixtures__/mock-seed";
+import { measureTagQuality } from "@/lib/tags/learning/quality";
 
 beforeEach(() => {
   (globalThis as unknown as { __roamStore?: unknown }).__roamStore = undefined;
@@ -140,6 +141,28 @@ describe("취향 태그 mock 저장소", () => {
     expect(await repo.resolveTagCandidate(c.id, { action: "reject" }, null)).toMatchObject({ ok: false, reason: "already-resolved" });
     expect(await repo.listTagCandidates({ status: ["pending"] })).toHaveLength(0);
     expect(await repo.listTagCandidates({ status: ["merged"] })).toHaveLength(1);
+  });
+
+  it("브랜드 태그 줄 읽기와 품질 재기(읽기만)", async () => {
+    const repo = await setup();
+    expect((await repo.listBrandTags()).map((t) => t.tagId).sort()).toEqual(["f-mood-cozy", "f-style-retro", "g-memopad"]);
+    const a = await repo.listBrandTags({ exhibitorIds: [BRAND_A] });
+    expect(a.map((t) => t.tagId).sort()).toEqual(["f-mood-cozy", "g-memopad"]);
+    expect(await repo.listBrandTags({ exhibitorIds: [] })).toEqual([]);
+    await repo.setBrandTagVerdict(a.find((t) => t.tagId === "g-memopad")!.id, { verdict: "correct" }, "ted@x");
+    await repo.setBrandTagVerdict(a.find((t) => t.tagId === "f-mood-cozy")!.id, { verdict: "replace", tagId: "f-style-retro" }, "ted@x");
+    const rows = await repo.listBrandTags();
+    const graph = await repo.loadExhibitorGraph();
+    const r = measureTagQuality({
+      brandTags: rows,
+      tags: await repo.getTaxonomyTags([...new Set(rows.flatMap((t) => [t.tagId, t.replacementTagId ?? []].flat()))]),
+      participations: graph.participants,
+      exhibitionIds: [EXHIBITION_ID],
+    });
+    expect(r.overall.total).toMatchObject({ reviewed: 2, correct: 1, replaced: 1, precision: 0.5 });
+    expect(r.overall.pending).toBe(1);
+    expect(r.overall.missed.topTags.map((t) => t.tagId)).toEqual(["f-style-retro"]);
+    expect(r.byFair.map((f) => f.exhibitionId)).toEqual([EXHIBITION_ID]);
   });
 
   it("태그 찾기", async () => {
