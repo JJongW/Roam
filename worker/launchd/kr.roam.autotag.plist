@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  취향 태그 자동 태깅 워커 - 계속 돌며 1분마다 job 표의 taste_autotag(브랜드 한 곳)를 집어
+  Ted 맥의 claude -p(구독, 도구 끔)로 태그 데이터베이스 안에서 태그를 고르고 brand_tag에 저장한다.
+  install.sh는 이 파일을 등록하지 않는다. 설치 명령은 docs/decisions/2026-12-03_취향-태그-자동-태깅.md.
+  로그: ~/Library/Logs/roam-autotag.log
+
+  왜 계속 도는 잡(KeepAlive)인가: 펭귄과 같다. 잡이 들어오면(--enqueue) 기동 비용 없이 바로 집고,
+  잡이 없으면 1분 쉰다. 맥이 꺼져 있으면 잡은 queued로 남고 켜지면 이어서 집는다.
+  죽으면 launchd가 다시 띄운다. 곧바로 죽기를 되풀이하지 않게 ThrottleInterval 60초.
+
+  모델: 기본은 claude 기본값. 바꾸려면 AUTOTAG_CLAUDE_MODEL(예: sonnet)을 아래에 넣는다.
+  PATH: launchd의 PATH는 비어 있다. node(nvm)와 claude를 찾을 수 있어야 한다.
+-->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>kr.roam.autotag</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/zsh</string>
+    <string>__WORKTREE__/worker/launchd/autotag.sh</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <!-- nvm 경로라 node 버전을 바꾸면 다시 설치한다. -->
+    <key>PATH</key><string>__NODE_BIN__:__HOME__/.local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+    <!-- <key>AUTOTAG_CLAUDE_BIN</key><string>/opt/homebrew/bin/claude</string> -->
+    <!-- <key>AUTOTAG_CLAUDE_MODEL</key><string>sonnet</string> -->
+  </dict>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>ThrottleInterval</key><integer>60</integer>
+  <key>StandardOutPath</key><string>__HOME__/Library/Logs/roam-autotag.log</string>
+  <key>StandardErrorPath</key><string>__HOME__/Library/Logs/roam-autotag.log</string>
+</dict>
+</plist>
