@@ -178,6 +178,7 @@ export function TagReviewB({ exhibitionId, initialQueue }: { exhibitionId: strin
   const hlQuotes = new Set(selected?.evidence.flatMap((e) => (e.kind === "quote" ? [e.text] : [])) ?? []);
   const hlPhotos = new Set(selected?.evidence.flatMap((e) => (e.kind === "photo" ? [e.assetId] : [])) ?? []);
   const photos = data?.material.photos ?? [];
+  const unpermitted = new Set(data?.material.unpermitted ?? []);
   const intro = data?.material.intro ?? null;
   const name = data?.detail.participation?.displayName ?? item.name;
 
@@ -188,7 +189,7 @@ export function TagReviewB({ exhibitionId, initialQueue }: { exhibitionId: strin
         // 글과 사진에서 못 찾아 주최 측 분류로만 붙인 태그(확신 0.5 이하라 늘 검토 큐에 온다).
         if (e.kind === "organizer_category") return `주최 측 분류: ${e.value}`;
         const n = photos.indexOf(e.assetId);
-        return n >= 0 ? `근거: 사진 ${n + 1}` : "근거: 허락 목록에 없는 사진";
+        return n >= 0 ? `근거: 사진 ${n + 1}` : "근거: 지금 목록에 없는 사진";
       })
       .join(", ") || "근거 없음(사람이 고른 태그)";
 
@@ -232,9 +233,13 @@ export function TagReviewB({ exhibitionId, initialQueue }: { exhibitionId: strin
                     hlPhotos.has(src) && "outline-primary",
                   )}
                 >
-                  {/* eslint-disable-next-line @next/next/no-img-element -- 허락받은 사진 주소를 그대로 보여 준다(최적화 대상 아님). */}
+                  {/* eslint-disable-next-line @next/next/no-img-element -- 사진 주소를 그대로 보여 준다(최적화 대상 아님). */}
                   <img src={src} alt={`${name} 사진 ${i + 1}`} className="size-full object-cover" />
                   <span className="absolute left-1.5 top-1.5 rounded bg-background/85 px-1.5 font-mono text-[11px] text-foreground">사진 {i + 1}</span>
+                  {/* 허락 전 사진은 태깅과 검토에만 쓴다. 밖에 내보내는 글에는 못 쓴다는 표시. */}
+                  {unpermitted.has(src) && (
+                    <span className="absolute bottom-1.5 left-1.5 rounded bg-background/85 px-1.5 text-[11px] font-semibold text-warning">참고(허락 전)</span>
+                  )}
                 </div>
               ))}
             </div>
