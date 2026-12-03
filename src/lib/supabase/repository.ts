@@ -2659,6 +2659,28 @@ export class SupabaseRepository implements Repository {
     return { brandTags, assetTags, candidates };
   }
 
+  async clearPendingAutoTags(exhibitorId: string): Promise<{ brandTags: number; assetTags: number; candidates: number }> {
+    const db = createServiceClient();
+    const del = async (label: string, q: PromiseLike<{ data: unknown[] | null; error: { message: string } | null }>) => {
+      const { data, error } = await q;
+      if (error) throw new Error(`${label} 지우기 실패: ${error.message}`);
+      return data?.length ?? 0;
+    };
+    const brandTags = await del(
+      "안 본 브랜드 태그",
+      db.from("brand_tag").delete().eq("exhibitor_id", exhibitorId).eq("source", "auto").eq("verdict", "pending").select("id"),
+    );
+    const assetTags = await del(
+      "안 본 사진 태그",
+      db.from("asset_tag").delete().eq("exhibitor_id", exhibitorId).eq("source", "auto").eq("verdict", "pending").select("id"),
+    );
+    const candidates = await del(
+      "안 본 태그 후보",
+      db.from("tag_candidate").delete().eq("exhibitor_id", exhibitorId).eq("status", "pending").select("id"),
+    );
+    return { brandTags, assetTags, candidates };
+  }
+
   /** 박람회 참가 브랜드(표기 이름). 실패는 던진다. */
   private async tagParticipants(exhibitionId: string): Promise<{ exhibitorId: string; displayName: string }[]> {
     const db = createServiceClient();

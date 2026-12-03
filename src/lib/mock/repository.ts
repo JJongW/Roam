@@ -1430,6 +1430,17 @@ export class MockRepository implements Repository {
     return { brandTags, assetTags, candidates: batch.candidates.length };
   }
 
+  async clearPendingAutoTags(exhibitorId: string): Promise<{ brandTags: number; assetTags: number; candidates: number }> {
+    const st = this.tagStore();
+    const pendingAuto = (t: { exhibitorId: string; source: string; verdict: string }) =>
+      t.exhibitorId === exhibitorId && t.source === "auto" && t.verdict === "pending";
+    const before = { b: st.brandTags.length, a: st.assetTags.length, c: st.tagCandidates.length };
+    st.brandTags = st.brandTags.filter((t) => !pendingAuto(t));
+    st.assetTags = st.assetTags.filter((t) => !pendingAuto(t));
+    st.tagCandidates = st.tagCandidates.filter((c) => !(c.exhibitorId === exhibitorId && c.status === "pending"));
+    return { brandTags: before.b - st.brandTags.length, assetTags: before.a - st.assetTags.length, candidates: before.c - st.tagCandidates.length };
+  }
+
   private participantsOf(exhibitionId: string) {
     return store().exhibitorGraph.participants.filter((p) => p.exhibitionId === exhibitionId);
   }

@@ -430,6 +430,11 @@ export interface Repository {
    * 다시 살리지 않는다. 근거 없는 태그는 던진다. 새로 넣은 수.
    */
   saveAutoTags(batch: AutoTagBatch): Promise<{ brandTags: number; assetTags: number; candidates: number }>;
+  /**
+   * 다시 태깅하기 전에 한 브랜드의 아직 안 본 자동 태그(source=auto, verdict=pending)와 안 본 후보를 지운다.
+   * 사람이 본 태그(맞음, 아님, 바꾸기)와 사람이 붙인 태그는 남긴다. 지운 수.
+   */
+  clearPendingAutoTags(exhibitorId: string): Promise<{ brandTags: number; assetTags: number; candidates: number }>;
   /** 박람회 하나의 검토 큐(확신 낮은 것과 후보가 먼저). */
   listTagReviewQueue(exhibitionId: string): Promise<TagReviewQueue>;
   /** 안 본 태그가 남은 브랜드 수(모든 박람회). 어드민 메뉴 옆 숫자. */

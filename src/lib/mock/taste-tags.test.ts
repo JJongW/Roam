@@ -25,6 +25,29 @@ describe("취향 태그 mock 저장소", () => {
     expect(await repo.countBrandsWithPendingTags()).toBe(2);
   });
 
+  it("다시 태깅 준비: 안 본 자동 태그와 후보만 지우고 사람이 본 태그는 남긴다", async () => {
+    const repo = await setup();
+    const before = (await repo.getBrandTagDetail(BRAND_A, EXHIBITION_ID))!;
+    const seen = before.brandTags.find((t) => t.source === "auto" && t.verdict === "pending")!;
+    await repo.setBrandTagVerdict(seen.id, { verdict: "wrong" }, "ted@x");
+    const cleared = await repo.clearPendingAutoTags(BRAND_A);
+    expect(cleared.candidates).toBeGreaterThan(0);
+    const after = (await repo.getBrandTagDetail(BRAND_A, EXHIBITION_ID))!;
+    expect(after.brandTags.filter((t) => t.source === "auto" && t.verdict === "pending")).toEqual([]);
+    expect(after.brandTags.find((t) => t.id === seen.id)?.verdict).toBe("wrong");
+    expect(after.candidates).toEqual([]);
+    // 사람이 아님으로 고른 태그는 다시 넣어도 되살아나지 않는다.
+    const again = await repo.saveAutoTags({
+      taxonomyVersion: "v",
+      brandTags: [{ exhibitorId: BRAND_A, tagId: seen.tagId, confidence: 0.9, evidence: [{ kind: "quote", text: "x" }] }],
+      assetTags: [],
+      candidates: [],
+    });
+    expect(again.brandTags).toBe(0);
+    // 다른 브랜드는 그대로다.
+    expect((await repo.getBrandTagDetail(BRAND_B, EXHIBITION_ID))!.brandTags.length).toBeGreaterThan(0);
+  });
+
   it("자동 태그는 이미 있는 (브랜드, 태그)를 건너뛰고 근거 없는 태그는 던진다", async () => {
     const repo = await setup();
     const again = await repo.saveAutoTags({

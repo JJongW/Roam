@@ -24,6 +24,8 @@ export const autotagJobSchema = z.object({
   name: z.string().min(1).max(200),
   /** 주최 측 분류(부스 분류 slug). 부스가 없으면 빈 배열. */
   categories: z.array(z.string().min(1).max(80)).max(10),
+  /** 이미 태깅한 브랜드를 다시 태깅한다(--retag). 사람이 본 태그는 남기고 안 본 자동 태그와 후보만 새 결과로 바꾼다. */
+  retag: z.boolean().optional(),
 });
 export type AutotagJob = z.infer<typeof autotagJobSchema>;
 
@@ -49,10 +51,18 @@ export async function listAutotagTargets(repo: Repository, exhibitionId: string)
   return out.sort((a, b) => a.participantId.localeCompare(b.participantId));
 }
 
-/** 이미 넣은(대기, 도는 중, 끝난) 브랜드는 다시 넣지 않는다. 넣은 수. */
-export async function enqueueAutotag(repo: Repository, targets: EnqueueTarget[]): Promise<{ queued: number; skipped: number }> {
+/**
+ * 이미 넣은(대기, 도는 중, 끝난) 브랜드는 다시 넣지 않는다. 넣은 수.
+ * retag면 끝난 잡이 있어도 다시 넣는다(대기, 도는 중인 잡만 건너뛴다). 규칙이나 사진 재료가 바뀐 뒤에 쓴다.
+ */
+export async function enqueueAutotag(
+  repo: Repository,
+  targets: EnqueueTarget[],
+  opts: { retag?: boolean } = {},
+): Promise<{ queued: number; skipped: number }> {
   const seen = new Set<string>();
-  for (const status of ["queued", "running", "done"] as const) {
+  const statuses = opts.retag ? (["queued", "running"] as const) : (["queued", "running", "done"] as const);
+  for (const status of statuses) {
     for (const j of await repo.listJobs({ type: AUTOTAG_JOB, status, limit: 5000 })) {
       const p = autotagJobSchema.safeParse(j.payload);
       if (p.success) seen.add(`${p.data.exhibitionId}|${p.data.exhibitorId}`);
@@ -67,7 +77,7 @@ export async function enqueueAutotag(repo: Repository, targets: EnqueueTarget[])
       continue;
     }
     seen.add(key);
-    await repo.enqueueJob({ type: AUTOTAG_JOB, payload: { ...t }, maxAttempts: AUTOTAG_MAX_ATTEMPTS });
+    await repo.enqueueJob({ type: AUTOTAG_JOB, payload: opts.retag ? { ...t, retag: true } : { ...t }, maxAttempts: AUTOTAG_MAX_ATTEMPTS });
     queued += 1;
   }
   return { queued, skipped };
@@ -94,12 +104,13 @@ export async function runAutotagJob(job: Job, deps: AutotagJobDeps): Promise<Aut
   const p = parsed.data;
   try {
     // 이미 자동 태그가 있는 브랜드는 다시 돌리지 않는다(후보가 두 번 쌓이지 않게, 사람이 본 것을 건드리지 않게).
+    // retag 잡만 예외다. 새 결과가 나온 뒤에 안 본 자동 태그와 후보를 지우고 넣는다(사람이 본 줄은 saveAutoTags가 건너뛴다).
     const detail = await deps.repo.getBrandTagDetail(p.exhibitorId, p.exhibitionId);
     if (!detail) {
       await deps.repo.finishJob(job.id, { ok: true, result: { skipped: "브랜드가 없어요" } });
       return "skipped";
     }
-    if (detail.brandTags.some((t) => t.source === "auto") || detail.candidates.length > 0) {
+    if (!p.retag && (detail.brandTags.some((t) => t.source === "auto") || detail.candidates.length > 0)) {
       await deps.repo.finishJob(job.id, { ok: true, result: { skipped: "이미 자동 태그가 있어요" } });
       return "skipped";
     }
@@ -115,10 +126,12 @@ export async function runAutotagJob(job: Job, deps: AutotagJobDeps): Promise<Aut
       await deps.repo.finishJob(job.id, { ok: true, result: { skipped: r.reason } });
       return "skipped";
     }
+    // 모델 답이 나온 뒤에 지운다. 모델이 실패하면 옛 결과가 그대로 남는다.
+    const cleared = p.retag ? await deps.repo.clearPendingAutoTags(p.exhibitorId) : null;
     const saved = await deps.repo.saveAutoTags(r.batch);
     await deps.repo.finishJob(job.id, {
       ok: true,
-      result: { ...saved, dropped: r.dropped.length, menu: r.menuSize, ms: r.calls.reduce((n, c) => n + (c.durationMs ?? 0), 0) },
+      result: { ...saved, ...(cleared ? { cleared } : {}), dropped: r.dropped.length, menu: r.menuSize, ms: r.calls.reduce((n, c) => n + (c.durationMs ?? 0), 0) },
     });
     return "tagged";
   } catch (e) {
