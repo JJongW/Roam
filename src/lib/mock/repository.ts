@@ -111,6 +111,7 @@ import type {
   BrandOutreach,
   BrandOutreachLog,
   ParticipantPermission,
+  BrandContactStatus,
   ProfileField,
   ProfileFieldStatus,
   ProfileSubject,
@@ -779,6 +780,22 @@ export class MockRepository implements Repository {
     if (!p) return null;
     const f = store().profileFields.find((r) => r.id === profileFieldId({ exhibitorId: p.exhibitorId }, "intro"));
     return f ? structuredClone(f) : null;
+  }
+
+  async listBrandPhotoSources(links: { exhibitorId: string; participantId: string }[]): Promise<{
+    photos: Record<string, ProfileField>;
+    permissions: Record<string, { status: BrandContactStatus; allowedUse: string[] }>;
+  }> {
+    const st = store();
+    const photos: Record<string, ProfileField> = {};
+    const permissions: Record<string, { status: BrandContactStatus; allowedUse: string[] }> = {};
+    for (const l of links) {
+      const f = st.profileFields.find((r) => r.id === profileFieldId({ exhibitorId: l.exhibitorId }, "photos"));
+      if (f) photos[l.exhibitorId] = structuredClone(f);
+      const p = st.participantPermissions.find((x) => x.participantId === l.participantId);
+      if (p) permissions[l.participantId] = { status: p.status, allowedUse: [...p.allowedUse] };
+    }
+    return { photos, permissions };
   }
 
   /** 브랜드나 출전을 합칠 때 칸을 옮긴다. supabase의 mergeExhibitor와 같은 규칙(planFieldMerge). */

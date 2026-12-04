@@ -1,6 +1,7 @@
 import { getRepository } from "@/lib/repositories";
 import { ok } from "@/lib/api/http";
 import { withBrandIds } from "@/lib/booth/brand-ids";
+import { withBrandPhotos } from "@/lib/brands/booth-photos";
 import { gateFairBySlug } from "@/lib/exhibition/open-gate";
 
 type Ctx = { params: Promise<{ slug: string }> };
@@ -20,5 +21,6 @@ export async function GET(req: Request, { params }: Ctx) {
     limit: Number(searchParams.get("limit")) || undefined,
   });
   // 대표 브랜드 id(exhibitorId, participantId)를 붙인다 — 이번 페이지 부스만.
-  return ok({ ...page, data: await withBrandIds(repo, page.data) });
+  // 브랜드가 보내 준 허락 사진을 images 앞에 붙인다(2026-12-04, lib/brands/booth-photos.ts). 목록 카드도 같은 순서.
+  return ok({ ...page, data: await withBrandPhotos(repo, await withBrandIds(repo, page.data)) });
 }

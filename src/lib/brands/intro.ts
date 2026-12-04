@@ -5,7 +5,8 @@
 // 보여 주는 건 원문이 아니라 Roam이 다시 쓴 소개(display), 그것도 publicValue를 통과한 것뿐이다
 // (게이트 통과 collected, 또는 사람이 확인한 reviewed와 artist_confirmed).
 //
-// 부스 화면의 소개 우선순위(lib/booth/about.ts와 함께 읽는다):
+// 부스 화면의 소개 우선순위(lib/booth/about.ts와 함께 읽는다, pickBoothIntro):
+//   0. 브랜드가 직접 보내 준 소개(2026-12-04 Ted) — 브랜드가 쓴 그대로. artist_confirmed + 출처 `brand-sent:`
 //   1. 브랜드 공식 소개(이 함수)                — 박람회를 넘어 재사용, Roam 말투, 게이트 통과
 //   2. 그 부스의 저작 요약(enrichment.summary) — 공개 자료를 정리한 글, 말투는 원문 그대로
 //   3. 부스 원문 소개(longDescription)          — 말투를 고치지 않은 원문
@@ -34,6 +35,24 @@ export interface BrandIntro {
   exhibitorId: string;
   /** 원문을 가져온 부스(같은 회차인지 화면이 알 수 있게). */
   sourceBoothId?: string;
+  /**
+   * 누가 쓴 글인가(2026-12-04, API에 키만 더함). brand_sent = 브랜드가 직접 보내 준 소개를 쓴 그대로,
+   * roam = 주최 측 소개와 Roam이 모은 자료로 Roam이 다시 쓴 소개(해요체, 게이트 통과나 사람 확인).
+   */
+  source: BrandIntroSource;
+}
+
+export type BrandIntroSource = "brand_sent" | "roam";
+
+/**
+ * 브랜드가 직접 보내 준 소개의 출처 머리. 받은 자료 인입(scripts/brand-received.ts)이 `brand-sent:<경로>`로 남긴다.
+ * 상태는 artist_confirmed(작가 확인) — 브랜드 본인 말이라 사람이 확인한 칸으로 치고, 워커와 다시 쓰기가 건드리지 않는다
+ * (workerMayWrite, brand-intro-retidy). 보여 줄 때도 정돈(tidyIntroText)을 거치지 않는다.
+ */
+export const BRAND_SENT_SOURCE_PREFIX = "brand-sent:";
+
+export function isBrandSentIntro(field: Pick<ProfileField, "status" | "sources">): boolean {
+  return field.status === "artist_confirmed" && field.sources.some((s) => s.startsWith(BRAND_SENT_SOURCE_PREFIX));
 }
 
 const INTRO_DEF = BRAND_FIELDS.find((f) => f.key === "intro")!;
@@ -48,5 +67,29 @@ export function brandIntroFromField(field: ProfileField | undefined | null): Bra
   const text = field.status === "collected" ? tidyIntroText(raw) : raw.trim();
   if (!text) return null;
   const src = field.sources.find((s) => s.startsWith("roam:booth/"));
-  return { text, exhibitorId: field.exhibitorId, sourceBoothId: src?.slice("roam:booth/".length) };
+  return {
+    text,
+    exhibitorId: field.exhibitorId,
+    sourceBoothId: src?.slice("roam:booth/".length),
+    source: isBrandSentIntro(field) ? "brand_sent" : "roam",
+  };
+}
+
+/** 화면 분석 이벤트 intro_source 값. brand(= Roam이 다시 쓴 브랜드 소개)는 예전 값이라 그대로 둔다. */
+export type BoothIntroSource = "brand_sent" | "brand" | "summary" | "original";
+
+/**
+ * 부스 화면(웹 상세, 첫 고르기 미리보기)이 보여 줄 소개 하나. 순수.
+ * 브랜드 소개(보낸 그대로 > Roam이 다시 쓴 것) > 부스 저작 요약 > 부스 원문.
+ * 저작 요약과 원문은 예전부터 있던 물러서기다. 브랜드 소개 칸이 비지 않게 채우는 일은 다시 쓰기
+ * (draft.ts, brand-intro-retidy)가 맡는다 — 여기에 주최 측 원문을 그대로 내는 새 물러서기를 더하지 않는다.
+ */
+export function pickBoothIntro(
+  brandIntro: Pick<BrandIntro, "text" | "source"> | null | undefined,
+  about: { quote?: string; fallback?: string },
+): { text?: string; source?: BoothIntroSource } {
+  if (brandIntro?.text) return { text: brandIntro.text, source: brandIntro.source === "brand_sent" ? "brand_sent" : "brand" };
+  if (about.quote) return { text: about.quote, source: "summary" };
+  if (about.fallback) return { text: about.fallback, source: "original" };
+  return {};
 }

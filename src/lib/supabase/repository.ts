@@ -111,6 +111,7 @@ import type {
   BrandOutreach,
   BrandOutreachLog,
   ParticipantPermission,
+  BrandContactStatus,
   ProfileField,
   ProfileFieldStatus,
   ProfileSubject,
@@ -2156,6 +2157,33 @@ export class SupabaseRepository implements Repository {
       .maybeSingle();
     if (e2) throw new Error(`브랜드 소개 조회 실패: ${e2.message}`);
     return data ? mapProfileField(data as Row) : null;
+  }
+
+  async listBrandPhotoSources(
+    links: { exhibitorId: string; participantId: string }[],
+  ): Promise<{ photos: Record<string, ProfileField>; permissions: Record<string, { status: BrandContactStatus; allowedUse: string[] }> }> {
+    const db = createServiceClient();
+    const fieldIds = [...new Set(links.map((l) => profileFieldId({ exhibitorId: l.exhibitorId }, "photos")))];
+    const participantIds = [...new Set(links.map((l) => l.participantId))];
+    // 실패는 throw(inChunks) — "사진 없음"으로 위장하지 않는다. 화면 쪽(lib/brands/booth-photos.ts)이 받아서 접는다.
+    const [fields, perms] = await Promise.all([
+      inChunks<Row>(fieldIds, "브랜드 사진 칸", (slice) => db.from("brand_profile_field").select("*").in("id", slice)),
+      inChunks<Row>(participantIds, "출전 허락", (slice) =>
+        db.from("participant_permission").select("participant_id,status,allowed_use").in("participant_id", slice),
+      ),
+    ]);
+    const photos: Record<string, ProfileField> = {};
+    for (const r of fields) {
+      const f = mapProfileField(r);
+      if (f.exhibitorId) photos[f.exhibitorId] = f;
+    }
+    const permissions: Record<string, { status: BrandContactStatus; allowedUse: string[] }> = {};
+    for (const r of perms)
+      permissions[str(r.participant_id)] = {
+        status: str(r.status) as BrandContactStatus,
+        allowedUse: Array.isArray(r.allowed_use) ? (r.allowed_use as unknown[]).map(String) : [],
+      };
+    return { photos, permissions };
   }
 
   async deleteProfileField(subject: ProfileSubject, field: string): Promise<boolean> {

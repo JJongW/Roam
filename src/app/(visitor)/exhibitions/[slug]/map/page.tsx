@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { getRepository } from "@/lib/repositories";
+import { withBrandPhotos } from "@/lib/brands/booth-photos";
 import { FairMapScreen } from "@/components/map-v2/fair-map-screen";
 import { hasUsableLayout } from "@/lib/floorplan/usable";
 import { BackButton } from "@/components/v2/back-button";
@@ -29,7 +30,8 @@ export default async function MapPage({ params, searchParams }: Props) {
   const detail = await repo.getExhibition(slug);
   if (!detail) notFound();
   if (!(await isExhibitionOpenCached(detail.exhibition.id))) return <FairNotOpen />;
-  const booths = await repo.listBoothsByExhibitionId(detail.exhibition.id);
+  // 브랜드가 보내 준 허락 사진을 앞에 붙인다(2026-12-04). 첫 고르기 사진 칸(MoodSheet)과 미리보기가 같은 순서를 쓴다.
+  const booths = await withBrandPhotos(repo, await repo.listBoothsByExhibitionId(detail.exhibition.id));
 
   // 좌표가 없으면 지도는 "없다"가 아니라 거짓이다 — 부스가 한 점에 겹친다. 그리지 않는다.
   if (!hasUsableLayout(booths)) {
