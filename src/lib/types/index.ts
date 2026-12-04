@@ -1342,6 +1342,64 @@ export interface OpsFairPlanPatch {
 }
 
 // ---------------------------------------------------------------------------
+// 인스타 카드뉴스 편(0084). 설계 docs/decisions/2026-12-03_카드뉴스-편-관리.md
+export const CARD_NEWS_STATUSES = ["planning", "making", "brand_review", "ready", "scheduled", "posted", "held"] as const;
+export type CardNewsStatus = (typeof CARD_NEWS_STATUSES)[number];
+export const CARD_NEWS_CONFIRMS = ["not_sent", "sent", "confirmed", "revision", "waiting_photo"] as const;
+export type CardNewsConfirm = (typeof CARD_NEWS_CONFIRMS)[number];
+
+/** 편에 나오는 브랜드(출전) 하나와 확인 상태. */
+export interface CardNewsEpisodeBrand {
+  episodeId: string;
+  participantId: string;
+  /** 출전 표기 이름(exhibition_participant.display_name). 읽을 때 붙인다. 못 찾으면 빈 글자. */
+  name: string;
+  slideNo: number | null;
+  confirm: CardNewsConfirm;
+  note: string | null;
+  updatedAt: string;
+}
+
+export interface CardNewsEpisode {
+  id: string;
+  exhibitionId: string;
+  no: number;
+  title: string;
+  status: CardNewsStatus;
+  slideCount: number | null;
+  plannedAt: string | null;
+  /** 올린 시각. 시각을 모르는 편은 비우고 note에 적는다. */
+  postedAt: string | null;
+  permalink: string | null;
+  mediaId: string | null;
+  exportDir: string | null;
+  note: string | null;
+  /** 번호 순이 아니라 slideNo(없으면 뒤), 이름 순. */
+  brands: CardNewsEpisodeBrand[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** 편 고치기. 안 보낸 칸은 그대로 둔다. null은 비운다. */
+export interface CardNewsEpisodePatch {
+  title?: string;
+  status?: CardNewsStatus;
+  slideCount?: number | null;
+  plannedAt?: string | null;
+  postedAt?: string | null;
+  permalink?: string | null;
+  mediaId?: string | null;
+  exportDir?: string | null;
+  note?: string | null;
+}
+
+export interface CardNewsBrandPatch {
+  slideNo?: number | null;
+  confirm?: CardNewsConfirm;
+  note?: string | null;
+}
+
+// ---------------------------------------------------------------------------
 // 취향 태그(0083). 기획 Roam-design docs/product/2026-12-02_취향-태그-시스템-PRD.md.
 // 태그 데이터베이스 원천은 Roam-design taxonomy/*.json이고 taxonomy_tag는 그 사본이다.
 // ---------------------------------------------------------------------------

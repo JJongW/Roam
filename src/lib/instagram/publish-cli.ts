@@ -20,6 +20,8 @@ export interface CliArgs {
   /** 게시 직전(캐러셀 FINISHED)까지만 실제로 해 본다. 공개되지 않는다. */
   check: boolean;
   yes: boolean;
+  /** 카드뉴스 편(0084) `<박람회 slug>:<번호>`. 실제 게시가 끝나면 그 편을 올림으로 표시한다. */
+  episode?: string;
 }
 
 export function parseArgs(argv: string[]): CliArgs {
@@ -36,6 +38,7 @@ export function parseArgs(argv: string[]): CliArgs {
     else if (a === "--publish") args.publish = true;
     else if (a === "--check") args.check = true;
     else if (a === "--yes" || a === "-y") args.yes = true;
+    else if (a === "--episode") args.episode = next();
   }
   return args;
 }
@@ -56,6 +59,14 @@ export interface CliDeps {
   today(): string;
   /** 허락 문. 게시물에 나온 브랜드의 막는 이유 목록(없으면 빈 배열). 읽기만 한다. */
   checkPermissions(featured: FeaturedBrand[]): Promise<string[]>;
+  /**
+   * 카드뉴스 편(--episode). check는 읽기만(편이 있나, 없으면 이유), markPosted는 실제 게시가 끝난 뒤에만 부른다.
+   * 없으면 --episode를 받지 않는다.
+   */
+  episode?: {
+    check(ref: string): Promise<{ ok: true; label: string } | { ok: false; reason: string }>;
+    markPosted(ref: string, res: { mediaId: string; permalink?: string }): Promise<{ ok: true; line: string } | { ok: false; reason: string }>;
+  };
 }
 
 const IMAGE_EXT = /\.(jpe?g|png|webp)$/i;
@@ -71,7 +82,7 @@ export async function runPublishCli(argv: string[], deps: CliDeps): Promise<numb
   const args = parseArgs(argv);
   const { out } = deps;
   if (!args.dir || !args.caption) {
-    out("사용법: npm run ig:publish -- --dir <이미지 폴더> --caption <캡션.txt> (--brands <브랜드.json> | --no-brands) [--location-id <id>] [--slug <이름>] [--check | --publish] [--yes]");
+    out("사용법: npm run ig:publish -- --dir <이미지 폴더> --caption <캡션.txt> (--brands <브랜드.json> | --no-brands) [--location-id <id>] [--slug <이름>] [--episode <박람회 slug>:<번호>] [--check | --publish] [--yes]");
     return 1;
   }
   if (args.check && args.publish) {
@@ -110,6 +121,20 @@ export async function runPublishCli(argv: string[], deps: CliDeps): Promise<numb
     return 1;
   }
 
+  // 카드뉴스 편 — 게시 전에 편이 있는지 본다(읽기만). 게시한 뒤에 못 찾으면 늦다.
+  if (args.episode !== undefined) {
+    if (!deps.episode) {
+      out("✗ --episode를 쓸 수 없는 실행이에요");
+      return 1;
+    }
+    const found = await deps.episode.check(args.episode);
+    if (!found.ok) {
+      out(`✗ ${found.reason}`);
+      return 1;
+    }
+    out(`카드뉴스 편: ${found.label}${args.publish ? " — 게시하면 올림으로 표시해요" : " — 드라이런과 --check에선 표시하지 않아요"}`);
+  }
+
   if (!args.publish && !args.check) {
     out("드라이런이라 아무것도 올리지 않았어요. 실제 API로 확인하려면 --check, 게시하려면 --publish를 붙여 주세요.");
     return 0;
@@ -135,6 +160,11 @@ export async function runPublishCli(argv: string[], deps: CliDeps): Promise<numb
 
   const res = await deps.publish({ imageUrls, caption, locationId: args.locationId });
   out(`게시했어요: ${res.permalink ?? `media ${res.mediaId}`}`);
+  if (args.episode !== undefined && deps.episode) {
+    // 게시는 이미 됐다. 표시에 실패해도 게시를 실패로 돌리지 않고 어드민에서 누르라고 알린다.
+    const marked = await deps.episode.markPosted(args.episode, res);
+    out(marked.ok ? marked.line : `! 편을 올림으로 표시하지 못했어요: ${marked.reason}. 어드민 할 일 > 카드뉴스에서 눌러 주세요`);
+  }
   return 0;
 }
 

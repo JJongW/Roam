@@ -1,0 +1,43 @@
+import { notFound, ok, parseBody, requireAdmin, withErrorBoundary } from "@/lib/api/http";
+import { getRepository } from "@/lib/repositories";
+import { cardNewsEpisodeActionSchema } from "@/lib/card-news/schema";
+
+type Ctx = { params: Promise<{ id: string }> };
+
+/**
+ * 카드뉴스 편 하나 고치기(어드민, 0084). Ted가 누르는 것만 받는다: 상태, 올릴 시각, 올림 표시(앱으로 직접 올린 편), 메모,
+ * 브랜드 확인 상태. 나머지(장 수, 브랜드 목록, 폴더)는 헤더가 data/card-news/<slug>.json과 npm run card-news로 맞춘다.
+ */
+export async function POST(req: Request, { params }: Ctx) {
+  return withErrorBoundary(req, async () => {
+    const denied = await requireAdmin();
+    if (denied) return denied;
+    const { id } = await params;
+    const parsed = await parseBody(req, cardNewsEpisodeActionSchema);
+    if (!parsed.ok) return parsed.res;
+    const repo = await getRepository();
+    const a = parsed.data;
+    if (a.action === "brand") {
+      const ep = await repo.getCardNewsEpisode(id);
+      if (!ep) return notFound("편을 찾을 수 없어요");
+      // 이 편에 없는 브랜드는 여기서 더하지 않는다(브랜드 목록은 파일이 원천).
+      if (!ep.brands.some((b) => b.participantId === a.participantId)) return notFound("이 편에 없는 브랜드예요");
+      await repo.upsertCardNewsEpisodeBrand(id, a.participantId, { confirm: a.confirm });
+      return ok({ episode: await repo.getCardNewsEpisode(id) });
+    }
+    const patch =
+      a.action === "status"
+        ? { status: a.status }
+        : a.action === "plan"
+          ? // 시각을 정하면 올릴 시각 정함으로. 지우면 상태는 그대로 둔다.
+            a.plannedAt
+            ? { plannedAt: a.plannedAt, status: "scheduled" as const }
+            : { plannedAt: null }
+          : a.action === "posted"
+            ? { status: "posted" as const, postedAt: a.postedAt, ...(a.permalink !== undefined ? { permalink: a.permalink } : {}) }
+            : { note: a.note };
+    const episode = await repo.updateCardNewsEpisode(id, patch);
+    if (!episode) return notFound("편을 찾을 수 없어요");
+    return ok({ episode });
+  });
+}

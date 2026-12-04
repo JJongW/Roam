@@ -215,3 +215,61 @@ describe("runPublishCli", () => {
     expect(toSlug("카드뉴스")).toBe("post");
   });
 });
+
+describe("runPublishCli --episode(카드뉴스 편, 0084)", () => {
+  const two = { "01.jpg": JPEG, "02.jpg": JPEG };
+  function episodeDeps() {
+    return {
+      check: vi.fn(async (ref: string) =>
+        ref === "newyear-store-2026:6" ? ({ ok: true, label: "6편 새해 도서전 2" } as const) : ({ ok: false, reason: "없어요" } as const),
+      ),
+      markPosted: vi.fn(async () => ({ ok: true, line: "6편을 올림으로 표시했어요" }) as const),
+    };
+  }
+
+  it("드라이런은 편을 읽기만 하고 올림으로 표시하지 않는다", async () => {
+    const episode = episodeDeps();
+    const { deps, lines } = cliDeps(two, { episode });
+    expect(await runPublishCli(["--dir", "d", "--caption", "c", "--no-brands", "--episode", "newyear-store-2026:6"], deps)).toBe(0);
+    expect(episode.check).toHaveBeenCalledOnce();
+    expect(episode.markPosted).not.toHaveBeenCalled();
+    expect(lines.join("\n")).toContain("표시하지 않아요");
+  });
+
+  it("--check도 올림으로 표시하지 않는다", async () => {
+    const episode = episodeDeps();
+    const { deps } = cliDeps(two, { episode });
+    expect(await runPublishCli(["--dir", "d", "--caption", "c", "--no-brands", "--check", "--episode", "newyear-store-2026:6"], deps)).toBe(0);
+    expect(deps.prepare).toHaveBeenCalledOnce();
+    expect(episode.markPosted).not.toHaveBeenCalled();
+  });
+
+  it("실제 게시가 끝나면 media id와 주소로 올림 표시한다", async () => {
+    const episode = episodeDeps();
+    const { deps, lines } = cliDeps(two, { episode });
+    expect(
+      await runPublishCli(["--dir", "d", "--caption", "c", "--no-brands", "--publish", "--yes", "--episode", "newyear-store-2026:6"], deps),
+    ).toBe(0);
+    expect(episode.markPosted).toHaveBeenCalledWith("newyear-store-2026:6", { mediaId: "M", permalink: "https://www.instagram.com/p/x/" });
+    expect(lines.at(-1)).toContain("올림으로 표시했어요");
+  });
+
+  it("없는 편이면 게시 전에 멈춘다", async () => {
+    const episode = episodeDeps();
+    const { deps } = cliDeps(two, { episode });
+    expect(
+      await runPublishCli(["--dir", "d", "--caption", "c", "--no-brands", "--publish", "--yes", "--episode", "newyear-store-2026:99"], deps),
+    ).toBe(1);
+    expect(deps.upload).not.toHaveBeenCalled();
+    expect(deps.publish).not.toHaveBeenCalled();
+  });
+
+  it("표시에 실패해도 게시는 성공으로 두고 어드민에서 누르라고 알린다", async () => {
+    const episode = { ...episodeDeps(), markPosted: vi.fn(async () => ({ ok: false, reason: "DB 오류" }) as const) };
+    const { deps, lines } = cliDeps(two, { episode });
+    expect(
+      await runPublishCli(["--dir", "d", "--caption", "c", "--no-brands", "--publish", "--yes", "--episode", "newyear-store-2026:6"], deps),
+    ).toBe(0);
+    expect(lines.at(-1)).toContain("어드민");
+  });
+});

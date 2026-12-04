@@ -1,0 +1,90 @@
+// 카드뉴스 편(0084) 입력 검사. 헤더가 고치는 파일(card-news.v1)과 어드민 API가 같이 쓴다.
+// 부분 수정 스키마엔 default()를 쓰지 않는다 — 안 보낸 칸이 빈 값으로 생기면 안 된다(CLAUDE.md).
+import { z } from "zod";
+import { CARD_NEWS_CONFIRMS, CARD_NEWS_STATUSES } from "@/lib/types";
+
+/** 시각은 시간대가 붙은 ISO(예: 2026-12-04T10:00:00+09:00). 시간대 없는 글자는 받지 않는다(UTC로 잘못 읽힌다). */
+const instant = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/, "시각은 2026-12-04T10:00:00+09:00처럼 시간대까지 적어 주세요")
+  .refine((s) => !Number.isNaN(Date.parse(s)), "시각을 읽지 못했어요");
+
+const status = z.enum(CARD_NEWS_STATUSES);
+const confirm = z.enum(CARD_NEWS_CONFIRMS);
+const title = z.string().trim().min(1, "제목을 적어 주세요").max(80);
+const note = z.string().trim().max(500);
+const slide = z.number().int().min(1).max(20);
+
+/**
+ * 파일 속 브랜드 한 줄. participantId를 모르면 null로 두고 name만 적는다 —
+ * `--apply` 때 그 박람회 출전 표기 이름으로 찾고, 못 찾으면 쓰지 않고 알린다.
+ */
+export const cardNewsFileBrandSchema = z.object({
+  participantId: z.string().min(1).nullable(),
+  name: z.string().trim().min(1),
+  slideNo: slide.nullable().optional(),
+  confirm,
+  note: z.string().trim().max(300).nullable().optional(),
+});
+export type CardNewsFileBrand = z.infer<typeof cardNewsFileBrandSchema>;
+
+/** 파일 속 편 하나. 적지 않은 칸은 DB 값을 그대로 둔다. null은 비운다. */
+export const cardNewsFileEpisodeSchema = z.object({
+  no: z.number().int().min(1),
+  title,
+  status,
+  slideCount: slide.nullable().optional(),
+  plannedAt: instant.nullable().optional(),
+  postedAt: instant.nullable().optional(),
+  permalink: z.string().url().nullable().optional(),
+  mediaId: z.string().regex(/^\d+$/, "media id는 숫자예요").nullable().optional(),
+  exportDir: z.string().min(1).nullable().optional(),
+  note: note.nullable().optional(),
+  brands: z.array(cardNewsFileBrandSchema).optional(),
+});
+export type CardNewsFileEpisode = z.infer<typeof cardNewsFileEpisodeSchema>;
+
+/** data/card-news/<박람회 slug>.json. */
+export const cardNewsFileSchema = z
+  .object({
+    version: z.literal("card-news.v1"),
+    exhibitionId: z.string().min(1),
+    slug: z.string().regex(/^[a-z0-9-]+$/),
+    episodes: z.array(cardNewsFileEpisodeSchema),
+  })
+  .superRefine((f, ctx) => {
+    const seen = new Set<number>();
+    for (const [i, e] of f.episodes.entries()) {
+      if (seen.has(e.no)) ctx.addIssue({ code: "custom", path: ["episodes", i, "no"], message: `${e.no}편이 두 번 있어요` });
+      seen.add(e.no);
+      const ids = new Set<string>();
+      for (const [j, b] of (e.brands ?? []).entries()) {
+        const k = b.participantId ?? `name:${b.name}`;
+        if (ids.has(k)) ctx.addIssue({ code: "custom", path: ["episodes", i, "brands", j], message: `${e.no}편에 ${b.name}이 두 번 있어요` });
+        ids.add(k);
+      }
+    }
+  });
+export type CardNewsFile = z.infer<typeof cardNewsFileSchema>;
+
+/** 어드민에서 편 하나 고치기. 누르는 것만 받는다(상태, 올릴 시각, 올림 표시, 메모). */
+export const cardNewsEpisodeActionSchema = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("status"), status }),
+  z.object({ action: z.literal("plan"), plannedAt: instant.nullable() }),
+  z.object({
+    action: z.literal("posted"),
+    postedAt: instant,
+    permalink: z.string().url().nullable().optional(),
+  }),
+  z.object({ action: z.literal("note"), note: note.nullable() }),
+  z.object({ action: z.literal("brand"), participantId: z.string().min(1), confirm }),
+]);
+export type CardNewsEpisodeAction = z.infer<typeof cardNewsEpisodeActionSchema>;
+
+/** ig:publish --episode <박람회 slug>:<번호>. 틀리면 null. */
+export function parseEpisodeRef(ref: string): { slug: string; no: number } | null {
+  const m = /^([a-z0-9-]+):(\d+)$/.exec(ref.trim());
+  if (!m) return null;
+  const no = Number(m[2]);
+  return no >= 1 ? { slug: m[1], no } : null;
+}

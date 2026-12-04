@@ -3,6 +3,7 @@ import { diffFields } from "@/lib/audit/diff";
 import { AUDIT_SPECS } from "@/lib/audit/entities";
 import type { CurveInput } from "@/lib/memory/learning-curve";
 import { uid } from "@/lib/utils";
+import { compareCardNewsBrands } from "@/lib/card-news/model";
 import { carryIdentity } from "@/lib/exhibitor/merge";
 import { computeJourneyFunnel } from "@/lib/admin/journey-funnel";
 import { computeFlowEdges } from "@/lib/admin/flow";
@@ -76,6 +77,10 @@ import type {
   OpsTemplateStep,
   OpsFairPlan,
   OpsFairPlanPatch,
+  CardNewsEpisode,
+  CardNewsEpisodeBrand,
+  CardNewsEpisodePatch,
+  CardNewsBrandPatch,
   CommunityPost,
   DeletePostResult,
   ReportResult,
@@ -595,6 +600,58 @@ function mapOpsFairPlan(r: Row): OpsFairPlan {
     updatedAt: str(r.updated_at),
   };
 }
+
+/** card_news_episode 행 → 편(0084). 브랜드 줄은 따로 붙인다. */
+function mapCardNewsEpisode(r: Row, brands: CardNewsEpisodeBrand[]): CardNewsEpisode {
+  return {
+    id: str(r.id),
+    exhibitionId: str(r.exhibition_id),
+    no: num(r.no),
+    title: str(r.title),
+    status: str(r.status) as CardNewsEpisode["status"],
+    slideCount: numOrNull(r.slide_count),
+    plannedAt: (r.planned_at as string | null) ?? null,
+    postedAt: (r.posted_at as string | null) ?? null,
+    permalink: (r.permalink as string | null) ?? null,
+    mediaId: (r.media_id as string | null) ?? null,
+    exportDir: (r.export_dir as string | null) ?? null,
+    note: (r.note as string | null) ?? null,
+    brands,
+    createdAt: str(r.created_at),
+    updatedAt: str(r.updated_at),
+  };
+}
+
+/** card_news_episode_brand 행(+ exhibition_participant(display_name)) → 브랜드 줄. */
+function mapCardNewsBrand(r: Row): CardNewsEpisodeBrand {
+  const p = r.exhibition_participant as { display_name?: string } | null | undefined;
+  return {
+    episodeId: str(r.episode_id),
+    participantId: str(r.participant_id),
+    name: p?.display_name ?? "",
+    slideNo: numOrNull(r.slide_no),
+    confirm: str(r.confirm) as CardNewsEpisodeBrand["confirm"],
+    note: (r.note as string | null) ?? null,
+    updatedAt: str(r.updated_at),
+  };
+}
+
+/** 편 고치기 → 행. 안 보낸 칸은 넣지 않는다. */
+function cardNewsEpisodeRow(patch: CardNewsEpisodePatch): Row {
+  const row: Row = {};
+  if (patch.title !== undefined) row.title = patch.title;
+  if (patch.status !== undefined) row.status = patch.status;
+  if (patch.slideCount !== undefined) row.slide_count = patch.slideCount;
+  if (patch.plannedAt !== undefined) row.planned_at = patch.plannedAt;
+  if (patch.postedAt !== undefined) row.posted_at = patch.postedAt;
+  if (patch.permalink !== undefined) row.permalink = patch.permalink;
+  if (patch.mediaId !== undefined) row.media_id = patch.mediaId;
+  if (patch.exportDir !== undefined) row.export_dir = patch.exportDir;
+  if (patch.note !== undefined) row.note = patch.note;
+  return row;
+}
+
+const CARD_NEWS_BRAND_COLS = "*, exhibition_participant(display_name)";
 
 /** article 행 → Article. 날짜 칸(generated_for)은 date라 'YYYY-MM-DD'로 온다. */
 function mapArticle(r: Row): Article {
@@ -3055,6 +3112,104 @@ export class SupabaseRepository implements Repository {
     const rows = wrote(res, "할 일 제안 고치기") as Row[];
     if (!rows.length) throw new Error("할 일 제안 고치기 실패: 행이 없어요");
     return mapOpsFairPlan(rows[0]);
+  }
+
+  // 인스타 카드뉴스 편(0084) — 서비스 롤 전용(정책 없음 = anon 차단).
+  private async cardNewsBrandsFor(episodeIds: string[]): Promise<Map<string, CardNewsEpisodeBrand[]>> {
+    const out = new Map<string, CardNewsEpisodeBrand[]>();
+    if (episodeIds.length === 0) return out;
+    const db = createServiceClient();
+    const { data, error } = await db.from("card_news_episode_brand").select(CARD_NEWS_BRAND_COLS).in("episode_id", episodeIds);
+    // "브랜드 0곳"과 "표 없음(0084 전)"이 같아 보이면 안 된다.
+    if (error) throw new Error(`카드뉴스 브랜드 조회 실패: ${error.message}`);
+    for (const r of (data ?? []) as Row[]) {
+      const b = mapCardNewsBrand(r);
+      out.set(b.episodeId, [...(out.get(b.episodeId) ?? []), b]);
+    }
+    for (const list of out.values()) list.sort(compareCardNewsBrands);
+    return out;
+  }
+
+  async listCardNewsEpisodes(opts?: { exhibitionId?: string }): Promise<CardNewsEpisode[]> {
+    const db = createServiceClient();
+    let q = db
+      .from("card_news_episode")
+      .select("*")
+      .order("exhibition_id", { ascending: true })
+      .order("no", { ascending: true })
+      .limit(1000);
+    if (opts?.exhibitionId) q = q.eq("exhibition_id", opts.exhibitionId);
+    const { data, error } = await q;
+    if (error) throw new Error(`카드뉴스 편 조회 실패: ${error.message}`);
+    const rows = (data ?? []) as Row[];
+    const brands = await this.cardNewsBrandsFor(rows.map((r) => str(r.id)));
+    return rows.map((r) => mapCardNewsEpisode(r, brands.get(str(r.id)) ?? []));
+  }
+
+  async getCardNewsEpisode(id: string): Promise<CardNewsEpisode | null> {
+    const db = createServiceClient();
+    const { data, error } = await db.from("card_news_episode").select("*").eq("id", id).maybeSingle();
+    if (error) throw new Error(`카드뉴스 편 조회 실패: ${error.message}`);
+    if (!data) return null;
+    const brands = await this.cardNewsBrandsFor([id]);
+    return mapCardNewsEpisode(data as Row, brands.get(id) ?? []);
+  }
+
+  async upsertCardNewsEpisode(exhibitionId: string, no: number, patch: CardNewsEpisodePatch): Promise<CardNewsEpisode> {
+    const db = createServiceClient();
+    const at = now();
+    const { data: cur, error } = await db
+      .from("card_news_episode")
+      .select("id")
+      .eq("exhibition_id", exhibitionId)
+      .eq("no", no)
+      .maybeSingle();
+    if (error) throw new Error(`카드뉴스 편 조회 실패: ${error.message}`);
+    if (cur) {
+      const updated = await this.updateCardNewsEpisode(str((cur as Row).id), patch);
+      if (!updated) throw new Error("카드뉴스 편 고치기 실패: 행이 없어요");
+      return updated;
+    }
+    if (!patch.title) throw new Error("카드뉴스 편 저장 실패: 새 편엔 제목이 있어야 해요");
+    const res = await db
+      .from("card_news_episode")
+      .insert({ id: uid("cne"), exhibition_id: exhibitionId, no, created_at: at, updated_at: at, ...cardNewsEpisodeRow(patch) })
+      .select("*");
+    return mapCardNewsEpisode((wrote(res, "카드뉴스 편 만들기") as Row[])[0], []);
+  }
+
+  async updateCardNewsEpisode(id: string, patch: CardNewsEpisodePatch): Promise<CardNewsEpisode | null> {
+    const db = createServiceClient();
+    const res = await db
+      .from("card_news_episode")
+      .update({ ...cardNewsEpisodeRow(patch), updated_at: now() })
+      .eq("id", id)
+      .select("*");
+    const rows = maybeWrote(res, "카드뉴스 편 고치기") as Row[] | null;
+    if (!rows || rows.length === 0) return null;
+    const brands = await this.cardNewsBrandsFor([id]);
+    return mapCardNewsEpisode(rows[0], brands.get(id) ?? []);
+  }
+
+  async upsertCardNewsEpisodeBrand(
+    episodeId: string,
+    participantId: string,
+    patch: CardNewsBrandPatch,
+  ): Promise<CardNewsEpisodeBrand | null> {
+    const db = createServiceClient();
+    const { data: ep, error } = await db.from("card_news_episode").select("id").eq("id", episodeId).maybeSingle();
+    if (error) throw new Error(`카드뉴스 편 조회 실패: ${error.message}`);
+    if (!ep) return null;
+    const row: Row = { episode_id: episodeId, participant_id: participantId, updated_at: now() };
+    if (patch.slideNo !== undefined) row.slide_no = patch.slideNo;
+    if (patch.confirm !== undefined) row.confirm = patch.confirm;
+    if (patch.note !== undefined) row.note = patch.note;
+    // 있는 줄이면 보낸 칸만 바뀐다(upsert는 보낸 열만 덮는다). 새 줄의 빠진 칸은 DB 기본값.
+    const res = await db
+      .from("card_news_episode_brand")
+      .upsert(row, { onConflict: "episode_id,participant_id" })
+      .select(CARD_NEWS_BRAND_COLS);
+    return mapCardNewsBrand((wrote(res, "카드뉴스 브랜드 저장") as Row[])[0]);
   }
 
   async recordChange(entry: ChangeEntry): Promise<void> {
