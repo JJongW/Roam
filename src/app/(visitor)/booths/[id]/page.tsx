@@ -8,7 +8,8 @@ import { BoothExhibitionContextBridge } from "@/components/companion/booth-exhib
 import { BoothDetailV2 } from "@/components/booth-v2/booth-detail";
 import { BoothDetailEnter } from "@/components/booth-v2/booth-detail-enter";
 import { boothAbout } from "@/lib/booth/about";
-import { brandIntroForBooth } from "@/lib/brands/intro";
+import { brandIntroForBooth, pickBoothIntro } from "@/lib/brands/intro";
+import { boothPhotoSource, withBrandPhotos } from "@/lib/brands/booth-photos";
 import { FLOORPLANS } from "@/lib/floorplans";
 import { boothHallLabel } from "@/lib/floorplan/hall-of";
 import { devSkeletonDelay } from "@/lib/dev/skeleton-delay";
@@ -31,7 +32,8 @@ export async function generateMetadata({ params }: Props) {
 
 /**
  * 부스 상세(UI 4-02). 디자인 시스템 v2(docs/decisions/2026-11-18_웹-디자인-v2-이전-계획.md).
- * 소개 우선순위는 그대로다: 브랜드 공식 소개 > 부스 저작 요약 > 부스 원문(lib/brands/intro.ts).
+ * 소개 우선순위: 브랜드가 보내 준 소개 > Roam이 다시 쓴 브랜드 소개 > 부스 저작 요약 > 부스 원문(lib/brands/intro.ts).
+ * 사진 순서: 브랜드가 보내 준 허락 사진 > 주최 측 사진(lib/brands/booth-photos.ts). 둘 다 2026-12-04 Ted 결정.
  */
 export default async function BoothDetailPage({ params, searchParams }: Props) {
   const { id } = await params;
@@ -42,7 +44,7 @@ export default async function BoothDetailPage({ params, searchParams }: Props) {
   if (!(await isExhibitionOpenCached(detail.booth.exhibitionId))) return <FairNotOpen />;
   const { booth, category, events, welcomeKit } = detail;
   const repo = await getRepository();
-  const [brandIntro, exhibitions, halls, appearances, [brandIds]] = await Promise.all([
+  const [brandIntro, exhibitions, halls, appearances, [brandIds], [photoBooth]] = await Promise.all([
     brandIntroForBooth(repo, booth.id),
     listExhibitionsCached().catch(() => null),
     repo.listHalls(booth.exhibitionId).catch(() => []),
@@ -50,6 +52,8 @@ export default async function BoothDetailPage({ params, searchParams }: Props) {
     repo.boothAppearances(booth.id).catch(() => []),
     // 대표 브랜드 id와 이름(UI 19 브랜드 줄, #191). 실패하면 id 없이 와서 브랜드 줄만 안 그린다.
     withBrandIds(repo, [{ id: booth.id }], { names: true }),
+    // 사진 순서(2026-12-04 Ted): 브랜드가 보내 준 허락 사진 먼저, 주최 측 사진 뒤(lib/brands/booth-photos.ts).
+    withBrandPhotos(repo, [{ id: booth.id, images: booth.images }]),
   ]);
   const exhibition = exhibitions?.data.find((e) => e.id === booth.exhibitionId);
   const exhibitionSlug = exhibition?.slug;
@@ -66,9 +70,10 @@ export default async function BoothDetailPage({ params, searchParams }: Props) {
     halls.find((h) => h.id === booth.hallId)?.name,
   );
 
-  const about = boothAbout(booth);
-  const intro = brandIntro?.text ?? about.quote ?? about.fallback;
-  const introSource = brandIntro ? "brand" : about.quote ? "summary" : about.fallback ? "original" : undefined;
+  // 소개(2026-12-04 Ted): 브랜드가 보내 준 소개(쓴 그대로) > Roam이 다시 쓴 소개 > 저작 요약 > 원문(lib/brands/intro.ts pickBoothIntro).
+  const { text: intro, source: introSource } = pickBoothIntro(brandIntro, boothAbout(booth));
+  const images = photoBooth?.images ?? booth.images;
+  const photoSource = boothPhotoSource(photoBooth?.brandPhotoCount ?? 0, images.length);
 
   return (
     <>
@@ -80,7 +85,7 @@ export default async function BoothDetailPage({ params, searchParams }: Props) {
           id: booth.id,
           name: booth.name,
           code: booth.code,
-          images: booth.images,
+          images,
           instagramUrl: booth.instagramUrl,
           websiteUrl: booth.websiteUrl,
           goods: booth.enrichment?.goodsKeywords ?? [],
@@ -90,6 +95,7 @@ export default async function BoothDetailPage({ params, searchParams }: Props) {
         exhibitionSlug={exhibitionSlug}
         intro={intro}
         introSource={introSource}
+        photoSource={photoSource}
         events={events}
         welcomeKit={welcomeKit}
         appearances={appearances.map((a) => ({

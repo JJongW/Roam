@@ -10,6 +10,7 @@ import {
 import { boothPatchInputSchema } from "@/lib/schemas";
 import { brandIntroForBooth } from "@/lib/brands/intro";
 import { withBrandIds } from "@/lib/booth/brand-ids";
+import { withBrandPhotos } from "@/lib/brands/booth-photos";
 import { gateFairById } from "@/lib/exhibition/open-gate";
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -25,8 +26,14 @@ export async function GET(_req: Request, { params }: Ctx) {
   // 브랜드 공식 소개(말투 게이트 통과본, 없으면 null). 키를 더하기만 해서 iOS의 기존
   // 디코딩은 그대로다. 있으면 앱은 부스 요약과 원문 대신 이걸 보여 준다(lib/brands/intro.ts).
   // exhibitorId, participantId, exhibitorName(브랜드 이름)도 부스에 붙인다(키 추가만, lib/booth/brand-ids.ts).
-  const [booth] = await withBrandIds(repo, [detail.booth], { names: true });
-  return ok({ ...detail, booth, brandIntro: await brandIntroForBooth(repo, id) });
+  // 소개 우선순위(2026-12-04 Ted): 브랜드가 보내 준 소개(brandIntro.source "brand_sent", 쓴 그대로) > Roam이 다시 쓴 소개("roam").
+  // 사진: 브랜드가 보내 준 허락 사진을 booth.images 앞에 붙이고 몇 장인지 booth.brandPhotoCount로 알린다(lib/brands/booth-photos.ts).
+  const [[withIds], brandIntro] = await Promise.all([
+    withBrandIds(repo, [detail.booth], { names: true }),
+    brandIntroForBooth(repo, id),
+  ]);
+  const [booth] = await withBrandPhotos(repo, [withIds]);
+  return ok({ ...detail, booth, brandIntro });
 }
 
 // PATCH·DELETE는 관리자 콘솔(booth-manager.tsx)만 부른다 — 서버측 인가가 아예

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { MockRepository } from "@/lib/mock/repository";
-import type { ExhibitorGraph } from "@/lib/types";
+import type { ExhibitorGraph, ParticipantPermission, ProfileField } from "@/lib/types";
 import { GET } from "./route";
 
 const ctx = (id: string) => ({ params: Promise.resolve({ id }) });
@@ -30,5 +30,80 @@ describe("GET /api/booths/[id] 브랜드 이름", () => {
     const body = await (await GET(new Request("http://localhost"), ctx(boothId))).json();
     expect(body.data.booth).not.toHaveProperty("exhibitorId");
     expect(body.data.booth).not.toHaveProperty("exhibitorName");
+  });
+});
+
+// 2026-12-04 Ted: 브랜드가 보내 준 소개와 사진 먼저. 응답 모양은 키 추가만(iOS 디코딩 그대로).
+describe("GET /api/booths/[id] 브랜드가 보내 준 자료 먼저", () => {
+  const repo = new MockRepository();
+  let boothId: string;
+  let exhibitionId: string;
+  type Store = {
+    exhibitorGraph: ExhibitorGraph;
+    profileFields: ProfileField[];
+    participantPermissions: ParticipantPermission[];
+  };
+  const store = () => (globalThis as unknown as { __roamStore: Store }).__roamStore;
+  const field = (id: string, key: string, value: unknown, status: ProfileField["status"], sources: string[]): ProfileField => ({
+    id,
+    exhibitorId: "ex1",
+    participantId: null,
+    field: key,
+    value,
+    sources,
+    status,
+    verifiedAt: "",
+    actor: null,
+    createdAt: "",
+    updatedAt: "",
+  });
+
+  beforeEach(async () => {
+    (globalThis as unknown as { __roamStore?: unknown }).__roamStore = undefined;
+    const b = (await repo.listBooths("sibf-2026")).data[0];
+    boothId = b.id;
+    exhibitionId = b.exhibitionId;
+    const g = graph();
+    g.exhibitors.push({ id: "ex1", canonicalName: "꽃잠" });
+    g.participants.push({ id: "pt1", exhibitorId: "ex1", exhibitionId, displayName: "꽃잠" });
+    g.assignments.push({ boothId, participantId: "pt1", role: "primary" });
+  });
+
+  it("보낸 소개는 쓴 그대로 source brand_sent, 허락 사진은 images 앞에", async () => {
+    const sent = "저희는 꽃을 그립니다.";
+    store().profileFields.push(
+      field("ex:ex1:intro", "intro", { original: sent, display: sent }, "artist_confirmed", ["brand-sent:instagram-dm/x/소개.md"]),
+      field("ex:ex1:photos", "photos", [{ path: "https://cdn/brand-photos/k.jpg", scope: "보낸 사진" }], "reviewed", ["brand-sent:x"]),
+    );
+    store().participantPermissions.push({
+      participantId: "pt1",
+      exhibitionId,
+      status: "granted",
+      sentAt: null,
+      reply: null,
+      allowedUse: ["sent-photo"],
+      photoSource: null,
+      textSource: null,
+      notes: null,
+      checklist: {},
+      updatedBy: null,
+      createdAt: "",
+      updatedAt: "",
+    });
+    const before = (await repo.getBoothDetail(boothId))!.booth.images;
+    const body = await (await GET(new Request("http://localhost"), ctx(boothId))).json();
+    expect(body.data.brandIntro).toMatchObject({ text: sent, source: "brand_sent", exhibitorId: "ex1" });
+    expect(body.data.booth.images).toEqual(["https://cdn/brand-photos/k.jpg", ...before]);
+    expect(body.data.booth.brandPhotoCount).toBe(1);
+  });
+
+  it("허락이 없으면 사진은 주최 측 그대로, brandPhotoCount 키도 없다", async () => {
+    store().profileFields.push(
+      field("ex:ex1:photos", "photos", [{ path: "https://cdn/brand-photos/k.jpg", scope: "보낸 사진" }], "reviewed", ["brand-sent:x"]),
+    );
+    const before = (await repo.getBoothDetail(boothId))!.booth.images;
+    const body = await (await GET(new Request("http://localhost"), ctx(boothId))).json();
+    expect(body.data.booth.images).toEqual(before);
+    expect(body.data.booth).not.toHaveProperty("brandPhotoCount");
   });
 });

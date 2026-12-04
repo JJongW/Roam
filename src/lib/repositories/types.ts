@@ -69,6 +69,7 @@ import type {
   BrandOutreach,
   BrandOutreachLog,
   ParticipantPermission,
+  BrandContactStatus,
   ProfileField,
   ProfileFieldStatus,
   ProfileSubject,
@@ -292,6 +293,12 @@ export interface Repository {
   /** 이 부스(대표 배정)의 브랜드 공식 소개 칸. 방문객 화면이 부르므로 서비스 롤로 읽고,
    *  앱에 보일지(publicValue)는 호출부가 brandIntroFromField로 거른다. 없으면 null. */
   getBrandIntroFieldForBooth(boothId: string): Promise<ProfileField | null>;
+  /** 부스 화면의 브랜드 사진 재료(2026-12-04): 브랜드 대표 사진 칸과 그 회차 허락. 보일지는 호출부가
+   *  lib/brands/booth-photos.ts brandPhotoPaths로 거른다. photos는 exhibitorId, permissions는 participantId가 열쇠. 실패는 throw. */
+  listBrandPhotoSources(links: { exhibitorId: string; participantId: string }[]): Promise<{
+    photos: Record<string, ProfileField>;
+    permissions: Record<string, { status: BrandContactStatus; allowedUse: string[] }>;
+  }>;
   /** 부스 → 대표(primary) 참가와 브랜드. 배정 없는 부스는 빠진다. 실패는 throw. */
   listPrimaryBrandLinks(
     boothIds: string[],

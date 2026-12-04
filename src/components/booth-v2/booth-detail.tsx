@@ -32,6 +32,8 @@ import {
 import { label, system } from "@/lib/copy/v1";
 import { SCREEN, track } from "@/lib/analytics/app-track";
 import type { Booth, BoothEvent, Category, WelcomeKit } from "@/lib/types";
+import type { BoothIntroSource } from "@/lib/brands/intro";
+import type { BoothPhotoSource } from "@/lib/brands/booth-photos";
 
 export interface BoothDetailV2Props {
   booth: Pick<
@@ -43,9 +45,11 @@ export interface BoothDetailV2Props {
   category?: Pick<Category, "name">;
   hallName?: string;
   exhibitionSlug?: string;
-  /** 소개 글. 브랜드 공식 소개 > 부스 저작 요약 > 부스 원문 순서로 서버가 고른다(lib/brands/intro.ts). */
+  /** 소개 글. 브랜드가 보내 준 소개 > Roam이 다시 쓴 브랜드 소개 > 부스 저작 요약 > 부스 원문 순서로 서버가 고른다(lib/brands/intro.ts pickBoothIntro). */
   intro?: string;
-  introSource?: "brand" | "summary" | "original";
+  introSource?: BoothIntroSource;
+  /** 사진 출처(분석용). 브랜드 허락 사진이 앞, 주최 측 사진이 뒤로 이미 합쳐져 booth.images로 온다(lib/brands/booth-photos.ts). */
+  photoSource?: BoothPhotoSource;
   events?: BoothEvent[];
   welcomeKit?: WelcomeKit;
   appearances?: Appearance[];
@@ -82,6 +86,7 @@ export function BoothDetailV2({
   exhibitionSlug,
   intro,
   introSource,
+  photoSource,
   events = [],
   welcomeKit,
   appearances = [],
@@ -105,9 +110,10 @@ export function BoothDetailV2({
       props: {
         photo_count: booth.images.length,
         intro_source: introSource ?? "none",
+        photo_source: photoSource ?? (booth.images.length ? "organizer" : "none"),
       },
     });
-  }, [booth.id, booth.images.length, exhibitionSlug, introSource]);
+  }, [booth.id, booth.images.length, exhibitionSlug, introSource, photoSource]);
 
   const router = useRouter();
   const [viewer, setViewer] = useState<number | null>(null);
