@@ -2,6 +2,7 @@ import { AdminSection } from "@/components/admin/section";
 import { MotionDemo } from "@/components/admin/design-system/motion-demo";
 import { ProgressCircleDemo } from "@/components/admin/design-system/progress-circle-demo";
 import { MenuDemo } from "@/components/admin/design-system/menu-demo";
+import { SettingsNav } from "@/components/admin/settings/settings-nav";
 
 export const metadata = { title: "디자인 시스템" };
 
@@ -93,6 +94,7 @@ const SHADOW_STEPS = [
 export default function DesignSystemPage() {
   return (
     <div className="space-y-6">
+      <SettingsNav current="/admin/design-system" />
       <header>
         <h1 className="text-2xl font-extrabold">디자인 시스템</h1>
         <p className="text-sm text-muted-foreground">

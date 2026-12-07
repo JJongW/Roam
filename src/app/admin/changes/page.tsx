@@ -1,6 +1,7 @@
 import { getRepository } from "@/lib/repositories";
 import { Card } from "@/components/ui/card";
 import { Chip } from "@/components/ui/chip";
+import { SettingsNav } from "@/components/admin/settings/settings-nav";
 
 const SOURCE_LABEL: Record<string, string> = {
   intake: "인입",
@@ -29,6 +30,7 @@ export default async function AdminChangesPage() {
 
   return (
     <div className="space-y-6">
+      <SettingsNav current="/admin/changes" />
       <header>
         <h1 className="text-2xl font-extrabold">변경 이력</h1>
         <p className="text-sm text-muted-foreground">

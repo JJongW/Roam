@@ -1,5 +1,6 @@
 import { getAdminFairScope } from "@/lib/admin/fair-scope";
 import { AdminFairHeader } from "@/components/admin/admin-fair-header";
+import { SettingsNav } from "@/components/admin/settings/settings-nav";
 import { TimelineView } from "@/components/admin/timeline-view";
 
 export const metadata = { title: "타임라인" };
@@ -9,6 +10,7 @@ export default async function AdminTimelinePage() {
   const { exhibitions, exhibition } = await getAdminFairScope();
   return (
     <div className="space-y-6">
+      <SettingsNav current="/admin/timeline" />
       <AdminFairHeader
         title="타임라인"
         exhibitions={exhibitions}

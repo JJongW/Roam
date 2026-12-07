@@ -29,6 +29,7 @@ import {
   ScanSearch,
   Send,
   Settings,
+  ShieldCheck,
   Sparkles,
   Store,
   Tag,
@@ -155,7 +156,9 @@ export const ADMIN_NAV: AdminNavGroup[] = [
     label: "설정",
     icon: Settings,
     items: [
-      { href: "/admin/accounts", label: "계정", icon: Users },
+      // 관리자와 권한(2026-12-07 시안 A). 아래 기존 화면은 설정 안 작은 메뉴로도 묶인다.
+      { href: "/admin/settings", label: "관리자와 권한", icon: ShieldCheck },
+      { href: "/admin/accounts", label: "앱 사용자 계정", icon: Users },
       { href: "/admin/changes", label: "변경 이력", icon: GitCompare },
       { href: "/admin/timeline", label: "타임라인", icon: History },
       { href: "/admin/design-system", label: "디자인 시스템", icon: Palette },
