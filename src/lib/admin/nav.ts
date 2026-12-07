@@ -8,6 +8,7 @@ import {
   Bot,
   Building2,
   CalendarClock,
+  ClipboardCheck,
   ClipboardList,
   FileText,
   GalleryHorizontal,
@@ -82,6 +83,8 @@ export const ADMIN_NAV: AdminNavGroup[] = [
     label: "행사 데이터",
     icon: Building2,
     items: [
+      // 행사별 준비표(2026-12-07 시안 A). 아래 예전 메뉴 아홉은 주소 그대로 둔다.
+      { href: "/admin/fair-data", label: "준비표", icon: ClipboardCheck },
       { href: "/admin/exhibitions", label: "행사", icon: Building2 },
       { href: "/admin/booths", label: "부스", icon: Store },
       { href: "/admin/events", label: "이벤트", icon: CalendarClock },
@@ -191,6 +194,7 @@ export const FAIR_SCOPED_PATHS = [
   "/admin/enrichment",
   "/admin/errors",
   "/admin/events",
+  "/admin/fair-data",
   "/admin/metrics",
   "/admin/tags/review",
   "/admin/timeline",

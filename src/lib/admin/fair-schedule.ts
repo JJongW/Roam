@@ -46,6 +46,22 @@ export const FLOORPLAN_NOT_RELEASED: Readonly<Record<string, Deferral>> = {
   },
 };
 
+/** 공식 배치도가 나온 날과 어디서 나왔는지. */
+export interface PublishedFloorplan {
+  publishedOn: string;
+  note: string;
+}
+
+/**
+ * 공식 배치도가 나왔는데 Roam(FLOORPLANS)에 아직 넣지 않은 행사(slug → 나온 날). DB에 담을 칸이 없어 상수로 둔다
+ * (FLOORPLAN_NOT_RELEASED와 같은 방식, 2026-12-07 헤더). 관리자 행사 데이터 준비표가 D-7 전이라도 주황으로 보여 준다.
+ * FLOORPLANS에 등록되면 이 목록에 있어도 "있음"으로 본다.
+ * - k-handmade-2026: 11-11 공식 배치도 공지
+ */
+export const PUBLISHED_FLOORPLANS: Readonly<Record<string, PublishedFloorplan>> = {
+  "k-handmade-2026": { publishedOn: "2026-11-11", note: "공식 배치도 공지" },
+};
+
 /** 마감이 있는 준비 단계와 개막 며칠 전인지. */
 export const STAGE_OFFSET = { contact: 21, cardNews: 14, service: 7 } as const;
 export type DeadlineKey = keyof typeof STAGE_OFFSET;
