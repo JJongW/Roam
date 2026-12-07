@@ -104,7 +104,7 @@ function num(n: number, error: boolean) {
 }
 
 /** 행사별 탭(시안 A): 핵심 지표와 하위 지표 셋 → 날짜별 추이와 퍼널 → 분석(준비 중)과 부스 순위. */
-export function FairTab({ view }: { view: FairMetricsView }) {
+export function FairTab({ view, ig }: { view: FairMetricsView; ig?: React.ReactNode }) {
   const { during, comparison: cmp, eventsError } = view;
   const f = during.funnel;
   const mapOpen = num(f.mapOpen, eventsError);
@@ -165,6 +165,8 @@ export function FairTab({ view }: { view: FairMetricsView }) {
           <Formula>지도 연 사람 / 공식 관람객 수. 공식 관람객 수를 모으지 않아요</Formula>
         </div>
       </Card>
+
+      {ig}
 
       <div className="grid gap-5 lg:grid-cols-[1.6fr_1fr]">
         <Card className="grid content-start gap-3 p-5">
@@ -347,18 +349,6 @@ export function UsageTab({ days }: { days: AppUsageDay[] | null }) {
           앱 이벤트 전체 보기
         </Link>
       </p>
-    </Card>
-  );
-}
-
-export function InstagramTab() {
-  return (
-    <Card className="grid gap-2 p-5">
-      <h2 className="text-base font-extrabold">행사별 인스타 도달</h2>
-      <p>
-        <Missing text="수집 필요" />
-      </p>
-      <p className="text-sm text-muted-foreground">게시물 성과 수집이 10-21에 멈췄고, 게시물을 행사 회차와 잇는 칸이 없어요. 둘이 생기면 여기에 보여요.</p>
     </Card>
   );
 }

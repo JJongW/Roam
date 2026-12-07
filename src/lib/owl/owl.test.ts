@@ -313,6 +313,14 @@ describe("메시지 틀", () => {
     expect(text).toContain("- 12월 3일 0건 웹: 전부(받은 이벤트 0건)");
   });
 
+  it("인스타 줄은 있을 때만 전체 끝에 한 줄", () => {
+    const base = { day: "2026-12-03", isYesterday: true, events, accounts, fairs: [] };
+    expect(formatDailyReport(base).text).not.toContain("인스타");
+    const line = '- 인스타 팔로워 12(전날 10, +2), 도달 가장 큰 게시물 "새해 준비상점 6편" 도달 140(게시 29시간)';
+    const lines = formatDailyReport({ ...base, instagramLine: line }).text.split("\n");
+    expect(lines[lines.indexOf(line) - 1]).toMatch(/^- 다시 온 비율 7일/);
+  });
+
   it("회차 요약", () => {
     const text = formatFairSummary(
       {

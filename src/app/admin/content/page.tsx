@@ -24,6 +24,10 @@ import {
 } from "@/lib/card-news/calendar";
 import type { CardNewsEpisode } from "@/lib/types";
 import { ApprovalCard } from "@/components/admin/content/approval-card";
+import { IgLinkCard, type IgPostOption } from "@/components/admin/content/ig-link-card";
+import { postViews, type IgPostView } from "@/lib/instagram/insights";
+import { getInsightsStore } from "@/lib/instagram/insights-server";
+import { IG_VIEW_DAYS } from "@/lib/admin/ig-load";
 import {
   CalendarFilters,
   ContentCalendar,
@@ -62,7 +66,17 @@ async function load(today: string) {
   const fairs = exhibitions.map((e) => ({ id: e.id, slug: e.slug, name: e.name, startDate: e.startDate, endDate: e.endDate }));
   // 승인 버튼은 자동화 화면과 같은 승인자 기준(adminApproverSlackId)일 때만 켠다. API도 같은 기준으로 403을 돌려준다.
   const canApprove = !!adminApproverSlackId(await getAdminActor());
-  return { today, fairs, episodes, episodeError, articles, previews, approvals, approvalError, canApprove };
+  // 인스타 숫자(0088). 최근 90일 올린 게시물 + 편과 이은 게시물. 0088 적용 전이면 잇기와 성과 칸만 안내로 바뀐다.
+  let igPosts: IgPostView[] = [];
+  let igError: string | null = null;
+  try {
+    const mediaIds = episodes.flatMap((e) => (e.mediaId ? [e.mediaId] : []));
+    const postedSince = new Date(Date.now() - IG_VIEW_DAYS * 864e5).toISOString();
+    igPosts = postViews(await getInsightsStore().listMediaSnapshots({ postedSince, mediaIds }));
+  } catch (e) {
+    igError = e instanceof Error ? e.message : String(e);
+  }
+  return { today, fairs, episodes, episodeError, articles, previews, approvals, approvalError, canApprove, igPosts, igError };
 }
 
 /**
@@ -92,6 +106,21 @@ export default async function AdminContentPage({ searchParams }: { searchParams:
   const selected = (sp.ep && d.episodes.find((e) => e.id === sp.ep)) || waitingNext || null;
   const undated = d.episodes.filter((e) => !episodeWhen(e) && e.status !== "held");
   const noEpisodes = fairsWithoutEpisodes(d.fairs, d.episodes, month, d.today);
+
+  // 인스타 게시물 잇기 목록과 성과 숫자. 다른 편과 이미 이은 게시물은 목록에서 막는다(0088 unique, API도 409).
+  const takenBy = new Map(
+    d.episodes.flatMap((e) => (e.mediaId ? [[e.mediaId, { id: e.id, name: `${shortFairName(fairOf.get(e.exhibitionId)?.name ?? "행사 기록 없음")} ${e.no}편` }] as const] : [])),
+  );
+  const igOptions = (episodeId: string): IgPostOption[] =>
+    d.igPosts.map((p) => {
+      const t = takenBy.get(p.mediaId);
+      return { mediaId: p.mediaId, postedAt: p.postedAt, captionHead: p.captionHead, permalink: p.permalink, takenBy: t && t.id !== episodeId ? t.name : null };
+    });
+  const perfNumbers = new Map(
+    d.igPosts.flatMap((p) =>
+      p.latest ? [[p.mediaId, { reach: p.latest.metrics.reach ?? null, saved: p.latest.metrics.saved ?? null, follows: p.latest.metrics.follows ?? null, ageHours: p.latest.ageHours }] as const] : [],
+    ),
+  );
 
   return (
     <div data-admin-wide className="grid gap-6">
@@ -156,6 +185,13 @@ export default async function AdminContentPage({ searchParams }: { searchParams:
                     staleApproval={!!latest && !isCurrent}
                     canApprove={d.canApprove}
                   />
+                  <IgLinkCard
+                    key={`ig-${selected.id}`}
+                    episodeId={selected.id}
+                    linkedId={selected.mediaId}
+                    options={igOptions(selected.id)}
+                    readError={d.igError}
+                  />
                   <EpisodeSteps
                     name={`${shortFairName(fairName)} ${selected.no}편`}
                     steps={episodeSteps(selected, !!preview, isCurrent ? latest : null)}
@@ -169,7 +205,7 @@ export default async function AdminContentPage({ searchParams }: { searchParams:
         </div>
       </div>
 
-      <PerfTable rows={perfRows(d.episodes, d.fairs)} />
+      <PerfTable rows={perfRows(d.episodes, d.fairs)} numbers={perfNumbers} readError={d.igError} />
     </div>
   );
 }

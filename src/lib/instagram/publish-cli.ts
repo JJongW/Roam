@@ -164,6 +164,9 @@ export async function runPublishCli(argv: string[], deps: CliDeps): Promise<numb
     // 게시는 이미 됐다. 표시에 실패해도 게시를 실패로 돌리지 않고 어드민에서 누르라고 알린다.
     const marked = await deps.episode.markPosted(args.episode, res);
     out(marked.ok ? marked.line : `! 편을 올림으로 표시하지 못했어요: ${marked.reason}. 어드민 할 일 > 카드뉴스에서 눌러 주세요`);
+  } else {
+    // 편 없이 올린 게시물은 성과가 행사에 붙지 않는다. 다음 수집(매일 13시 30분) 뒤 어드민에서 이을 수 있다.
+    out("--episode 없이 올려서 카드뉴스 편과 잇지 않았어요. 다음 날 수집 뒤 관리자 > 콘텐츠에서 편을 골라 인스타 게시물 잇기로 이어 주세요");
   }
   return 0;
 }

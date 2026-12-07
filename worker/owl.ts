@@ -7,7 +7,8 @@
  *   npm run owl -- --dry-run --mock [--now <ISO>]   운영 DB 없이 mock 저장소와 지어낸 표본으로 모양만 본다
  *   npm run owl                                     SLACK_OWL_BOT_TOKEN으로 보낸다(launchd kr.roam.owl, 9시)
  *
- * 읽기만 한다: analytics_event(type app), app_user(id, provider, created_at), exhibition, booth 이름.
+ * 읽기만 한다: analytics_event(type app), app_user(id, provider, created_at), exhibition, booth 이름,
+ * 인스타 성과(0088 ig_account_daily, ig_media_snapshot)와 카드뉴스 편(0084, 게시물 이름).
  * 운영 DB에 쓰지 않는다. 문장은 lib/owl/format.ts의 틀에 숫자만 채운다(LLM 없음).
  *
  * 상태 파일(OWL_STATE_FILE, 기본 ~/Library/Application Support/Roam/owl-state.json): 끝낸 회차, 요약을 보낸 박람회.
@@ -89,8 +90,10 @@ async function main() {
   const { data: exhibitions } = await repo.listExhibitions({ limit: 200 });
   const fairs = exhibitions.map((e) => ({ id: e.id, slug: e.slug, name: e.name, startDate: e.startDate, endDate: e.endDate }));
 
+  const instagramLine = MOCK ? null : await readInstagramLine(repo, day, fairs);
   const slack = createSlackClient({ bot: "owl", dryRun: DRY });
   const report = formatDailyReport({
+    instagramLine,
     day,
     isYesterday: reportDay === kstToday(NOW_MS),
     events,
@@ -125,6 +128,38 @@ async function main() {
     writeState(state);
   }
   if (DRY) log("dry-run — 슬랙과 상태 파일을 고치지 않음");
+}
+
+/**
+ * 어제 인스타 한 줄(0088 표, 수집은 Vercel Cron ig-insights). 운영 DB 키가 없거나 표가 비었거나 읽지 못하면 null — 줄을 뺀다.
+ * 읽기만 한다. 도달 가장 큰 게시물이 행사 회차와 이어져 있으면 "행사 N편"으로 부른다.
+ */
+async function readInstagramLine(
+  repo: import("@/lib/repositories/types").Repository,
+  day: string,
+  fairs: Array<{ id: string; name: string }>,
+): Promise<string | null> {
+  if (repo.mode !== "supabase") return null;
+  try {
+    const { addDays } = await import("@/lib/tokki/dates");
+    const { owlInstagramLine } = await import("@/lib/instagram/insights");
+    const { createSupabaseInsightsStore } = await import("@/lib/instagram/insights-store");
+    const { createServiceClient } = await import("@/lib/supabase/server");
+    const { shortFairName } = await import("@/lib/card-news/calendar");
+    const store = createSupabaseInsightsStore(createServiceClient());
+    const days = await store.listAccountDays(addDays(day, -1));
+    if (!days.some((d) => d.day === day)) return null;
+    const snaps = await store.listMediaSnapshots({ postedSince: new Date(Date.parse(day) - 31 * 864e5).toISOString() });
+    const episodes = await repo.listCardNewsEpisodes().catch(() => []);
+    const nameOf = new Map(fairs.map((f) => [f.id, f.name]));
+    const label = new Map(
+      episodes.filter((e) => e.mediaId).map((e) => [e.mediaId!, `${shortFairName(nameOf.get(e.exhibitionId) ?? "행사")} ${e.no}편`]),
+    );
+    return owlInstagramLine(day, days, snaps, (id) => label.get(id) ?? null);
+  } catch (e) {
+    log("인스타 줄을 빼요(읽지 못함)", { error: e instanceof Error ? e.message : String(e) });
+    return null;
+  }
 }
 
 /** --mock: mock 저장소에 마곡리빙마켓(mock 시드, 2026-09-10~13) 둘레의 표본 이벤트를 심는다. */

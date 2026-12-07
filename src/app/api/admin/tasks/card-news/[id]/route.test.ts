@@ -1,0 +1,84 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createMemoryInsightsStore } from "@/lib/instagram/insights-store";
+
+const auth = vi.hoisted(() => ({ admin: true }));
+vi.mock("@/lib/api/http", async (importOriginal) => {
+  const mod = await importOriginal<typeof import("@/lib/api/http")>();
+  return {
+    ...mod,
+    requireAdmin: async () => (auth.admin ? null : mod.fail("UNAUTHORIZED", "운영자 인증이 필요합니다")),
+    getAdminActor: async () => "ted@example.com",
+  };
+});
+const ig = vi.hoisted(() => ({ store: null as unknown }));
+vi.mock("@/lib/instagram/insights-server", () => ({ getInsightsStore: () => ig.store }));
+
+import { POST } from "./route";
+import { getRepository } from "@/lib/repositories";
+
+const ctx = (id: string) => ({ params: Promise.resolve({ id }) });
+const post = (body: unknown) => new Request("http://localhost/x", { method: "POST", body: JSON.stringify(body), headers: { "content-type": "application/json" } });
+
+const SNAP = {
+  mediaId: "17913841170533462",
+  fetchedAt: "2026-10-21T04:54:46.336Z",
+  postedAt: "2026-10-19T08:00:21.000Z",
+  mediaType: "CAROUSEL_ALBUM",
+  permalink: "https://www.instagram.com/p/Deqx2npCa8b/",
+  captionHead: "새해 준비상점",
+  ageHours: 45,
+  metrics: { reach: 140 },
+  insightsError: null,
+};
+
+async function twoEpisodes() {
+  const repo = await getRepository();
+  const ex = (await repo.listExhibitions({ limit: 1 })).data[0];
+  const a = await repo.upsertCardNewsEpisode(ex.id, 1, { title: "첫 편", status: "ready" });
+  const b = await repo.upsertCardNewsEpisode(ex.id, 2, { title: "둘째 편", status: "posted", postedAt: "2026-10-19T08:00:00.000Z" });
+  return { repo, a, b };
+}
+
+beforeEach(() => {
+  (globalThis as unknown as { __roamStore?: unknown }).__roamStore = undefined;
+  auth.admin = true;
+  ig.store = createMemoryInsightsStore({ snaps: [SNAP] });
+});
+
+describe("POST /api/admin/tasks/card-news/[id] action media(인스타 게시물 잇기)", () => {
+  it("운영자가 아니면 401", async () => {
+    auth.admin = false;
+    expect((await POST(post({ action: "media", mediaId: SNAP.mediaId }), ctx("x"))).status).toBe(401);
+  });
+
+  it("수집한 게시물을 이으면 media id와 주소가 붙고, 아직 올림이 아니면 게시물 시각으로 올림이 된다", async () => {
+    const { repo, a } = await twoEpisodes();
+    const res = await POST(post({ action: "media", mediaId: SNAP.mediaId }), ctx(a.id));
+    expect(res.status).toBe(200);
+    expect(await repo.getCardNewsEpisode(a.id)).toMatchObject({ mediaId: SNAP.mediaId, permalink: SNAP.permalink, status: "posted", postedAt: SNAP.postedAt });
+  });
+
+  it("이미 올림인 편은 올린 시각을 바꾸지 않는다", async () => {
+    const { repo, b } = await twoEpisodes();
+    expect((await POST(post({ action: "media", mediaId: SNAP.mediaId }), ctx(b.id))).status).toBe(200);
+    expect(await repo.getCardNewsEpisode(b.id)).toMatchObject({ mediaId: SNAP.mediaId, postedAt: "2026-10-19T08:00:00.000Z" });
+  });
+
+  it("수집 기록에 없는 게시물은 404, 다른 편과 이미 이어진 게시물은 409, 숫자가 아니면 400", async () => {
+    const { a, b } = await twoEpisodes();
+    expect((await POST(post({ action: "media", mediaId: "99999999" }), ctx(a.id))).status).toBe(404);
+    expect((await POST(post({ action: "media", mediaId: SNAP.mediaId }), ctx(b.id))).status).toBe(200);
+    const conflict = await POST(post({ action: "media", mediaId: SNAP.mediaId }), ctx(a.id));
+    expect(conflict.status).toBe(409);
+    expect((await conflict.json()).error.message).toContain("2편");
+    expect((await POST(post({ action: "media", mediaId: "abc" }), ctx(a.id))).status).toBe(400);
+    expect((await POST(post({ action: "media", mediaId: SNAP.mediaId }), ctx("nope"))).status).toBe(404);
+  });
+
+  it("null이면 잇기를 풀고 주소도 비운다. 올림 상태는 그대로", async () => {
+    const { repo, a } = await twoEpisodes();
+    await POST(post({ action: "media", mediaId: SNAP.mediaId }), ctx(a.id));
+    expect((await POST(post({ action: "media", mediaId: null }), ctx(a.id))).status).toBe(200);
+    expect(await repo.getCardNewsEpisode(a.id)).toMatchObject({ mediaId: null, permalink: null, status: "posted" });
+  });
+});
