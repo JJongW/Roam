@@ -3,6 +3,7 @@ import { listExhibitionsCached } from "@/lib/repositories/cached";
 import { todayISO } from "@/lib/exhibition/current";
 import { FLOORPLANS } from "@/lib/floorplans";
 import { loadAdminHome } from "@/lib/admin/home-load";
+import { loadHomeMetricWarnings } from "@/lib/admin/metrics-load";
 import { ApprovalQueue, HomeHeader, UpcomingFairCards, WarningLine } from "@/components/admin/home/admin-home";
 
 export const metadata = { title: "홈" };
@@ -19,13 +20,17 @@ export default async function AdminHomePage() {
   const repo = await getRepository();
   const today = todayISO();
   const { data: exhibitions } = await listExhibitionsCached();
-  const home = await loadAdminHome(repo, { exhibitions, today, floorplanSlugs: new Set(Object.keys(FLOORPLANS)) });
+  const [home, metricWarnings] = await Promise.all([
+    loadAdminHome(repo, { exhibitions, today, floorplanSlugs: new Set(Object.keys(FLOORPLANS)) }),
+    // 나빠짐: 지표 화면과 같은 판정(기간 중이거나 끝난 지 3일 안의 행사).
+    loadHomeMetricWarnings(repo, exhibitions, today),
+  ]);
 
   return (
     // data-admin-wide: 레이아웃이 넓게 쓴다(layout.tsx).
     <div data-admin-wide className="grid gap-7">
       <HomeHeader week={home.week} />
-      <WarningLine warnings={home.warnings} approvals={home.approvals} />
+      <WarningLine warnings={home.warnings} approvals={home.approvals} metrics={metricWarnings} />
       <UpcomingFairCards fairs={home.fairs} cardNewsError={home.cardNewsError} />
       <ApprovalQueue approvals={home.approvals} others={home.others} />
     </div>

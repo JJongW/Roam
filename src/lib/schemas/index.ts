@@ -675,3 +675,10 @@ export const autoTagBatchSchema = z
       .max(200),
   })
   .strict();
+
+/** 관리자 자동화 화면의 승인 버튼(2026-12-07). 슬랙 버튼과 같은 함수로 간다(src/lib/ops/approvals.ts). */
+export const automationApprovalSchema = z.object({
+  kind: z.enum(["article", "penguin-draft"]),
+  id: z.string().min(1).max(200),
+  decision: z.enum(["approve", "reject"]),
+});

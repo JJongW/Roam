@@ -80,6 +80,8 @@ import type {
   CardNewsEpisode,
   CardNewsEpisodeBrand,
   CardNewsEpisodePatch,
+  BotHeartbeat,
+  NewBotHeartbeat,
   CardNewsBrandPatch,
   CommunityPost,
   DeletePostResult,
@@ -3171,6 +3173,46 @@ export class SupabaseRepository implements Repository {
     return out;
   }
 
+  async recordBotHeartbeat(row: NewBotHeartbeat): Promise<void> {
+    const res = await createServiceClient()
+      .from("bot_heartbeat")
+      .insert({
+        bot: row.bot,
+        kind: row.kind,
+        ok: row.ok,
+        summary: row.summary,
+        error: row.error?.slice(0, 400) ?? null,
+        host: row.host,
+        started_at: row.startedAt,
+        ...(row.finishedAt ? { finished_at: row.finishedAt } : {}),
+      });
+    loggedWrite(res, "봇 실행 기록");
+  }
+
+  async listBotHeartbeats(opts: { since: string; limit?: number; bot?: string; kind?: BotHeartbeat["kind"] }): Promise<BotHeartbeat[]> {
+    // PostgREST는 한 번에 1천 줄까지만 준다. limit을 크게 줘도 말없이 잘리니 range로 끝까지 넘겨 읽는다(readAll).
+    // 순서는 finished_at, id로 고정해 쪽 사이에 줄이 빠지거나 겹치지 않게 한다. limit은 읽을 최대 줄 수다.
+    const max = opts.limit ?? 2000;
+    const rows = await readAll<Row>((from, to) => {
+      if (from >= max) return Promise.resolve({ data: [], error: null });
+      let q = createServiceClient().from("bot_heartbeat").select("*").gte("finished_at", opts.since);
+      if (opts.bot) q = q.eq("bot", opts.bot);
+      if (opts.kind) q = q.eq("kind", opts.kind);
+      return q.order("finished_at", { ascending: false }).order("id", { ascending: true }).range(from, Math.min(to, max - 1));
+    }, "봇 실행 기록");
+    return rows.slice(0, max).map((r) => ({
+      id: r.id as string,
+      bot: r.bot as string,
+      kind: r.kind as BotHeartbeat["kind"],
+      ok: r.ok as boolean,
+      summary: (r.summary as string | null) ?? null,
+      error: (r.error as string | null) ?? null,
+      host: (r.host as string | null) ?? null,
+      startedAt: (r.started_at as string | null) ?? null,
+      finishedAt: r.finished_at as string,
+    }));
+  }
+
   async listCardNewsEpisodes(opts?: { exhibitionId?: string }): Promise<CardNewsEpisode[]> {
     const db = createServiceClient();
     let q = db
@@ -4955,7 +4997,7 @@ export class SupabaseRepository implements Repository {
     const rows = await readAll<Row>((a, b) => {
       let q = db
         .from("analytics_event")
-        .select("id, name, platform, anon_id, user_id, exhibition_id, booth_id, undo:meta->undo, created_at")
+        .select("id, name, platform, anon_id, user_id, exhibition_id, booth_id, undo:meta->undo, load_ok:meta->ok, created_at")
         .eq("type", "app")
         .gte("created_at", fromIso)
         .lt("created_at", toIso);
@@ -4970,6 +5012,7 @@ export class SupabaseRepository implements Repository {
       exhibitionId: (r.exhibition_id as string | null) ?? null,
       boothId: (r.booth_id as string | null) ?? null,
       undo: r.undo === true,
+      loadOk: typeof r.load_ok === "boolean" ? r.load_ok : null,
       createdAt: r.created_at as string,
     }));
   }

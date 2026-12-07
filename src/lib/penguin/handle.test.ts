@@ -6,7 +6,7 @@ import type { ContactAction } from "@/lib/schemas";
 import type { ExhibitorGraph } from "@/lib/types";
 import { runPenguinEvent, type PenguinDeps, type PenguinMessage, type PostInput } from "./handle";
 import { createMemoryPenguinStore } from "./store";
-import { handlePenguinButton } from "./button";
+import { decidePenguinDraft, handlePenguinButton } from "./button";
 import { PENGUIN_DISCARD, PENGUIN_SEND } from "./format";
 import { runPenguinMorning } from "./morning";
 import type { DraftWriter } from "./claude";
@@ -281,8 +281,69 @@ describe("초안과 보내기", () => {
     expect(posts.at(-1)!.text.startsWith("[보내 주세요] <@UASIDE>")).toBe(true);
     expect(posts.at(-1)!.threadTs).toBe("330.0");
     expect(await handlePenguinButton({ ...base, actionId: PENGUIN_DISCARD, userId: TED })).toMatchObject({
-      text: expect.stringContaining("이미 넘기거나 버린"),
+      text: expect.stringContaining("처리됨"),
     });
+  });
+
+  it("슬랙과 관리자가 거의 같이 눌러도 먼저 차지한 쪽만 처리하고 글을 올린다(진 쪽은 처리됨)", async () => {
+    const { deps, posts, drain } = await setup();
+    await say(deps, { text: "목록", ts: "340.0" });
+    await say(deps, { text: "1 초안", threadTs: "340.0" });
+    await drain();
+    const draftPost = posts.at(-1)!;
+    const draftId = (draftPost.blocks!.at(-1) as { elements: { value: string }[] }).elements[0].value;
+    const before = posts.length;
+    const base = {
+      draftId,
+      approvers: deps.approvers,
+      message: { text: draftPost.text, blocks: draftPost.blocks },
+      channel: CH,
+      nowMs: deps.nowMs,
+      store: deps.store,
+      asideUserId: ASIDE,
+      post: deps.post,
+      userId: TED,
+    };
+    // 둘 다 getDraft에서 draft를 본 뒤 차지하러 간다. 보내기와 버리기가 겨뤄도, 보내기끼리 겨뤄도 하나만 이긴다.
+    const [a, b] = await Promise.all([
+      decidePenguinDraft({ ...base, actionId: PENGUIN_SEND }),
+      decidePenguinDraft({ ...base, actionId: PENGUIN_DISCARD }),
+    ]);
+    expect([a.outcome, b.outcome].sort()).toEqual(["lost", "won"]);
+    const loser = a.outcome === "lost" ? a : b;
+    expect(loser.response).toMatchObject({ text: expect.stringContaining("처리됨") });
+    const winnerSent = a.outcome === "won";
+    expect(posts.length - before).toBe(winnerSent ? 1 : 0);
+    expect((await deps.store.getDraft(draftId))!.status).toBe(winnerSent ? "handed" : "discarded");
+
+    // 이미 처리된 뒤에 다시 보내도 글을 올리지 않는다.
+    const again = await decidePenguinDraft({ ...base, actionId: PENGUIN_SEND });
+    expect(again.outcome).toBe("lost");
+    expect(posts.length - before).toBe(winnerSent ? 1 : 0);
+  });
+
+  it("넘기는 글 올리기가 실패하면 다시 검토 중으로 돌린다", async () => {
+    const { deps, posts, drain } = await setup();
+    await say(deps, { text: "목록", ts: "350.0" });
+    await say(deps, { text: "1 초안", threadTs: "350.0" });
+    await drain();
+    const draftPost = posts.at(-1)!;
+    const draftId = (draftPost.blocks!.at(-1) as { elements: { value: string }[] }).elements[0].value;
+    await expect(
+      decidePenguinDraft({
+        draftId,
+        approvers: deps.approvers,
+        message: undefined,
+        channel: CH,
+        nowMs: deps.nowMs,
+        store: deps.store,
+        asideUserId: ASIDE,
+        post: async () => Promise.reject(new Error("슬랙 500")),
+        userId: TED,
+        actionId: PENGUIN_SEND,
+      }),
+    ).rejects.toThrow("슬랙 500");
+    expect((await deps.store.getDraft(draftId))!.status).toBe("draft");
   });
 });
 

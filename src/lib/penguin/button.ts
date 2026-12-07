@@ -13,7 +13,7 @@ import {
   settledConfirmMessage,
   settledDraftMessage,
 } from "./format";
-import { handOff, markDone, setStatus, type PenguinDeps } from "./handle";
+import { ALREADY_SETTLED_LINE, handOff, markDone, setStatus, type PenguinDeps } from "./handle";
 import { decodeConfirm } from "./intent";
 import type { PenguinStore } from "./store";
 
@@ -34,30 +34,48 @@ export interface PenguinButtonInput {
 
 const ephemeral = (text: string) => ({ response_type: "ephemeral", replace_original: false, text });
 
-export async function handlePenguinButton(input: PenguinButtonInput): Promise<Record<string, unknown> | null> {
-  if (!input.approvers.includes(input.userId)) return ephemeral("초안 버튼은 승인자만 누를 수 있어요.");
-  if (!input.draftId) return ephemeral("어느 초안인지 몰라요.");
+/**
+ * 초안 버튼 하나의 결과. won: 이쪽이 차지해 처리함. lost: 다른 쪽(슬랙이나 관리자)이 먼저 처리함("처리됨").
+ * blocked: 처리하지 못함(승인자 아님, 초안 없음, Aside id 없음 등). response는 슬랙 response_url로 보낼 본문.
+ * 슬랙 버튼(handlePenguinButton)과 관리자 승인(/api/admin/automation/approvals)이 이 함수 하나를 쓴다.
+ */
+export interface PenguinDraftDecision {
+  outcome: "won" | "lost" | "blocked";
+  response: Record<string, unknown> | null;
+}
+
+export async function decidePenguinDraft(input: PenguinButtonInput): Promise<PenguinDraftDecision> {
+  const blocked = (text: string): PenguinDraftDecision => ({ outcome: "blocked", response: ephemeral(text) });
+  const lost: PenguinDraftDecision = { outcome: "lost", response: ephemeral(ALREADY_SETTLED_LINE) };
+  if (!input.approvers.includes(input.userId)) return blocked("초안 버튼은 승인자만 누를 수 있어요.");
+  if (!input.draftId) return blocked("어느 초안인지 몰라요.");
   const draft = await input.store.getDraft(input.draftId);
-  if (!draft) return ephemeral("초안을 찾지 못했어요.");
+  if (!draft) return blocked("초안을 찾지 못했어요.");
 
   if (input.actionId === PENGUIN_EDIT) {
-    if (draft.status !== "draft") return ephemeral("이미 넘기거나 버린 초안이에요.");
-    return ephemeral("이 스레드에 고칠 점을 한 줄로 써 주세요. 예: `더 짧게`, `사진 요청 빼 줘`");
+    if (draft.status !== "draft") return lost;
+    return blocked("이 스레드에 고칠 점을 한 줄로 써 주세요. 예: `더 짧게`, `사진 요청 빼 줘`");
   }
   if (input.actionId === PENGUIN_DISCARD) {
-    if (draft.status !== "draft") return ephemeral("이미 넘기거나 버린 초안이에요.");
-    await input.store.updateDraft(draft.id, { status: "discarded" });
-    return settledDraftMessage(input.message, discardedLine(input.userId, input.nowMs));
+    // 조건부 고치기로 먼저 차지한 쪽만 버림으로 바꾼다.
+    if (draft.status !== "draft" || !(await input.store.claimDraft(draft.id, "discarded"))) return lost;
+    return { outcome: "won", response: settledDraftMessage(input.message, discardedLine(input.userId, input.nowMs)) };
   }
   if (input.actionId === PENGUIN_SEND) {
     const channel = input.channel ?? draft.channel;
-    const done = await handOff(draft, (text) => input.post({ channel, threadTs: draft.threadTs, text }), {
+    const r = await handOff(draft, (text) => input.post({ channel, threadTs: draft.threadTs, text }), {
       store: input.store,
       asideUserId: input.asideUserId,
     });
-    return done ? settledDraftMessage(input.message, handedLine(input.userId, input.nowMs)) : null;
+    if (r === "lost") return lost;
+    if (r === "blocked") return { outcome: "blocked", response: null };
+    return { outcome: "won", response: settledDraftMessage(input.message, handedLine(input.userId, input.nowMs)) };
   }
-  return null;
+  return { outcome: "blocked", response: null };
+}
+
+export async function handlePenguinButton(input: PenguinButtonInput): Promise<Record<string, unknown> | null> {
+  return (await decidePenguinDraft(input)).response;
 }
 
 export interface PenguinConfirmInput {
@@ -99,19 +117,16 @@ export async function handlePenguinConfirm(input: PenguinConfirmInput): Promise<
     case "send": {
       const draft = await deps.store.getDraft(action.draftId);
       if (!draft) lines.push("초안을 찾지 못했어요.");
-      else if (await handOff(draft, (text) => deps.post({ channel: draft.channel, threadTs: draft.threadTs, text }), deps))
-        lines.push("Aside에 넘겼어요.");
-      else lines.push("넘기지 못했어요. 스레드를 봐 주세요.");
+      else {
+        const r = await handOff(draft, (text) => deps.post({ channel: draft.channel, threadTs: draft.threadTs, text }), deps);
+        lines.push(r === "handed" ? "Aside에 넘겼어요." : r === "lost" ? ALREADY_SETTLED_LINE : "넘기지 못했어요. 스레드를 봐 주세요.");
+      }
       break;
     }
     case "discard": {
       const draft = await deps.store.getDraft(action.draftId);
       if (!draft) lines.push("초안을 찾지 못했어요.");
-      else if (draft.status !== "draft") lines.push("이미 넘기거나 버린 초안이에요.");
-      else {
-        await deps.store.updateDraft(draft.id, { status: "discarded" });
-        lines.push("초안을 버렸어요.");
-      }
+      else lines.push((await deps.store.claimDraft(draft.id, "discarded")) ? "초안을 버렸어요." : ALREADY_SETTLED_LINE);
       break;
     }
   }

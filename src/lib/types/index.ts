@@ -546,6 +546,8 @@ export interface AppEventStat {
   boothId: string | null;
   /** 스낵바 되돌리기로 다시 남긴 것(props.undo === true). */
   undo: boolean;
+  /** 지도 불러오기 결과(map_load_result의 props.ok). 다른 이름이거나 값이 없으면 null. 지표 화면의 지도 열기 실패 비율이 쓴다. */
+  loadOk?: boolean | null;
   createdAt: string;
 }
 
@@ -1379,6 +1381,22 @@ export interface CardNewsEpisode {
   createdAt: string;
   updatedAt: string;
 }
+
+/** 봇과 워커의 실행 기록(0085 bot_heartbeat). 자동화 화면이 읽는다. */
+export interface BotHeartbeat {
+  id: string;
+  bot: string;
+  /** run = 한 번 돈 것, alive = 계속 도는 워커의 살아 있음 표시. */
+  kind: "run" | "alive";
+  ok: boolean;
+  summary: string | null;
+  error: string | null;
+  host: string | null;
+  startedAt: string | null;
+  finishedAt: string;
+}
+
+export type NewBotHeartbeat = Omit<BotHeartbeat, "id" | "finishedAt"> & { finishedAt?: string };
 
 /** 편 고치기. 안 보낸 칸은 그대로 둔다. null은 비운다. */
 export interface CardNewsEpisodePatch {

@@ -32,6 +32,7 @@ import {
   Store,
   Tag,
   Tags,
+  TrendingUp,
   Upload,
   Users,
   type LucideIcon,
@@ -103,6 +104,8 @@ export const ADMIN_NAV: AdminNavGroup[] = [
     label: "지표",
     icon: BarChart3,
     items: [
+      // 첫 화면: 행사 하나를 깊게(2026-12-07 Ted 3단계, 시안 A). 옛 분석, 앱 이벤트, 설문 주소는 그대로 둔다.
+      { href: "/admin/metrics", label: "행사 지표", icon: TrendingUp },
       // 옛 홈(개요)의 지표, 처리할 것, 다가오는 박람회, 행사 포트폴리오를 그대로 옮겼다(2026-12-07).
       { href: "/admin/overview", label: "전체 개요", icon: LayoutDashboard },
       { href: "/admin/analytics", label: "분석", icon: BarChart3 },
@@ -138,7 +141,11 @@ export const ADMIN_NAV: AdminNavGroup[] = [
     key: "automation",
     label: "자동화",
     icon: Bot,
-    items: [{ href: "/admin/errors", label: "오류와 이슈", icon: AlertTriangle }],
+    // 봇과 워커 카드, 승인 대기, 최근 실패(2026-12-07 Ted, 시안 자동화 A).
+    items: [
+      { href: "/admin/automation", label: "봇과 워커", icon: Bot },
+      { href: "/admin/errors", label: "오류와 이슈", icon: AlertTriangle },
+    ],
   },
   {
     key: "settings",
@@ -187,6 +194,7 @@ export const FAIR_SCOPED_PATHS = [
   "/admin/enrichment",
   "/admin/errors",
   "/admin/events",
+  "/admin/metrics",
   "/admin/tags/review",
   "/admin/timeline",
   "/admin/verify",

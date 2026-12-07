@@ -188,7 +188,7 @@ export async function command(
         await reply("이 스레드에 보낼 초안이 없어요.");
         return "send";
       }
-      await handOff(active, (text) => reply(text), deps);
+      if ((await handOff(active, (text) => reply(text), deps)) === "lost") await reply(ALREADY_SETTLED_LINE);
       return "send";
     }
     case "discard": {
@@ -196,8 +196,7 @@ export async function command(
         await reply("이 스레드에 버릴 초안이 없어요.");
         return "discard";
       }
-      await deps.store.updateDraft(active.id, { status: "discarded" });
-      await reply("초안을 버렸어요.");
+      await reply((await deps.store.claimDraft(active.id, "discarded")) ? "초안을 버렸어요." : ALREADY_SETTLED_LINE);
       return "discard";
     }
   }
@@ -328,33 +327,45 @@ async function queue(job: PenguinJob, reply: Reply, deps: PenguinDeps) {
   await reply(DRAFTING_LINE);
 }
 
-/** Aside에게 보내 달라고 넘긴다. 펭귄이 브랜드에 보내는 길은 없다. 버튼(button.ts)과 `보내` 명령이 같이 쓴다. */
+/** handed: 이쪽이 차지해 넘김. lost: 이미 다른 쪽(슬랙이나 관리자)이 처리함, 아무 글도 올리지 않음. blocked: 넘길 수 없는 이유를 스레드에 올림. */
+export type HandOffResult = "handed" | "lost" | "blocked";
+
+/** 다른 쪽이 먼저 처리했을 때 돌려주는 한 줄. */
+export const ALREADY_SETTLED_LINE = "처리됨: 이미 다른 곳에서 넘기거나 버린 초안이에요.";
+
+/**
+ * Aside에게 보내 달라고 넘긴다. 펭귄이 브랜드에 보내는 길은 없다. 버튼(button.ts), `보내` 명령, 관리자 승인이 같이 쓴다.
+ * 먼저 draft → handed 조건부 고치기(claimDraft)로 차지하고, 차지한 쪽만 스레드에 넘기는 글을 올린다.
+ * 글 올리기가 실패하면 다시 draft로 돌려 다음에 누를 수 있게 한다.
+ */
 export async function handOff(
   draft: PenguinDraft,
   post: (text: string) => Promise<{ ts: string }>,
   deps: Pick<PenguinDeps, "store" | "asideUserId">,
-): Promise<boolean> {
-  if (draft.status !== "draft") {
-    await post(draft.status === "handed" ? "이미 Aside에 넘긴 초안이에요." : "이 초안은 더 넘길 수 없어요.");
-    return false;
-  }
+): Promise<HandOffResult> {
+  if (draft.status !== "draft") return "lost";
   if (!deps.asideUserId) {
     await post("SLACK_ASIDE_USER_ID가 없어 Aside에게 넘기지 못했어요. Vercel env에 넣어 주세요.");
-    return false;
+    return "blocked";
   }
-  await post(
-    handoffText({
-      asideUserId: deps.asideUserId,
-      kind: draft.kind,
-      to: draft.recipient,
-      brand: draft.brand,
-      subject: draft.subject,
-      draftId: draft.id,
-      body: draft.body,
-    }),
-  );
-  await deps.store.updateDraft(draft.id, { status: "handed" });
-  return true;
+  if (!(await deps.store.claimDraft(draft.id, "handed"))) return "lost";
+  try {
+    await post(
+      handoffText({
+        asideUserId: deps.asideUserId,
+        kind: draft.kind,
+        to: draft.recipient,
+        brand: draft.brand,
+        subject: draft.subject,
+        draftId: draft.id,
+        body: draft.body,
+      }),
+    );
+  } catch (e) {
+    await deps.store.updateDraft(draft.id, { status: "draft" }).catch(() => null);
+    throw e;
+  }
+  return "handed";
 }
 
 async function asideInbound(

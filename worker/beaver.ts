@@ -38,6 +38,7 @@ import { formatArticleSection, heroImage, slackPayload } from "@/lib/articles/sl
 import { createSlackClient, SlackApiError } from "@/lib/slack/client";
 import { ackBlock } from "@/lib/slack/ack";
 import type { Article } from "@/lib/types";
+import { runWithHeartbeat } from "./heartbeat";
 
 const DRY = process.argv.includes("--dry-run");
 const STATE_FILE =
@@ -139,7 +140,8 @@ async function main() {
   writeState(next);
 }
 
-void main().catch((e) => {
+// 돌았다는 기록(0085, 관리자 자동화 화면). dry-run과 손으로 돌려 보는 옵션은 남기지 않는다.
+void runWithHeartbeat("beaver", main, { skip: DRY }).catch((e) => {
   console.error(e);
   process.exit(1);
 });

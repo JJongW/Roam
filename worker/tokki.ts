@@ -40,6 +40,7 @@ import {
 import { formatSlotMessage } from "@/lib/tokki/format";
 import { parsePollState } from "@/lib/tokki/state";
 import type { Exhibition } from "@/lib/types";
+import { runWithHeartbeat } from "./heartbeat";
 
 const args = process.argv.slice(2);
 const DRY = args.includes("--dry-run");
@@ -142,7 +143,8 @@ async function main() {
   if (DRY) log("dry-run — 슬랙, DB, 상태 파일을 고치지 않음");
 }
 
-void main().catch((e) => {
+// 돌았다는 기록(0085, 관리자 자동화 화면). dry-run과 손으로 돌려 보는 옵션은 남기지 않는다.
+void runWithHeartbeat(MODE === "poll" ? "tokki-poll" : "tokki", main, { skip: DRY || !MODE || args.includes("--now") }).catch((e) => {
   console.error(e);
   process.exit(1);
 });

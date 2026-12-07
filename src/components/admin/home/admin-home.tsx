@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { MetricWarning } from "@/lib/admin/fair-metrics";
 import { ArrowRight } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { md, type FairCardView, type ScheduleWarning, type StageState, type WeekDeadlines } from "@/lib/admin/fair-schedule";
@@ -49,9 +50,18 @@ export function HomeHeader({ week }: { week: WeekDeadlines }) {
 }
 
 /** ① 경고 줄. 늦음(날짜가 지났는데 기록상 시작 안 함, 빨강), 미룸(Ted가 미룬 단계, 회색), 확인(승인 대기). */
-export function WarningLine({ warnings, approvals }: { warnings: ScheduleWarning[]; approvals: ApprovalRow[] }) {
+export function WarningLine({
+  warnings,
+  approvals,
+  metrics = [],
+}: {
+  warnings: ScheduleWarning[];
+  approvals: ApprovalRow[];
+  /** 나빠짐(지표 화면과 같은 판정 metricWarnings, 2026-12-07 3단계). */
+  metrics?: MetricWarning[];
+}) {
   const waiting = approvals.filter((a) => a.count.state === "ok" && a.count.count > 0);
-  if (warnings.length === 0 && waiting.length === 0) {
+  if (warnings.length === 0 && waiting.length === 0 && metrics.length === 0) {
     return <p className="text-sm text-muted-foreground">기록으로 판정할 수 있는 단계 중에 늦거나 미룬 곳은 없어요.</p>;
   }
   return (
@@ -65,6 +75,9 @@ export function WarningLine({ warnings, approvals }: { warnings: ScheduleWarning
           href={w.href}
           link={w.linkLabel}
         />
+      ))}
+      {metrics.map((m) => (
+        <AlertRow key={`${m.fairId}:${m.kind}`} level="나빠짐" tone="bad" text={m.text} href={`/admin/metrics?fair=${encodeURIComponent(m.fairId)}`} link="이 행사 지표로" />
       ))}
       {waiting.map((a) => (
         <AlertRow

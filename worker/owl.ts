@@ -17,6 +17,7 @@ import { config as loadEnv } from "dotenv";
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
+import { runWithHeartbeat } from "./heartbeat";
 
 const args = process.argv.slice(2);
 const DRY = args.includes("--dry-run");
@@ -139,7 +140,8 @@ async function mockRepo() {
   return repo;
 }
 
-void main().catch((e) => {
+// 돌았다는 기록(0085, 관리자 자동화 화면). dry-run과 손으로 돌려 보는 옵션은 남기지 않는다.
+void runWithHeartbeat("owl", main, { skip: DRY || !!dateArg }).catch((e) => {
   console.error(e);
   process.exit(1);
 });

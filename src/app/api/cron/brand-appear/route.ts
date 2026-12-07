@@ -1,4 +1,5 @@
 import { ok } from "@/lib/api/http";
+import { cronBeat } from "@/lib/ops/cron-beat";
 import { hasSupabase } from "@/lib/env";
 import { getRepository } from "@/lib/repositories";
 import { apnsConfigFromEnv, createApnsSender } from "@/lib/notifications/apns";
@@ -25,6 +26,7 @@ export async function GET(req: Request) {
   }
   if (!hasSupabase) return ok({ status: "skipped", note: "supabase 미설정" });
 
+  const startedAt = new Date().toISOString();
   const cfg = apnsConfigFromEnv();
   const sender = cfg.ok ? createApnsSender(cfg.config) : null;
   try {
@@ -38,10 +40,12 @@ export async function GET(req: Request) {
       deliver: { ...report.deliver, planned: report.deliver.planned.length },
     };
     console.log(`[brand-appear] ${JSON.stringify(summary)}`);
+    await cronBeat("brand-appear", startedAt, { ok: true });
     return ok(summary);
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
     console.error(`[brand-appear] ${message}`);
+    await cronBeat("brand-appear", startedAt, { ok: false, error: e });
     return new Response(JSON.stringify({ error: message }), { status: 500, headers: { "Content-Type": "application/json" } });
   } finally {
     sender?.close();
