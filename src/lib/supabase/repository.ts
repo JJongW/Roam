@@ -80,6 +80,8 @@ import type {
   CardNewsEpisode,
   CardNewsEpisodeBrand,
   CardNewsEpisodePatch,
+  BotHeartbeat,
+  NewBotHeartbeat,
   CardNewsBrandPatch,
   CommunityPost,
   DeletePostResult,
@@ -3169,6 +3171,43 @@ export class SupabaseRepository implements Repository {
     }
     for (const list of out.values()) list.sort(compareCardNewsBrands);
     return out;
+  }
+
+  async recordBotHeartbeat(row: NewBotHeartbeat): Promise<void> {
+    const res = await createServiceClient()
+      .from("bot_heartbeat")
+      .insert({
+        bot: row.bot,
+        kind: row.kind,
+        ok: row.ok,
+        summary: row.summary,
+        error: row.error?.slice(0, 400) ?? null,
+        host: row.host,
+        started_at: row.startedAt,
+        ...(row.finishedAt ? { finished_at: row.finishedAt } : {}),
+      });
+    loggedWrite(res, "봇 실행 기록");
+  }
+
+  async listBotHeartbeats(opts: { since: string; limit?: number }): Promise<BotHeartbeat[]> {
+    const { data, error } = await createServiceClient()
+      .from("bot_heartbeat")
+      .select("*")
+      .gte("finished_at", opts.since)
+      .order("finished_at", { ascending: false })
+      .limit(opts.limit ?? 2000);
+    if (error) throw new Error(`봇 실행 기록 조회 실패: ${error.message}`);
+    return (data ?? []).map((r) => ({
+      id: r.id as string,
+      bot: r.bot as string,
+      kind: r.kind as BotHeartbeat["kind"],
+      ok: r.ok as boolean,
+      summary: (r.summary as string | null) ?? null,
+      error: (r.error as string | null) ?? null,
+      host: (r.host as string | null) ?? null,
+      startedAt: (r.started_at as string | null) ?? null,
+      finishedAt: r.finished_at as string,
+    }));
   }
 
   async listCardNewsEpisodes(opts?: { exhibitionId?: string }): Promise<CardNewsEpisode[]> {

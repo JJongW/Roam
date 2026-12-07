@@ -41,6 +41,8 @@ import type {
   CardNewsEpisode,
   CardNewsEpisodeBrand,
   CardNewsEpisodePatch,
+  BotHeartbeat,
+  NewBotHeartbeat,
   CardNewsBrandPatch,
   CommunityPost,
   DeletePostResult,
@@ -430,6 +432,11 @@ export interface Repository {
    * 워커가 이 시각으로 슬랙 메시지를 다시 그릴지 정한다. status를 confirmed로 바꾸면 confirmedAt이 붙는다.
    */
   saveOpsFairPlan(exhibitionId: string, patch: OpsFairPlanPatch): Promise<OpsFairPlan>;
+
+  // 봇과 워커 실행 기록(0085) — 서비스 롤 전용. 쓰기는 텔레메트리라 실패해도 던지지 않고 로그만 남긴다(봇이 멈추지 않게).
+  // 읽기는 실패를 던진다(기록 없음으로 위장하지 않는다). 최근 것 먼저.
+  recordBotHeartbeat(row: NewBotHeartbeat): Promise<void>;
+  listBotHeartbeats(opts: { since: string; limit?: number }): Promise<BotHeartbeat[]>;
 
   // 인스타 카드뉴스 편(0084) — 서비스 롤 전용. 어드민, npm run card-news, ig:publish --episode만 부른다.
   // 실패는 던진다(편 0개로 위장하지 않는다).

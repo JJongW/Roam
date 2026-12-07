@@ -34,6 +34,7 @@ import {
 } from "@/lib/chamsae/state";
 import { REPO_KEYS } from "@/lib/chamsae/format";
 import { kstToday } from "@/lib/tokki/dates";
+import { runWithHeartbeat } from "./heartbeat";
 
 // .env를 process.env에 통째로 풀지 않고 이 봇이 쓰는 이름만 옮긴다. 다른 비밀값(DB 등)은 이 프로세스에 들어오지 않는다.
 const USED_ENV = [
@@ -178,7 +179,8 @@ async function main() {
   writeState(next);
 }
 
-void main().catch((e) => {
+// 돌았다는 기록(0085, 관리자 자동화 화면). dry-run과 손으로 돌려 보는 옵션은 남기지 않는다.
+void runWithHeartbeat("chamsae", main, { skip: DRY || !!sinceArg }).catch((e) => {
   console.error(e);
   process.exit(1);
 });

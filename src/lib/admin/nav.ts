@@ -135,7 +135,11 @@ export const ADMIN_NAV: AdminNavGroup[] = [
     key: "automation",
     label: "자동화",
     icon: Bot,
-    items: [{ href: "/admin/errors", label: "오류와 이슈", icon: AlertTriangle }],
+    // 봇과 워커 카드, 승인 대기, 최근 실패(2026-12-07 Ted, 시안 자동화 A).
+    items: [
+      { href: "/admin/automation", label: "봇과 워커", icon: Bot },
+      { href: "/admin/errors", label: "오류와 이슈", icon: AlertTriangle },
+    ],
   },
   {
     key: "settings",

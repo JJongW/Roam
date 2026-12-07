@@ -62,6 +62,8 @@ export interface PenguinStore {
   createDraft(d: NewDraft): Promise<PenguinDraft>;
   updateDraft(id: string, patch: DraftPatch): Promise<PenguinDraft | null>;
   getDraft(id: string): Promise<PenguinDraft | null>;
+  /** 상태가 맞는 초안, 최근 것 먼저. 관리자 자동화 화면의 승인 대기(검토 중 초안)가 읽는다. */
+  listDraftsByStatus(statuses: DraftStatus[], limit: number): Promise<PenguinDraft[]>;
   /** 그 스레드에서 가장 최근 초안 가운데 status가 맞는 것. */
   latestDraftInThread(channel: string, threadTs: string, statuses: DraftStatus[]): Promise<PenguinDraft | null>;
   saveInbound(i: Omit<PenguinInbound, "id" | "createdAt">): Promise<PenguinInbound>;
@@ -105,6 +107,13 @@ export function createMemoryPenguinStore(): PenguinStore {
     async getDraft(id) {
       const row = drafts.find((d) => d.id === id);
       return row ? { ...row } : null;
+    },
+    async listDraftsByStatus(statuses, limit) {
+      return drafts
+        .filter((d) => statuses.includes(d.status))
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+        .slice(0, limit)
+        .map((d) => ({ ...d }));
     },
     async latestDraftInThread(channel, threadTs, statuses) {
       const hit = [...drafts]
@@ -258,6 +267,16 @@ function supabaseStore(): PenguinStore {
       const { data, error } = await db().from("penguin_draft").select("*").eq("id", id).limit(1);
       if (error) fail("초안 읽기", error);
       return data?.[0] ? fromDraftRow(data[0] as DraftRow) : null;
+    },
+    async listDraftsByStatus(statuses, limit) {
+      const { data, error } = await db()
+        .from("penguin_draft")
+        .select("*")
+        .in("status", statuses)
+        .order("created_at", { ascending: false })
+        .limit(limit);
+      if (error) fail("초안 목록 읽기", error);
+      return (data as DraftRow[]).map(fromDraftRow);
     },
     async latestDraftInThread(channel, threadTs, statuses) {
       const { data, error } = await db()

@@ -27,6 +27,7 @@ import { composeDailyReport, formatArticleSection, heroImage, slackPayload } fro
 import { autoDraftEnabled, nextWeekStart } from "@/lib/articles/schedule";
 import { todayISO } from "@/lib/exhibition/current";
 import type { Article } from "@/lib/types";
+import { runWithHeartbeat } from "./heartbeat";
 
 const STALE_DAYS = Number(process.env.SWEEP_STALE_DAYS ?? DEFAULT_STALE_DAYS);
 const HOOK = process.env.SLACK_WEBHOOK_URL;
@@ -109,7 +110,8 @@ async function main() {
   log("슬랙 발송");
 }
 
-void main().catch((e) => {
+// 돌았다는 기록(0085, 관리자 자동화 화면). dry-run과 손으로 돌려 보는 옵션은 남기지 않는다.
+void runWithHeartbeat("sweep", main, {}).catch((e) => {
   console.error(e);
   process.exit(1);
 });
