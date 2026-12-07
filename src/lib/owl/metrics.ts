@@ -291,11 +291,14 @@ export function peopleFunnel(events: AppEventStat[]): PeopleFunnel {
   return { mapOpen: map.size, heart: heartPeople.length, visit: [...visit].filter((k) => heartSet.has(k)).length };
 }
 
-/** 지도 열기 실패 비율: map_load_result 가운데 props.ok가 false인 건수 / map_load_result 건수(지도 연 시도). */
+/**
+ * 지도 열기 실패 비율: iOS map_load_result 가운데 props.ok가 false인 건수 / iOS map_load_result 건수(iOS 지도 연 시도).
+ * 웹은 성공(ok true)만 보내서 분모에 넣으면 실패 비율이 낮게 보인다. 그래서 분자와 분모 모두 iOS만 센다(헤더 반복 3, 2026-12-07).
+ */
 export function mapLoadFailure(events: AppEventStat[]): Ratio {
   const out = { num: 0, den: 0 };
   for (const e of events) {
-    if (e.name !== METRIC_EVENTS.mapOpen || !isOwlPlatform(e.platform)) continue;
+    if (e.name !== METRIC_EVENTS.mapOpen || e.platform !== "ios") continue;
     out.den += 1;
     if (e.loadOk === false) out.num += 1;
   }

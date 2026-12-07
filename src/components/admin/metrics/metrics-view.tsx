@@ -233,7 +233,7 @@ export function FairTab({ view }: { view: FairMetricsView }) {
           <p className="text-xs leading-relaxed text-muted-foreground">
             지표부엉이 #지표의 하트와 다녀왔어요는 건수예요. 이 화면은 사람 단위만 둬요.{" "}
             {during.mapFail.den > 0
-              ? `지도 열기 실패 비율은 ${pct(during.mapFail)}예요(실패 ${during.mapFail.num} / 지도 연 시도 ${during.mapFail.den}, 실패는 iOS 기록만).`
+              ? `지도 열기 실패 비율은 ${pct(during.mapFail)}예요(실패 ${during.mapFail.num} / iOS 지도 연 시도 ${during.mapFail.den}, 실패는 iOS 기록만).`
               : "지도 열기 실패 비율은 기록이 없어요."}
           </p>
         </Card>

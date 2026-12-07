@@ -11,7 +11,7 @@ export const SERIES_AFTER_DAYS = 3;
 
 /**
  * 나빠짐 경고 기준(Ted 12-07). 지표 화면과 홈 경고 줄이 같은 판정(metricWarnings)을 쓴다.
- * - 지도 열기 실패 비율(실패 / 지도 연 시도)이 5%를 넘으면.
+ * - 지도 열기 실패 비율(iOS 실패 / iOS 지도 연 시도)이 5%를 넘으면.
  * - 하트 남긴 비율(하트 남긴 사람 / 지도 연 사람)이 직전 행사보다 30% 넘게 낮으면(같은 개막 후 날수로 맞춰서).
  */
 export const WARN_MAP_FAIL_RATE = 0.05;
@@ -110,7 +110,7 @@ export interface FairNumbers {
   heartRate: Ratio;
   /** 다녀왔어요 남긴 사람 / 하트 남긴 사람. */
   visitRate: Ratio;
-  /** 지도 열기 실패 / 지도 연 시도. */
+  /** 지도 열기 실패 / 지도 연 시도(둘 다 iOS만). */
   mapFail: Ratio;
 }
 
@@ -203,7 +203,7 @@ export function metricWarnings(fair: FairDates, during: FairNumbers, cmp: Compar
     out.push({
       fairId: fair.id,
       kind: "map-fail",
-      text: `${fair.name} 지도 열기 실패 비율이 ${pct(during.mapFail)}예요(실패 ${during.mapFail.num} / 지도 연 시도 ${during.mapFail.den}, 기준 ${WARN_MAP_FAIL_RATE * 100}%, 실패는 iOS 기록만)`,
+      text: `${fair.name} 지도 열기 실패 비율이 ${pct(during.mapFail)}예요(실패 ${during.mapFail.num} / iOS 지도 연 시도 ${during.mapFail.den}, 기준 ${WARN_MAP_FAIL_RATE * 100}%, 실패는 iOS 기록만)`,
     });
   }
   if (cmp && cmp.cur.funnel.mapOpen >= WARN_MIN_MAP_PEOPLE && cmp.prev.funnel.mapOpen >= WARN_MIN_MAP_PEOPLE) {

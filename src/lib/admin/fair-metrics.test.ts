@@ -50,11 +50,12 @@ describe("사람 단위 퍼널(owl/metrics)", () => {
     expect(peopleFunnel(rows)).toEqual({ mapOpen: 4, heart: 1, visit: 1 });
   });
 
-  it("지도 열기 실패 비율은 건수, ok가 없는 옛 줄은 실패로 세지 않는다", () => {
+  it("지도 열기 실패 비율은 iOS 건수만, ok가 없는 옛 줄은 실패로 세지 않는다", () => {
     const rows = [
       ev("map_load_result", "2026-12-04", "a", { loadOk: false }),
       ev("map_load_result", "2026-12-04", "a"),
       ev("map_load_result", "2026-12-04", "b", { loadOk: null }),
+      ev("map_load_result", "2026-12-04", "w", { platform: "web", loadOk: true }), // 웹은 분모에도 넣지 않는다
       ev("heart_add", "2026-12-04", "a"),
     ];
     expect(mapLoadFailure(rows)).toEqual({ num: 1, den: 3 });
@@ -133,6 +134,10 @@ describe("행사 지표", () => {
   it("최소 표본: 시도 30번 미만이면 실패 경고 없음, 어느 쪽이든 지도 연 사람 30명 미만이면 하트 비교 없음", () => {
     const devs = (p: string, n: number) => Array.from({ length: n }, (_, i) => `${p}${i}`);
     const few = [...devs("c", 20).map((d) => ev("map_load_result", "2026-12-04", d, { loadOk: false })), ev("heart_add", "2026-12-04", "c0")];
+    // 웹 시도는 최소 표본 30번에 세지 않는다: iOS 20번(다 실패) + 웹 40번이어도 실패 경고 없음.
+    const withWeb = [...few, ...devs("w", 40).map((d) => ev("map_load_result", "2026-12-04", d, { platform: "web", loadOk: true }))];
+    expect(fairNumbers(withWeb).mapFail).toEqual({ num: 20, den: 20 });
+    expect(metricWarnings(FAIR, fairNumbers(withWeb), null)).toEqual([]);
     const prev = [
       ...devs("p", 40).map((d) => ev("map_load_result", "2026-11-26", d, { exhibitionId: "f0" })),
       ...devs("p", 30).map((d) => ev("heart_add", "2026-11-26", d, { exhibitionId: "f0" })),
