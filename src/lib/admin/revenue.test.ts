@@ -16,6 +16,9 @@ describe("수익과 B2B 상수", () => {
 
   it("세무 달력에 5월 종합소득세", () => {
     expect(TAX_CALENDAR.some((r) => r.when === "5월" && r.what.includes("종합소득세"))).toBe(true);
+    // 매뉴얼 §5-9 일곱 줄과 §5-3 캠프 끝 한 줄.
+    expect(TAX_CALENDAR).toHaveLength(8);
+    expect(TAX_CALENDAR.some((r) => r.when === "1월" && r.what.includes("통신판매업 등록면허세"))).toBe(true);
   });
 
   it("가운뎃점을 쓰지 않는다", () => {
