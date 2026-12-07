@@ -67,7 +67,11 @@ function BrandLine({ b }: { b: LinkBrand }) {
   );
 }
 
-export function LinkQueue({ rows, rejectedCount }: { rows: LinkRow[]; rejectedCount: number }) {
+/**
+ * compact: 브랜드 파트너 화면 안 칸(2026-12-07 시안 A). 그 브랜드가 걸린 짝만 받고, 긴 설명과 "새 후보 찾기"는 뺀다.
+ * 잇기는 똑같이 사람이 고르고 눌러야 하고(승인), 셋 이상 묶이는 짝은 같은 기준(mergeChains)으로 막는다.
+ */
+export function LinkQueue({ rows, rejectedCount, compact = false }: { rows: LinkRow[]; rejectedCount: number; compact?: boolean }) {
   const router = useRouter();
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState<"approved" | "rejected" | "scan" | null>(null);
@@ -129,14 +133,22 @@ export function LinkQueue({ rows, rejectedCount }: { rows: LinkRow[]; rejectedCo
 
   return (
     <div className="space-y-4">
+      {!compact && (
       <p className="text-sm text-muted-foreground">
         인스타나 웹 주소가 같은 곳은 이미 같은 브랜드로 이었어요. 여기는 이름이나 다른 이름이 겹쳐서 사람이 봐야 하는
         짝이에요. 겹치는 근거는 줄마다 꼬리표로 달았어요. 이름이 같아도 다른 곳일 수 있어서 나란히 놓고 골라요. 부스가 아직
         없는 참가도 여기 올라와요. 이으면 이 참가가 그 브랜드로 옮겨지고, 인입이 따로 만든 브랜드는 그 브랜드에 합쳐져요.
         다른 브랜드로 둔 짝은 다시 묻지 않아요{rejectedCount > 0 ? `(지금까지 ${rejectedCount}건)` : ""}.
       </p>
+      )}
 
-      <div className="sticky top-14 z-10 flex flex-wrap items-center gap-2 rounded-xl border border-border bg-background/95 p-3 backdrop-blur md:top-0">
+      <div
+        className={
+          compact
+            ? "flex flex-wrap items-center gap-2 rounded-xl border border-border bg-background p-3"
+            : "sticky top-14 z-10 flex flex-wrap items-center gap-2 rounded-xl border border-border bg-background/95 p-3 backdrop-blur md:top-0"
+        }
+      >
         <label className="flex items-center gap-2 text-sm font-semibold">
           <input
             type="checkbox"
@@ -161,9 +173,11 @@ export function LinkQueue({ rows, rejectedCount }: { rows: LinkRow[]; rejectedCo
           <Button size="sm" variant="outline" disabled={selected.size === 0 || !!busy} onClick={() => decide("rejected")}>
             {busy === "rejected" ? <Loader2 className="animate-spin" /> : `다른 브랜드로 두기 (짝 ${selected.size}개)`}
           </Button>
-          <Button size="sm" variant="ghost" disabled={!!busy} onClick={scan}>
-            {busy === "scan" ? <Loader2 className="animate-spin" /> : "새 후보 찾기"}
-          </Button>
+          {!compact && (
+            <Button size="sm" variant="ghost" disabled={!!busy} onClick={scan}>
+              {busy === "scan" ? <Loader2 className="animate-spin" /> : "새 후보 찾기"}
+            </Button>
+          )}
         </div>
       </div>
 
