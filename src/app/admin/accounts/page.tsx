@@ -21,6 +21,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import type { User } from "@/lib/types";
+import { SettingsNav } from "@/components/admin/settings/settings-nav";
 
 /**
  * app_user.provider 슬러그 → 표시 라벨. 예전엔 "provider가 있으면 구글"로
@@ -77,8 +78,9 @@ export default function AdminAccountsPage() {
 
   return (
     <div className="space-y-6">
+      <SettingsNav current="/admin/accounts" />
       <header>
-        <h1 className="text-2xl font-extrabold">계정</h1>
+        <h1 className="text-2xl font-extrabold">앱 사용자 계정</h1>
         <p className="text-sm text-muted-foreground">
           {capped
             ? `최근 ${users.length}개 계정 (전체 아님)`
