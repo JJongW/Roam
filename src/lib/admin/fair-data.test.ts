@@ -45,6 +45,15 @@ describe("행사 데이터 준비표", () => {
     expect(row.tags.value).toBe("행사 등록 전");
   });
 
+  it("운영 행(exh_k_handmade_2026)이 있어도 공식 배치도가 FLOORPLANS에 없으면 배치도 나옴, 안 넣음. D-7이 지나면 빨강", () => {
+    const kh = fair({ id: "exh_k_handmade_2026", slug: "k-handmade-2026", name: "K-핸드메이드페어", booths: 0, board: 0, brandFile: null });
+    expect(buildFairDataRow(kh, TODAY).verdict).toMatchObject({ label: "배치도 나옴, 안 넣음", tone: "warn", due: "2026-12-10" });
+    expect(buildFairDataRow(kh, TODAY).floorplan).toMatchObject({ value: "공식 11-11", tone: "warn", href: "/admin/exhibitions" });
+    expect(buildFairDataRow(kh, "2026-12-11").verdict).toMatchObject({ label: "배치도 나옴, 안 넣음", tone: "bad", sub: "12-10 마감, 1일 지남" });
+    // FLOORPLANS에 넣으면 목록에 있어도 있음으로 본다.
+    expect(buildFairDataRow({ ...kh, floorplan: true }, TODAY).floorplan.value).toBe("있음");
+  });
+
   it("미룬 배치도는 미룸(회색)", () => {
     const row = buildFairDataRow(fair({ slug: "seoul-illustration-fair-v22", startDate: "2026-12-24", endDate: "2026-12-27" }), TODAY);
     expect(row.verdict).toMatchObject({ label: "미룸", tone: "off" });
