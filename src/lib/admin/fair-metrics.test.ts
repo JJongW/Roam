@@ -107,25 +107,38 @@ describe("행사 지표", () => {
   });
 
   it("나빠짐: 실패 비율 5% 넘음, 하트 비율이 직전보다 30% 넘게 낮음", () => {
+    const devs = (p: string, n: number) => Array.from({ length: n }, (_, i) => `${p}${i}`);
     const cur = [
-      ...["a", "b", "c", "d", "e"].map((d) => ev("map_load_result", "2026-12-04", d)),
-      ev("map_load_result", "2026-12-04", "a", { loadOk: false }),
-      ev("heart_add", "2026-12-04", "a"),
+      ...devs("c", 40).map((d) => ev("map_load_result", "2026-12-04", d)),
+      ...devs("c", 3).map((d) => ev("map_load_result", "2026-12-04", d, { loadOk: false })),
+      ...devs("c", 4).map((d) => ev("heart_add", "2026-12-04", d)),
     ];
     const prev = [
-      ...["p", "q", "r", "s", "t"].map((d) => ev("map_load_result", "2026-11-26", d, { exhibitionId: "f0" })),
-      ...["p", "q"].map((d) => ev("heart_add", "2026-11-26", d, { exhibitionId: "f0" })),
+      ...devs("p", 40).map((d) => ev("map_load_result", "2026-11-26", d, { exhibitionId: "f0" })),
+      ...devs("p", 16).map((d) => ev("heart_add", "2026-11-26", d, { exhibitionId: "f0" })),
     ];
     const today = "2026-12-04";
     const cmp = compareWithPrevious(FAIR, cur, PREV, prev, today);
     expect(cmp?.days).toBe(1);
     const w = metricWarnings(FAIR, fairNumbers(duringFair(cur, FAIR, today)), cmp);
     expect(w.map((x) => x.kind)).toEqual(["map-fail", "heart-drop"]);
-    expect(w[0].text).toContain("16.7%");
+    expect(w[0].text).toContain("7.0%");
+    expect(w[0].text).toContain("실패는 iOS 기록만");
     expect(w[1].text).toContain("직전 행사 서울디자인페스티벌 40.0%");
     // 기준 안이면 뜨지 않는다.
-    const fine = [...["a", "b", "c"].map((d) => ev("map_load_result", "2026-12-04", d)), ...["a", "b"].map((d) => ev("heart_add", "2026-12-04", d))];
+    const fine = [...devs("c", 40).map((d) => ev("map_load_result", "2026-12-04", d)), ...devs("c", 15).map((d) => ev("heart_add", "2026-12-04", d))];
     expect(metricWarnings(FAIR, fairNumbers(fine), compareWithPrevious(FAIR, fine, PREV, prev, today))).toEqual([]);
+  });
+
+  it("최소 표본: 시도 30번 미만이면 실패 경고 없음, 어느 쪽이든 지도 연 사람 30명 미만이면 하트 비교 없음", () => {
+    const devs = (p: string, n: number) => Array.from({ length: n }, (_, i) => `${p}${i}`);
+    const few = [...devs("c", 20).map((d) => ev("map_load_result", "2026-12-04", d, { loadOk: false })), ev("heart_add", "2026-12-04", "c0")];
+    const prev = [
+      ...devs("p", 40).map((d) => ev("map_load_result", "2026-11-26", d, { exhibitionId: "f0" })),
+      ...devs("p", 30).map((d) => ev("heart_add", "2026-11-26", d, { exhibitionId: "f0" })),
+    ];
+    const today = "2026-12-04";
+    expect(metricWarnings(FAIR, fairNumbers(few), compareWithPrevious(FAIR, few, PREV, prev, today))).toEqual([]);
   });
 
   it("문구에 가운뎃점과 전시가 없다", () => {

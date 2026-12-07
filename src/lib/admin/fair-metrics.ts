@@ -16,6 +16,12 @@ export const SERIES_AFTER_DAYS = 3;
  */
 export const WARN_MAP_FAIL_RATE = 0.05;
 export const WARN_HEART_DROP = 0.3;
+/**
+ * 최소 표본(헤더 결정 12-07): 지도 열기 시도가 30번 미만이면 실패 비율 경고를 띄우지 않는다.
+ * 하트 비율 비교는 이번과 직전 행사 모두 지도 연 사람이 30명 이상일 때만 한다. 한두 건으로 경고가 뜨지 않게 한다.
+ */
+export const WARN_MIN_MAP_ATTEMPTS = 30;
+export const WARN_MIN_MAP_PEOPLE = 30;
 
 export interface FairDates {
   id: string;
@@ -193,14 +199,14 @@ export interface MetricWarning {
 export function metricWarnings(fair: FairDates, during: FairNumbers, cmp: Comparison | null): MetricWarning[] {
   const out: MetricWarning[] = [];
   const fail = rate(during.mapFail);
-  if (fail !== null && fail > WARN_MAP_FAIL_RATE) {
+  if (fail !== null && during.mapFail.den >= WARN_MIN_MAP_ATTEMPTS && fail > WARN_MAP_FAIL_RATE) {
     out.push({
       fairId: fair.id,
       kind: "map-fail",
-      text: `${fair.name} 지도 열기 실패 비율이 ${pct(during.mapFail)}예요(실패 ${during.mapFail.num} / 지도 연 시도 ${during.mapFail.den}, 기준 ${WARN_MAP_FAIL_RATE * 100}%)`,
+      text: `${fair.name} 지도 열기 실패 비율이 ${pct(during.mapFail)}예요(실패 ${during.mapFail.num} / 지도 연 시도 ${during.mapFail.den}, 기준 ${WARN_MAP_FAIL_RATE * 100}%, 실패는 iOS 기록만)`,
     });
   }
-  if (cmp) {
+  if (cmp && cmp.cur.funnel.mapOpen >= WARN_MIN_MAP_PEOPLE && cmp.prev.funnel.mapOpen >= WARN_MIN_MAP_PEOPLE) {
     const cur = rate(cmp.cur.heartRate);
     const prev = rate(cmp.prev.heartRate);
     if (cur !== null && prev !== null && prev > 0 && cur < prev * (1 - WARN_HEART_DROP)) {

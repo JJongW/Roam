@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Download } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Card } from "@/components/ui/card";
-import { MARKER_COLOR, PHASE_LABEL, pct, phaseOn, ratio, stageText, WARN_HEART_DROP, WARN_MAP_FAIL_RATE, type FairPhaseKind, type MetricWarning } from "@/lib/admin/fair-metrics";
+import { MARKER_COLOR, PHASE_LABEL, pct, phaseOn, ratio, stageText, WARN_HEART_DROP, WARN_MAP_FAIL_RATE, WARN_MIN_MAP_ATTEMPTS, WARN_MIN_MAP_PEOPLE, type FairPhaseKind, type MetricWarning } from "@/lib/admin/fair-metrics";
 import type { AppUsageDay, FairMetricsView } from "@/lib/admin/metrics-load";
 import type { Funnel } from "@/lib/brands/board";
 import type { SurveySummary } from "@/lib/survey/aggregate";
@@ -71,13 +71,13 @@ export function MetricWarningRows({ warnings }: { warnings: MetricWarning[] }) {
   );
 }
 
-export function MetricTabs({ active }: { active: MetricTab }) {
+export function MetricTabs({ active, fair }: { active: MetricTab; fair?: string }) {
   return (
     <nav aria-label="지표 탭" className="flex gap-1 overflow-x-auto border-b border-border">
       {METRIC_TABS.map((t) => (
         <Link
           key={t.key}
-          href={`/admin/metrics?tab=${t.key}`}
+          href={`/admin/metrics?tab=${t.key}${fair ? `&fair=${encodeURIComponent(fair)}` : ""}`}
           aria-current={active === t.key ? "page" : undefined}
           className={cn(
             "-mb-px shrink-0 border-b-2 px-3 py-2 text-sm",
@@ -233,7 +233,7 @@ export function FairTab({ view }: { view: FairMetricsView }) {
           <p className="text-xs leading-relaxed text-muted-foreground">
             지표부엉이 #지표의 하트와 다녀왔어요는 건수예요. 이 화면은 사람 단위만 둬요.{" "}
             {during.mapFail.den > 0
-              ? `지도 열기 실패 비율은 ${pct(during.mapFail)}예요(실패 ${during.mapFail.num} / 지도 연 시도 ${during.mapFail.den}).`
+              ? `지도 열기 실패 비율은 ${pct(during.mapFail)}예요(실패 ${during.mapFail.num} / 지도 연 시도 ${during.mapFail.den}, 실패는 iOS 기록만).`
               : "지도 열기 실패 비율은 기록이 없어요."}
           </p>
         </Card>
@@ -254,7 +254,9 @@ export function FairTab({ view }: { view: FairMetricsView }) {
       </div>
 
       <p className="text-xs text-muted-foreground">
-        나빠짐 기준: 지도 열기 실패 비율 {WARN_MAP_FAIL_RATE * 100}% 넘음, 하트 남긴 비율이 직전 행사보다 {WARN_HEART_DROP * 100}% 넘게 낮음(개막 후 같은 날수).
+        나빠짐 기준: 지도 열기 실패 비율 {WARN_MAP_FAIL_RATE * 100}% 넘음(지도 연 시도 {WARN_MIN_MAP_ATTEMPTS}번 이상일 때만, 실패는 iOS 기록만. 웹은
+        성공만 보내요), 하트 남긴 비율이 직전 행사보다 {WARN_HEART_DROP * 100}% 넘게 낮음(개막 후 같은 날수, 두 행사 모두 지도 연 사람{" "}
+        {WARN_MIN_MAP_PEOPLE}명 이상일 때만).
       </p>
     </div>
   );

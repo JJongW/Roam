@@ -77,7 +77,7 @@ export function WarningLine({
         />
       ))}
       {metrics.map((m) => (
-        <AlertRow key={`${m.fairId}:${m.kind}`} level="나빠짐" tone="bad" text={m.text} href="/admin/metrics" link="지표로" />
+        <AlertRow key={`${m.fairId}:${m.kind}`} level="나빠짐" tone="bad" text={m.text} href={`/admin/metrics?fair=${encodeURIComponent(m.fairId)}`} link="이 행사 지표로" />
       ))}
       {waiting.map((a) => (
         <AlertRow
