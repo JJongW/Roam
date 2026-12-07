@@ -212,6 +212,12 @@ function stored(storage: Storage | undefined, key: string): string {
   }
 }
 
+/** 이 브라우저의 기기 id(앱 이벤트 anonId와 같은 값). 의견 보내기의 횟수 제한 열쇠로 쓴다. */
+export function deviceId(): string | undefined {
+  if (typeof window === "undefined") return undefined;
+  return stored(window.localStorage, ANON_KEY);
+}
+
 /** 묶음 본문. 테스트가 모양을 확인할 수 있게 따로 둔다. */
 export function batchBody(events: AppEvent[], ids: { anonId: string; sessionId: string }) {
   return { platform: "web" as const, anonId: ids.anonId, sessionId: ids.sessionId, events };

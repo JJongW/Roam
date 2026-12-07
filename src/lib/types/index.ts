@@ -385,6 +385,34 @@ export interface SurveyResponse {
   updatedAt: string;
 }
 
+/** 0091 VOC 의견. 출처는 지금 앱 안 의견(app)만 들어오고, 나머지는 나중에 같은 표로 모은다. */
+export type VocSource = "app" | "instagram" | "survey" | "appstore" | "mail";
+/** 앱 안 의견의 입구: 설정 "의견 보내기", 로미 시트 "불편한 점 말하기", 회고 끝 한 줄. */
+export type VocEntry = "settings" | "romi" | "recap";
+export type VocPlatform = "ios" | "web";
+/** 새 의견 → 읽음 → 처리함. */
+export type VocStatus = "new" | "read" | "done";
+
+/** VOC 의견 한 줄. 원문(text)은 고치지 않는다. */
+export interface VocFeedback {
+  id: string;
+  createdAt: string;
+  source: VocSource;
+  entry: VocEntry | null;
+  platform: VocPlatform | null;
+  appVersion: string | null;
+  exhibitionSlug: string | null;
+  screen: string | null;
+  userId: string | null;
+  deviceId: string | null;
+  text: string;
+  status: VocStatus;
+  tags: string[];
+}
+
+export type NewVocFeedback = Pick<VocFeedback, "entry" | "platform" | "text"> &
+  Partial<Pick<VocFeedback, "appVersion" | "exhibitionSlug" | "screen" | "userId" | "deviceId">>;
+
 export interface AnalyticsEvent {
   id: string;
   sessionId: string;

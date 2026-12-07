@@ -38,6 +38,9 @@ import type {
   UpcomingParticipation,
   NoteWithContext,
   SurveyResponse,
+  NewVocFeedback,
+  VocFeedback,
+  VocStatus,
   AnalyticsType,
   Booth,
   BoothListItem,
@@ -270,6 +273,24 @@ function toSurveyResponse(r: Row): SurveyResponse {
     durationMs: (r.duration_ms as number | null) ?? null,
     createdAt: r.created_at as string,
     updatedAt: r.updated_at as string,
+  };
+}
+
+function toVocFeedback(r: Row): VocFeedback {
+  return {
+    id: String(r.id),
+    createdAt: String(r.created_at),
+    source: r.source as VocFeedback["source"],
+    entry: (r.entry as VocFeedback["entry"]) ?? null,
+    platform: (r.platform as VocFeedback["platform"]) ?? null,
+    appVersion: (r.app_version as string | null) ?? null,
+    exhibitionSlug: (r.exhibition_slug as string | null) ?? null,
+    screen: (r.screen as string | null) ?? null,
+    userId: (r.user_id as string | null) ?? null,
+    deviceId: (r.device_id as string | null) ?? null,
+    text: String(r.text ?? ""),
+    status: r.status as VocStatus,
+    tags: Array.isArray(r.tags) ? (r.tags as unknown[]).map(String) : [],
   };
 }
 
@@ -5153,6 +5174,50 @@ export class SupabaseRepository implements Repository {
       "설문 응답",
     );
     return rows.map(toSurveyResponse);
+  }
+
+  async insertVocFeedback(row: NewVocFeedback): Promise<"saved" | "not-ready"> {
+    const db = await this.db(true);
+    const res = await db
+      .from("voc_feedback")
+      .insert({
+        source: "app",
+        entry: row.entry,
+        platform: row.platform,
+        app_version: row.appVersion ?? null,
+        exhibition_slug: row.exhibitionSlug ?? null,
+        screen: row.screen ?? null,
+        user_id: row.userId ?? null,
+        device_id: row.deviceId ?? null,
+        text: row.text,
+      })
+      .select("id")
+      .single();
+    if (isMissingTable(res.error)) return "not-ready";
+    // 실패 문구에 원문이 실리지 않게 PostgREST 메시지만 남긴다(입력 값은 메시지에 넣지 않는다).
+    wrote(res, "VOC 의견 저장");
+    return "saved";
+  }
+
+  async listVocFeedback(opts: { limit: number }): Promise<VocFeedback[] | "not-ready"> {
+    const db = await this.db(true);
+    const { data, error } = await db
+      .from("voc_feedback")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .limit(opts.limit);
+    if (isMissingTable(error)) return "not-ready";
+    if (error) throw new Error(`VOC 의견 조회 실패: ${error.message}`);
+    return (data ?? []).map((r) => toVocFeedback(r as Row));
+  }
+
+  async setVocFeedbackStatus(id: string, status: VocStatus): Promise<VocFeedback | null | "not-ready"> {
+    if (!isUuid(id)) return null;
+    const db = await this.db(true);
+    const res = await db.from("voc_feedback").update({ status }).eq("id", id).select().maybeSingle();
+    if (isMissingTable(res.error)) return "not-ready";
+    const row = maybeWrote(res, "VOC 의견 상태 바꾸기");
+    return row ? toVocFeedback(row as Row) : null;
   }
 
   async recordAnalytics(

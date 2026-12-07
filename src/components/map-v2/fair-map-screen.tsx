@@ -25,6 +25,7 @@ import { MapLayerV2, type RouteOverlay } from "@/components/map-v2/map-layer";
 import { RomiSheet } from "@/components/map-v2/romi-sheet";
 import { RouteSheet } from "@/components/map-v2/route-sheet";
 import { RecapSheet } from "@/components/map-v2/recap-sheet";
+import { FeedbackSheet } from "@/components/feedback/feedback-sheet";
 import { RomiCard, type RomiCardAction } from "@/components/map-v2/romi-card";
 import {
   DatePill,
@@ -223,7 +224,8 @@ export function FairMapScreen({
   // 6-04 오늘 다녀온 곳: 이 박람회에서 오늘 다녀온 부스가 있을 때만 입구를 보인다.
   const [todayOpen, setTodayOpen] = useState(false);
   // UI 7 로미 시트, 12 회고, 9 길 안내, 7-05 장소 답(지금 어디, 편의시설)
-  const [sheet, setSheet] = useState<"romi" | "recap" | null>(null);
+  // 의견 보내기(2026-12-08): 로미 시트 "불편한 점 말하기"(feedback-romi), 회고 끝 한 줄(feedback-recap)
+  const [sheet, setSheet] = useState<"romi" | "recap" | "feedback-romi" | "feedback-recap" | null>(null);
   const [route, setRoute] = useState<RouteSession | null>(null);
   const [arrivedId, setArrivedId] = useState<string | null>(null);
   const [answer, setAnswer] = useState<{
@@ -1616,6 +1618,10 @@ export function FairMapScreen({
             focusBooth(id);
           }}
           onDoneForToday={() => setSheet("recap")}
+          onFeedback={() => {
+            setRomiPage("main");
+            setSheet("feedback-romi");
+          }}
           onClose={() => {
             setSheet(null);
             setRomiPage("main");
@@ -1667,6 +1673,15 @@ export function FairMapScreen({
           fairName={detail.exhibition.name}
           stats={fairStats}
           signedIn={signedIn}
+          onFeedback={() => setSheet("feedback-recap")}
+          onClose={() => setSheet(null)}
+        />
+      )}
+      {(sheet === "feedback-romi" || sheet === "feedback-recap") && (
+        <FeedbackSheet
+          entry={sheet === "feedback-romi" ? "romi" : "recap"}
+          exhibitionSlug={slug}
+          screen={sheet === "feedback-romi" ? SCREEN.romiSheet : SCREEN.recapSaved}
           onClose={() => setSheet(null)}
         />
       )}

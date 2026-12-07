@@ -7,18 +7,20 @@ import {
   Footprints,
   Heart,
   LogOut,
+  MessageSquareText,
   ShieldCheck,
   Trash2,
   UserRound,
 } from "lucide-react";
 import { BottomSheet } from "@/components/map-v2/bottom-sheet";
+import { FeedbackSheet } from "@/components/feedback/feedback-sheet";
 import { queueSnackbar } from "@/components/v2/snackbar";
 import { useAuthStore } from "@/lib/stores/auth";
 import { isVisited, useVisitStore } from "@/lib/stores/visit";
 import { useBrandHeartStore, loadBrandHearts } from "@/lib/stores/brand-hearts";
 import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { useBoothMeta } from "@/lib/me/use-booth-meta";
-import { label, system } from "@/lib/copy/v1";
+import { feedback, label, system } from "@/lib/copy/v1";
 import { SCREEN, track } from "@/lib/analytics/app-track";
 import { providerName } from "@/lib/me/view";
 import { GroupLabel, InfoRow, MePage, PageTitle } from "./me-ui";
@@ -38,6 +40,8 @@ export function SettingsScreen() {
   const brandHearts = useBrandHeartStore((s) => s.hearts);
   const [askLogout, setAskLogout] = useState(false);
   const closeLogout = useCallback(() => setAskLogout(false), []);
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const closeFeedback = useCallback(() => setFeedbackOpen(false), []);
 
   useEffect(() => {
     loadBrandHearts();
@@ -89,6 +93,8 @@ export function SettingsScreen() {
       <GroupLabel>{label.info}</GroupLabel>
       <InfoRow icon={ShieldCheck} title={label.privacy} href="/privacy" />
       <InfoRow icon={BookOpen} title={label.terms} href="/terms" />
+      {/* 의견 보내기(2026-12-08): "정보" 묶음 맨 아래. 로그인 없이 연다. */}
+      <InfoRow icon={MessageSquareText} title={feedback.title} onClick={() => setFeedbackOpen(true)} />
 
       {user && (
         <>
@@ -97,6 +103,8 @@ export function SettingsScreen() {
           <InfoRow icon={Trash2} title={label.deleteAccount} href="/me/delete" />
         </>
       )}
+
+      {feedbackOpen && <FeedbackSheet entry="settings" screen={SCREEN.settings} onClose={closeFeedback} />}
 
       {askLogout && (
         // 15-09 로그아웃 시트
