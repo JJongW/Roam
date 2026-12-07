@@ -199,6 +199,7 @@ export const FAIR_SCOPED_PATHS = [
   "/admin/events",
   "/admin/fair-data",
   "/admin/metrics",
+  "/admin/slack",
   "/admin/tags/review",
   "/admin/timeline",
   "/admin/verify",

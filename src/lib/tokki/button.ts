@@ -20,6 +20,7 @@ import {
   undoActions,
 } from "./format";
 import type { Repository } from "@/lib/repositories/types";
+import type { OpsTask } from "@/lib/types";
 
 type Block = Record<string, unknown> & { block_id?: string };
 
@@ -56,6 +57,35 @@ export function rewriteTaskLine(
 /** 조용히 끝나는 길의 이유. 값과 비밀값은 남기지 않는다(Vercel 로그에서 버튼 무반응을 찾으려고). */
 function warn(reason: string, extra: Record<string, unknown>) {
   console.warn("[slack] tokki 버튼", { reason, ...extra });
+}
+
+export type TokkiTaskAction = "done" | "tomorrow" | "undo";
+
+/**
+ * 할 일 하나의 상태 바꾸기. 슬랙 버튼(handleTokkiButton)과 관리자 소통 화면의 할 일 칸이 같이 부른다(2026-12-07 PRD 인터뷰 12).
+ * 메시지 바꾸기와 누른 사람 확인은 부르는 쪽이 한다.
+ */
+export async function tokkiTaskAction(
+  repo: Pick<Repository, "updateOpsTask">,
+  task: OpsTask,
+  action: TokkiTaskAction,
+  actor: string,
+  today: string,
+): Promise<{ ok: true; task: OpsTask } | { ok: false; reason: "gone" | "already-done" }> {
+  if (action === "done") {
+    if (task.status === "done") return { ok: true, task };
+    const updated = await repo.updateOpsTask(task.id, { status: "done" }, actor);
+    return updated ? { ok: true, task: updated } : { ok: false, reason: "gone" };
+  }
+  if (action === "undo") {
+    // 할 일 상태는 open과 done 둘뿐이다(OpsTaskStatus). open으로 돌리면 doneAt, doneBy도 지워진다.
+    if (task.status === "open") return { ok: true, task };
+    const updated = await repo.updateOpsTask(task.id, { status: "open" }, actor);
+    return updated ? { ok: true, task: updated } : { ok: false, reason: "gone" };
+  }
+  if (task.status === "done") return { ok: false, reason: "already-done" };
+  const updated = await repo.updateOpsTask(task.id, { dueOn: tomorrowDue(task.dueOn, today) }, actor);
+  return updated ? { ok: true, task: updated } : { ok: false, reason: "gone" };
 }
 
 export async function handleTokkiButton(input: {
@@ -100,28 +130,21 @@ export async function handleTokkiButton(input: {
   };
 
   if (actionId === TOKKI_DONE) {
-    if (task.status !== "done") await input.repo.updateOpsTask(task.id, { status: "done" }, actor);
+    await tokkiTaskAction(input.repo, task, "done", actor, today);
     return rewrite(doneLine(v.h, input.userId), undoActions(task.id, value), "다 했어요로 바꿨어요.");
   }
   if (actionId === TOKKI_UNDO) {
-    // 할 일 상태는 open과 done 둘뿐이다(OpsTaskStatus). open으로 돌리면 doneAt, doneBy도 지워진다.
-    let dueOn = task.dueOn;
-    if (task.status !== "open") {
-      const updated = await input.repo.updateOpsTask(task.id, { status: "open" }, actor);
-      if (!updated) {
-        warn("할 일이 없음", { actionId, taskId: task.id });
-        return ephemeral("지워진 할 일이에요.");
-      }
-      dueOn = updated.dueOn;
+    const r = await tokkiTaskAction(input.repo, task, "undo", actor, today);
+    if (!r.ok) {
+      warn("할 일이 없음", { actionId, taskId: task.id });
+      return ephemeral("지워진 할 일이에요.");
     }
-    return rewrite(openLine(v.h, dueOn, today), openActions(task.id, value), "다시 열었어요.");
+    return rewrite(openLine(v.h, r.task.dueOn, today), openActions(task.id, value), "다시 열었어요.");
   }
   if (actionId === TOKKI_TOMORROW) {
-    if (task.status === "done") return ephemeral("이미 다 한 할 일이에요.");
-    const dueOn = tomorrowDue(task.dueOn, today);
-    const updated = await input.repo.updateOpsTask(task.id, { dueOn }, actor);
-    if (!updated) return ephemeral("지워진 할 일이에요.");
-    return rewrite(openLine(v.h, dueOn, today), undefined, "하루 미뤘어요.");
+    const r = await tokkiTaskAction(input.repo, task, "tomorrow", actor, today);
+    if (!r.ok) return ephemeral(r.reason === "already-done" ? "이미 다 한 할 일이에요." : "지워진 할 일이에요.");
+    return rewrite(openLine(v.h, r.task.dueOn, today), undefined, "하루 미뤘어요.");
   }
   warn("모르는 버튼", { actionId });
   return null;

@@ -30,6 +30,10 @@ export interface SlackMessage {
   bot_id?: string;
   text?: string;
   thread_ts?: string;
+  /** 스레드 부모 글의 답 수(conversations.history가 준다). */
+  reply_count?: number;
+  /** 봇 글의 보낸 이름(chat:write.customize username). */
+  username?: string;
   reactions?: { name: string; users: string[]; count: number }[];
 }
 
