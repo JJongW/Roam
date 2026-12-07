@@ -200,3 +200,36 @@ export function buildLinkRows(input: {
     };
   });
 }
+
+/** 짝 하나가 건드리는 브랜드: 이 참가가 지금 속한 브랜드와 대상 브랜드. */
+const linkBrands = (r: Pick<LinkRow, "fromExhibitorId" | "target">) =>
+  [...new Set([r.fromExhibitorId, r.target.exhibitorId].filter((id): id is string => !!id))];
+
+/**
+ * 같이 이으면 브랜드 셋 이상이 하나로 합쳐지는 짝 묶음(2026-12-07 1단계 검증).
+ * 잇기는 이 참가의 브랜드를 대상 브랜드에 합친다. 짝 A(가 → 나)와 짝 B(나 → 다)를 둘 다 이으면 가, 나, 다가 한 브랜드가 된다.
+ * 브랜드를 하나라도 같이 쓰는 짝끼리 묶고, 묶음의 브랜드가 셋 이상인 것만 돌려준다(짝 id 목록). 화면과 API가 같이 쓴다.
+ */
+export function mergeChains(rows: Pick<LinkRow, "id" | "fromExhibitorId" | "target">[]): string[][] {
+  const parent = new Map<string, string>();
+  const find = (x: string): string => {
+    let r = x;
+    while (parent.get(r) !== r) r = parent.get(r)!;
+    parent.set(x, r);
+    return r;
+  };
+  const owner = new Map<string, string>(); // 브랜드 → 처음 본 짝
+  for (const r of rows) {
+    parent.set(r.id, r.id);
+    for (const b of linkBrands(r)) {
+      const o = owner.get(b);
+      if (o) parent.set(find(r.id), find(o));
+      else owner.set(b, r.id);
+    }
+  }
+  const groups = new Map<string, typeof rows>();
+  for (const r of rows) groups.set(find(r.id), [...(groups.get(find(r.id)) ?? []), r]);
+  return [...groups.values()]
+    .filter((g) => g.length > 1 && new Set(g.flatMap(linkBrands)).size >= 3)
+    .map((g) => g.map((r) => r.id));
+}
