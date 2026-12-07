@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
 import type { CardNewsEpisode } from "@/lib/types";
-import { approvalIsCurrent, approveBlock, isPostedEpisode, publishRoute, type CardNewsPreview } from "./approval";
+import {
+  approvalIsCurrent,
+  approveBlock,
+  approvedForPublish,
+  compareWithApproved,
+  gateSummary,
+  isPostedEpisode,
+  publishRoute,
+  staleReason,
+  type CardNewsPreview,
+} from "./approval";
 import {
   buildCalendar,
   cardNewsWarnings,
@@ -36,7 +46,17 @@ const ep = (o: Partial<CardNewsEpisode>): CardNewsEpisode => ({
 });
 const FAIR = { id: "f1", slug: "moongu-2026-winter", name: "2026 문구전", startDate: "2026-12-19", endDate: "2026-12-20" };
 const TODAY = "2026-12-07";
-const preview: CardNewsPreview = { episodeId: "e1", slideUrls: ["a", "b", "c"], caption: "캡션", preparedBy: null, preparedAt: "2026-12-07T01:00:00Z" };
+const GATE_OK = { checkedAt: "2026-12-07T01:00:00Z", noBrands: true, brands: [], problems: [] };
+const preview: CardNewsPreview = {
+  episodeId: "e1",
+  slideUrls: ["a", "b", "c"],
+  caption: "캡션",
+  preparedBy: null,
+  preparedAt: "2026-12-07T01:00:00Z",
+  slideSha256: ["1".repeat(64), "2".repeat(64), "3".repeat(64)],
+  source: "publish-preview",
+  gateResult: GATE_OK,
+};
 
 describe("편 상태", () => {
   it("올린 시각이 있으면 편 상태가 앞 단계여도 올림", () => {
@@ -183,6 +203,38 @@ describe("게시 승인", () => {
     expect(approvalIsCurrent(a, ready, preview)).toBe(true);
     expect(approvalIsCurrent(a, { plannedAt: "2026-12-08T11:00:00Z" }, preview)).toBe(false);
     expect(approvalIsCurrent(a, ready, { ...preview, preparedAt: "2026-12-07T02:00:00Z" })).toBe(false);
+  });
+  const approval = { id: "1", episodeId: "e1", approvedBy: "ted", approvedAt: "x", plannedAt: "2026-12-08T19:00:00+09:00", slideCount: 3, captionSha256: "c".repeat(64), previewPreparedAt: preview.preparedAt };
+  it("미리보기를 다시 만들면 지난 승인은 풀리고 '장이 바뀌어 다시 봐야 해요'의 이유가 된다", () => {
+    const reprepared = { ...preview, preparedAt: "2026-12-08T03:00:00Z" };
+    expect(staleReason(approval, ready, preview)).toBeNull();
+    expect(staleReason(approval, ready, reprepared)).toBe("preview");
+    expect(staleReason(approval, { plannedAt: "2026-12-09T10:00:00Z" }, preview)).toBe("planned");
+    expect(staleReason(null, ready, preview)).toBeNull();
+    expect(approvedForPublish(ready, reprepared, approval)).toEqual({ ok: false, reason: "승인한 뒤 바뀐 게 있어요. 장이 바뀌어 다시 봐야 해요" });
+  });
+  it("허락 문에 걸린 미리보기는 다 봐도 승인하지 않는다", () => {
+    const blocked = { ...preview, gateResult: { ...preview.gateResult!, problems: ["달빛: 허락 기록이 없어요", "해랑: 연락하지 않기로 한 브랜드라 게시할 수 없어요"] } };
+    expect(approveBlock(ready, blocked, { slides: 3, caption: true })).toBe("허락 문에 걸린 브랜드가 있어요(2건)");
+    expect(gateSummary(blocked.gateResult)).toBe("걸림 2건");
+    expect(gateSummary(preview.gateResult)).toBe("브랜드 없음");
+    expect(gateSummary({ ...preview.gateResult!, noBrands: false, brands: [{ participantId: "p1" }] })).toBe("통과, 브랜드 1곳");
+    expect(gateSummary(null)).toBe("기록 없음");
+  });
+  it("장 지문이나 허락 문 기록이 없으면(0090 적용 전, 예전 줄) 승인하지 않는다", () => {
+    expect(approveBlock(ready, { ...preview, slideSha256: null }, { slides: 3, caption: true })).toContain("장 지문 기록이 없어요");
+    expect(approveBlock(ready, { ...preview, slideSha256: ["1".repeat(64)] })).toContain("장 지문 기록이 없어요");
+    expect(approveBlock(ready, { ...preview, gateResult: null })).toContain("허락 문 기록이 없어요");
+  });
+  it("게시 전 승인 확인: 승인이 있어야 지문을 주고, 디스크와 다르면 이유를 준다", () => {
+    expect(approvedForPublish(ready, preview, approval)).toEqual({ ok: true, slideSha256: preview.slideSha256, captionSha256: "c".repeat(64) });
+    expect(approvedForPublish(ready, preview, null)).toMatchObject({ ok: false, reason: expect.stringContaining("승인 기록이 없어요") });
+    expect(approvedForPublish(ready, null, approval)).toMatchObject({ ok: false });
+    expect(approvedForPublish(ready, { ...preview, slideSha256: null }, approval)).toMatchObject({ ok: false, reason: expect.stringContaining("지문") });
+    const ok = { slideSha256: ["a", "b"], captionSha256: "x" };
+    expect(compareWithApproved(ok, ok)).toEqual([]);
+    expect(compareWithApproved({ ...ok, slideSha256: ["a", "z"] }, ok)).toEqual(["승인한 장과 다른 장이 있어요(2장)"]);
+    expect(compareWithApproved({ slideSha256: ["a"], captionSha256: "y" }, ok)).toEqual(["장 수가 달라요(승인 2장, 지금 폴더 1장)", "캡션이 승인한 캡션과 달라요"]);
   });
   it("단계: 기록이 없는 칸은 기록 없음, 승인 전이면 여기서 기록", () => {
     const steps = episodeSteps(ready, false, null);

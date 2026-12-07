@@ -4,7 +4,7 @@ import "server-only";
 // 메모리(키 없음, 시험)와 Supabase 두 가지만 둔다. 쓰기 실패는 던진다(빈 값으로 위장하지 않는다).
 import { hasSupabase } from "@/lib/env";
 import { createServiceClient } from "@/lib/supabase/server";
-import type { CardNewsApproval, CardNewsPreview } from "./approval";
+import { PREVIEW_BUCKET, type CardNewsApproval, type CardNewsPreview, type PreviewGateResult } from "./approval";
 
 export interface CardNewsApprovalStore {
   /** 편들의 미리보기. 없는 편은 빠진다. */
@@ -16,12 +16,25 @@ export interface CardNewsApprovalStore {
    * 새로 쓰지 않고 그 줄을 돌려준다(0086 unique). created는 이번에 새로 썼는지.
    */
   addApproval(a: Omit<CardNewsApproval, "id" | "approvedAt">): Promise<{ approval: CardNewsApproval; created: boolean }>;
+  /**
+   * 편의 미리보기를 새로 쓴다(편마다 한 줄, 덮어씀). ig:publish --preview만 부른다. prepared_at이 바뀌므로
+   * 그 전 승인은 지금 것이 아니게 된다(approvalIsCurrent).
+   */
+  savePreview(p: CardNewsPreview): Promise<void>;
+  /**
+   * 비공개 버킷(card-preview) 경로를 잠깐 쓰는 서명 주소로 바꾼다. 서버에서만 부른다. http로 시작하는 예전 주소는 그대로 둔다.
+   * download를 주면 내려받기용 주소(파일 이름 붙음)를 만든다.
+   */
+  signSlides(paths: string[], opts?: { expiresIn?: number; download?: boolean }): Promise<string[]>;
 }
+
+/** 서명 주소가 살아 있는 시간(초). 승인 화면을 열어 두고 다 넘겨 볼 만큼만. */
+export const SIGNED_URL_TTL = 15 * 60;
 
 const sameKey = (x: Pick<CardNewsApproval, "episodeId" | "plannedAt" | "previewPreparedAt">, y: typeof x) =>
   x.episodeId === y.episodeId && Date.parse(x.plannedAt) === Date.parse(y.plannedAt) && Date.parse(x.previewPreparedAt) === Date.parse(y.previewPreparedAt);
 
-export function createMemoryApprovalStore(seed: { previews?: CardNewsPreview[] } = {}): CardNewsApprovalStore & {
+export function createMemoryApprovalStore(seed: { previews?: CardNewsPreview[]; signError?: string } = {}): CardNewsApprovalStore & {
   previews: CardNewsPreview[];
   approvals: CardNewsApproval[];
 } {
@@ -46,10 +59,29 @@ export function createMemoryApprovalStore(seed: { previews?: CardNewsPreview[] }
       approvals.push(row);
       return { approval: { ...row }, created: true };
     },
+    async savePreview(p) {
+      const i = previews.findIndex((x) => x.episodeId === p.episodeId);
+      if (i >= 0) previews.splice(i, 1);
+      previews.push({ ...p, slideUrls: [...p.slideUrls] });
+    },
+    async signSlides(paths, opts) {
+      if (seed.signError) throw new Error(seed.signError);
+      return paths.map((x) => (/^https?:/.test(x) ? x : `signed:${opts?.download ? "dl:" : ""}${x}`));
+    },
   };
 }
 
-type PreviewRow = { episode_id: string; slide_urls: string[]; caption: string; prepared_by: string | null; prepared_at: string };
+type PreviewRow = {
+  episode_id: string;
+  slide_urls: string[];
+  caption: string;
+  prepared_by: string | null;
+  prepared_at: string;
+  // 0090. 적용 전이면 select("*")에 아예 없다(undefined).
+  slide_sha256?: string[] | null;
+  source?: string | null;
+  gate_result?: PreviewGateResult | null;
+};
 type ApprovalRow = {
   id: string;
   episode_id: string;
@@ -67,6 +99,9 @@ const fromPreview = (r: PreviewRow): CardNewsPreview => ({
   caption: r.caption,
   preparedBy: r.prepared_by,
   preparedAt: r.prepared_at,
+  slideSha256: r.slide_sha256 ?? null,
+  source: r.source ?? null,
+  gateResult: r.gate_result ?? null,
 });
 const fromApproval = (r: ApprovalRow): CardNewsApproval => ({
   id: r.id,
@@ -82,6 +117,8 @@ const fromApproval = (r: ApprovalRow): CardNewsApproval => ({
 const PAGE = 1000;
 /** Postgres unique 위반. */
 const UNIQUE_VIOLATION = "23505";
+/** 없는 칸(Postgres 42703, PostgREST 스키마 캐시 PGRST204). 0090 적용 전이다. */
+const MISSING_COLUMN = new Set(["42703", "PGRST204"]);
 
 function fail(what: string, error: { message: string }): never {
   throw new Error(`[card-news] ${what} 실패: ${error.message}`);
@@ -144,6 +181,44 @@ function supabaseStore(): CardNewsApprovalStore {
       }
       if (error || !data) fail("승인 기록 남기기", error ?? { message: "저장된 행이 없어요" });
       return { approval: fromApproval(data as ApprovalRow), created: true };
+    },
+    async savePreview(p) {
+      const { error } = await db()
+        .from("card_news_preview")
+        .upsert(
+          {
+            episode_id: p.episodeId,
+            slide_urls: p.slideUrls,
+            caption: p.caption,
+            prepared_by: p.preparedBy,
+            prepared_at: p.preparedAt,
+            slide_sha256: p.slideSha256,
+            source: p.source,
+            gate_result: p.gateResult,
+          },
+          { onConflict: "episode_id" },
+        );
+      if (error && MISSING_COLUMN.has(error.code ?? "")) fail("미리보기 남기기", { message: "장 지문 칸이 없어요. 마이그레이션 0090을 먼저 적용해 주세요" });
+      if (error) fail("미리보기 남기기", error);
+    },
+    async signSlides(paths, opts) {
+      const out = [...paths];
+      const idx = paths.flatMap((x, i) => (/^https?:/.test(x) ? [] : [i]));
+      if (idx.length === 0) return out;
+      const bucket = db().storage.from(PREVIEW_BUCKET);
+      const expiresIn = opts?.expiresIn ?? SIGNED_URL_TTL;
+      // download: true면 원래 파일 이름(01.jpg, caption.txt)으로 내려받게 한다.
+      const { data, error } = await bucket.createSignedUrls(
+        idx.map((i) => paths[i]),
+        expiresIn,
+        opts?.download ? { download: true } : undefined,
+      );
+      if (error || !data) fail("카드 장 주소 만들기", error ?? { message: "주소가 없어요" });
+      data.forEach((d, k) => {
+        if (d.error || !d.signedUrl) fail("카드 장 주소 만들기", { message: `${paths[idx[k]]}: ${d.error ?? "주소가 없어요"}` });
+        out[idx[k]] = d.signedUrl;
+      });
+      return out;
     },
   };
 }

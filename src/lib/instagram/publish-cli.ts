@@ -1,5 +1,7 @@
+import { createHash } from "node:crypto";
 import { countHashtags, isJpeg, validateCarousel, IG_LIMITS } from "./publish";
 import { featuredBrandsSchema, type FeaturedBrand } from "./permission-gate";
+import { compareWithApproved, PREVIEW_MAX_SLIDES, type PreviewGateResult } from "@/lib/card-news/approval";
 
 /**
  * `npm run ig:publish`의 본체. 파일·네트워크·입력은 전부 deps로 받는다 — 기본이
@@ -19,13 +21,18 @@ export interface CliArgs {
   publish: boolean;
   /** 게시 직전(캐러셀 FINISHED)까지만 실제로 해 본다. 공개되지 않는다. */
   check: boolean;
+  /**
+   * 관리자 승인용 미리보기만 만든다(2026-12-08 PRD 인터뷰 13, 시안 A). 인스타 API를 부르지 않고, 20장까지 받고,
+   * 장과 캡션을 비공개 버킷에 올려 card_news_preview에 남긴다. --episode가 있어야 한다.
+   */
+  preview: boolean;
   yes: boolean;
   /** 카드뉴스 편(0084) `<박람회 slug>:<번호>`. 실제 게시가 끝나면 그 편을 올림으로 표시한다. */
   episode?: string;
 }
 
 export function parseArgs(argv: string[]): CliArgs {
-  const args: CliArgs = { publish: false, check: false, yes: false, noBrands: false };
+  const args: CliArgs = { publish: false, check: false, preview: false, yes: false, noBrands: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     const next = () => argv[++i];
@@ -37,6 +44,7 @@ export function parseArgs(argv: string[]): CliArgs {
     else if (a === "--no-brands") args.noBrands = true;
     else if (a === "--publish") args.publish = true;
     else if (a === "--check") args.check = true;
+    else if (a === "--preview") args.preview = true;
     else if (a === "--yes" || a === "-y") args.yes = true;
     else if (a === "--episode") args.episode = next();
   }
@@ -66,7 +74,29 @@ export interface CliDeps {
   episode?: {
     check(ref: string): Promise<{ ok: true; label: string } | { ok: false; reason: string }>;
     markPosted(ref: string, res: { mediaId: string; permalink?: string }): Promise<{ ok: true; line: string } | { ok: false; reason: string }>;
+    /**
+     * 실제 게시 전에 그 편의 지금 승인을 읽는다(읽기만). 승인한 미리보기의 장 지문과 승인한 캡션 지문. 없으면 이유.
+     * 없으면 --publish를 받지 않는다.
+     */
+    approved?(ref: string): Promise<{ ok: true; slideSha256: string[]; captionSha256: string } | { ok: false; reason: string }>;
   };
+  /**
+   * --preview. 인스타 API는 부르지 않는다. upload는 비공개 버킷(card-preview)에 올리고 버킷 안 경로를 돌려준다
+   * (버킷이 없거나 공개면 던진다). save는 card_news_preview 한 줄을 덮어쓴다. now는 만든 시각.
+   */
+  preview?: {
+    now(): string;
+    upload(path: string, bytes: Uint8Array, contentType: string): Promise<string>;
+    save(
+      ref: string,
+      row: { slidePaths: string[]; caption: string; preparedAt: string; slideSha256: string[]; gateResult: PreviewGateResult },
+    ): Promise<{ ok: true; line: string } | { ok: false; reason: string }>;
+  };
+}
+
+/** 장과 캡션 지문(sha256, 16진수). 미리보기와 게시 직전 대조가 같은 함수를 쓴다. 캡션은 승인 API처럼 문자열 그대로 잰다. */
+export function sha256Hex(data: Uint8Array | string): string {
+  return createHash("sha256").update(data).digest("hex");
 }
 
 const IMAGE_EXT = /\.(jpe?g|png|webp)$/i;
@@ -82,11 +112,11 @@ export async function runPublishCli(argv: string[], deps: CliDeps): Promise<numb
   const args = parseArgs(argv);
   const { out } = deps;
   if (!args.dir || !args.caption) {
-    out("사용법: npm run ig:publish -- --dir <이미지 폴더> --caption <캡션.txt> (--brands <브랜드.json> | --no-brands) [--location-id <id>] [--slug <이름>] [--episode <박람회 slug>:<번호>] [--check | --publish] [--yes]");
+    out("사용법: npm run ig:publish -- --dir <이미지 폴더> --caption <캡션.txt> (--brands <브랜드.json> | --no-brands) [--location-id <id>] [--slug <이름>] [--episode <박람회 slug>:<번호>] [--preview | --check | --publish] [--yes]");
     return 1;
   }
-  if (args.check && args.publish) {
-    out("--check와 --publish는 같이 쓸 수 없어요. 확인만 하려면 --check, 게시하려면 --publish를 붙여 주세요");
+  if ([args.check, args.publish, args.preview].filter(Boolean).length > 1) {
+    out("--preview, --check, --publish는 하나만 붙여요. 승인용 미리보기는 --preview, 확인만 하려면 --check, 게시하려면 --publish예요");
     return 1;
   }
 
@@ -102,7 +132,8 @@ export async function runPublishCli(argv: string[], deps: CliDeps): Promise<numb
   out(caption);
   out("---");
 
-  const errors = validateCarousel({ imageCount: files.length, caption });
+  // 미리보기는 인스타 API를 부르지 않으니 20장까지 받는다. 실제 게시와 --check는 그대로 10장까지다.
+  const errors = validateCarousel({ imageCount: files.length, caption, maxImages: args.preview ? PREVIEW_MAX_SLIDES : undefined });
   const notJpeg = files.filter((f) => !isJpeg(f.bytes)).map((f) => f.name);
   if (notJpeg.length) {
     // sharp가 의존성에 없어 변환하지 않는다. Figma 내보내기에서 JPG를 고르면 된다.
@@ -114,13 +145,14 @@ export async function runPublishCli(argv: string[], deps: CliDeps): Promise<numb
   }
 
   // 허락 문 — 드라이런에서도 본다(드라이런이 통과했는데 게시에서 막히면 헷갈린다).
+  // 브랜드를 밝히는 방법이 틀리면(둘 다 없음, 파일 오류) 늘 멈춘다. 허락 기록에 걸린 곳은 --preview만 멈추지 않고 기록해
+  // 관리자 승인 버튼을 막는다(인터뷰 13: 고칠 곳을 화면에서 보게).
   const gate = await permissionGate(args, deps);
-  if (gate.length) {
+  if (gate.usage.length || (gate.problems.length && !args.preview)) {
     out("✗ 허락 문에서 멈췄어요");
-    for (const e of gate) out(`  ✗ ${e}`);
+    for (const e of [...gate.usage, ...gate.problems]) out(`  ✗ ${e}`);
     return 1;
   }
-
   // 카드뉴스 편 — 게시 전에 편이 있는지 본다(읽기만). 게시한 뒤에 못 찾으면 늦다.
   if (args.episode !== undefined) {
     if (!deps.episode) {
@@ -133,6 +165,34 @@ export async function runPublishCli(argv: string[], deps: CliDeps): Promise<numb
       return 1;
     }
     out(`카드뉴스 편: ${found.label}${args.publish ? " — 게시하면 올림으로 표시해요" : " — 드라이런과 --check에선 표시하지 않아요"}`);
+  }
+
+  if (args.preview) return makePreview(args, deps, files, caption, gate);
+
+  // 실제 게시는 관리자에서 승인한 편만 한다. 디스크 장과 캡션을 다시 재서 승인한 미리보기와 맞대 보고, 다르면 멈춘다.
+  // 승인 없이 게시하는 길(덮어쓰기)은 두지 않는다.
+  if (args.publish) {
+    if (args.episode === undefined) {
+      out("✗ 게시는 관리자에서 승인한 편만 해요. --episode <박람회 slug>:<번호>를 붙여 주세요");
+      return 1;
+    }
+    if (!deps.episode?.approved) {
+      out("✗ 이 실행에선 승인 기록을 읽을 수 없어 게시하지 않아요");
+      return 1;
+    }
+    const approved = await deps.episode.approved(args.episode);
+    if (!approved.ok) {
+      out(`✗ ${approved.reason}`);
+      return 1;
+    }
+    const diff = compareWithApproved({ slideSha256: files.map((f) => sha256Hex(f.bytes)), captionSha256: sha256Hex(caption) }, approved);
+    if (diff.length) {
+      out("✗ 승인한 장과 캡션이 지금 폴더와 달라 게시하지 않았어요");
+      for (const d of diff) out(`  ✗ ${d}`);
+      out("  고친 게 맞으면 --preview로 미리보기를 다시 만들고 관리자에서 다시 승인해 주세요");
+      return 1;
+    }
+    out(`승인 대조 통과 — ${files.length}장과 캡션이 관리자에서 승인한 것과 같아요`);
   }
 
   if (!args.publish && !args.check) {
@@ -168,26 +228,96 @@ export async function runPublishCli(argv: string[], deps: CliDeps): Promise<numb
   return 0;
 }
 
-/** 게시물의 브랜드를 읽어 허락 문을 돌린다. 막는 이유 목록(해요체)을 돌려준다. */
-async function permissionGate(args: CliArgs, deps: CliDeps): Promise<string[]> {
-  if (args.brands && args.noBrands) return ["--brands와 --no-brands는 같이 쓸 수 없어요"];
+interface GateOutcome {
+  /** 브랜드를 밝히는 방법이 틀림(플래그, 파일). 늘 멈춘다. */
+  usage: string[];
+  /** 허락 기록에 걸린 이유(해요체, 브랜드 이름이 앞에 붙음). */
+  problems: string[];
+  noBrands: boolean;
+  brands: FeaturedBrand[];
+}
+
+/** 게시물의 브랜드를 읽어 허락 문을 돌린다. */
+async function permissionGate(args: CliArgs, deps: CliDeps): Promise<GateOutcome> {
+  const usage = (m: string[]): GateOutcome => ({ usage: m, problems: [], noBrands: false, brands: [] });
+  if (args.brands && args.noBrands) return usage(["--brands와 --no-brands는 같이 쓸 수 없어요"]);
   if (args.noBrands) {
     deps.out("브랜드 없음(--no-brands) — 허락 문을 건너뛰어요");
-    return [];
+    return { usage: [], problems: [], noBrands: true, brands: [] };
   }
   if (!args.brands)
-    return [
-      "게시물에 나온 브랜드를 --brands <파일>로 알려 주세요. 브랜드가 하나도 안 나오면 --no-brands를 붙여요",
-    ];
+    return usage(["게시물에 나온 브랜드를 --brands <파일>로 알려 주세요. 브랜드가 하나도 안 나오면 --no-brands를 붙여요"]);
   let raw: unknown;
   try {
     raw = JSON.parse(await deps.readText(args.brands));
   } catch {
-    return [`브랜드 파일을 읽지 못했어요: ${args.brands}`];
+    return usage([`브랜드 파일을 읽지 못했어요: ${args.brands}`]);
   }
   const parsed = featuredBrandsSchema.safeParse(raw);
-  if (!parsed.success) return parsed.error.issues.map((i) => `브랜드 파일 형식이 맞지 않아요: ${i.path.join(".") || "파일"} ${i.message}`);
-  const reasons = await deps.checkPermissions(parsed.data.brands);
-  if (!reasons.length) deps.out(`허락 문 통과 — 브랜드 ${parsed.data.brands.length}곳 모두 허락 기록이 있어요`);
-  return reasons;
+  if (!parsed.success) return usage(parsed.error.issues.map((i) => `브랜드 파일 형식이 맞지 않아요: ${i.path.join(".") || "파일"} ${i.message}`));
+  let problems: string[];
+  try {
+    problems = await deps.checkPermissions(parsed.data.brands);
+  } catch (e) {
+    // 미리보기는 기록으로 남기고 승인만 막는다. 게시는 아래에서 이 이유로 멈춘다.
+    problems = [`허락 문을 돌리지 못했어요: ${e instanceof Error ? e.message : String(e)}`];
+  }
+  if (!problems.length) deps.out(`허락 문 통과 — 브랜드 ${parsed.data.brands.length}곳 모두 허락 기록이 있어요`);
+  return { usage: [], problems, noBrands: false, brands: parsed.data.brands };
+}
+
+/** 미리보기 저장 경로용 시각(파일 이름에 쓸 수 있게 콜론과 점을 뺀다). */
+const stamp = (iso: string) => iso.replace(/[-:]/g, "").replace(/\.\d+/, "");
+
+/**
+ * --preview 본체. 인스타 API(prepare, publish)와 공개 버킷 업로드(upload)는 부르지 않는다.
+ * 장과 caption.txt를 비공개 버킷 `<slug>-<번호>/<만든 시각>/`에 올리고, 장 지문과 허락 문 결과와 함께 편의 미리보기를 덮어쓴다.
+ * 만든 시각이 바뀌므로 그 전 승인은 풀린다(관리자 화면 "장이 바뀌어 다시 봐야 해요").
+ */
+async function makePreview(
+  args: CliArgs,
+  deps: CliDeps,
+  files: { name: string; bytes: Uint8Array }[],
+  caption: string,
+  gate: GateOutcome,
+): Promise<number> {
+  const { out } = deps;
+  if (args.episode === undefined) {
+    out("✗ 미리보기는 편에 붙어요. --episode <박람회 slug>:<번호>를 붙여 주세요");
+    return 1;
+  }
+  if (!deps.preview) {
+    out("✗ 이 실행에선 미리보기를 만들 수 없어요");
+    return 1;
+  }
+  const preparedAt = deps.preview.now();
+  const folder = `${toSlug(args.episode.replace(":", "-"))}/${stamp(preparedAt)}`;
+  const slideSha256 = files.map((f) => sha256Hex(f.bytes));
+  const slidePaths: string[] = [];
+  for (const [i, f] of files.entries()) {
+    slidePaths.push(await deps.preview.upload(`${folder}/${String(i + 1).padStart(2, "0")}.jpg`, f.bytes, "image/jpeg"));
+  }
+  // Aside가 내려받을 캡션도 같은 폴더에 둔다. 승인 화면은 DB의 caption을 보여 준다(같은 글이다).
+  await deps.preview.upload(`${folder}/caption.txt`, new TextEncoder().encode(caption), "text/plain; charset=utf-8");
+  out(`비공개 저장소에 ${slidePaths.length}장과 캡션을 올렸어요 (${folder}/)`);
+
+  const gateResult: PreviewGateResult = {
+    checkedAt: preparedAt,
+    noBrands: gate.noBrands,
+    brands: gate.brands.map((b) => ({ participantId: b.participantId, ...(b.name ? { name: b.name } : {}) })),
+    problems: gate.problems,
+  };
+  const saved = await deps.preview.save(args.episode, { slidePaths, caption, preparedAt, slideSha256, gateResult });
+  if (!saved.ok) {
+    out(`✗ 미리보기를 남기지 못했어요: ${saved.reason}`);
+    return 1;
+  }
+  out(saved.line);
+  if (gate.problems.length) {
+    out(`! 허락 문에 걸린 곳이 ${gate.problems.length}건이라 관리자 승인 버튼은 꺼져 있어요`);
+    for (const e of gate.problems) out(`  ! ${e}`);
+  } else {
+    out("관리자 > 콘텐츠에서 장을 다 넘겨 보고 캡션을 끝까지 읽은 뒤 승인해 주세요. 인스타에는 아무것도 올리지 않았어요.");
+  }
+  return 0;
 }

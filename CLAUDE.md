@@ -138,6 +138,9 @@ framer-motion · zustand · Zod · Supabase(Postgres) · Google Gemini(@google/g
   드라이런부터 멈춘다(`src/lib/instagram/permission-gate.ts`, 읽기만). 기본 드라이런, `--check`는 게시 직전(캐러셀 FINISHED)까지만 실제 API 확인, `--publish`면 공개 버킷 `ig-publish`에
   올리고 캐러셀 게시(`src/lib/instagram/publish.ts`). `instagram_business_content_publish` 권한 필요.
   `docs/decisions/2026-10-14_instagram-auto-publish.md`.
+  **승인 미리보기** `--preview --episode <slug>:<번호>`: 인스타 API 없이 20장까지, 비공개 버킷 `card-preview`에 올리고 `card_news_preview`에
+  장 지문과 허락 문 결과를 남긴다(0090). `--publish`는 `--episode`와 관리자 승인이 있어야 하고 폴더 장과 캡션 지문이 승인과 다르면 멈춘다.
+  `docs/decisions/2026-12-08_관리자-개편-게시-미리보기.md`.
 
 ## LLM 사용 + 속도 규칙
 - **탭(대화 턴)엔 LLM 금지** → 즉답(로컬 템플릿).

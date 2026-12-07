@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { countHashtags, isJpeg, prepareCarousel, publishCarousel, validateCarousel } from "./publish";
-import { runPublishCli, toSlug, type CliDeps } from "./publish-cli";
+import { runPublishCli, sha256Hex, toSlug, type CliDeps } from "./publish-cli";
 
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]);
@@ -95,6 +95,24 @@ describe("publishCarousel", () => {
   });
 });
 
+const EP = "newyear-store-2026:6";
+const CAPTION = "캡션 #DDP";
+/** 관리자에서 이 폴더 그대로 승인한 편(장은 파일 이름순, 캡션은 끝 공백을 뗀 글). */
+function approvedEpisode(files: Record<string, Uint8Array>, over: { slideSha256?: string[]; captionSha256?: string } = {}) {
+  const names = Object.keys(files).filter((n) => /\.(jpe?g|png|webp)$/i.test(n)).sort((a, b) => a.localeCompare(b, "en", { numeric: true }));
+  return {
+    check: vi.fn(async (ref: string) =>
+      ref === EP ? ({ ok: true, label: "6편 새해 도서전 2" } as const) : ({ ok: false, reason: "없어요" } as const),
+    ),
+    markPosted: vi.fn(async () => ({ ok: true, line: "6편을 올림으로 표시했어요" }) as const),
+    approved: vi.fn(async () => ({
+      ok: true as const,
+      slideSha256: over.slideSha256 ?? names.map((n) => sha256Hex(files[n])),
+      captionSha256: over.captionSha256 ?? sha256Hex(CAPTION),
+    })),
+  };
+}
+
 function cliDeps(files: Record<string, Uint8Array>, over: Partial<CliDeps> = {}, texts: Record<string, string> = {}) {
   const lines: string[] = [];
   const deps = {
@@ -108,6 +126,7 @@ function cliDeps(files: Record<string, Uint8Array>, over: Partial<CliDeps> = {},
     out: (l: string) => lines.push(l),
     today: () => "2026-10-14",
     checkPermissions: vi.fn(async () => [] as string[]),
+    episode: approvedEpisode(files),
     ...over,
   } satisfies CliDeps;
   return { deps, lines };
@@ -137,14 +156,14 @@ describe("runPublishCli", () => {
 
   it("--publish는 확인을 받고, 거절하면 아무것도 올리지 않는다", async () => {
     const { deps } = cliDeps(two, { confirm: vi.fn(async () => false) });
-    expect(await runPublishCli(["--dir", "d", "--caption", "c", "--publish", "--no-brands"], deps)).toBe(1);
+    expect(await runPublishCli(["--dir", "d", "--caption", "c", "--publish", "--no-brands", "--episode", EP], deps)).toBe(1);
     expect(deps.confirm).toHaveBeenCalledOnce();
     expect(deps.upload).not.toHaveBeenCalled();
   });
 
   it("--publish --yes는 순서대로 올리고 게시한다", async () => {
     const { deps } = cliDeps(two);
-    expect(await runPublishCli(["--dir", "out/카드08", "--caption", "c", "--publish", "--yes", "--slug", "SDW 08", "--no-brands"], deps)).toBe(0);
+    expect(await runPublishCli(["--dir", "out/카드08", "--caption", "c", "--publish", "--yes", "--slug", "SDW 08", "--no-brands", "--episode", EP], deps)).toBe(0);
     expect(deps.confirm).not.toHaveBeenCalled();
     expect(vi.mocked(deps.upload).mock.calls.map((c) => c[0])).toEqual(["2026-10-14-sdw-08/01.jpg", "2026-10-14-sdw-08/02.jpg"]);
     expect(deps.publish).toHaveBeenCalledWith({
@@ -195,7 +214,7 @@ describe("runPublishCli", () => {
   it("허락 문을 넘으면 게시한다", async () => {
     const brands = JSON.stringify({ version: "publish-brands.v1", brands: [{ participantId: "pt1" }] });
     const { deps, lines } = cliDeps(two, {}, { "b.json": brands });
-    expect(await runPublishCli(["--dir", "d", "--caption", "c", "--brands", "b.json", "--publish", "--yes"], deps)).toBe(0);
+    expect(await runPublishCli(["--dir", "d", "--caption", "c", "--brands", "b.json", "--publish", "--yes", "--episode", EP], deps)).toBe(0);
     expect(deps.publish).toHaveBeenCalledOnce();
     expect(lines.join("\n")).toContain("허락 문 통과");
   });
@@ -218,14 +237,7 @@ describe("runPublishCli", () => {
 
 describe("runPublishCli --episode(카드뉴스 편, 0084)", () => {
   const two = { "01.jpg": JPEG, "02.jpg": JPEG };
-  function episodeDeps() {
-    return {
-      check: vi.fn(async (ref: string) =>
-        ref === "newyear-store-2026:6" ? ({ ok: true, label: "6편 새해 도서전 2" } as const) : ({ ok: false, reason: "없어요" } as const),
-      ),
-      markPosted: vi.fn(async () => ({ ok: true, line: "6편을 올림으로 표시했어요" }) as const),
-    };
-  }
+  const episodeDeps = () => approvedEpisode(two);
 
   it("드라이런은 편을 읽기만 하고 올림으로 표시하지 않는다", async () => {
     const episode = episodeDeps();
@@ -271,5 +283,148 @@ describe("runPublishCli --episode(카드뉴스 편, 0084)", () => {
       await runPublishCli(["--dir", "d", "--caption", "c", "--no-brands", "--publish", "--yes", "--episode", "newyear-store-2026:6"], deps),
     ).toBe(0);
     expect(lines.at(-1)).toContain("어드민");
+  });
+});
+
+describe("runPublishCli --publish 승인 대조(0090)", () => {
+  const two = { "01.jpg": JPEG, "02.jpg": new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 9]) };
+  const run = (deps: CliDeps, extra: string[] = ["--episode", EP]) =>
+    runPublishCli(["--dir", "d", "--caption", "c", "--no-brands", "--publish", "--yes", ...extra], deps);
+
+  it("--episode 없이는 게시하지 않는다(승인 없이 올리는 길 없음)", async () => {
+    const { deps, lines } = cliDeps(two);
+    expect(await run(deps, [])).toBe(1);
+    expect(deps.upload).not.toHaveBeenCalled();
+    expect(deps.publish).not.toHaveBeenCalled();
+    expect(lines.join("\n")).toContain("승인한 편만");
+  });
+
+  it("승인 기록이 없으면 멈춘다", async () => {
+    const episode = { ...approvedEpisode(two), approved: vi.fn(async () => ({ ok: false as const, reason: "관리자 승인 기록이 없어요" })) };
+    const { deps, lines } = cliDeps(two, { episode });
+    expect(await run(deps)).toBe(1);
+    expect(deps.upload).not.toHaveBeenCalled();
+    expect(lines.join("\n")).toContain("승인 기록이 없어요");
+  });
+
+  it("폴더의 장이 승인한 장과 다르면 멈추고 몇 장째인지 알려 준다", async () => {
+    const episode = approvedEpisode(two, { slideSha256: [sha256Hex(JPEG), "0".repeat(64)] });
+    const { deps, lines } = cliDeps(two, { episode });
+    expect(await run(deps)).toBe(1);
+    expect(deps.confirm).not.toHaveBeenCalled();
+    expect(deps.upload).not.toHaveBeenCalled();
+    expect(deps.publish).not.toHaveBeenCalled();
+    expect(lines.join("\n")).toContain("2장");
+    expect(lines.join("\n")).toContain("--preview로 미리보기를 다시");
+  });
+
+  it("장 수나 캡션이 다르면 멈춘다", async () => {
+    const more = approvedEpisode(two, { slideSha256: [sha256Hex(JPEG)] });
+    const a = cliDeps(two, { episode: more });
+    expect(await run(a.deps)).toBe(1);
+    expect(a.lines.join("\n")).toContain("장 수가 달라요");
+    const cap = approvedEpisode(two, { captionSha256: sha256Hex("다른 캡션") });
+    const b = cliDeps(two, { episode: cap });
+    expect(await run(b.deps)).toBe(1);
+    expect(b.lines.join("\n")).toContain("캡션이 승인한 캡션과 달라요");
+    expect(b.deps.publish).not.toHaveBeenCalled();
+  });
+
+  it("같으면 대조를 통과하고 게시한다", async () => {
+    const { deps, lines } = cliDeps(two);
+    expect(await run(deps)).toBe(0);
+    expect(lines.join("\n")).toContain("승인 대조 통과");
+    expect(deps.publish).toHaveBeenCalledOnce();
+  });
+});
+
+describe("runPublishCli --preview(관리자 승인 미리보기, 0090)", () => {
+  const slides = (n: number) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`${String(i + 1).padStart(2, "0")}.jpg`, new Uint8Array([0xff, 0xd8, 0xff, i])]));
+  function previewDeps() {
+    return {
+      now: () => "2026-12-08T05:02:03.456Z",
+      upload: vi.fn(async (path: string) => path),
+      save: vi.fn(async () => ({ ok: true as const, line: "6편 미리보기를 남겼어요" })),
+    };
+  }
+  const run = (deps: CliDeps, extra: string[]) => runPublishCli(["--dir", "d", "--caption", "c", "--preview", ...extra], deps);
+
+  it("인스타 API와 공개 버킷을 부르지 않고 20장까지 비공개로 올려 지문과 함께 남긴다", async () => {
+    const files = slides(20);
+    const preview = previewDeps();
+    const { deps, lines } = cliDeps(files, { preview });
+    expect(await run(deps, ["--no-brands", "--episode", EP])).toBe(0);
+    expect(deps.prepare).not.toHaveBeenCalled();
+    expect(deps.publish).not.toHaveBeenCalled();
+    expect(deps.upload).not.toHaveBeenCalled();
+    expect(deps.confirm).not.toHaveBeenCalled();
+    const paths = preview.upload.mock.calls.map((c) => c[0]);
+    expect(paths).toHaveLength(21);
+    expect(paths[0]).toBe("newyear-store-2026-6/20261208T050203Z/01.jpg");
+    expect(paths.at(-1)).toBe("newyear-store-2026-6/20261208T050203Z/caption.txt");
+    const [ref, row] = preview.save.mock.calls[0] as unknown as [string, { slidePaths: string[]; slideSha256: string[]; caption: string; preparedAt: string; gateResult: unknown }];
+    expect(ref).toBe(EP);
+    expect(row.slidePaths).toHaveLength(20);
+    expect(row.slideSha256).toEqual(Object.keys(files).sort().map((n) => sha256Hex(files[n])));
+    expect(row.slideSha256[0]).toMatch(/^[0-9a-f]{64}$/);
+    expect(row.caption).toBe(CAPTION);
+    expect(row.preparedAt).toBe("2026-12-08T05:02:03.456Z");
+    expect(row.gateResult).toEqual({ checkedAt: "2026-12-08T05:02:03.456Z", noBrands: true, brands: [], problems: [] });
+    expect(lines.join("\n")).toContain("인스타에는 아무것도 올리지 않았어요");
+  });
+
+  it("21장은 받지 않는다. 같은 20장도 --check와 --publish는 10장 한도 그대로다", async () => {
+    const a = cliDeps(slides(21), { preview: previewDeps() });
+    expect(await run(a.deps, ["--no-brands", "--episode", EP])).toBe(1);
+    expect(a.deps.preview!.upload).not.toHaveBeenCalled();
+    const b = cliDeps(slides(20));
+    expect(await runPublishCli(["--dir", "d", "--caption", "c", "--check", "--no-brands"], b.deps)).toBe(1);
+    expect(b.deps.upload).not.toHaveBeenCalled();
+  });
+
+  it("허락 문에 걸려도 미리보기는 만들고 걸린 곳을 기록한다(승인은 화면에서 막힘)", async () => {
+    const brands = JSON.stringify({ version: "publish-brands.v1", brands: [{ participantId: "pt1", name: "달빛" }, { participantId: "pt2" }] });
+    const checkPermissions = vi.fn(async () => ["달빛: 허락 기록이 없어요. 허락을 받고 연락 보드에 남긴 뒤 게시해 주세요"]);
+    const preview = previewDeps();
+    const { deps, lines } = cliDeps(slides(3), { checkPermissions, preview }, { "b.json": brands });
+    expect(await run(deps, ["--brands", "b.json", "--episode", EP])).toBe(0);
+    const row = (preview.save.mock.calls[0] as unknown as [string, { gateResult: { problems: string[]; brands: unknown[]; noBrands: boolean } }])[1];
+    expect(row.gateResult.noBrands).toBe(false);
+    expect(row.gateResult.brands).toEqual([{ participantId: "pt1", name: "달빛" }, { participantId: "pt2" }]);
+    expect(row.gateResult.problems).toEqual(["달빛: 허락 기록이 없어요. 허락을 받고 연락 보드에 남긴 뒤 게시해 주세요"]);
+    expect(lines.join("\n")).toContain("승인 버튼은 꺼져 있어요");
+  });
+
+  it("허락 문이 던지면 그 이유를 걸린 곳으로 기록한다", async () => {
+    const brands = JSON.stringify({ version: "publish-brands.v1", brands: [{ participantId: "pt1" }] });
+    const preview = previewDeps();
+    const { deps } = cliDeps(slides(2), { checkPermissions: vi.fn(async () => Promise.reject(new Error("DB 끊김"))), preview }, { "b.json": brands });
+    expect(await run(deps, ["--brands", "b.json", "--episode", EP])).toBe(0);
+    const row = (preview.save.mock.calls[0] as unknown as [string, { gateResult: { problems: string[] } }])[1];
+    expect(row.gateResult.problems[0]).toContain("DB 끊김");
+  });
+
+  it("브랜드를 밝히지 않았거나 --episode가 없으면 올리기 전에 멈춘다", async () => {
+    const a = cliDeps(slides(2), { preview: previewDeps() });
+    expect(await run(a.deps, ["--episode", EP])).toBe(1);
+    expect(a.deps.preview!.upload).not.toHaveBeenCalled();
+    const b = cliDeps(slides(2), { preview: previewDeps() });
+    expect(await run(b.deps, ["--no-brands"])).toBe(1);
+    expect(b.deps.preview!.upload).not.toHaveBeenCalled();
+    expect(b.lines.join("\n")).toContain("--episode");
+  });
+
+  it("--preview는 --check나 --publish와 같이 쓰지 않는다", async () => {
+    const { deps } = cliDeps(slides(2), { preview: previewDeps() });
+    expect(await run(deps, ["--no-brands", "--episode", EP, "--publish", "--yes"])).toBe(1);
+    expect(deps.preview!.upload).not.toHaveBeenCalled();
+    expect(deps.publish).not.toHaveBeenCalled();
+  });
+
+  it("저장에 실패하면(0090 적용 전 등) 1로 끝내고 이유를 보여 준다", async () => {
+    const preview = { ...previewDeps(), save: vi.fn(async () => ({ ok: false as const, reason: "장 지문 칸이 없어요. 마이그레이션 0090을 먼저 적용해 주세요" })) };
+    const { deps, lines } = cliDeps(slides(2), { preview });
+    expect(await run(deps, ["--no-brands", "--episode", EP])).toBe(1);
+    expect(lines.join("\n")).toContain("0090");
   });
 });

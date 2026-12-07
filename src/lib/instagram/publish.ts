@@ -22,11 +22,13 @@ export function countHashtags(caption: string): number {
 }
 
 /** 게시 전 검사. 문제가 있으면 사람이 읽을 메시지 목록을 돌려준다(없으면 빈 배열). */
-export function validateCarousel(input: { imageCount: number; caption: string }): string[] {
+/** maxImages는 ig:publish --preview만 바꾼다(20장, 인스타 API를 부르지 않음). 실제 게시와 --check는 늘 IG_LIMITS. */
+export function validateCarousel(input: { imageCount: number; caption: string; maxImages?: number }): string[] {
   const errors: string[] = [];
   const { imageCount, caption } = input;
-  if (imageCount < IG_LIMITS.minImages || imageCount > IG_LIMITS.maxImages) {
-    errors.push(`이미지는 ${IG_LIMITS.minImages}~${IG_LIMITS.maxImages}장이어야 합니다 (지금 ${imageCount}장)`);
+  const max = input.maxImages ?? IG_LIMITS.maxImages;
+  if (imageCount < IG_LIMITS.minImages || imageCount > max) {
+    errors.push(`이미지는 ${IG_LIMITS.minImages}~${max}장이어야 합니다 (지금 ${imageCount}장)`);
   }
   // 인스타는 글자 수를 UTF-16 단위가 아니라 문자 단위로 센다 — 이모지 하나는 1자.
   const chars = [...caption].length;
