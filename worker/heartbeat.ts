@@ -37,8 +37,17 @@ export async function runWithHeartbeat<T>(bot: string, main: () => Promise<T>, o
 type JobDoneInput = { ok: boolean; summary?: string | null; error?: unknown; startedAt: string };
 
 /** 계속 도는 워커용. alive()는 루프마다 불러도 10분에 한 번만 쓴다. jobDone은 잡 하나의 결과. */
-export async function workerHeartbeat(bot: string, opts: { skip?: boolean } = {}) {
-  const noop = { alive: async (_error?: unknown) => {}, jobDone: async (_input: JobDoneInput) => {} };
+export interface WorkerBeat {
+  /** 루프 오류면 error를 준다. */
+  alive: (error?: unknown) => Promise<void>;
+  jobDone: (input: JobDoneInput) => Promise<void>;
+}
+
+/** 기록을 건너뛸 때 주는 기록기. 아무것도 쓰지 않는다. */
+const NOOP_BEAT: WorkerBeat = { alive: async () => {}, jobDone: async () => {} };
+
+export async function workerHeartbeat(bot: string, opts: { skip?: boolean } = {}): Promise<WorkerBeat> {
+  const noop = NOOP_BEAT;
   if (opts.skip) return noop;
   const ready = await prepare();
   if (!ready) return noop;

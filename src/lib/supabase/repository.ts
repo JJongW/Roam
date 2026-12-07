@@ -3190,12 +3190,17 @@ export class SupabaseRepository implements Repository {
   }
 
   async listBotHeartbeats(opts: { since: string; limit?: number; bot?: string; kind?: BotHeartbeat["kind"] }): Promise<BotHeartbeat[]> {
-    let q = createServiceClient().from("bot_heartbeat").select("*").gte("finished_at", opts.since);
-    if (opts.bot) q = q.eq("bot", opts.bot);
-    if (opts.kind) q = q.eq("kind", opts.kind);
-    const { data, error } = await q.order("finished_at", { ascending: false }).limit(opts.limit ?? 2000);
-    if (error) throw new Error(`봇 실행 기록 조회 실패: ${error.message}`);
-    return (data ?? []).map((r) => ({
+    // PostgREST는 한 번에 1천 줄까지만 준다. limit을 크게 줘도 말없이 잘리니 range로 끝까지 넘겨 읽는다(readAll).
+    // 순서는 finished_at, id로 고정해 쪽 사이에 줄이 빠지거나 겹치지 않게 한다. limit은 읽을 최대 줄 수다.
+    const max = opts.limit ?? 2000;
+    const rows = await readAll<Row>((from, to) => {
+      if (from >= max) return Promise.resolve({ data: [], error: null });
+      let q = createServiceClient().from("bot_heartbeat").select("*").gte("finished_at", opts.since);
+      if (opts.bot) q = q.eq("bot", opts.bot);
+      if (opts.kind) q = q.eq("kind", opts.kind);
+      return q.order("finished_at", { ascending: false }).order("id", { ascending: true }).range(from, Math.min(to, max - 1));
+    }, "봇 실행 기록");
+    return rows.slice(0, max).map((r) => ({
       id: r.id as string,
       bot: r.bot as string,
       kind: r.kind as BotHeartbeat["kind"],
