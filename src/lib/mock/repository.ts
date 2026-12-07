@@ -622,6 +622,10 @@ export class MockRepository implements Repository {
     return store().linkCandidates.filter((c) => c.status === status);
   }
 
+  async countExhibitorLinkCandidates(status = "pending"): Promise<number> {
+    return store().linkCandidates.filter((c) => c.status === status).length;
+  }
+
   async decideExhibitorLinkCandidate(
     id: string,
     decision: "approved" | "rejected",

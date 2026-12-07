@@ -60,6 +60,9 @@ const DECIDE: Record<string, { screen: string; /** 버튼 괄호 안. {n}이 수
   },
 };
 
+/** 인입 대기 목록에서 보이는 줄 수. */
+const MAX_LINES = 4;
+
 function Tile({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
     <div className="grid gap-1 rounded-xl bg-secondary px-4 py-3">
@@ -79,7 +82,8 @@ export function DecisionCard({ row }: { row: ApprovalRow }) {
   const meta = DECIDE[row.key] ?? { screen: row.label, unit: "{n}건", changes: row.hint, stays: "" };
   const total = `${c.count}${c.atLeast ? "+" : ""}`;
   const fairs = c.byFair?.slice(0, 2) ?? [];
-  const notes = !fairs.length && c.notes ? c.notes.slice(0, 2) : [];
+  // 행사별 숫자가 없는 큐(인입)는 무엇이 기다리는지 한 줄씩 보인다. 이름이 잘리지 않게 타일이 아니라 목록이다.
+  const notes = !fairs.length && c.notes ? c.notes : [];
   const button = `결정하기 (${meta.unit.replace("{n}", total)})`;
 
   return (
@@ -98,12 +102,17 @@ export function DecisionCard({ row }: { row: ApprovalRow }) {
           {fairs.map((f) => (
             <Tile key={f.exhibitionId} label={f.name} value={`${f.count}`} />
           ))}
-          {notes.map((n) => (
-            <div key={n} className="rounded-xl bg-secondary px-4 py-3 text-xs text-muted-foreground">
-              {n}
-            </div>
-          ))}
         </div>
+        {notes.length > 0 && (
+          <ul className="grid gap-1 text-sm">
+            {notes.slice(0, MAX_LINES).map((n) => (
+              <li key={n} className="text-muted-foreground">
+                {n}
+              </li>
+            ))}
+            {notes.length > MAX_LINES && <li className="text-xs text-muted-foreground">{notes.length - MAX_LINES}곳 더 있어요</li>}
+          </ul>
+        )}
         <AlertDialogTrigger asChild>
           <Button className="w-full">
             {button}

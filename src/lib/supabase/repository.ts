@@ -1685,6 +1685,19 @@ export class SupabaseRepository implements Repository {
     return rows.map(mapLinkCandidate);
   }
 
+  async countExhibitorLinkCandidates(status = "pending"): Promise<number> {
+    // head:true는 없는 표에도 에러를 안 낸다(CLAUDE.md). 한 줄만 읽으면서 count를 받아 실패를 드러낸다.
+    const db = createServiceClient();
+    const { count, error } = await db
+      .from("exhibitor_link_candidate")
+      .select("id", { count: "exact" })
+      .eq("status", status)
+      .limit(1);
+    if (error) throw new Error(`연결 후보 세기 실패: ${error.message}`);
+    if (count === null) throw new Error("연결 후보 세기 실패: count 없음");
+    return count;
+  }
+
   async decideExhibitorLinkCandidate(
     id: string,
     decision: "approved" | "rejected",

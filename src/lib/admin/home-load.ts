@@ -6,6 +6,7 @@ import { loadContactBoard } from "@/lib/brands/board-load";
 import { loadAdminToday } from "@/lib/admin/today-load";
 import { needsAction, type QueueCount, type TodayItem } from "@/lib/admin/today";
 import { METRIC_EVENTS } from "@/lib/owl/events";
+import { kstToday } from "@/lib/tokki/dates";
 import {
   addDaysISO,
   buildFairCards,
@@ -46,13 +47,37 @@ export interface AdminHome {
 /** 답과 허락은 연락 보드 머리 숫자와 같은 셈(contact-board.tsx). */
 const ANSWERED = new Set(["replied", "granted", "partial", "declined", "withdrawn"]);
 const GRANTED = new Set(["granted", "partial"]);
+/** 보드 줄 sentAt 가운데 가장 이른 날(KST). 시각이 붙은 값은 한국 날짜로 바꾼다. */
+function firstSentOn(rows: BoardRow[]): string | null {
+  const days = rows
+    .map((r) => r.sentAt)
+    .filter((v): v is string => !!v)
+    .map((v) => (v.length > 10 ? kstToday(Date.parse(v)) : v));
+  return days.length ? days.sort()[0] : null;
+}
+
 function contactFacts(rows: BoardRow[]) {
   return {
     sent: rows.filter((r) => r.status !== "not-sent").length,
     total: rows.length,
     answered: rows.filter((r) => ANSWERED.has(r.status)).length,
     granted: rows.filter((r) => GRANTED.has(r.status)).length,
+    firstSentOn: firstSentOn(rows),
   };
+}
+
+/** "slug: 종류" 줄을 "행사 이름: 종류, 종류"로. 운영에 없는 slug는 그대로 둔다. */
+export function intakeLines(notes: string[], exhibitions: Pick<Exhibition, "slug" | "name">[]): string[] {
+  const nameOf = new Map(exhibitions.map((e) => [e.slug, e.name]));
+  const byFair = new Map<string, string[]>();
+  for (const n of notes) {
+    const at = n.indexOf(": ");
+    const slug = at < 0 ? n : n.slice(0, at);
+    const kind = at < 0 ? "" : n.slice(at + 2);
+    const name = nameOf.get(slug) ?? slug;
+    byFair.set(name, [...(byFair.get(name) ?? []), ...(kind ? [kind] : [])]);
+  }
+  return [...byFair].map(([name, kinds]) => (kinds.length ? `${name}: ${kinds.join(", ")}` : name));
 }
 
 /** 지도 연 사람을 셀 때 개막 몇 날 전부터 읽나. 지도는 행사를 등록한 뒤에야 열 수 있다. */
@@ -152,6 +177,10 @@ export async function loadAdminHome(
     const it = byKey.get(k);
     return it ? [{ key: it.key, label: it.label, hint: it.hint, href: it.href, count: it.count }] : [];
   });
+  // 인입 대기 줄은 "slug: 종류"로 온다. 홈에서는 행사 이름으로 바꾸고 행사마다 한 줄로 묶는다.
+  for (const a of approvals) {
+    if (a.key === "intake" && a.count.state === "ok" && a.count.notes) a.count = { ...a.count, notes: intakeLines(a.count.notes, exhibitions) };
+  }
   // 태그 검토는 메뉴 숫자와 같은 함수(countBrandsWithPendingTags)로 센다.
   approvals.splice(3, 0, {
     key: "tags",

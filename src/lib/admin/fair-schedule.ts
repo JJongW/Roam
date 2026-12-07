@@ -4,7 +4,8 @@
 //   D-21까지 브랜드 연락 시작, D-14부터 행사 카드뉴스, D-7까지 배치도와 서비스 준비. 그 뒤 개막, 끝난 뒤.
 // 원칙(Plan "지키는 것"): 데이터로 판정할 수 있는 단계만 늦음으로 말한다. 판정할 기록이 없으면
 // "기록 없음"으로 두고 경고하지 않는다. 숫자를 지어내지 않는다.
-// "미룸"(Ted가 미룬 단계)은 담는 데이터가 없어서 아직 판정하지 않는다.
+// "미룸"(Ted가 미룬 단계)은 DB에 담을 칸이 없어 결정 문서를 상수로 옮겨 둔다(CONTACT_DEFERRED, FLOORPLAN_NOT_RELEASED).
+// 미룸은 늦음으로 세지 않고, 이번 주 마감에서도 뺀다.
 import { READINESS_NOTE, readinessNext, type ReadinessStep } from "@/lib/admin/today";
 
 /**
@@ -14,6 +15,35 @@ import { READINESS_NOTE, readinessNext, type ReadinessStep } from "@/lib/admin/t
  * 근거: 2026-12-05_행사-준비-일정-3주-2주-1주.md "적용". 새 결정이 나오면 여기에 더한다.
  */
 export const CONTACT_SKIPPED_SLUGS: ReadonlySet<string> = new Set(["moongu-2026-winter", "k-handmade-2026"]);
+
+/** 미룬 단계 하나. 이유와 다시 시작하는 조건. */
+export interface Deferral {
+  reason: string;
+  resumeWhen: string;
+}
+
+/**
+ * 연락을 미룬 행사(slug → 이유). 보드에 보냄이 하나라도 생기면 미룸이 아니라 진행 중으로 본다.
+ * - seoul-illustration-fair-v22: 12-06 Ted(PRD 인터뷰 6-2, outreach README)
+ */
+export const CONTACT_DEFERRED: Readonly<Record<string, Deferral>> = {
+  "seoul-illustration-fair-v22": {
+    reason: "홈테이블데코 첫 DM을 다 보낸 다음 날 시작(Ted 12-06)",
+    resumeWhen: "홈테이블데코 첫 DM을 다 보낸 다음 날",
+  },
+};
+
+/**
+ * 공식 배치도가 아직 안 나온 행사(slug → 이유). 결정 문서 "배치도가 D-7까지 안 나오면 배치도 장과 지도 준비는
+ * 나오는 날로 미룬다"를 옮겼다. 배치도가 등록되면(준비됨) 미룸이 아니라 완료로 본다.
+ * 배치도가 나왔는데 등록이 안 된 행사(K-핸드메이드)는 여기에 넣지 않는다. 그건 늦음이 맞다.
+ */
+export const FLOORPLAN_NOT_RELEASED: Readonly<Record<string, Deferral>> = {
+  "seoul-illustration-fair-v22": {
+    reason: "공식 배치도가 아직 안 나왔어요",
+    resumeWhen: "배치도가 나오는 날 배치도 장과 지도를 준비",
+  },
+};
 
 /** 마감이 있는 준비 단계와 개막 며칠 전인지. */
 export const STAGE_OFFSET = { contact: 21, cardNews: 14, service: 7 } as const;
@@ -36,8 +66,9 @@ export const STAGE_LABEL: Record<StageKey, string> = {
  * - planned: 예정. 아직 날짜 전이다
  * - unknown: 판정할 기록이 없다(경고하지 않는다)
  * - skipped: 하지 않기로 했다(연락 안 함)
+ * - deferred: 미룸. Ted가 미룬 단계라 늦음이 아니다
  */
-export type StageState = "progress" | "done" | "late" | "planned" | "unknown" | "skipped";
+export type StageState = "progress" | "done" | "late" | "planned" | "unknown" | "skipped" | "deferred";
 
 export interface StageView {
   key: StageKey;
@@ -51,11 +82,16 @@ export interface StageView {
   due: string;
   /** 늦은 날수(late일 때만). */
   lateDays?: number;
+  /** 미룬 이유(deferred일 때만). */
+  deferral?: Deferral;
   href: string | null;
 }
 
-/** 연락 보드 숫자. 보드를 못 읽었으면 null. 답은 답장 이후 상태 전부, 허락은 허락과 일부 허락. */
-export type ContactFacts = { sent: number; total: number; answered?: number; granted?: number } | null;
+/**
+ * 연락 보드 숫자. 보드를 못 읽었으면 null. 답은 답장 이후 상태 전부, 허락은 허락과 일부 허락.
+ * firstSentOn은 보드 줄 sentAt 가운데 가장 이른 날(KST YYYY-MM-DD).
+ */
+export type ContactFacts = { sent: number; total: number; answered?: number; granted?: number; firstSentOn?: string | null } | null;
 /** 카드뉴스 편(0084) 숫자. 표가 없거나 못 읽었으면 null. 편이 0이면 기록 없음으로 본다. */
 export type CardNewsFacts = { episodes: number; posted: number } | null;
 
@@ -89,6 +125,8 @@ export interface FairCardView {
 }
 
 export interface ScheduleWarning {
+  /** late는 늦음(빨강), deferred는 미룸(회색). */
+  level: "late" | "deferred";
   fairId: string;
   fairName: string;
   stage: StageKey;
@@ -125,9 +163,16 @@ function contactStage(f: FairScheduleInput, today: string): StageView {
   const base = { key: "contact" as const, label: STAGE_LABEL.contact, due, href: `/admin/brands/contacts?fair=${encodeURIComponent(f.slug)}` };
   if (CONTACT_SKIPPED_SLUGS.has(f.slug)) return { ...base, state: "skipped", status: "연락 안 함", detail: "이 행사는 DM을 보내지 않기로 했어요" };
   if (!f.contact || f.contact.total === 0) return { ...base, state: "unknown", status: "기록 없음", detail: "연락 보드에 이 행사 브랜드가 없어요" };
-  const { sent, total, answered, granted } = f.contact;
+  const { sent, total, answered, granted, firstSentOn } = f.contact;
   const extra = [answered !== undefined ? `답 ${answered}곳` : null, granted !== undefined ? `허락 ${granted}곳` : null].filter(Boolean);
-  if (sent > 0) return { ...base, state: "progress", status: "진행 중", detail: [`보냄 ${sent}/${total}`, ...extra].join(", ") };
+  if (sent > 0) {
+    // 늦게 시작했으면 그 사실을 남긴다. 상태는 진행 중 그대로다.
+    const lateStart = firstSentOn ? daysBetweenISO(due, firstSentOn) : 0;
+    const start = firstSentOn && lateStart > 0 ? `${md(firstSentOn)} 시작(${lateStart}일 늦게)` : null;
+    return { ...base, state: "progress", status: "진행 중", detail: [`보냄 ${sent}/${total}`, start, ...extra].filter(Boolean).join(", ") };
+  }
+  const deferral = CONTACT_DEFERRED[f.slug];
+  if (deferral) return { ...base, state: "deferred", status: "미룸", detail: deferral.reason, deferral };
   const late = daysBetweenISO(due, today);
   if (late > 0) return { ...base, state: "late", status: lateStatus(late), detail: `보냄 0/${total}, ${md(due)}까지 시작`, lateDays: late };
   return { ...base, state: "planned", status: "예정", detail: `${md(due)}까지 시작, 보낼 곳 ${total}` };
@@ -160,6 +205,8 @@ function serviceStage(f: FairScheduleInput, today: string): StageView {
   if (next === "ready") return { ...base, state: "done", status: "완료", detail: `배치도와 부스 ${f.service.booths}곳 준비됨` };
   // 브랜드 수를 못 읽었으면 판정하지 않는다.
   if (next === "brandsUnknown") return { ...base, state: "unknown", status: "기록 없음", detail: `${md(due)}까지, 브랜드 수를 읽지 못했어요` };
+  const deferral = FLOORPLAN_NOT_RELEASED[f.slug];
+  if (deferral) return { ...base, state: "deferred", status: "미룸", detail: `${deferral.reason}, ${deferral.resumeWhen}`, deferral };
   const late = daysBetweenISO(due, today);
   const note = READINESS_NOTE[next];
   if (late > 0) return { ...base, state: "late", status: lateStatus(late), detail: `${md(due)}까지, ${note}`, lateDays: late };
@@ -212,33 +259,44 @@ export function buildFairCards(fairs: FairScheduleInput[], today: string): FairC
     }));
 }
 
-/** 경고 줄: 날짜가 지났는데 기록상 시작하지 않은 준비 단계만. 많이 늦은 것부터. */
+const DEFERRED_TEXT: Record<DeadlineKey, string> = {
+  contact: "브랜드 연락은",
+  cardNews: "카드뉴스는",
+  service: "배치도와 지도 준비는",
+};
+
+/**
+ * 경고 줄: 날짜가 지났는데 기록상 시작하지 않은 준비 단계(늦음)와 Ted가 미룬 단계(미룸).
+ * 늦음이 먼저, 많이 늦은 것부터. 미룸은 그 뒤에 회색으로.
+ */
 export function buildWarnings(cards: FairCardView[]): ScheduleWarning[] {
-  return cards
-    .flatMap((c) =>
-      c.stages.flatMap((s) =>
-        s.state === "late" && isDeadline(s.key)
-          ? [
-              {
-                fairId: c.id,
-                fairName: c.name,
-                stage: s.key,
-                lateDays: s.lateDays ?? 0,
-                text: WARNING_TEXT[s.key](c.name, s),
-                href: s.href ?? "/admin",
-                linkLabel: WARNING_LINK[s.key],
-              },
-            ]
-          : [],
-      ),
-    )
-    .sort((a, b) => b.lateDays - a.lateDays || a.fairName.localeCompare(b.fairName));
+  const late: ScheduleWarning[] = [];
+  const deferred: ScheduleWarning[] = [];
+  for (const c of cards) {
+    for (const s of c.stages) {
+      if (!isDeadline(s.key)) continue;
+      const common = { fairId: c.id, fairName: c.name, stage: s.key, href: s.href ?? "/admin", linkLabel: WARNING_LINK[s.key] };
+      if (s.state === "late") {
+        late.push({ ...common, level: "late", lateDays: s.lateDays ?? 0, text: WARNING_TEXT[s.key](c.name, s) });
+      } else if (s.state === "deferred" && s.deferral) {
+        deferred.push({
+          ...common,
+          level: "deferred",
+          lateDays: 0,
+          text: `${c.name} ${DEFERRED_TEXT[s.key]} 미뤘어요. ${s.deferral.reason}. 다시 시작: ${s.deferral.resumeWhen} (${STAGE_LABEL[s.key]} 날짜 ${md(s.due)})`,
+        });
+      }
+    }
+  }
+  late.sort((a, b) => b.lateDays - a.lateDays || a.fairName.localeCompare(b.fairName));
+  deferred.sort((a, b) => a.fairName.localeCompare(b.fairName));
+  return [...late, ...deferred];
 }
 
 export interface WeekDeadlines {
   from: string;
   to: string;
-  /** 이번 주(오늘부터 7일) 안에 드는 D-21, D-14, D-7 날짜. 연락 안 함은 뺀다. */
+  /** 이번 주(오늘부터 7일) 안에 드는 D-21, D-14, D-7 날짜. 연락 안 함과 미룸은 뺀다. */
   items: { fairName: string; key: DeadlineKey; due: string; met: boolean }[];
   met: number;
   /** 아직 안 끝난 다음 마감. */
@@ -254,7 +312,7 @@ export function weekDeadlines(cards: FairCardView[], today: string): WeekDeadlin
   const items = cards
     .flatMap((c) =>
       c.stages
-        .filter((s) => isDeadline(s.key) && s.state !== "skipped" && s.due >= today && s.due <= to)
+        .filter((s) => isDeadline(s.key) && s.state !== "skipped" && s.state !== "deferred" && s.due >= today && s.due <= to)
         .map((s) => ({ fairName: c.name, key: s.key as DeadlineKey, due: s.due, met: s.state === "done" || s.state === "progress" })),
     )
     .sort((a, b) => a.due.localeCompare(b.due));

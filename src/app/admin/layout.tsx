@@ -3,7 +3,6 @@ import { AdminSidebar, AdminTopNav, type AdminNavCounts } from "@/components/adm
 import { AdminFairBar } from "@/components/admin/admin-fair-bar";
 import { getRepository } from "@/lib/repositories";
 import { getAdminFairScope } from "@/lib/admin/fair-scope";
-import { pendingLinkCandidates } from "@/lib/admin/queues";
 import { AdminUnlock } from "@/components/admin/admin-unlock";
 import { getAdminActor, isAdminAuthed } from "@/lib/api/http";
 import { adminEmailGateActive } from "@/lib/env";
@@ -48,22 +47,26 @@ export default async function AdminLayout({
 }
 
 /**
- * 메뉴 옆 숫자. 실제로 세는 것만 단다(태그 검토 남은 곳, 연결 확인 대기). 못 세면(0083 적용 전 등)
- * 그 숫자만 빼고 메뉴는 그대로 그린다. 어드민 전체가 멈추면 안 된다.
+ * 메뉴 옆 숫자. 실제로 세는 것만 단다(태그 검토 남은 곳, 연결 확인 대기). 둘 다 줄을 읽지 않는 count라
+ * 모든 관리자 화면에서 불러도 가볍다. 저장소를 못 열거나 못 세면(0083 적용 전 등) 그 숫자만 빼고 메뉴는
+ * 그대로 그린다. 어드민 전체가 멈추면 안 된다.
  */
 async function navCounts(): Promise<AdminNavCounts> {
-  const repo = await getRepository();
-  const [tagReview, links] = await Promise.all([
-    repo.countBrandsWithPendingTags().catch((e) => {
-      console.error("[admin] 태그 검토 남은 곳 세기 실패:", e);
-      return undefined;
-    }),
-    pendingLinkCandidates(repo)
-      .then((rows) => rows.length)
-      .catch((e) => {
+  try {
+    const repo = await getRepository();
+    const [tagReview, links] = await Promise.all([
+      repo.countBrandsWithPendingTags().catch((e) => {
+        console.error("[admin] 태그 검토 남은 곳 세기 실패:", e);
+        return undefined;
+      }),
+      repo.countExhibitorLinkCandidates("pending").catch((e) => {
         console.error("[admin] 연결 확인 대기 세기 실패:", e);
         return undefined;
       }),
-  ]);
-  return { "/admin/tags/review": tagReview, "/admin/brands/links": links };
+    ]);
+    return { "/admin/tags/review": tagReview, "/admin/brands/links": links };
+  } catch (e) {
+    console.error("[admin] 메뉴 숫자 세기 실패:", e);
+    return {};
+  }
 }

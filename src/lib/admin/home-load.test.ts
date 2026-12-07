@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
-import { loadAdminHome } from "@/lib/admin/home-load";
+import { intakeLines, loadAdminHome } from "@/lib/admin/home-load";
 import { loadContactBoard } from "@/lib/brands/board-load";
 import { MockRepository } from "@/lib/mock/repository";
 
@@ -38,4 +38,13 @@ describe("loadAdminHome", () => {
       ["/admin/articles", "/admin/brands/links", "/admin/enrichment", "/admin/intake", "/admin/tags/review", "/admin/verify"].sort(),
     );
   });
+
+  it("인입 대기 줄은 slug가 아니라 행사 이름으로, 행사마다 한 줄", () => {
+    expect(
+      intakeLines(["hometabledeco-2026: 행사 행", "hometabledeco-2026: 브랜드", "new-fair: 브랜드"], [
+        { slug: "hometabledeco-2026", name: "2026 홈테이블데코페어" },
+      ]),
+    ).toEqual(["2026 홈테이블데코페어: 행사 행, 브랜드", "new-fair: 브랜드"]);
+  });
 });
+

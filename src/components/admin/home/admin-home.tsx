@@ -48,16 +48,23 @@ export function HomeHeader({ week }: { week: WeekDeadlines }) {
   );
 }
 
-/** ① 경고 줄. 늦음(날짜가 지났는데 기록상 시작 안 함)과 확인(승인 대기). 미룸은 담는 데이터가 없어 아직 없다. */
+/** ① 경고 줄. 늦음(날짜가 지났는데 기록상 시작 안 함, 빨강), 미룸(Ted가 미룬 단계, 회색), 확인(승인 대기). */
 export function WarningLine({ warnings, approvals }: { warnings: ScheduleWarning[]; approvals: ApprovalRow[] }) {
   const waiting = approvals.filter((a) => a.count.state === "ok" && a.count.count > 0);
   if (warnings.length === 0 && waiting.length === 0) {
-    return <p className="text-sm text-muted-foreground">기록으로 판정할 수 있는 단계 중에 늦은 곳은 없어요.</p>;
+    return <p className="text-sm text-muted-foreground">기록으로 판정할 수 있는 단계 중에 늦거나 미룬 곳은 없어요.</p>;
   }
   return (
     <section aria-label="경고" className="grid gap-2">
       {warnings.map((w) => (
-        <AlertRow key={`${w.fairId}:${w.stage}`} level="늦음" tone="bad" text={w.text} href={w.href} link={w.linkLabel} />
+        <AlertRow
+          key={`${w.fairId}:${w.stage}`}
+          level={w.level === "late" ? "늦음" : "미룸"}
+          tone={w.level === "late" ? "bad" : "mute"}
+          text={w.text}
+          href={w.href}
+          link={w.linkLabel}
+        />
       ))}
       {waiting.map((a) => (
         <AlertRow
@@ -73,10 +80,12 @@ export function WarningLine({ warnings, approvals }: { warnings: ScheduleWarning
   );
 }
 
-function AlertRow({ level, tone, text, href, link }: { level: string; tone: "bad" | "warn"; text: string; href: string; link: string }) {
+const ALERT_TONE = { bad: "text-destructive", warn: "text-warning", mute: "text-muted-foreground" } as const;
+
+function AlertRow({ level, tone, text, href, link }: { level: string; tone: keyof typeof ALERT_TONE; text: string; href: string; link: string }) {
   return (
     <div className="flex items-center gap-3 rounded-xl border border-border bg-card px-4 py-3 text-sm">
-      <span className={cn("shrink-0 text-xs font-bold", tone === "bad" ? "text-destructive" : "text-warning")}>{level}</span>
+      <span className={cn("shrink-0 text-xs font-bold", ALERT_TONE[tone])}>{level}</span>
       <p className="min-w-0 flex-1">{text}</p>
       <Link href={href} className="shrink-0 font-bold text-primary hover:underline">
         {link}
@@ -92,6 +101,7 @@ const DOT: Record<StageState, string> = {
   planned: "border-border bg-secondary text-muted-foreground",
   unknown: "border-dashed border-border bg-card text-muted-foreground",
   skipped: "border-dashed border-border bg-card text-muted-foreground",
+  deferred: "border-dashed border-border bg-secondary text-muted-foreground",
 };
 
 const STATUS_TONE: Record<StageState, string> = {
@@ -101,6 +111,7 @@ const STATUS_TONE: Record<StageState, string> = {
   planned: "text-muted-foreground",
   unknown: "text-muted-foreground",
   skipped: "text-muted-foreground",
+  deferred: "font-semibold text-muted-foreground",
 };
 
 function FairTimeline({ fair }: { fair: FairCardView }) {

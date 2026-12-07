@@ -134,4 +134,41 @@ describe("행사 준비 일정 판정(D-21, D-14, D-7, 개막, 끝난 뒤)", () 
       ["service", "2026-12-12"],
     ]);
   });
+
+  it("연락을 늦게 시작했으면 시작한 날과 늦은 날수를 남기고 상태는 진행 중", () => {
+    const c = stage(fair({ contact: { sent: 162, total: 235, firstSentOn: "2026-12-04" } }), "contact");
+    expect(c).toMatchObject({ state: "progress", detail: "보냄 162/235, 12-04 시작(8일 늦게)" });
+    expect(stage(fair({ contact: { sent: 3, total: 10, firstSentOn: "2026-11-20" } }), "contact").detail).toBe("보냄 3/10");
+  });
+
+  const SIF = { id: "sif", slug: "seoul-illustration-fair-v22", name: "서울일러스트레이션페어", startDate: "2026-12-24", endDate: "2026-12-27" };
+
+  it("미룸: 서울일러스트 연락은 보냄이 0곳이어도 늦음이 아니라 미룸, 보내기 시작하면 진행 중", () => {
+    const s = stage(fair({ ...SIF, contact: { sent: 0, total: 101 } }), "contact");
+    expect(s).toMatchObject({ state: "deferred", status: "미룸" });
+    expect(s.detail).toContain("Ted 12-06");
+    expect(stage(fair({ ...SIF, contact: { sent: 5, total: 101 } }), "contact").state).toBe("progress");
+  });
+
+  it("미룸: 공식 배치도가 안 나온 행사의 D-7은 미룸, 나온 행사(K-핸드메이드)는 등록 안 됐으면 늦음", () => {
+    expect(stage(fair({ ...SIF, service: { floorplan: false, booths: 0, brands: 101 } }), "service").state).toBe("deferred");
+    expect(stage(fair({ ...SIF, service: { floorplan: true, booths: 100, brands: 101 } }), "service").state).toBe("done");
+    const kh = fair({ slug: "k-handmade-2026", startDate: "2026-12-12", endDate: "2026-12-15", service: { floorplan: false, booths: 0, brands: 0 } });
+    expect(stage(kh, "service").state).toBe("late");
+  });
+
+  it("미룸은 경고 줄에서 늦음 뒤에 회색으로, 늦음 셈과 이번 주 마감에서는 빠진다", () => {
+    const cards = buildFairCards(
+      [fair(), fair({ ...SIF, contact: { sent: 0, total: 101 }, cardNews: null, service: { floorplan: false, booths: 0, brands: 101 } })],
+      "2026-12-12",
+    );
+    const w = buildWarnings(cards);
+    expect(w.filter((x) => x.level === "late").every((x) => x.fairId === "f1")).toBe(true);
+    expect(w.filter((x) => x.level === "deferred").map((x) => x.stage)).toEqual(["contact", "service"]);
+    expect(w.findIndex((x) => x.level === "deferred")).toBeGreaterThan(w.findLastIndex((x) => x.level === "late"));
+    for (const x of w) expect(x.text).not.toMatch(/·|전시/);
+    // 서울일러스트 D-7(12-17)은 미룸이라 12-12 기준 이번 주 마감에 없다.
+    expect(weekDeadlines(cards, "2026-12-12").items.some((i) => i.fairName === SIF.name)).toBe(false);
+  });
 });
+

@@ -199,6 +199,8 @@ export interface Repository {
     ids: { exhibitors: Record<string, string>; participants: Record<string, string> };
   }>;
   listExhibitorLinkCandidates(status?: string): Promise<ExhibitorLinkCandidate[]>;
+  /** 연결 후보 수만(관리자 메뉴 배지). 줄을 읽지 않는다. 표가 없거나 실패하면 throw. */
+  countExhibitorLinkCandidates(status?: string): Promise<number>;
   /** 이 행사 부스마다 같은 브랜드의 **이전** 회차 출전과, userId가 있으면 그 사용자의
    *  긍정 반응(user_exhibitor_judgment_history). key = boothId. */
   exhibitorHistory(exhibitionId: string, userId: string | null): Promise<Record<string, BoothBrandMemory>>;
