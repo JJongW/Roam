@@ -2,7 +2,7 @@ import "server-only";
 import type { Repository } from "@/lib/repositories/types";
 import type { BoothListItem, Exhibition } from "@/lib/types";
 import { loadContactBoard } from "@/lib/brands/board-load";
-import { funnel } from "@/lib/brands/board";
+import { funnel, type BoardRow } from "@/lib/brands/board";
 import {
   articleQueue,
   dataIssueQueue,
@@ -64,6 +64,8 @@ export async function loadAdminToday(
     today: string;
     floorplanSlugs: Set<string>;
     repoFiles?: RepoFile[] | null;
+    /** 이미 읽은 연락 보드 줄(행사 id → 줄). 있으면 그 행사는 다시 읽지 않는다(관리자 홈 A가 넘긴다). */
+    boards?: Map<string, BoardRow[]>;
   },
 ): Promise<AdminToday> {
   const { exhibitions, boothsByFair, today, floorplanSlugs } = input;
@@ -84,7 +86,7 @@ export async function loadAdminToday(
       sumFairs(
         await Promise.all(
           contactFairs.map(async (e) => {
-            const { rows } = await loadContactBoard(repo, e, today);
+            const rows = input.boards?.get(e.id) ?? (await loadContactBoard(repo, e, today)).rows;
             return { ...fairRef(e), count: funnel(rows).todo };
           }),
         ),

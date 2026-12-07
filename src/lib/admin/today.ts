@@ -235,7 +235,10 @@ export function upcomingFairs(input: {
     .sort((a, b) => a.startDate.localeCompare(b.startDate) || a.name.localeCompare(b.name));
 }
 
-function readinessNext(r: Omit<UpcomingFair, "next" | "note">): ReadinessStep | "ready" {
+/** 아직 안 된 첫 준비 단계. 관리자 홈 A의 D-7 판정(fair-schedule.ts)도 같은 순서를 쓴다. */
+export function readinessNext(
+  r: Pick<UpcomingFair, "registered" | "floorplan" | "brands" | "booths">,
+): ReadinessStep | "ready" {
   if (!r.floorplan) return "floorplan";
   if (!r.registered) return "registered";
   // 브랜드 그래프를 못 읽었으면(null) 모르는 것이라 막지 않는다.

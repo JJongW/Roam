@@ -13,7 +13,7 @@ type Props = { searchParams: Promise<{ fair?: string }> };
 /**
  * 브랜드 연락 현황 — 박람회 하나의 모든 브랜드가 사진 허락 연락에서 어디쯤인지 한눈에 보고
  * 한 번 눌러 고친다(2026-11-17 Ted: "현황 체크를 쉽게 할 수 있어야"). 보내기는 사람이 한다.
- * 박람회는 `?fair=`로 고르고, 없으면 관리자 상단에서 고른 박람회(쿠키)를 쓴다.
+ * 박람회는 `?fair=`로 고르고, 없으면 관리자 위쪽에서 고른 박람회(쿠키)를 쓴다. 위쪽 고르기가 둘 다 맞춘다.
  */
 export default async function BrandContactsPage({ searchParams }: Props) {
   const { fair } = await searchParams;
@@ -31,7 +31,6 @@ export default async function BrandContactsPage({ searchParams }: Props) {
     <ContactBoard
       key={exhibition.id}
       exhibition={{ id: exhibition.id, slug: exhibition.slug, name: exhibition.name }}
-      exhibitions={exhibitions.map((e) => ({ id: e.id, name: e.name }))}
       initialRows={rows}
       mode={mode}
       unlinkedBooths={unlinkedBooths}
