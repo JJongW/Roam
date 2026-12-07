@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { AtSign, ChevronRight, Copy, Loader2, Mail, MessageCircle, Search, Send, Upload, X } from "lucide-react";
 import { toast } from "sonner";
@@ -43,13 +43,30 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { EmptyState } from "@/components/common/states";
 import { StatusChip, STATUS_STYLE } from "@/components/admin/brands/contact-status";
-import { BrandContactSheet, runContactAction, type ContactSheetTarget } from "@/components/admin/brand-contact-sheet";
+import { BrandContactSheet, ContactEditor, runContactAction, type ContactSheetTarget } from "@/components/admin/brand-contact-sheet";
+import { AsideInbox } from "@/components/admin/brands/aside-inbox";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { feedFor, openRequestCount, type AsideFeed } from "@/lib/brands/aside-feed";
 import { HandleImportSheet } from "@/components/admin/brands/handle-import-sheet";
 
 
 const ALL = "all";
 const PAGE = 100;
 const CAN_SEND: ReadonlySet<BrandContactStatus> = new Set(["not-sent", "no-reply"]);
+/** 넓은 화면(xl)이면 브랜드 기록을 보드 오른쪽 칸에, 좁으면 아래 시트에 연다(시안 A). */
+const WIDE_QUERY = "(min-width: 1280px)";
+function useWide() {
+  return useSyncExternalStore(
+    (cb) => {
+      const m = window.matchMedia(WIDE_QUERY);
+      m.addEventListener("change", cb);
+      return () => m.removeEventListener("change", cb);
+    },
+    () => window.matchMedia(WIDE_QUERY).matches,
+    () => false,
+  );
+}
+
 const READ_ONLY_HINT = "부스가 아직 없는 브랜드라 연락 상태를 저장할 수 없어요. 계정 열기와 DM 문구 복사는 돼요";
 
 type Fair = { id: string; slug: string; name: string };
@@ -60,6 +77,7 @@ export function ContactBoard({
   today,
   mode,
   unlinkedBooths,
+  aside = null,
 }: {
   exhibition: Fair;
   initialRows: BoardRow[];
@@ -68,7 +86,11 @@ export function ContactBoard({
   mode: "participant" | "booth";
   /** 아직 브랜드로 정리되지 않은 부스 수(줄이 될 수 없다). */
   unlinkedBooths: number;
+  /** 이 행사의 우편펭귄 초안과 받은 원문(Aside 요청함). null이면 못 읽음. */
+  aside?: AsideFeed | null;
 }) {
+  const wide = useWide();
+  const [tab, setTab] = useState<"board" | "aside">("board");
   const router = useRouter();
   const [rows, setRows] = useState(initialRows);
   // 가져오기 뒤 router.refresh()로 새 줄이 오면 갈아 끼운다(렌더 중 비교, effect 없이).
@@ -249,7 +271,7 @@ export function ContactBoard({
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       const t = e.target as HTMLElement | null;
-      if (sheet || importing || e.metaKey || e.ctrlKey || e.altKey) return;
+      if ((sheet && !wide) || tab !== "board" || importing || e.metaKey || e.ctrlKey || e.altKey) return;
       if (t && (t.closest("input, textarea, select, [contenteditable=true], [role=menu], [role=listbox]") || t.isContentEditable)) {
         if (e.key === "Escape" && t === searchRef.current) searchRef.current?.blur();
         return;
@@ -276,7 +298,7 @@ export function ContactBoard({
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [page, focus, sheet, importing, copyDm, markSentAndNext, openSheet, setStatus]);
+  }, [page, focus, sheet, wide, tab, importing, copyDm, markSentAndNext, openSheet, setStatus]);
 
   useEffect(() => {
     document.getElementById(`row-${focus}`)?.scrollIntoView({ block: "nearest" });
@@ -289,7 +311,7 @@ export function ContactBoard({
   const sentBreakdown = STATUS_ORDER.filter((s) => s !== "not-sent" && stats.byStatus[s] > 0);
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" data-admin-wide>
       <div className="flex flex-wrap items-center gap-3">
         {/* 행사는 관리자 위쪽 고르기 한 곳에서 바꾼다(2026-12-07, 메뉴 B). ?fair=도 그대로 받는다. */}
         <h1 className="text-lg font-extrabold">{exhibition.name}</h1>
@@ -303,295 +325,341 @@ export function ContactBoard({
         </Button>
       </div>
 
-      <Card className="space-y-3 p-4">
-        <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-          <p className="text-base font-extrabold">브랜드 {stats.total}곳</p>
-          <p className="text-sm text-muted-foreground">
-            보냄 <b className="text-foreground tabular-nums">{sentTotal}</b>
-            {sentBreakdown.length > 0 && (
-              <>
-                {" = "}
-                {sentBreakdown.map((s, i) => (
-                  <span key={s}>
-                    {i > 0 && " + "}
-                    {CONTACT_STATUS_VIEW_LABEL[s]} <b className="text-foreground tabular-nums">{stats.byStatus[s]}</b>
-                  </span>
-                ))}
-              </>
-            )}
-          </p>
-          <p className="text-sm text-muted-foreground">
-            답이 옴{" "}
-            <b className="text-foreground tabular-nums">{answered}</b>, 허락과 일부 허락 <b className="text-foreground tabular-nums">{granted}</b>
-          </p>
-        </div>
-        <div className="flex h-3 w-full overflow-hidden rounded-full bg-secondary" role="img" aria-label="상태별 비율">
-          {BOARD_STATUS_ORDER.map((s) =>
-            stats.byBoardStatus[s] > 0 ? (
-              <div
-                key={s}
-                className={cn("h-full", STATUS_STYLE[s].bar)}
-                style={{ width: `${(stats.byBoardStatus[s] / Math.max(stats.total, 1)) * 100}%` }}
-                title={`${BOARD_STATUS_LABEL[s]} ${stats.byBoardStatus[s]}`}
-              />
-            ) : null,
-          )}
-        </div>
-        <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-5 lg:grid-cols-10">
-          {BOARD_STATUS_ORDER.map((s) => {
-            const on = statuses.includes(s);
-            // 숫자 키는 저장 상태 아홉 개에만 붙는다. 연락 수단 없음은 저장값이 아니라 계산이다.
-            const key = s === "no-channel" ? 0 : STATUS_ORDER.indexOf(s) + 1;
-            return (
-              <button
-                key={s}
-                type="button"
-                aria-pressed={on}
-                onClick={() => {
-                  setStatuses((xs) => (on ? xs.filter((x) => x !== s) : [...xs, s]));
-                  resetPaging();
-                }}
-                className={cn(
-                  "flex cursor-pointer flex-col items-start rounded-lg border px-2.5 py-1.5 text-left transition-colors",
-                  on ? "border-primary bg-primary/5" : "border-transparent hover:bg-secondary",
-                )}
-                title={
-                  key
-                    ? `숫자 ${key}: 고른 줄을 이 상태로`
-                    : "아직 안 보냈고 인스타, 메일, X 같은 연락 수단도 없는 곳이에요. 자세히에서 계정을 적거나 인스타 계정을 가져오면 안 보냄으로 옮겨 가요"
-                }
-              >
-                <span className="flex items-center gap-1.5 text-xs whitespace-nowrap text-muted-foreground">
-                  <span className={cn("size-2 rounded-full", STATUS_STYLE[s].dot)} aria-hidden />
-                  {BOARD_STATUS_LABEL[s]}
-                </span>
-                <span className="text-lg font-extrabold tabular-nums">{stats.byBoardStatus[s]}</span>
-              </button>
-            );
-          })}
-        </div>
-      </Card>
+      <Tabs value={tab} onValueChange={(v) => setTab(v as typeof tab)}>
+        <TabsList>
+          <TabsTrigger value="board">보드</TabsTrigger>
+          <TabsTrigger value="aside">Aside 요청함{aside ? `, 열린 요청 ${openRequestCount(aside.drafts)}` : ""}</TabsTrigger>
+        </TabsList>
+      </Tabs>
 
-      <p className="text-sm text-muted-foreground">
-        할 일 있는 브랜드 <b className="text-foreground tabular-nums">{stats.todo}곳</b>
-        {stats.todo > 0 && ", 한 곳에 표시가 여럿 붙을 수 있어 아래 합과 다를 수 있어요"}
-      </p>
-      <div className="grid gap-2 sm:grid-cols-3">
-        {(Object.keys(ACTION_FLAG_LABEL) as ActionFlag[]).map((f) => {
-          const n = stats.flags[f];
-          const on = flag === f;
-          return (
-            <button
-              key={f}
-              type="button"
-              aria-pressed={on}
-              disabled={n === 0 && !on}
-              onClick={() => {
-                setFlag(on ? null : f);
-                resetPaging();
-              }}
-              className={cn(
-                "flex cursor-pointer items-center justify-between gap-3 rounded-xl border px-4 py-3 text-left transition-colors disabled:cursor-default",
-                n === 0
-                  ? "border-border bg-card text-muted-foreground"
-                  : f === "request-open"
-                    ? "border-destructive/40 bg-destructive/5"
-                    : "border-warning/50 bg-warning/10",
-                on && "ring-2 ring-primary",
-              )}
-            >
-              <span className="text-sm font-semibold">{ACTION_FLAG_LABEL[f]}</span>
-              <span className="text-2xl font-extrabold tabular-nums">{n}</span>
-            </button>
-          );
-        })}
-      </div>
-
-      {mode === "booth" && stats.readOnly > 0 && (
-        <p className="rounded-xl bg-secondary px-4 py-2.5 text-sm text-muted-foreground">
-          부스가 아직 없는 브랜드 <b className="text-foreground">{stats.readOnly}곳</b>은 연락 상태를 저장할 수 없어요. 연락 저장 자리를
-          브랜드와 출전 기준으로 옮기는 정리(STEP 1)가 운영에 들어가면 열려요. 지금도 계정 열기와 DM 문구 복사는 돼요.
-        </p>
-      )}
-      {unlinkedBooths > 0 && (
-        <p className="rounded-xl bg-secondary px-4 py-2.5 text-sm text-muted-foreground">
-          아직 브랜드로 정리되지 않은 부스 {unlinkedBooths}곳은 여기 안 보여요.{" "}
-          <Link href="/admin/brands" className="underline">
-            브랜드 목록
-          </Link>
-          에서 &quot;출전 정리하기&quot;를 누르면 보여요.
-        </p>
-      )}
-
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="relative min-w-56 flex-1">
-          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            ref={searchRef}
-            className="h-10 pl-9"
-            placeholder="이름, 부스 번호, 계정, 메일로 찾기 ( / )"
-            value={q}
-            onChange={(e) => {
-              setQ(e.target.value);
-              resetPaging();
-            }}
-            aria-label="이름으로 찾기"
-          />
-        </div>
-        <Select
-          value={hasHandle}
-          onValueChange={(v) => {
-            setHasHandle(v as typeof hasHandle);
-            resetPaging();
+      {tab === "aside" ? (
+        <AsideInbox
+          feed={aside}
+          nameOf={(pid) => rows.find((r) => r.ref.participantId === pid)?.name}
+          onBrand={(pid) => {
+            const row = rows.find((r) => r.ref.participantId === pid);
+            if (!row) return;
+            setTab("board");
+            openSheet(row);
           }}
-        >
-          <SelectTrigger className="h-10 w-40" aria-label="연락 수단">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={ALL}>연락 수단 전체</SelectItem>
-            <SelectItem value="yes">연락 수단 있음</SelectItem>
-            <SelectItem value="no">연락 수단 없음</SelectItem>
-          </SelectContent>
-        </Select>
-        <Select
-          value={confidence}
-          onValueChange={(v) => {
-            setConfidence(v as typeof confidence);
-            resetPaging();
-          }}
-        >
-          <SelectTrigger className="h-10 w-40" aria-label="계정 믿을 만한 정도">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={ALL}>계정 출처 전체</SelectItem>
-            {HANDLE_CONFIDENCES.map((c) => (
-              <SelectItem key={c} value={c}>
-                {HANDLE_CONFIDENCE_LABEL[c]}
-              </SelectItem>
-            ))}
-            <SelectItem value="none">계정 없음</SelectItem>
-          </SelectContent>
-        </Select>
-        <Select value={sort} onValueChange={(v) => setSort(v as SortKey)}>
-          <SelectTrigger className="h-10 w-44" aria-label="정렬">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {(Object.keys(SORT_LABEL) as SortKey[]).map((k) => (
-              <SelectItem key={k} value={k}>
-                {SORT_LABEL[k]}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        {filtered && (
-          <Button variant="ghost" className="h-10" onClick={clearFilters}>
-            필터 풀기
-          </Button>
-        )}
-      </div>
-
-      {selected.size > 0 && (
-        <div className="sticky top-2 z-30 flex flex-wrap items-center gap-2 rounded-xl border border-primary/40 bg-card px-4 py-2 shadow-sm">
-          <p className="text-sm font-bold">{selected.size}곳 골랐어요</p>
-          <Button className="h-9" disabled={busy} onClick={() => markSent(selectedRows).then(() => setSelected(new Set()))}>
-            {busy ? <Loader2 className="animate-spin" /> : <Send />}
-            보냄으로 표시
-          </Button>
-          <span className="text-xs text-muted-foreground">보낸 날짜는 오늘로, 기록도 한 줄씩 남아요</span>
-          <Button variant="ghost" className="ml-auto h-9" onClick={() => setSelected(new Set())}>
-            <X />
-            선택 풀기
-          </Button>
-        </div>
-      )}
-
-      {visible.length === 0 ? (
-        <EmptyState
-          title={rows.length === 0 ? "이 박람회에는 아직 브랜드가 없어요" : "조건에 맞는 브랜드가 없어요"}
-          description={rows.length === 0 ? "인입에서 브랜드나 부스를 먼저 넣어 주세요." : "필터를 풀거나 다른 이름으로 찾아 보세요."}
-          bordered
         />
       ) : (
-        <Card className="overflow-x-auto p-0">
-          <table className="w-full min-w-[900px] table-fixed text-sm">
-            <colgroup>
-              <col className="w-10" />
-              <col className="w-[20%]" />
-              <col className="w-[21%]" />
-              <col className="w-[104px]" />
-              <col className="w-14" />
-              <col />
-              <col className="w-[168px]" />
-            </colgroup>
-            <thead className="border-b border-border text-left text-xs text-muted-foreground">
-              <tr>
-                <th className="w-10 px-3 py-2">
-                  <input
-                    type="checkbox"
-                    aria-label="이 페이지 모두 고르기"
-                    className="size-4 cursor-pointer accent-[var(--primary)]"
-                    checked={allOnPage}
-                    onChange={() =>
-                      setSelected((s) => {
-                        const n = new Set(s);
-                        for (const r of selectable) {
-                          if (allOnPage) n.delete(r.key);
-                          else n.add(r.key);
-                        }
-                        return n;
-                      })
-                    }
+        <div className="flex items-start gap-4">
+          <div className="min-w-0 flex-1 space-y-4">
+          <Card className="space-y-3 p-4">
+            <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+              <p className="text-base font-extrabold">브랜드 {stats.total}곳</p>
+              <p className="text-sm text-muted-foreground">
+                보냄 <b className="text-foreground tabular-nums">{sentTotal}</b>
+                {sentBreakdown.length > 0 && (
+                  <>
+                    {" = "}
+                    {sentBreakdown.map((s, i) => (
+                      <span key={s}>
+                        {i > 0 && " + "}
+                        {CONTACT_STATUS_VIEW_LABEL[s]} <b className="text-foreground tabular-nums">{stats.byStatus[s]}</b>
+                      </span>
+                    ))}
+                  </>
+                )}
+              </p>
+              <p className="text-sm text-muted-foreground">
+                답이 옴{" "}
+                <b className="text-foreground tabular-nums">{answered}</b>, 허락과 일부 허락 <b className="text-foreground tabular-nums">{granted}</b>
+              </p>
+            </div>
+            <div className="flex h-3 w-full overflow-hidden rounded-full bg-secondary" role="img" aria-label="상태별 비율">
+              {BOARD_STATUS_ORDER.map((s) =>
+                stats.byBoardStatus[s] > 0 ? (
+                  <div
+                    key={s}
+                    className={cn("h-full", STATUS_STYLE[s].bar)}
+                    style={{ width: `${(stats.byBoardStatus[s] / Math.max(stats.total, 1)) * 100}%` }}
+                    title={`${BOARD_STATUS_LABEL[s]} ${stats.byBoardStatus[s]}`}
                   />
-                </th>
-                <th className="px-2 py-2 font-semibold">브랜드</th>
-                <th className="px-2 py-2 font-semibold">연락 수단</th>
-                <th className="px-2 py-2 font-semibold">상태</th>
-                <th className="px-2 py-2 text-right font-semibold whitespace-nowrap">보낸 지</th>
-                <th className="px-2 py-2 font-semibold">마지막 기록, 허락 범위</th>
-                <th className="px-3 py-2 text-right font-semibold">동작</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {page.map((row, i) => (
-                <BoardTableRow
-                  key={row.key}
-                  index={i}
-                  row={row}
-                  focused={i === focus}
-                  selected={selected.has(row.key)}
-                  busy={busy}
-                  fairName={exhibition.name}
-                  fairSlug={exhibition.slug}
-                  onFocus={() => setFocus(i)}
-                  onToggle={() => toggleSelect(row.key)}
-                  onStatus={(s) => setStatus(row, s)}
-                  onCopy={() => copyDm(row)}
-                  onSent={() => {
-                    setFocus(i);
-                    markSentAndNext(row, i);
+                ) : null,
+              )}
+            </div>
+            <div className={cn("grid grid-cols-3 gap-1.5 sm:grid-cols-5", !(wide && sheet) && "lg:grid-cols-10")}>
+              {BOARD_STATUS_ORDER.map((s) => {
+                const on = statuses.includes(s);
+                // 숫자 키는 저장 상태 아홉 개에만 붙는다. 연락 수단 없음은 저장값이 아니라 계산이다.
+                const key = s === "no-channel" ? 0 : STATUS_ORDER.indexOf(s) + 1;
+                return (
+                  <button
+                    key={s}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => {
+                      setStatuses((xs) => (on ? xs.filter((x) => x !== s) : [...xs, s]));
+                      resetPaging();
+                    }}
+                    className={cn(
+                      "flex cursor-pointer flex-col items-start rounded-lg border px-2.5 py-1.5 text-left transition-colors",
+                      on ? "border-primary bg-primary/5" : "border-transparent hover:bg-secondary",
+                    )}
+                    title={
+                      key
+                        ? `숫자 ${key}: 고른 줄을 이 상태로`
+                        : "아직 안 보냈고 인스타, 메일, X 같은 연락 수단도 없는 곳이에요. 자세히에서 계정을 적거나 인스타 계정을 가져오면 안 보냄으로 옮겨 가요"
+                    }
+                  >
+                    <span className="flex items-center gap-1.5 text-xs whitespace-nowrap text-muted-foreground">
+                      <span className={cn("size-2 rounded-full", STATUS_STYLE[s].dot)} aria-hidden />
+                      {BOARD_STATUS_LABEL[s]}
+                    </span>
+                    <span className="text-lg font-extrabold tabular-nums">{stats.byBoardStatus[s]}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </Card>
+
+          <p className="text-sm text-muted-foreground">
+            할 일 있는 브랜드 <b className="text-foreground tabular-nums">{stats.todo}곳</b>
+            {stats.todo > 0 && ", 한 곳에 표시가 여럿 붙을 수 있어 아래 합과 다를 수 있어요"}
+          </p>
+          <div className="grid gap-2 sm:grid-cols-3">
+            {(Object.keys(ACTION_FLAG_LABEL) as ActionFlag[]).map((f) => {
+              const n = stats.flags[f];
+              const on = flag === f;
+              return (
+                <button
+                  key={f}
+                  type="button"
+                  aria-pressed={on}
+                  disabled={n === 0 && !on}
+                  onClick={() => {
+                    setFlag(on ? null : f);
+                    resetPaging();
                   }}
-                  onOpen={() => openSheet(row)}
-                />
-              ))}
-            </tbody>
-          </table>
-        </Card>
+                  className={cn(
+                    "flex cursor-pointer items-center justify-between gap-3 rounded-xl border px-4 py-3 text-left transition-colors disabled:cursor-default",
+                    n === 0
+                      ? "border-border bg-card text-muted-foreground"
+                      : f === "request-open"
+                        ? "border-destructive/40 bg-destructive/5"
+                        : "border-warning/50 bg-warning/10",
+                    on && "ring-2 ring-primary",
+                  )}
+                >
+                  <span className="text-sm font-semibold">{ACTION_FLAG_LABEL[f]}</span>
+                  <span className="text-2xl font-extrabold tabular-nums">{n}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {mode === "booth" && stats.readOnly > 0 && (
+            <p className="rounded-xl bg-secondary px-4 py-2.5 text-sm text-muted-foreground">
+              부스가 아직 없는 브랜드 <b className="text-foreground">{stats.readOnly}곳</b>은 연락 상태를 저장할 수 없어요. 연락 저장 자리를
+              브랜드와 출전 기준으로 옮기는 정리(STEP 1)가 운영에 들어가면 열려요. 지금도 계정 열기와 DM 문구 복사는 돼요.
+            </p>
+          )}
+          {unlinkedBooths > 0 && (
+            <p className="rounded-xl bg-secondary px-4 py-2.5 text-sm text-muted-foreground">
+              아직 브랜드로 정리되지 않은 부스 {unlinkedBooths}곳은 여기 안 보여요.{" "}
+              <Link href="/admin/brands" className="underline">
+                브랜드 목록
+              </Link>
+              에서 &quot;출전 정리하기&quot;를 누르면 보여요.
+            </p>
+          )}
+
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative min-w-56 flex-1">
+              <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                ref={searchRef}
+                className="h-10 pl-9"
+                placeholder="이름, 부스 번호, 계정, 메일로 찾기 ( / )"
+                value={q}
+                onChange={(e) => {
+                  setQ(e.target.value);
+                  resetPaging();
+                }}
+                aria-label="이름으로 찾기"
+              />
+            </div>
+            <Select
+              value={hasHandle}
+              onValueChange={(v) => {
+                setHasHandle(v as typeof hasHandle);
+                resetPaging();
+              }}
+            >
+              <SelectTrigger className="h-10 w-40" aria-label="연락 수단">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={ALL}>연락 수단 전체</SelectItem>
+                <SelectItem value="yes">연락 수단 있음</SelectItem>
+                <SelectItem value="no">연락 수단 없음</SelectItem>
+              </SelectContent>
+            </Select>
+            <Select
+              value={confidence}
+              onValueChange={(v) => {
+                setConfidence(v as typeof confidence);
+                resetPaging();
+              }}
+            >
+              <SelectTrigger className="h-10 w-40" aria-label="계정 믿을 만한 정도">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={ALL}>계정 출처 전체</SelectItem>
+                {HANDLE_CONFIDENCES.map((c) => (
+                  <SelectItem key={c} value={c}>
+                    {HANDLE_CONFIDENCE_LABEL[c]}
+                  </SelectItem>
+                ))}
+                <SelectItem value="none">계정 없음</SelectItem>
+              </SelectContent>
+            </Select>
+            <Select value={sort} onValueChange={(v) => setSort(v as SortKey)}>
+              <SelectTrigger className="h-10 w-44" aria-label="정렬">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {(Object.keys(SORT_LABEL) as SortKey[]).map((k) => (
+                  <SelectItem key={k} value={k}>
+                    {SORT_LABEL[k]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {filtered && (
+              <Button variant="ghost" className="h-10" onClick={clearFilters}>
+                필터 풀기
+              </Button>
+            )}
+          </div>
+
+          {selected.size > 0 && (
+            <div className="sticky top-2 z-30 flex flex-wrap items-center gap-2 rounded-xl border border-primary/40 bg-card px-4 py-2 shadow-sm">
+              <p className="text-sm font-bold">{selected.size}곳 골랐어요</p>
+              <Button className="h-9" disabled={busy} onClick={() => markSent(selectedRows).then(() => setSelected(new Set()))}>
+                {busy ? <Loader2 className="animate-spin" /> : <Send />}
+                보냄으로 표시
+              </Button>
+              <span className="text-xs text-muted-foreground">보낸 날짜는 오늘로, 기록도 한 줄씩 남아요</span>
+              <Button variant="ghost" className="ml-auto h-9" onClick={() => setSelected(new Set())}>
+                <X />
+                선택 풀기
+              </Button>
+            </div>
+          )}
+
+          {visible.length === 0 ? (
+            <EmptyState
+              title={rows.length === 0 ? "이 박람회에는 아직 브랜드가 없어요" : "조건에 맞는 브랜드가 없어요"}
+              description={rows.length === 0 ? "인입에서 브랜드나 부스를 먼저 넣어 주세요." : "필터를 풀거나 다른 이름으로 찾아 보세요."}
+              bordered
+            />
+          ) : (
+            <Card className="overflow-x-auto p-0">
+              <table className="w-full min-w-[900px] table-fixed text-sm">
+                <colgroup>
+                  <col className="w-10" />
+                  <col className="w-[20%]" />
+                  <col className="w-[21%]" />
+                  <col className="w-[104px]" />
+                  <col className="w-14" />
+                  <col />
+                  <col className="w-[168px]" />
+                </colgroup>
+                <thead className="border-b border-border text-left text-xs text-muted-foreground">
+                  <tr>
+                    <th className="w-10 px-3 py-2">
+                      <input
+                        type="checkbox"
+                        aria-label="이 페이지 모두 고르기"
+                        className="size-4 cursor-pointer accent-[var(--primary)]"
+                        checked={allOnPage}
+                        onChange={() =>
+                          setSelected((s) => {
+                            const n = new Set(s);
+                            for (const r of selectable) {
+                              if (allOnPage) n.delete(r.key);
+                              else n.add(r.key);
+                            }
+                            return n;
+                          })
+                        }
+                      />
+                    </th>
+                    <th className="px-2 py-2 font-semibold">브랜드</th>
+                    <th className="px-2 py-2 font-semibold">연락 수단</th>
+                    <th className="px-2 py-2 font-semibold">상태</th>
+                    <th className="px-2 py-2 text-right font-semibold whitespace-nowrap">보낸 지</th>
+                    <th className="px-2 py-2 font-semibold">마지막 기록, 허락 범위</th>
+                    <th className="px-3 py-2 text-right font-semibold">동작</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {page.map((row, i) => (
+                    <BoardTableRow
+                      key={row.key}
+                      index={i}
+                      row={row}
+                      focused={i === focus}
+                      selected={selected.has(row.key)}
+                      busy={busy}
+                      fairName={exhibition.name}
+                      fairSlug={exhibition.slug}
+                      onFocus={() => setFocus(i)}
+                      onToggle={() => toggleSelect(row.key)}
+                      onStatus={(s) => setStatus(row, s)}
+                      onCopy={() => copyDm(row)}
+                      onSent={() => {
+                        setFocus(i);
+                        markSentAndNext(row, i);
+                      }}
+                      onOpen={() => openSheet(row)}
+                    />
+                  ))}
+                </tbody>
+              </table>
+            </Card>
+          )}
+          {visible.length > shown && (
+            <Button variant="outline" className="w-full" onClick={() => setShown((n) => n + PAGE)}>
+              더 보기 ({visible.length - shown}곳 남음)
+            </Button>
+          )}
+          <p className="text-xs text-muted-foreground">
+            단축키: / 찾기, j k 줄 이동, x 고르기, c DM 문구 복사, s 보냄으로 표시하고 다음 줄로, o 프로필 열기, Enter 자세히, 1~9 상태 바꾸기
+            (아직 안 보냄부터 철회까지 순서), Esc 선택 풀기
+          </p>
+
+          </div>
+          {wide && sheet && (
+            <Card className="sticky top-2 max-h-[92dvh] w-96 shrink-0 space-y-3 overflow-y-auto p-4" aria-label="브랜드 기록">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <p className="text-base font-extrabold">{sheet.brand}</p>
+                  <p className="text-xs text-muted-foreground">{sheet.subtitle}</p>
+                </div>
+                <Button variant="ghost" size="sm" aria-label="닫기" onClick={() => setSheet(null)}>
+                  <X />
+                </Button>
+              </div>
+              <ContactEditor
+                key={sheet.participantId}
+                target={sheet}
+                compact
+                aside={feedFor(aside, sheet.participantId)}
+                onChanged={(participantId, view, log) => applyResults([{ participantId, view, log }])}
+              />
+            </Card>
+          )}
+        </div>
       )}
-      {visible.length > shown && (
-        <Button variant="outline" className="w-full" onClick={() => setShown((n) => n + PAGE)}>
-          더 보기 ({visible.length - shown}곳 남음)
-        </Button>
-      )}
-      <p className="text-xs text-muted-foreground">
-        단축키: / 찾기, j k 줄 이동, x 고르기, c DM 문구 복사, s 보냄으로 표시하고 다음 줄로, o 프로필 열기, Enter 자세히, 1~9 상태 바꾸기
-        (아직 안 보냄부터 철회까지 순서), Esc 선택 풀기
-      </p>
 
       <BrandContactSheet
-        target={sheet}
+        target={wide ? null : sheet}
+        aside={sheet ? feedFor(aside, sheet.participantId) : null}
         onClose={() => setSheet(null)}
         onChanged={(participantId, view, log) => applyResults([{ participantId, view, log }])}
       />
