@@ -74,7 +74,7 @@ async function uploadPreview(path: string, bytes: Uint8Array, contentType: strin
   if (!previewBucketReady) {
     const { data, error } = await supabase.storage.getBucket(PREVIEW_BUCKET);
     if (error || !data)
-      throw new Error(`비공개 버킷 ${PREVIEW_BUCKET}이 없어요. Supabase Storage에서 Public을 끈 채로 만들어 주세요`);
+      throw new Error(`비공개 버킷 ${PREVIEW_BUCKET}가 없어요. Supabase Storage에서 Public을 끈 채로 만들어 주세요`);
     if (data.public) throw new Error(`${PREVIEW_BUCKET} 버킷이 공개로 되어 있어요. 미리보기는 비공개 버킷에만 올려요`);
     previewBucketReady = true;
   }
