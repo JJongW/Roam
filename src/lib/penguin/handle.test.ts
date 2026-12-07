@@ -381,6 +381,28 @@ describe("Aside 새 연락", () => {
     expect(await say(deps, { user: ASIDE, text: "목록" })).toBe("ignored-speaker");
     expect(posts).toEqual([]);
   });
+
+  it("Aside 형식 밖의 글은 승인자 목록에 있어도 명령이나 대화로 넘기지 않는다(봇끼리 돌지 않게)", async () => {
+    const { deps, posts, repo } = await setup();
+    deps.approvers = [TED, ASIDE];
+    expect(await say(deps, { user: ASIDE, viaBot: true, text: "메일 두 통 확인했어요" })).toBe("ignored-speaker");
+    expect(await say(deps, { user: ASIDE, viaBot: true, text: "목록" })).toBe("ignored-speaker");
+    expect(await say(deps, { user: ASIDE, viaBot: true, text: "고마워요", threadTs: "300.0" })).toBe("ignored-speaker");
+    expect(posts).toEqual([]);
+    expect(posts.some((p) => p.text === CHAT_ACK_LINE)).toBe(false);
+    expect(await repo.listJobs({ type: PENGUIN_CHAT_JOB })).toEqual([]);
+  });
+});
+
+describe("Aside id가 Ted 계정과 같을 때", () => {
+  it("봇으로 쓴 글만 형식으로 읽고, Ted가 직접 쓴 글은 명령으로 읽는다", async () => {
+    const { deps, posts } = await setup();
+    deps.asideUserId = TED;
+    expect(await say(deps, { user: TED, viaBot: true, text: "목록" })).toBe("ignored-speaker");
+    expect(posts).toEqual([]);
+    expect(await say(deps, { user: TED, text: "목록" })).not.toBe("ignored-speaker");
+    expect(posts.length).toBeGreaterThan(0);
+  });
 });
 
 describe("아침 한 통", () => {
