@@ -229,7 +229,9 @@ describe("게시 승인", () => {
   it("게시 전 승인 확인: 승인이 있어야 지문을 주고, 디스크와 다르면 이유를 준다", () => {
     expect(approvedForPublish(ready, preview, approval)).toEqual({ ok: true, slideSha256: preview.slideSha256, captionSha256: "c".repeat(64) });
     expect(approvedForPublish(ready, preview, null)).toMatchObject({ ok: false, reason: expect.stringContaining("승인 기록이 없어요") });
-    expect(approvedForPublish(ready, null, approval)).toMatchObject({ ok: false });
+    // 미리보기가 없는 편은 none(게시 CLI가 REQUIRE_APPROVAL로 판단)
+    expect(approvedForPublish(ready, null, approval)).toEqual({ ok: "none" });
+    expect(approvedForPublish(ready, null, null)).toEqual({ ok: "none" });
     expect(approvedForPublish(ready, { ...preview, slideSha256: null }, approval)).toMatchObject({ ok: false, reason: expect.stringContaining("지문") });
     const ok = { slideSha256: ["a", "b"], captionSha256: "x" };
     expect(compareWithApproved(ok, ok)).toEqual([]);

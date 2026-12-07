@@ -139,7 +139,8 @@ framer-motion · zustand · Zod · Supabase(Postgres) · Google Gemini(@google/g
   올리고 캐러셀 게시(`src/lib/instagram/publish.ts`). `instagram_business_content_publish` 권한 필요.
   `docs/decisions/2026-10-14_instagram-auto-publish.md`.
   **승인 미리보기** `--preview --episode <slug>:<번호>`: 인스타 API 없이 20장까지, 비공개 버킷 `card-preview`에 올리고 `card_news_preview`에
-  장 지문과 허락 문 결과를 남긴다(0090). `--publish`는 `--episode`와 관리자 승인이 있어야 하고 폴더 장과 캡션 지문이 승인과 다르면 멈춘다.
+  장 지문과 허락 문 결과를 남긴다(0090). `--publish`는 그 편에 미리보기가 있으면 관리자 승인과 지문이 맞아야 한다(다르면 멈춤). 미리보기나 `--episode`가 없으면
+  `REQUIRE_APPROVAL = false`인 동안 경고와 `approval: "none"`을 남기고 예전처럼 올린다(운영 준비가 끝나면 Ted 결정으로 true).
   `docs/decisions/2026-12-08_관리자-개편-게시-미리보기.md`.
 
 ## LLM 사용 + 속도 규칙

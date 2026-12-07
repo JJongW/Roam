@@ -75,10 +75,12 @@ export interface CliDeps {
     check(ref: string): Promise<{ ok: true; label: string } | { ok: false; reason: string }>;
     markPosted(ref: string, res: { mediaId: string; permalink?: string }): Promise<{ ok: true; line: string } | { ok: false; reason: string }>;
     /**
-     * 실제 게시 전에 그 편의 지금 승인을 읽는다(읽기만). 승인한 미리보기의 장 지문과 승인한 캡션 지문. 없으면 이유.
-     * 없으면 --publish를 받지 않는다.
+     * 실제 게시 전에 그 편의 지금 승인을 읽는다(읽기만). 승인한 미리보기의 장 지문과 승인한 캡션 지문, 멈출 이유,
+     * 또는 그 편에 미리보기가 아예 없음(none: 0086, 0090, 버킷이 없어 만들 수 없었던 경우 포함).
      */
-    approved?(ref: string): Promise<{ ok: true; slideSha256: string[]; captionSha256: string } | { ok: false; reason: string }>;
+    approved?(
+      ref: string,
+    ): Promise<{ ok: true; slideSha256: string[]; captionSha256: string } | { ok: false; reason: string } | { ok: "none" }>;
   };
   /**
    * --preview. 인스타 API는 부르지 않는다. upload는 비공개 버킷(card-preview)에 올리고 버킷 안 경로를 돌려준다
@@ -93,6 +95,16 @@ export interface CliDeps {
     ): Promise<{ ok: true; line: string } | { ok: false; reason: string }>;
   };
 }
+
+/**
+ * 승인 없이 게시하는 길을 막을지. 지금은 false다(2026-12-08 헤더 결정): 운영에 0090, 버킷 card-preview, ADMIN_SLACK_USER_IDS가
+ * 아직 없어 승인을 할 수 없는데 12-10부터 카드뉴스가 올라간다. 미리보기가 있는 편은 지금도 승인과 지문이 맞아야 게시한다.
+ * 운영 준비가 끝나면 Ted 결정으로 true로 바꾼다(env가 아니라 이 상수 하나). 결정 기록: docs/decisions/2026-12-08_관리자-개편-게시-미리보기.md
+ */
+export const REQUIRE_APPROVAL = false;
+
+/** 미리보기도 승인도 없이 게시할 때 남기는 경고. */
+export const NO_APPROVAL_WARNING = "이 편은 미리보기와 승인 없이 올라가요. 관리자 승인을 쓰려면 먼저 --preview를 돌려 주세요.";
 
 /** 장과 캡션 지문(sha256, 16진수). 미리보기와 게시 직전 대조가 같은 함수를 쓴다. 캡션은 승인 API처럼 문자열 그대로 잰다. */
 export function sha256Hex(data: Uint8Array | string): string {
@@ -169,30 +181,42 @@ export async function runPublishCli(argv: string[], deps: CliDeps): Promise<numb
 
   if (args.preview) return makePreview(args, deps, files, caption, gate);
 
-  // 실제 게시는 관리자에서 승인한 편만 한다. 디스크 장과 캡션을 다시 재서 승인한 미리보기와 맞대 보고, 다르면 멈춘다.
-  // 승인 없이 게시하는 길(덮어쓰기)은 두지 않는다.
+  // 실제 게시. 그 편에 미리보기가 있으면 승인과 지문이 맞아야 한다(바뀐 장, 다시 만든 미리보기, 승인 없음은 멈춤).
+  // 미리보기가 없거나 --episode가 없으면 REQUIRE_APPROVAL이 false인 동안 예전처럼 게시하고 경고와 approval: "none"을 남긴다.
+  let approval: "matched" | "none" = "none";
   if (args.publish) {
-    if (args.episode === undefined) {
-      out("✗ 게시는 관리자에서 승인한 편만 해요. --episode <박람회 slug>:<번호>를 붙여 주세요");
-      return 1;
+    let found: Awaited<ReturnType<NonNullable<NonNullable<CliDeps["episode"]>["approved"]>>> | null = null;
+    if (args.episode !== undefined) {
+      if (!deps.episode?.approved) {
+        out("✗ 이 실행에선 승인 기록을 읽을 수 없어 게시하지 않아요");
+        return 1;
+      }
+      found = await deps.episode.approved(args.episode);
     }
-    if (!deps.episode?.approved) {
-      out("✗ 이 실행에선 승인 기록을 읽을 수 없어 게시하지 않아요");
+    if (found === null || found.ok === "none") {
+      if (REQUIRE_APPROVAL) {
+        out(
+          args.episode === undefined
+            ? "✗ 게시는 관리자에서 승인한 편만 해요. --episode <박람회 slug>:<번호>를 붙여 주세요"
+            : "✗ 이 편은 미리보기와 승인이 없어요. --preview로 만들고 관리자에서 승인해 주세요",
+        );
+        return 1;
+      }
+      out(`! ${NO_APPROVAL_WARNING}`);
+    } else if (!found.ok) {
+      out(`✗ ${found.reason}`);
       return 1;
+    } else {
+      const diff = compareWithApproved({ slideSha256: files.map((f) => sha256Hex(f.bytes)), captionSha256: sha256Hex(caption) }, found);
+      if (diff.length) {
+        out("✗ 승인한 장과 캡션이 지금 폴더와 달라 게시하지 않았어요");
+        for (const d of diff) out(`  ✗ ${d}`);
+        out("  고친 게 맞으면 --preview로 미리보기를 다시 만들고 관리자에서 다시 승인해 주세요");
+        return 1;
+      }
+      approval = "matched";
+      out(`승인 대조 통과 — ${files.length}장과 캡션이 관리자에서 승인한 것과 같아요`);
     }
-    const approved = await deps.episode.approved(args.episode);
-    if (!approved.ok) {
-      out(`✗ ${approved.reason}`);
-      return 1;
-    }
-    const diff = compareWithApproved({ slideSha256: files.map((f) => sha256Hex(f.bytes)), captionSha256: sha256Hex(caption) }, approved);
-    if (diff.length) {
-      out("✗ 승인한 장과 캡션이 지금 폴더와 달라 게시하지 않았어요");
-      for (const d of diff) out(`  ✗ ${d}`);
-      out("  고친 게 맞으면 --preview로 미리보기를 다시 만들고 관리자에서 다시 승인해 주세요");
-      return 1;
-    }
-    out(`승인 대조 통과 — ${files.length}장과 캡션이 관리자에서 승인한 것과 같아요`);
   }
 
   if (!args.publish && !args.check) {
@@ -220,6 +244,8 @@ export async function runPublishCli(argv: string[], deps: CliDeps): Promise<numb
 
   const res = await deps.publish({ imageUrls, caption, locationId: args.locationId });
   out(`게시했어요: ${res.permalink ?? `media ${res.mediaId}`}`);
+  // 게시 결과 기록(한 줄 JSON). 승인 없이 올렸는지 나중에 찾을 수 있게 남긴다.
+  out(`게시 기록: ${JSON.stringify({ mediaId: res.mediaId, episode: args.episode ?? null, approval })}`);
   if (args.episode !== undefined && deps.episode) {
     // 게시는 이미 됐다. 표시에 실패해도 게시를 실패로 돌리지 않고 어드민에서 누르라고 알린다.
     const marked = await deps.episode.markPosted(args.episode, res);

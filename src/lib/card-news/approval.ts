@@ -133,15 +133,16 @@ export function approveBlock(
 
 /**
  * 실제 게시(ig:publish --publish --episode) 전에 볼 승인. 지금 미리보기에 맞는 승인이 있으면 그 미리보기의 장 지문과
- * 승인한 캡션 지문을 돌려준다. 없으면 멈출 이유(해요체). 덮어쓰는 길은 두지 않는다.
+ * 승인한 캡션 지문을 돌려준다. 미리보기가 있는데 승인이 없거나 풀렸으면 멈출 이유(해요체), 미리보기가 없으면 none.
  */
 export function approvedForPublish(
   ep: Pick<CardNewsEpisode, "status" | "postedAt" | "plannedAt">,
   preview: CardNewsPreview | null | undefined,
   approval: CardNewsApproval | null | undefined,
-): { ok: true; slideSha256: string[]; captionSha256: string } | { ok: false; reason: string } {
+): { ok: true; slideSha256: string[]; captionSha256: string } | { ok: false; reason: string } | { ok: "none" } {
   if (isPostedEpisode(ep)) return { ok: false, reason: "이미 올린 편이에요" };
-  if (!preview) return { ok: false, reason: "미리보기 기록이 없어요. --preview로 만들고 관리자 > 콘텐츠에서 승인해 주세요" };
+  // 미리보기가 없는 편. 게시 CLI가 REQUIRE_APPROVAL에 따라 경고하고 올리거나 멈춘다.
+  if (!preview) return { ok: "none" };
   if (!preview.slideSha256 || preview.slideSha256.length !== preview.slideUrls.length)
     return { ok: false, reason: "미리보기에 장 지문이 없어요. --preview로 다시 만들고 관리자에서 승인해 주세요" };
   if (!approval) return { ok: false, reason: "관리자 승인 기록이 없어요. 관리자 > 콘텐츠에서 장과 캡션을 다 보고 승인해 주세요" };

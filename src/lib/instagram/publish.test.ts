@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { countHashtags, isJpeg, prepareCarousel, publishCarousel, validateCarousel } from "./publish";
-import { runPublishCli, sha256Hex, toSlug, type CliDeps } from "./publish-cli";
+import { NO_APPROVAL_WARNING, REQUIRE_APPROVAL, runPublishCli, sha256Hex, toSlug, type CliDeps } from "./publish-cli";
 
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]);
@@ -291,20 +291,42 @@ describe("runPublishCli --publish 승인 대조(0090)", () => {
   const run = (deps: CliDeps, extra: string[] = ["--episode", EP]) =>
     runPublishCli(["--dir", "d", "--caption", "c", "--no-brands", "--publish", "--yes", ...extra], deps);
 
-  it("--episode 없이는 게시하지 않는다(승인 없이 올리는 길 없음)", async () => {
-    const { deps, lines } = cliDeps(two);
-    expect(await run(deps, [])).toBe(1);
-    expect(deps.upload).not.toHaveBeenCalled();
-    expect(deps.publish).not.toHaveBeenCalled();
-    expect(lines.join("\n")).toContain("승인한 편만");
+  it("지금은 승인을 강제하지 않는다(REQUIRE_APPROVAL = false, 2026-12-08 헤더 결정)", () => {
+    expect(REQUIRE_APPROVAL).toBe(false);
   });
 
-  it("승인 기록이 없으면 멈춘다", async () => {
+  it("--episode 없이는 예전처럼 게시하고 경고와 approval: none을 남긴다", async () => {
+    const { deps, lines } = cliDeps(two);
+    expect(await run(deps, [])).toBe(0);
+    expect(deps.publish).toHaveBeenCalledOnce();
+    expect(lines).toContain(`! ${NO_APPROVAL_WARNING}`);
+    expect(lines.find((l) => l.startsWith("게시 기록:"))).toContain('"approval":"none"');
+  });
+
+  it("그 편에 미리보기가 없으면 예전처럼 게시하고 경고와 approval: none을 남긴다", async () => {
+    const episode = { ...approvedEpisode(two), approved: vi.fn(async () => ({ ok: "none" as const })) };
+    const { deps, lines } = cliDeps(two, { episode });
+    expect(await run(deps)).toBe(0);
+    expect(deps.publish).toHaveBeenCalledOnce();
+    expect(lines).toContain(`! ${NO_APPROVAL_WARNING}`);
+    expect(lines.find((l) => l.startsWith("게시 기록:"))).toContain('"approval":"none"');
+    expect(episode.markPosted).toHaveBeenCalledOnce();
+  });
+
+  it("미리보기가 있는데 승인 기록이 없으면 멈춘다", async () => {
     const episode = { ...approvedEpisode(two), approved: vi.fn(async () => ({ ok: false as const, reason: "관리자 승인 기록이 없어요" })) };
     const { deps, lines } = cliDeps(two, { episode });
     expect(await run(deps)).toBe(1);
     expect(deps.upload).not.toHaveBeenCalled();
     expect(lines.join("\n")).toContain("승인 기록이 없어요");
+  });
+
+  it("승인 뒤 미리보기를 다시 만들었으면 멈춘다", async () => {
+    const episode = { ...approvedEpisode(two), approved: vi.fn(async () => ({ ok: false as const, reason: "승인한 뒤 바뀐 게 있어요. 장이 바뀌어 다시 봐야 해요" })) };
+    const { deps, lines } = cliDeps(two, { episode });
+    expect(await run(deps)).toBe(1);
+    expect(deps.publish).not.toHaveBeenCalled();
+    expect(lines.join("\n")).toContain("장이 바뀌어 다시 봐야 해요");
   });
 
   it("폴더의 장이 승인한 장과 다르면 멈추고 몇 장째인지 알려 준다", async () => {
@@ -334,6 +356,8 @@ describe("runPublishCli --publish 승인 대조(0090)", () => {
     const { deps, lines } = cliDeps(two);
     expect(await run(deps)).toBe(0);
     expect(lines.join("\n")).toContain("승인 대조 통과");
+    expect(lines.join("\n")).not.toContain(NO_APPROVAL_WARNING);
+    expect(lines.find((l) => l.startsWith("게시 기록:"))).toContain('"approval":"matched"');
     expect(deps.publish).toHaveBeenCalledOnce();
   });
 });

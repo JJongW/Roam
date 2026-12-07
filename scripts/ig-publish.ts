@@ -14,7 +14,8 @@
  *
  * `--preview --episode <slug>:<번호>`는 관리자 승인용 미리보기만 만든다(2026-12-08, 0090). 인스타 API를 부르지 않고
  * 20장까지 받는다. 장과 캡션을 **비공개** 버킷 `card-preview`에 올리고 card_news_preview에 장 지문, 허락 문 결과와 함께 남긴다.
- * `--publish`는 `--episode`가 있어야 하고, 디스크 장과 캡션이 관리자에서 승인한 미리보기와 같을 때만 게시한다.
+ * `--publish`는 그 편에 미리보기가 있으면 디스크 장과 캡션이 관리자에서 승인한 것과 같을 때만 게시한다. 미리보기가 없거나
+ * `--episode`가 없으면 REQUIRE_APPROVAL(publish-cli.ts, 지금 false)인 동안 경고와 approval: "none"을 남기고 예전처럼 게시한다.
  * 결정 근거: docs/decisions/2026-12-08_관리자-개편-게시-미리보기.md
  *
  * 토큰은 env(IG_ACCESS_TOKEN, 없으면 META_TOKEN)에서만 읽고 출력하지 않는다.
@@ -137,12 +138,21 @@ const code = await runPublishCli(process.argv.slice(2), {
       const { getCardNewsApprovalStore } = await import("@/lib/card-news/approval-store");
       const found = await findEpisode(await getRepository(), ref);
       if (!found.ok) return found;
+      const store = getCardNewsApprovalStore();
+      let preview;
       try {
-        const store = getCardNewsApprovalStore();
-        const [[preview], [approval]] = await Promise.all([store.listPreviews([found.episode.id]), store.latestApprovals([found.episode.id])]);
+        [preview] = await store.listPreviews([found.episode.id]);
+      } catch {
+        // 0086 표가 없으면 미리보기를 만들 수 없었던 편이다. 미리보기 없음으로 본다(REQUIRE_APPROVAL이 판단).
+        return { ok: "none" as const };
+      }
+      if (!preview) return { ok: "none" as const };
+      try {
+        const [approval] = await store.latestApprovals([found.episode.id]);
         return approvedForPublish(found.episode, preview, approval);
       } catch (e) {
-        return { ok: false, reason: `승인 기록을 읽지 못했어요: ${e instanceof Error ? e.message : String(e)}` };
+        // 미리보기가 있는데 승인을 못 읽으면 올리지 않는다.
+        return { ok: false as const, reason: `승인 기록을 읽지 못했어요: ${e instanceof Error ? e.message : String(e)}` };
       }
     },
   },
