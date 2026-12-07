@@ -4955,7 +4955,7 @@ export class SupabaseRepository implements Repository {
     const rows = await readAll<Row>((a, b) => {
       let q = db
         .from("analytics_event")
-        .select("id, name, platform, anon_id, user_id, exhibition_id, booth_id, undo:meta->undo, created_at")
+        .select("id, name, platform, anon_id, user_id, exhibition_id, booth_id, undo:meta->undo, load_ok:meta->ok, created_at")
         .eq("type", "app")
         .gte("created_at", fromIso)
         .lt("created_at", toIso);
@@ -4970,6 +4970,7 @@ export class SupabaseRepository implements Repository {
       exhibitionId: (r.exhibition_id as string | null) ?? null,
       boothId: (r.booth_id as string | null) ?? null,
       undo: r.undo === true,
+      loadOk: typeof r.load_ok === "boolean" ? r.load_ok : null,
       createdAt: r.created_at as string,
     }));
   }
