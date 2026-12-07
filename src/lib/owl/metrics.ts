@@ -254,3 +254,67 @@ export function mapReturn(events: AppEventStat[]): PerPlatform<Ratio> {
   }
   return out;
 }
+
+// ── 사람(기기) 단위 퍼널(관리자 지표 화면, 2026-12-07 Ted PRD 인터뷰 8) ──
+// 위의 하트(heart), 다녀왔어요(visit)는 건수다. 지표 화면 퍼널은 같은 기기를 따라 사람으로 센다.
+// 이름이 겹치지 않게 화면은 "하트 남긴 사람", "다녀왔어요 남긴 사람"으로 부르고 건수는 보이지 않는다.
+// 기기 열쇠는 플랫폼을 붙여 웹과 iOS를 더한다(countEvents를 플랫폼별로 더한 값과 같다).
+
+function platformDevice(e: AppEventStat): string | null {
+  if (!isOwlPlatform(e.platform)) return null;
+  const key = deviceKey(e);
+  return key ? `${e.platform}:${key}` : null;
+}
+
+export interface PeopleFunnel {
+  /** map_load_result를 보낸 기기. */
+  mapOpen: number;
+  /** 그 가운데 heart_add(되돌리기 빼고)를 보낸 기기. */
+  heart: number;
+  /** 그 가운데 visit_mark를 보낸 기기. 하트 없이 다녀왔어요만 남긴 기기는 빠진다. */
+  visit: number;
+}
+
+export function peopleFunnel(events: AppEventStat[]): PeopleFunnel {
+  const map = new Set<string>();
+  const heart = new Set<string>();
+  const visit = new Set<string>();
+  for (const e of events) {
+    const k = platformDevice(e);
+    if (!k) continue;
+    if (e.name === METRIC_EVENTS.mapOpen) map.add(k);
+    else if (e.name === METRIC_EVENTS.heart && !e.undo) heart.add(k);
+    else if (e.name === METRIC_EVENTS.visit) visit.add(k);
+  }
+  const heartPeople = [...heart].filter((k) => map.has(k));
+  const heartSet = new Set(heartPeople);
+  return { mapOpen: map.size, heart: heartPeople.length, visit: [...visit].filter((k) => heartSet.has(k)).length };
+}
+
+/**
+ * 지도 열기 실패 비율: iOS map_load_result 가운데 props.ok가 false인 건수 / iOS map_load_result 건수(iOS 지도 연 시도).
+ * 웹은 성공(ok true)만 보내서 분모에 넣으면 실패 비율이 낮게 보인다. 그래서 분자와 분모 모두 iOS만 센다(헤더 반복 3, 2026-12-07).
+ */
+export function mapLoadFailure(events: AppEventStat[]): Ratio {
+  const out = { num: 0, den: 0 };
+  for (const e of events) {
+    if (e.name !== METRIC_EVENTS.mapOpen || e.platform !== "ios") continue;
+    out.den += 1;
+    if (e.loadOk === false) out.num += 1;
+  }
+  return out;
+}
+
+/** 부스마다 하트 남긴 기기 수(되돌리기 빼고, 웹과 iOS 합). topBoothsByHeart(건수)와 다르다. */
+export function topBoothsByHeartPeople(events: AppEventStat[], limit = 5): RankedBooth[] {
+  const m = new Map<string, Set<string>>();
+  for (const e of events) {
+    if (e.name !== METRIC_EVENTS.heart || e.undo || !e.boothId) continue;
+    const k = platformDevice(e);
+    if (!k) continue;
+    const set = m.get(e.boothId) ?? new Set<string>();
+    set.add(k);
+    m.set(e.boothId, set);
+  }
+  return rank([...m.entries()].map(([boothId, s]) => ({ boothId, count: s.size })), limit);
+}

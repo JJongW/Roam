@@ -546,6 +546,8 @@ export interface AppEventStat {
   boothId: string | null;
   /** 스낵바 되돌리기로 다시 남긴 것(props.undo === true). */
   undo: boolean;
+  /** 지도 불러오기 결과(map_load_result의 props.ok). 다른 이름이거나 값이 없으면 null. 지표 화면의 지도 열기 실패 비율이 쓴다. */
+  loadOk?: boolean | null;
   createdAt: string;
 }
 
