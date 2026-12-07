@@ -66,7 +66,7 @@ function contactFacts(rows: BoardRow[]) {
   };
 }
 
-/** "slug: 종류" 줄을 "행사 이름: 종류, 종류"로. 운영에 없는 slug는 그대로 둔다. */
+/** 인입 대기 줄(today-load가 "행사 이름: 종류"로 준다. 옛 모양 "slug: 종류"도 이름으로 바꾼다)을 행사마다 한 줄로 묶는다. */
 export function intakeLines(notes: string[], exhibitions: Pick<Exhibition, "slug" | "name">[]): string[] {
   const nameOf = new Map(exhibitions.map((e) => [e.slug, e.name]));
   const byFair = new Map<string, string[]>();
@@ -193,5 +193,5 @@ export async function loadAdminHome(
     (i) => !(APPROVAL_KEYS as readonly string[]).includes(i.key) && needsAction(i.count),
   );
 
-  return { today, warnings: buildWarnings(fairs), fairs, week: weekDeadlines(fairs, today), approvals, others, cardNewsError };
+  return { today, warnings: buildWarnings(fairs, today), fairs, week: weekDeadlines(fairs, today), approvals, others, cardNewsError };
 }

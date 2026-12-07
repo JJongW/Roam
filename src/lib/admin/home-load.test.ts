@@ -39,12 +39,12 @@ describe("loadAdminHome", () => {
     );
   });
 
-  it("인입 대기 줄은 slug가 아니라 행사 이름으로, 행사마다 한 줄", () => {
+  it("인입 대기 줄은 slug가 아니라 행사 이름으로, 행사마다 한 줄. DB에 없는 행사는 인입 파일 이름 그대로", () => {
     expect(
-      intakeLines(["hometabledeco-2026: 행사 행", "hometabledeco-2026: 브랜드", "new-fair: 브랜드"], [
+      intakeLines(["hometabledeco-2026: 행사 행", "hometabledeco-2026: 브랜드", "2026 새 페어: 브랜드"], [
         { slug: "hometabledeco-2026", name: "2026 홈테이블데코페어" },
       ]),
-    ).toEqual(["2026 홈테이블데코페어: 행사 행, 브랜드", "new-fair: 브랜드"]);
+    ).toEqual(["2026 홈테이블데코페어: 행사 행, 브랜드", "2026 새 페어: 브랜드"]);
   });
 });
 
