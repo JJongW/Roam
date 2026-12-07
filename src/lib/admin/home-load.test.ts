@@ -39,6 +39,19 @@ describe("loadAdminHome", () => {
     );
   });
 
+  it("올린 시각이 있는 편은 편 상태가 앞 단계여도 올린 편으로 센다(콘텐츠 화면과 같은 isPostedEpisode)", async () => {
+    const base = new MockRepository();
+    const { data: exhibitions } = await base.listExhibitions({ limit: 100 });
+    const fair = exhibitions.find((e) => (e.endDate || e.startDate).slice(0, 10) >= TODAY)!;
+    const ep = (no: number, status: string, postedAt: string | null) => ({ id: `e${no}`, exhibitionId: fair.id, no, status, postedAt, brands: [] });
+    const repo = Object.assign(Object.create(base), {
+      listCardNewsEpisodes: async () => [ep(1, "posted", "2025-12-20T09:00:00Z"), ep(2, "brand_review", "2025-12-21T09:00:00Z"), ep(3, "planning", null)],
+    }) as MockRepository;
+    const home = await loadAdminHome(repo, { exhibitions, today: TODAY, floorplanSlugs: new Set() });
+    const stage = home.fairs.find((f) => f.id === fair.id)!.stages.find((s) => s.key === "cardNews")!;
+    expect(stage).toMatchObject({ state: "progress", detail: "3편 중 2편 올림", href: "/admin/content" });
+  });
+
   it("인입 대기 줄은 slug가 아니라 행사 이름으로, 행사마다 한 줄. DB에 없는 행사는 인입 파일 이름 그대로", () => {
     expect(
       intakeLines(["hometabledeco-2026: 행사 행", "hometabledeco-2026: 브랜드", "2026 새 페어: 브랜드"], [
