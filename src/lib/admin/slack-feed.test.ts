@@ -1,5 +1,7 @@
-import { describe, expect, it, vi } from "vitest";
-import { readChannel, readChannels, slackChannelUrl } from "./slack-feed";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { CHANNEL_CACHE_MS, clearChannelCache, readChannel, readChannels, slackChannelUrl } from "./slack-feed";
+
+beforeEach(() => clearChannelCache());
 
 const ok = (body: unknown) => new Response(JSON.stringify({ ok: true, ...(body as object) }));
 
@@ -37,6 +39,33 @@ describe("소통 채널 읽기", () => {
     const r = await readChannel("owl", { SLACK_OWL_BOT_TOKEN: "xoxb-secret", SLACK_OWL_CHANNEL: "C9" }, fetchImpl as unknown as typeof fetch);
     expect(r).toMatchObject({ state: "no-scope" });
     expect(JSON.stringify(r)).not.toContain("xoxb");
+  });
+
+  it("잘 읽은 것은 봇과 채널마다 60초 캐시, 오류는 캐시하지 않는다", async () => {
+    let t = 1_000;
+    const now = () => t;
+    const good = vi.fn(async (url: string) =>
+      url.includes("conversations.list") ? ok({ channels: [{ id: "C0123456", name: "일정" }] }) : ok({ messages: [{ ts: "1.0", text: "글" }] }),
+    );
+    const env = { SLACK_TOKKI_BOT_TOKEN: "xoxb-t" };
+    await readChannel("tokki", env, good as unknown as typeof fetch, now);
+    const calls = good.mock.calls.length;
+    await readChannel("tokki", env, good as unknown as typeof fetch, now);
+    expect(good.mock.calls.length).toBe(calls);
+    // 다른 봇은 따로 읽는다.
+    await readChannel("beaver", { SLACK_BEAVER_BOT_TOKEN: "xoxb-b", SLACK_BEAVER_CHANNEL: "C0999999" }, good as unknown as typeof fetch, now);
+    expect(good.mock.calls.length).toBeGreaterThan(calls);
+    // 60초가 지나면 다시 읽는다.
+    t += CHANNEL_CACHE_MS;
+    const before = good.mock.calls.length;
+    await readChannel("tokki", env, good as unknown as typeof fetch, now);
+    expect(good.mock.calls.length).toBeGreaterThan(before);
+
+    const bad = vi.fn(async () => new Response(JSON.stringify({ ok: false, error: "missing_scope" })));
+    const owlEnv = { SLACK_OWL_BOT_TOKEN: "xoxb-o", SLACK_OWL_CHANNEL: "C0888888" };
+    await readChannel("owl", owlEnv, bad as unknown as typeof fetch, now);
+    await readChannel("owl", owlEnv, bad as unknown as typeof fetch, now);
+    expect(bad).toHaveBeenCalledTimes(2);
   });
 
   it("다섯 채널을 다 돌려주고, 슬랙 열기 주소", async () => {

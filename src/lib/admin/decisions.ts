@@ -132,9 +132,9 @@ const contentsUrl = (repo: DocRepo, path: string) =>
 /** 상태 코드 → 이유. 토큰 값은 담지 않는다. */
 function reasonOf(status: number, repo: DocRepo, env: Env): string {
   if ((status === 404 || status === 401 || status === 403) && DOC_REPOS[repo].private && !env[TOKEN_ENV])
-    return `비공개 레포라 ${TOKEN_ENV}(읽기 전용)가 있어야 읽혀요`;
+    return `비공개 레포라 읽기 전용 토큰이 있어야 읽혀요: ${TOKEN_ENV}`;
   if (status === 403 || status === 429) return "GitHub 읽기 한도에 걸렸어요. 잠시 뒤 다시 열어 주세요";
-  if (status === 401) return `${TOKEN_ENV}가 맞지 않아요`;
+  if (status === 401) return `토큰이 맞지 않아요: ${TOKEN_ENV}`;
   if (status === 404) return "폴더를 찾지 못했어요";
   return `GitHub를 읽지 못했어요(${status})`;
 }
