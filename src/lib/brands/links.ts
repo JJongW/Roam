@@ -202,7 +202,8 @@ export function buildLinkRows(input: {
 }
 
 /** 짝 하나가 건드리는 브랜드: 이 참가가 지금 속한 브랜드와 대상 브랜드. */
-const linkBrands = (r: Pick<LinkRow, "fromExhibitorId" | "target">) =>
+/** 짝 하나가 건드리는 브랜드(지금 브랜드와 이을 브랜드). */
+export const linkBrands = (r: Pick<LinkRow, "fromExhibitorId" | "target">) =>
   [...new Set([r.fromExhibitorId, r.target.exhibitorId].filter((id): id is string => !!id))];
 
 /**
