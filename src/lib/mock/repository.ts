@@ -1769,9 +1769,9 @@ export class MockRepository implements Repository {
     mockHeartbeats.push({ ...row, id: `hb_${mockHeartbeats.length + 1}`, finishedAt: row.finishedAt ?? new Date().toISOString() });
   }
 
-  async listBotHeartbeats(opts: { since: string; limit?: number }): Promise<BotHeartbeat[]> {
+  async listBotHeartbeats(opts: { since: string; limit?: number; bot?: string; kind?: BotHeartbeat["kind"] }): Promise<BotHeartbeat[]> {
     return mockHeartbeats
-      .filter((h) => h.finishedAt >= opts.since)
+      .filter((h) => h.finishedAt >= opts.since && (!opts.bot || h.bot === opts.bot) && (!opts.kind || h.kind === opts.kind))
       .sort((a, b) => b.finishedAt.localeCompare(a.finishedAt))
       .slice(0, opts.limit ?? 2000)
       .map((h) => ({ ...h }));

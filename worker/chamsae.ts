@@ -34,7 +34,7 @@ import {
 } from "@/lib/chamsae/state";
 import { REPO_KEYS } from "@/lib/chamsae/format";
 import { kstToday } from "@/lib/tokki/dates";
-import { runWithHeartbeat } from "./heartbeat";
+import { CHAMSAE_FAIL_MSG } from "@/lib/ops/chamsae-proxy";
 
 // .env를 process.env에 통째로 풀지 않고 이 봇이 쓰는 이름만 옮긴다. 다른 비밀값(DB 등)은 이 프로세스에 들어오지 않는다.
 const USED_ENV = [
@@ -179,8 +179,10 @@ async function main() {
   writeState(next);
 }
 
-// 돌았다는 기록(0085, 관리자 자동화 화면). dry-run과 손으로 돌려 보는 옵션은 남기지 않는다.
-void runWithHeartbeat("chamsae", main, { skip: DRY || !!sinceArg }).catch((e) => {
+// 참새는 DB 비밀값을 받지 않는다(설계 유지, 헤더 결정 12-07). 관리자 자동화 화면의 기록은 상시 워커가
+// 상태 파일(성공)과 이 로그의 "실패" 줄을 읽어 대신 남긴다(worker/chamsae-proxy.ts). 그래서 실패를 JSON 한 줄로 남긴다.
+void main().catch((e) => {
+  log(CHAMSAE_FAIL_MSG, { error: (e instanceof Error ? e.message : String(e)).split("\n")[0].slice(0, 400) });
   console.error(e);
   process.exit(1);
 });

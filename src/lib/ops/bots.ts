@@ -1,4 +1,5 @@
 import type { BotHeartbeat } from "@/lib/types";
+import { CHAMSAE_RECORDED_BY } from "./chamsae-proxy";
 
 /**
  * 자동화 화면의 봇과 워커 목록(2026-12-07 Ted, PRD 인터뷰 7, 시안 자동화 A 봇별 카드).
@@ -28,6 +29,8 @@ export interface BotDef {
   keys: BotKey[];
   auto: string[];
   approval: string[];
+  /** 이 봇 대신 기록을 남기는 쪽. 참새는 DB 비밀값을 받지 않아 상시 워커가 참새 파일을 읽어 남긴다(chamsae-proxy.ts). */
+  recordedBy?: string;
   /** 맥 launchd 잡. 재시작은 버튼 없이 명령 복사만(PRD 인터뷰 7). */
   launchd?: string[];
 }
@@ -89,6 +92,7 @@ export const BOTS: BotDef[] = [
     where: "#소식",
     schedule: "21시 세 레포 하루 소식",
     keys: [{ key: "chamsae", label: "소식 보고", staleAfterMin: DAY + 60 }],
+    recordedBy: CHAMSAE_RECORDED_BY,
     auto: ["소식 보고"],
     approval: [],
     launchd: ["kr.roam.chamsae"],
@@ -98,8 +102,8 @@ export const BOTS: BotDef[] = [
     name: "상시 워커",
     kind: "mac",
     where: "kr.roam.worker",
-    schedule: "계속 돌며 5초마다 job 표",
-    keys: [{ key: "worker", label: "잡 워커", staleAfterMin: 20 }],
+    schedule: "계속 돌며 쉴 때 10초마다 작업 표 확인",
+    keys: [{ key: "worker", label: "작업 워커", staleAfterMin: 20 }],
     auto: ["빈칸 채우기 초안"],
     approval: ["초안을 운영에 반영"],
     launchd: ["kr.roam.worker"],
@@ -120,7 +124,7 @@ export const BOTS: BotDef[] = [
     name: "자동 태깅",
     kind: "mac",
     where: "kr.roam.autotag",
-    schedule: "계속 돌며 잡이 없으면 1분 쉬기",
+    schedule: "계속 돌며 작업이 없으면 1분 쉬기",
     keys: [{ key: "autotag", label: "태깅 워커", staleAfterMin: 20 }],
     auto: ["태그 후보 채우기"],
     approval: ["태그 확정(태그 검토)"],

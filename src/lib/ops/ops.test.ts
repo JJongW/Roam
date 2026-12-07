@@ -3,6 +3,7 @@ import type { BotHeartbeat } from "@/lib/types";
 import { BOTS, buildBotCards, keyState, recentFailures } from "./bots";
 import { ALIVE_EVERY_MS, alivePinger, withHeartbeat } from "./heartbeat";
 import { adminApproverSlackId, loadApprovals } from "./approvals";
+import { chamsaeObservations, toHeartbeat, unrecorded } from "./chamsae-proxy";
 
 const NOW = Date.parse("2026-12-07T10:00:00Z");
 const hb = (bot: string, minAgo: number, ok = true, kind: BotHeartbeat["kind"] = "run", extra: Partial<BotHeartbeat> = {}): BotHeartbeat => ({
@@ -100,5 +101,49 @@ describe("approvals", () => {
     );
     expect(r.items.map((i) => [i.kind, i.verb])).toEqual([["article", "게시"]]);
     expect(r.errors).toEqual(["우편펭귄 초안을 읽지 못했어요"]);
+  });
+});
+
+describe("소식참새 대신 기록", () => {
+  const since = "2026-12-04T00:00:00.000Z";
+  const logTail = [
+    '{"t":"2026-12-05T12:00:03.000Z","msg":"보냄"}',
+    '{"t":"2026-12-06T12:00:04.000Z","msg":"실패","error":"gh 인증 만료"}',
+    "Error: gh 인증 만료",
+    "    at main (worker/chamsae.ts:120)",
+    '{"t":"2026-12-01T12:00:00.000Z","msg":"실패","error":"오래됨"}',
+  ].join("\n");
+
+  it("상태 파일의 회차는 성공, 로그의 실패 줄은 실패로 읽는다(구간 밖은 뺀다)", () => {
+    const obs = chamsaeObservations({
+      stateJson: JSON.stringify({ version: 1, lastSlot: "2026-12-06", since: null, last: null, sent: [] }),
+      stateMtimeIso: "2026-12-06T12:00:10.000Z",
+      logTail,
+      sinceIso: since,
+    });
+    expect(obs).toEqual([
+      { ok: true, finishedAt: "2026-12-06T12:00:10.000Z", summary: "12-06 회차 끝냄", error: null },
+      { ok: false, finishedAt: "2026-12-06T12:00:04.000Z", summary: null, error: "gh 인증 만료" },
+    ]);
+  });
+
+  it("이미 남긴 것은 다시 남기지 않는다", () => {
+    const obs = chamsaeObservations({ stateJson: '{"lastSlot":"2026-12-06"}', stateMtimeIso: "2026-12-06T12:00:10.000Z", logTail, sinceIso: since });
+    const existing = [
+      hb("chamsae", 0, true, "run", { summary: "12-06 회차 끝냄" }),
+      hb("chamsae", 0, false, "run", { finishedAt: "2026-12-06T12:00:04+00:00" }),
+    ];
+    expect(unrecorded(obs, existing)).toEqual([]);
+    expect(unrecorded(obs, [])).toHaveLength(2);
+    expect(toHeartbeat(obs[0], "mac")).toMatchObject({ bot: "chamsae", kind: "run", ok: true, host: "mac", finishedAt: "2026-12-06T12:00:10.000Z" });
+  });
+
+  it("상태 파일이 없거나 깨졌으면 성공을 지어내지 않는다", () => {
+    expect(chamsaeObservations({ stateJson: null, stateMtimeIso: null, logTail: "", sinceIso: since })).toEqual([]);
+    expect(chamsaeObservations({ stateJson: "{깨짐", stateMtimeIso: "2026-12-06T12:00:10.000Z", logTail: "", sinceIso: since })).toEqual([]);
+  });
+
+  it("참새 카드에 대신 기록한 쪽이 붙는다", () => {
+    expect(BOTS.find((b) => b.id === "chamsae")?.recordedBy).toBe("상시 워커");
   });
 });

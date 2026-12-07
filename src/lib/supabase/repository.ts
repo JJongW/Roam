@@ -3189,13 +3189,11 @@ export class SupabaseRepository implements Repository {
     loggedWrite(res, "봇 실행 기록");
   }
 
-  async listBotHeartbeats(opts: { since: string; limit?: number }): Promise<BotHeartbeat[]> {
-    const { data, error } = await createServiceClient()
-      .from("bot_heartbeat")
-      .select("*")
-      .gte("finished_at", opts.since)
-      .order("finished_at", { ascending: false })
-      .limit(opts.limit ?? 2000);
+  async listBotHeartbeats(opts: { since: string; limit?: number; bot?: string; kind?: BotHeartbeat["kind"] }): Promise<BotHeartbeat[]> {
+    let q = createServiceClient().from("bot_heartbeat").select("*").gte("finished_at", opts.since);
+    if (opts.bot) q = q.eq("bot", opts.bot);
+    if (opts.kind) q = q.eq("kind", opts.kind);
+    const { data, error } = await q.order("finished_at", { ascending: false }).limit(opts.limit ?? 2000);
     if (error) throw new Error(`봇 실행 기록 조회 실패: ${error.message}`);
     return (data ?? []).map((r) => ({
       id: r.id as string,

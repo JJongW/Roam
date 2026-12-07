@@ -16,22 +16,39 @@ async function repo() {
   return getRepository();
 }
 
+/** 기록 준비(모듈, 저장소). 못 하면 null — 봇은 기록 없이 그대로 돈다. */
+async function prepare() {
+  try {
+    const [hb, r] = await Promise.all([import("@/lib/ops/heartbeat"), repo()]);
+    return { hb, r };
+  } catch (e) {
+    console.error(`[heartbeat] 기록 준비 실패, 기록 없이 돌아요: ${e instanceof Error ? e.message.split("\n")[0] : String(e)}`);
+    return null;
+  }
+}
+
 export async function runWithHeartbeat<T>(bot: string, main: () => Promise<T>, opts: { skip?: boolean } = {}): Promise<T> {
   if (opts.skip) return main();
-  const { withHeartbeat } = await import("@/lib/ops/heartbeat");
-  return withHeartbeat(await repo(), bot, HOST, main);
+  const ready = await prepare();
+  if (!ready) return main();
+  return ready.hb.withHeartbeat(ready.r, bot, HOST, main);
 }
+
+type JobDoneInput = { ok: boolean; summary?: string | null; error?: unknown; startedAt: string };
 
 /** 계속 도는 워커용. alive()는 루프마다 불러도 10분에 한 번만 쓴다. jobDone은 잡 하나의 결과. */
 export async function workerHeartbeat(bot: string, opts: { skip?: boolean } = {}) {
-  const noop = { alive: async () => {}, jobDone: async () => {} };
+  const noop = { alive: async (_error?: unknown) => {}, jobDone: async (_input: JobDoneInput) => {} };
   if (opts.skip) return noop;
-  const [{ alivePinger, firstLine }, r] = await Promise.all([import("@/lib/ops/heartbeat"), repo()]);
+  const ready = await prepare();
+  if (!ready) return noop;
+  const { alivePinger, firstLine } = ready.hb;
+  const r = ready.r;
   const ping = alivePinger(r, bot, HOST);
   return {
     /** 루프 오류면 error를 준다. */
     alive: (error?: unknown) => ping(error),
-    jobDone: async (input: { ok: boolean; summary?: string | null; error?: unknown; startedAt: string }) => {
+    jobDone: async (input: JobDoneInput) => {
       try {
         await r.recordBotHeartbeat({
           bot,

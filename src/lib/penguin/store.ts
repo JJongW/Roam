@@ -61,6 +61,11 @@ export interface PenguinStore {
   latestList(channel: string, threadTs: string | null): Promise<PenguinListItem[] | null>;
   createDraft(d: NewDraft): Promise<PenguinDraft>;
   updateDraft(id: string, patch: DraftPatch): Promise<PenguinDraft | null>;
+  /**
+   * 검토 중(draft)인 초안을 넘김이나 버림으로 차지한다. 상태가 아직 draft일 때만 바꾸는 조건부 고치기라,
+   * 슬랙 버튼과 관리자 버튼이 거의 같이 눌려도 한쪽만 true를 받는다(먼저 누른 쪽이 이김, 2026-12-07).
+   */
+  claimDraft(id: string, to: "handed" | "discarded"): Promise<boolean>;
   getDraft(id: string): Promise<PenguinDraft | null>;
   /** 상태가 맞는 초안, 최근 것 먼저. 관리자 자동화 화면의 승인 대기(검토 중 초안)가 읽는다. */
   listDraftsByStatus(statuses: DraftStatus[], limit: number): Promise<PenguinDraft[]>;
@@ -103,6 +108,12 @@ export function createMemoryPenguinStore(): PenguinStore {
       if (!row) return null;
       Object.assign(row, patch);
       return { ...row };
+    },
+    async claimDraft(id, to) {
+      const row = drafts.find((d) => d.id === id);
+      if (!row || row.status !== "draft") return false;
+      row.status = to;
+      return true;
     },
     async getDraft(id) {
       const row = drafts.find((d) => d.id === id);
@@ -262,6 +273,16 @@ function supabaseStore(): PenguinStore {
       const { data, error } = await db().from("penguin_draft").update(row).eq("id", id).select("*");
       if (error) fail("초안 고치기", error);
       return data?.[0] ? fromDraftRow(data[0] as DraftRow) : null;
+    },
+    async claimDraft(id, to) {
+      const { data, error } = await db()
+        .from("penguin_draft")
+        .update({ status: to, updated_at: new Date().toISOString() })
+        .eq("id", id)
+        .eq("status", "draft")
+        .select("id");
+      if (error) fail("초안 차지하기", error);
+      return (data?.length ?? 0) > 0;
     },
     async getDraft(id) {
       const { data, error } = await db().from("penguin_draft").select("*").eq("id", id).limit(1);

@@ -228,6 +228,7 @@ function BotCardView({ card, nowMs }: { card: BotCard; nowMs: number }) {
           <p className="text-xs text-muted-foreground">
             {card.where}. {card.schedule}
           </p>
+          {card.recordedBy && <p className="text-xs text-muted-foreground">대신 기록({card.recordedBy}가 읽음)</p>}
         </div>
         <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-xs font-bold", STATE_TONE[card.state])}>{BOT_STATE_LABEL[card.state]}</span>
       </div>

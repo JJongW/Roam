@@ -26,6 +26,7 @@ import { ARTICLE_DRAFT_JOB } from "@/lib/articles/jobs";
 import { articleLlmWriter } from "@/lib/articles/llm";
 import type { Job } from "@/lib/types";
 import { workerHeartbeat } from "./heartbeat";
+import { chamsaeProxy } from "./chamsae-proxy";
 
 const WORKER = `${os.hostname()}:${process.pid}`;
 /** 큐가 비었을 때 쉬는 시간. 잡이 하루 수십 건이라 촘촘히 돌 이유가 없다. */
@@ -159,10 +160,13 @@ async function main() {
   }
   // 돌았다는 기록(0085): 잡마다 한 줄, 10분마다 살아 있음. WORKER_ONCE는 남기지 않는다.
   const beat = await workerHeartbeat("worker", { skip: ONCE });
+  // 소식참새 대신 기록(참새는 DB 비밀값을 받지 않는다). 10분에 한 번 참새 상태 파일과 로그를 읽는다. WORKER_ONCE는 건너뛴다.
+  const chamsae = ONCE ? null : chamsaeProxy();
   while (!stopping) {
     let worked = false;
     try {
       await beat.alive();
+      await chamsae?.();
       worked = await tick(beat);
     } catch (e) {
       // 큐 자체가 안 되는 상황(네트워크·인증). 죽지 말고 쉬었다 다시 — 맥미니는
