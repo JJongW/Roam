@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { Card } from "@/components/ui/card";
 import { getRepository } from "@/lib/repositories";
+import { getAdminActor } from "@/lib/api/http";
+import { adminApproverSlackId } from "@/lib/ops/approvals";
 import { listExhibitionsCached } from "@/lib/repositories/cached";
 import { todayISO } from "@/lib/exhibition/current";
 import { approvalIsCurrent } from "@/lib/card-news/approval";
@@ -58,7 +60,9 @@ async function load(today: string) {
     return [[], []] as const;
   });
   const fairs = exhibitions.map((e) => ({ id: e.id, slug: e.slug, name: e.name, startDate: e.startDate, endDate: e.endDate }));
-  return { today, fairs, episodes, episodeError, articles, previews, approvals, approvalError };
+  // 승인 버튼은 자동화 화면과 같은 승인자 기준(adminApproverSlackId)일 때만 켠다. API도 같은 기준으로 403을 돌려준다.
+  const canApprove = !!adminApproverSlackId(await getAdminActor());
+  return { today, fairs, episodes, episodeError, articles, previews, approvals, approvalError, canApprove };
 }
 
 /**
@@ -150,6 +154,7 @@ export default async function AdminContentPage({ searchParams }: { searchParams:
                     preview={preview && { slideUrls: preview.slideUrls, caption: preview.caption, preparedAt: preview.preparedAt }}
                     approval={isCurrent && latest ? { approvedBy: latest.approvedBy, approvedAt: latest.approvedAt, plannedAt: latest.plannedAt } : null}
                     staleApproval={!!latest && !isCurrent}
+                    canApprove={d.canApprove}
                   />
                   <EpisodeSteps
                     name={`${shortFairName(fairName)} ${selected.no}편`}

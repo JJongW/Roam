@@ -1,5 +1,5 @@
 // 카드뉴스 게시 승인 API: 다 봐야 남고, 바뀌었으면 거절하고, 같은 것을 두 번 남기지 않는다. 게시는 하지 않는다.
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CardNewsEpisode } from "@/lib/types";
 import { createMemoryApprovalStore } from "@/lib/card-news/approval-store";
 
@@ -33,6 +33,8 @@ const post = (body: Record<string, unknown>) =>
   );
 
 beforeEach(() => {
+  vi.stubEnv("SLACK_APPROVER_USER_IDS", "UTED");
+  vi.stubEnv("ADMIN_SLACK_USER_IDS", "ted@roam.kr:UTED");
   h.actor = "ted@roam.kr";
   h.episode = {
     id: "e1",
@@ -54,6 +56,10 @@ beforeEach(() => {
   h.store = createMemoryApprovalStore({
     previews: [{ episodeId: "e1", slideUrls: ["a", "b", "c"], caption: "캡션 전문", preparedBy: null, preparedAt: PREPARED }],
   });
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
 });
 
 describe("POST /api/admin/content/approvals", () => {
@@ -97,6 +103,19 @@ describe("POST /api/admin/content/approvals", () => {
     const states = [(await a.json()).data.state, (await b.json()).data.state].sort();
     expect(states).toEqual(["already", "done"]);
     expect(h.store.approvals).toHaveLength(1);
+  });
+
+  it("슬랙 승인자와 이어지지 않은 관리자는 403, 아무것도 남지 않는다(#280과 같은 기준)", async () => {
+    h.actor = "other@roam.kr";
+    const res = await post({});
+    expect(res.status).toBe(403);
+    expect((await res.json()).error.message).toContain("슬랙 승인자");
+    expect(h.store.approvals).toHaveLength(0);
+    // 메일은 이어져 있어도 승인자 목록에서 빠지면 403이다.
+    h.actor = "ted@roam.kr";
+    vi.stubEnv("SLACK_APPROVER_USER_IDS", "UOTHER");
+    expect((await post({})).status).toBe(403);
+    expect(h.store.approvals).toHaveLength(0);
   });
 
   it("누군지 모르면 403", async () => {

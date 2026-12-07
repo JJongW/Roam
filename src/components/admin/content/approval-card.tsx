@@ -28,6 +28,8 @@ export interface ApprovalCardProps {
   approval: { approvedBy: string; approvedAt: string; plannedAt: string } | null;
   /** 지난 승인이 있지만 그 뒤 미리보기나 시각이 바뀜. */
   staleApproval: boolean;
+  /** 이 관리자 계정이 승인자인가(자동화 화면과 같은 adminApproverSlackId 기준). */
+  canApprove: boolean;
 }
 
 const when = (iso: string) => `${mmdd(kstDay(iso))} ${kstTime(iso)}`;
@@ -81,7 +83,7 @@ export function ApprovalCard(p: ApprovalCardProps) {
   const route = publishRoute(slides.length || p.slideCount);
   const block = approveBlock({ status: p.status, postedAt: p.postedAt, plannedAt: p.plannedAt }, p.preview && { episodeId: p.episodeId, preparedBy: null, ...p.preview });
   const seenBlock = block ?? approveBlock({ status: p.status, postedAt: p.postedAt, plannedAt: p.plannedAt }, p.preview && { episodeId: p.episodeId, preparedBy: null, ...p.preview }, { slides: seen.size, caption: captionRead });
-  const canApprove = !p.approval && !seenBlock && !pending;
+  const canApprove = p.canApprove && !p.approval && !seenBlock && !pending;
 
   async function approve() {
     if (!p.preview || !p.plannedAt) return;
@@ -197,7 +199,11 @@ export function ApprovalCard(p: ApprovalCardProps) {
             <Button className="w-full" onClick={approve} disabled={!canApprove}>
               승인하기{p.plannedAt && slides.length ? ` (${slides.length}장, ${when(p.plannedAt)})` : ""}
             </Button>
-            {seenBlock && !block && <span className="text-xs text-muted-foreground">{seenBlock}</span>}
+            {!p.canApprove ? (
+              <span className="text-xs text-muted-foreground">이 관리자 계정은 슬랙 승인자와 이어져 있지 않아 여기서 승인할 수 없어요.</span>
+            ) : (
+              seenBlock && !block && <span className="text-xs text-muted-foreground">{seenBlock}</span>
+            )}
           </>
         )
       )}
