@@ -190,17 +190,71 @@ describe("planBrands", () => {
     expect(plan.nameMatches).toEqual([]);
   });
 
-  it("인스타와 도메인이 서로 다른 기존 브랜드에 맞으면 고르지 않고 오류로 돌려준다", () => {
+  it("인스타와 도메인이 서로 다른 기존 브랜드에 맞으면 고르지 않고 새로 만들어 맞은 곳마다 후보를 올린다(2026-12-07 Ted)", () => {
+    const f = file([{ key: "a", name: "가나다", instagramUrl: "https://instagram.com/aaa", websiteUrl: "https://bbbbb.com" }]);
+    const graph: ExhibitorGraph = {
+      ...emptyGraph,
+      exhibitors: [
+        { id: "ex1", canonicalName: "치즈앤네이처" },
+        { id: "ex2", canonicalName: "치즈앤모어" },
+      ],
+    };
+    const existing = [
+      { id: "ex1", keys: ["instagram.com/aaa"], names: ["치즈앤네이처"] },
+      { id: "ex2", keys: ["bbbbb"], names: ["치즈앤모어"] },
+    ];
+    const plan = run({ file: f, graph, existing });
+    expect(plan.errors).toEqual([]);
+    expect(plan.summary).toMatchObject({ newBrands: 1, linkedBrands: 0, participantsToCreate: 1, candidates: 2 });
+    expect(plan.brands[0]).toMatchObject({ target: { new: "new:a" }, participant: "create" });
+    expect(plan.brands[0].matchedBy).toBeUndefined();
+    const pk = plan.exhibitorPlan.participants[0].key;
+    expect(plan.exhibitorPlan.candidates.map((c) => c.target)).toEqual([{ existing: "ex1" }, { existing: "ex2" }]);
+    for (const c of plan.exhibitorPlan.candidates) {
+      expect(c.participantRef).toEqual({ new: pk });
+      expect(c.reason).toContain("인스타나 도메인이 같아요");
+    }
+    expect(plan.identityMatches).toEqual([
+      { key: "a", name: "가나다", existing: [{ id: "ex1", name: "치즈앤네이처" }, { id: "ex2", name: "치즈앤모어" }] },
+    ]);
+    expect(plan.nameMatches).toEqual([]);
+
+    // 다시 돌리면 이 파일로 만든 브랜드(파일 키)를 쓰고, 이미 낸 짝은 다시 내지 않는다.
+    const keyed: ExhibitorGraph = {
+      ...graph,
+      exhibitors: [...graph.exhibitors, { id: "ex_new", canonicalName: "가나다", brandKeys: [brandScopeKey(f, "a")] }],
+      participants: [{ id: "pt_new", exhibitorId: "ex_new", exhibitionId: "exh_ny", displayName: "가나다" }],
+    };
+    const keyedExisting = [
+      ...existing,
+      { id: "ex_new", keys: ["instagram.com/aaa", "bbbbb", brandKeyIdentity(brandScopeKey(f, "a"))], names: ["가나다"] },
+    ];
+    const again = run({
+      file: f,
+      graph: keyed,
+      existing: keyedExisting,
+      decidedCandidates: candidateKeys([{ boothId: null, participantId: "pt_new", exhibitorId: "ex1" }]),
+    });
+    expect(again.errors).toEqual([]);
+    expect(again.brands[0]).toMatchObject({ target: { existing: "ex_new" }, matchedBy: "brandKey", participant: "exists" });
+    expect(again.exhibitorPlan.exhibitors).toEqual([]);
+    expect(again.exhibitorPlan.participants).toEqual([]);
+    expect(again.exhibitorPlan.candidates).toEqual([
+      expect.objectContaining({ participantRef: { existing: "pt_new" }, target: { existing: "ex2" } }),
+    ]);
+  });
+
+  it("인스타가 여러 곳에 맞고 그중 이름도 같은 곳이 있어도 후보는 한 번만 낸다", () => {
     const plan = run({
-      file: file([{ key: "a", name: "가나다", instagramUrl: "https://instagram.com/aaa", websiteUrl: "https://bbbbb.com" }]),
+      file: file([{ key: "a", name: "휴움", instagramUrl: "https://instagram.com/huum" }]),
+      graph: { ...emptyGraph, exhibitors: [{ id: "ex1", canonicalName: "휴움" }, { id: "ex2", canonicalName: "휴움 리빙" }] },
       existing: [
-        { id: "ex1", keys: ["instagram.com/aaa"], names: [] },
-        { id: "ex2", keys: ["bbbbb"], names: [] },
+        { id: "ex1", keys: ["instagram.com/huum"], names: ["휴움"] },
+        { id: "ex2", keys: ["instagram.com/huum"], names: ["휴움 리빙"] },
       ],
     });
-    expect(plan.errors).toHaveLength(1);
-    expect(plan.brands).toEqual([]);
-    expect(plan.exhibitorPlan.exhibitors).toEqual([]);
+    expect(plan.exhibitorPlan.candidates.map((c) => c.target)).toEqual([{ existing: "ex1" }, { existing: "ex2" }]);
+    expect(plan.nameMatches).toEqual([]);
   });
 
   it("값 모양이 칸 정의에 안 맞으면 그 칸만 건너뛰고 경고한다", () => {

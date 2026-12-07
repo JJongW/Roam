@@ -7,6 +7,8 @@
  *  - 이름만 같으면 자동으로 합치지 않는다. 새로 만들고, 행사가 있으면 그 **참가**를 연결 후보
  *    (exhibitor_link_candidate, 0073)로 올린다. 부스는 기다리지 않는다(2026-11-20 Ted 결정).
  *    사람이 /admin/brands/links에서 승인하면 새 브랜드가 기존 브랜드로 합쳐지고 참가도 따라간다.
+ *  - 인스타·도메인이 기존 브랜드 여러 곳에 맞으면 고르지 않는다. 이름만 같을 때처럼 새로 만들고, 맞은 곳마다
+ *    참가 연결 후보를 올려 사람이 비교한다(2026-12-07 Ted 결정).
  *  - 파일 안에서 인스타·도메인이 같은 항목은 하나로 묶는다.
  *  - 다시 돌려도 중복이 안 생긴다: 만든 브랜드에 파일 키(brandKeys)를 남겨 두고 다음에 그걸로 찾는다.
  * 프로필 칸은 비어 있을 때만 채운다(intake.v1 "빈 칸만 채운다"와 같은 원칙).
@@ -61,6 +63,8 @@ export interface BrandsPlan {
   exhibitorPlan: ExhibitorPlan;
   fields: PlannedField[];
   nameMatches: NameMatch[];
+  /** 인스타나 도메인이 기존 브랜드 여러 곳에 맞은 항목. 새로 만들고 맞은 곳마다 연결 후보를 올린다. */
+  identityMatches: NameMatch[];
   errors: { key: string; message: string }[];
   warnings: string[];
   summary: {
@@ -112,6 +116,7 @@ export function planBrands(input: BrandsPlanInput): BrandsPlan {
     exhibitorPlan: { exhibitors: [], participants: [], assignments: [], candidates: [] },
     fields: [],
     nameMatches: [],
+    identityMatches: [],
     errors: [],
     warnings: [],
     summary: { newBrands: 0, linkedBrands: 0, mergedInFile: 0, participantsToCreate: 0, participantsExisting: 0, fieldsToFill: 0, candidates: 0 },
@@ -191,17 +196,32 @@ export function planBrands(input: BrandsPlanInput): BrandsPlan {
       });
       continue;
     }
-    const hits = explicit.length ? new Set(explicit) : byIdentity.size ? byIdentity : byBrandKey;
-    if (hits.size > 1) {
-      plan.errors.push({
-        key: lead.key,
-        message: `인스타나 도메인이 서로 다른 기존 브랜드 ${hits.size}곳에 맞아요. 어느 쪽인지 사람이 골라 주세요: ${[...hits]
-          .map((id) => nameOf.get(id) ?? id)
-          .join(", ")}`,
-      });
-      continue;
+    // 인스타나 도메인이 서로 다른 기존 브랜드 여러 곳에 맞으면 하나를 고르지 않는다. 새 브랜드와 참가를 만들고,
+    // 맞은 브랜드마다 참가 단위 연결 후보를 올려 /admin/brands/links에서 나란히 비교한다(2026-12-07 Ted 결정).
+    // 다시 돌리면 이 파일로 전에 만든 브랜드(파일 키)가 그 안에 있으니 그걸 쓰고 나머지만 후보로 둔다.
+    let identityMulti: Set<string> = new Set();
+    let existingId: string | null;
+    let matchedBy: PlannedBrand["matchedBy"];
+    if (!explicit.length && byIdentity.size > 1) {
+      const rerun = byBrandKey.size === 1 && byIdentity.has([...byBrandKey][0]) ? [...byBrandKey][0] : null;
+      existingId = rerun;
+      matchedBy = rerun ? "brandKey" : undefined;
+      identityMulti = new Set([...byIdentity].filter((id) => id !== rerun));
+    } else {
+      const hits = explicit.length ? new Set(explicit) : byIdentity.size ? byIdentity : byBrandKey;
+      if (hits.size > 1) {
+        // 파일 키가 여러 브랜드에 남은 경우. 인입이 만든 데이터가 꼬인 것이라 사람이 먼저 정리한다.
+        plan.errors.push({
+          key: lead.key,
+          message: `이 파일로 전에 만든 브랜드가 ${hits.size}곳이에요. 브랜드 화면에서 먼저 합쳐 주세요: ${[...hits]
+            .map((id) => nameOf.get(id) ?? id)
+            .join(", ")}`,
+        });
+        continue;
+      }
+      existingId = hits.size === 1 ? [...hits][0] : null;
+      matchedBy = existingId ? (explicit.length ? "explicit" : byIdentity.size ? "identity" : "brandKey") : undefined;
     }
-    const existingId = hits.size === 1 ? [...hits][0] : null;
     const target: Ref = existingId ? { existing: existingId } : { new: `new:${lead.key}` };
 
     const aliases = [
@@ -225,7 +245,7 @@ export function planBrands(input: BrandsPlanInput): BrandsPlan {
     };
     if (existingId) {
       brand.existingName = nameOf.get(existingId);
-      brand.matchedBy = explicit.length ? "explicit" : byIdentity.size ? "identity" : "brandKey";
+      brand.matchedBy = matchedBy;
       plan.summary.linkedBrands++;
     } else {
       plan.summary.newBrands++;
@@ -249,12 +269,19 @@ export function planBrands(input: BrandsPlanInput): BrandsPlan {
     if (!existingId || brand.matchedBy === "brandKey")
       for (const n of [lead.name, ...aliases])
         for (const f of nameForms(n))
-          for (const id of exByName.get(f) ?? []) if (id !== existingId && !sameName.has(id)) sameName.set(id, n);
+          for (const id of exByName.get(f) ?? [])
+            if (id !== existingId && !identityMulti.has(id) && !sameName.has(id)) sameName.set(id, n);
     if (!existingId && sameName.size)
       plan.nameMatches.push({
         key: lead.key,
         name: lead.name,
         existing: [...sameName.keys()].map((id) => ({ id, name: nameOf.get(id) ?? id })),
+      });
+    if (identityMulti.size)
+      plan.identityMatches.push({
+        key: lead.key,
+        name: lead.name,
+        existing: [...identityMulti].map((id) => ({ id, name: nameOf.get(id) ?? id })),
       });
 
     // 파일 안에서 묶이지 않은 동명 항목 — 같은 브랜드인지 파일만으로는 모른다.
@@ -276,6 +303,15 @@ export function planBrands(input: BrandsPlanInput): BrandsPlan {
         : seenParticipant.has(pk)
           ? null
           : { new: pk };
+      if (pref)
+        for (const id of identityMulti) {
+          if ("existing" in pref && decided.has(`pt:${pref.existing}|${id}`)) continue;
+          plan.exhibitorPlan.candidates.push({
+            participantRef: pref,
+            target: { existing: id },
+            reason: "인스타나 도메인이 같아요. 맞은 기존 브랜드가 여러 곳이라 한 곳씩 올려요",
+          });
+        }
       if (pref)
         for (const [id, matched] of sameName) {
           if ("existing" in pref && decided.has(`pt:${pref.existing}|${id}`)) continue;
