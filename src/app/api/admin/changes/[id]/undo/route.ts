@@ -1,0 +1,21 @@
+import { getAdminActor, ok, requireAdmin, withErrorBoundary } from "@/lib/api/http";
+import { getRepository } from "@/lib/repositories";
+import { adminEmailAllowlist } from "@/lib/env";
+import { undoChange } from "@/lib/admin/undo";
+import { writeFail } from "@/lib/admin/write-fail";
+
+type Ctx = { params: Promise<{ id: string }> };
+
+/**
+ * 변경 이력 한 줄 되돌리기(영업 건, 받은 돈, 역할 표). 관리자만, 역할 표 줄은 승인자만.
+ * 지금 값이 그 줄의 "후"일 때만 되돌리고, 되돌린 것도 한 줄 남긴다.
+ */
+export async function POST(req: Request, { params }: Ctx) {
+  return withErrorBoundary(req, async () => {
+    const denied = await requireAdmin();
+    if (denied) return denied;
+    const { id } = await params;
+    const r = await undoChange(await getRepository(), id, { actor: await getAdminActor(), allowlist: adminEmailAllowlist, env: process.env });
+    return r.ok ? ok({ undone: id }) : writeFail(r.status, r.reason);
+  });
+}

@@ -4,6 +4,7 @@ import { todayISO } from "@/lib/exhibition/current";
 import { adminApproverSlackId } from "@/lib/ops/approvals";
 import { loadPartners } from "@/lib/brands/partners-load";
 import { filterCounts, matchesFilter, matchesQuery, PARTNER_FILTERS, sortPartners, type PartnerFilter } from "@/lib/brands/partners";
+import { loadSales } from "@/lib/admin/sales-service";
 import { PartnerDetail, PartnerFilters, PartnerLinks, PartnerList } from "@/components/admin/partners/partners-view";
 
 export const metadata = { title: "브랜드 파트너" };
@@ -30,6 +31,8 @@ export default async function AdminPartnersPage({ searchParams }: Props) {
   const matched = sortPartners(data.partners.filter((p) => matchesFilter(p, f) && matchesQuery(p, q)));
   const list = matched.slice(0, LIST_LIMIT);
   const selected = data.partners.find((p) => p.exhibitorId === sp.brand) ?? list[0] ?? null;
+  // 영업 건(0087)은 표가 없어도 화면을 막지 않는다(loadSales는 던지지 않는다).
+  const sales = selected ? await loadSales(await getRepository(), { exhibitorId: selected.exhibitorId, withPayments: false }) : undefined;
 
   return (
     <div data-admin-wide className="grid gap-5">
@@ -46,7 +49,7 @@ export default async function AdminPartnersPage({ searchParams }: Props) {
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
         <PartnerList list={list} selected={selected?.exhibitorId ?? null} f={f} q={q} total={matched.length} />
         {selected ? (
-          <PartnerDetail p={selected} canApprove={canApprove} canSaveDnc={data.canSaveDnc} missing={data.missing} />
+          <PartnerDetail p={selected} canApprove={canApprove} canSaveDnc={data.canSaveDnc} missing={data.missing} sales={sales} />
         ) : (
           <p className="text-sm text-muted-foreground">브랜드 기록이 없어요.</p>
         )}

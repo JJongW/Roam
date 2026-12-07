@@ -93,4 +93,20 @@ export const AUDIT_SPECS: Record<AuditEntity, EntitySpec> = {
     fields: ["status", "decidedBy", "decidedAt", "rejectReason"],
     emptyFor: () => null,
   },
+  // 영업 건(0087, 12-08). 단계 옮김과 상태, 표시 문구 확인을 남기고 그 줄에서 되돌린다(lib/admin/sales.ts).
+  // "created"는 만들었다는 기록뿐이라 되돌리지 않는다.
+  sales_deal: {
+    fields: ["created", "stage", "stageEnteredAt", "status", "lostReason", "disclosureCheckedAt"],
+    emptyFor: () => null,
+  },
+  // 받은 돈 한 줄(0087). 넣기를 되돌리면 그 줄을 지운다.
+  sales_deal_payment: {
+    fields: ["payment"],
+    emptyFor: () => null,
+  },
+  // 관리자 역할 표(0089, 12-08). 열쇠는 메일, "role"과 "perm:<권한>"을 남긴다(lib/admin/roles.ts).
+  admin_role: {
+    fields: ["role", "perm:read", "perm:edit", "perm:approve", "perm:destructive", "perm:manage-roles"],
+    emptyFor: () => null,
+  },
 };

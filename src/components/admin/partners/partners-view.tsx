@@ -14,6 +14,8 @@ import { cn } from "@/lib/utils";
 import { Card } from "@/components/ui/card";
 import { LinkQueue } from "@/components/admin/brands/link-queue";
 import { DoNotContactButton, WithdrawButton } from "./partner-actions";
+import type { SalesLoad } from "@/lib/admin/sales-service";
+import { stageLabel, STATUS_LABEL, PRODUCT_LABEL } from "@/lib/admin/sales";
 
 // 관리자 > 브랜드 파트너(2026-12-07 시안 A, Roam-design docs/decisions/assets/2026-12-07_admin-브랜드파트너-비교.html).
 // 시안의 예시 숫자와 이름은 쓰지 않는다. 기록이 없으면 "기록 없음". 왼쪽 세로 강조 막대는 쓰지 않는다.
@@ -39,6 +41,14 @@ export function partnersHref(p: { f?: PartnerFilter; q?: string; brand?: string 
   if (p.brand) sp.set("brand", p.brand);
   const s = sp.toString();
   return s ? `/admin/partners?${s}` : "/admin/partners";
+}
+
+/** 수익 화면의 같은 폼을 이 브랜드와 행사(다음 행사, 없으면 가장 최근 출전)로 채워 연다. */
+export function salesFormHref(p: Pick<Partner, "exhibitorId" | "next" | "history">): string {
+  const sp = new URLSearchParams({ new: "1", brand: p.exhibitorId });
+  const fair = p.next?.exhibitionId ?? p.history[0]?.exhibitionId;
+  if (fair) sp.set("fair", fair);
+  return `/admin/revenue?${sp.toString()}`;
 }
 
 export function PartnerFilters({ f, q, counts }: { f: PartnerFilter; q: string; counts: Record<PartnerFilter, number> }) {
@@ -125,11 +135,14 @@ export function PartnerDetail({
   canApprove,
   canSaveDnc,
   missing,
+  sales,
 }: {
   p: Partner;
   canApprove: boolean;
   canSaveDnc: boolean;
   missing: string[];
+  /** 이 브랜드의 영업 건(0087). 표가 없으면 missing. */
+  sales?: SalesLoad;
 }) {
   const photos = p.history.filter((h) => h.photoSource);
   return (
@@ -222,6 +235,34 @@ export function PartnerDetail({
             ))
           )}
           <span className="rounded-full bg-secondary px-2 py-0.5 text-[11px] text-muted-foreground">아티클 기록 없음</span>
+        </div>
+      </Block>
+
+      <Block title="영업 건">
+        <span className="text-[11px] text-muted-foreground">돈이 오가는 건만. 허락과는 따로예요</span>
+        {sales?.state === "ok" && sales.deals.length > 0 ? (
+          <div className="grid gap-1">
+            {sales.deals.map((d) => (
+              <Link key={d.id} href={`/admin/revenue?deal=${d.id}`} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-xs hover:bg-secondary/60">
+                <span>{PRODUCT_LABEL[d.product]}</span>
+                <span className="text-muted-foreground">
+                  {stageLabel(d.stage)}, {STATUS_LABEL[d.status]}
+                </span>
+              </Link>
+            ))}
+          </div>
+        ) : (
+          <span className="text-xs text-muted-foreground">
+            기록 없음{sales?.state === "missing" ? ". 영업 건 표(0087)가 아직 운영에 없어요" : sales?.state === "error" ? ". 영업 건을 읽지 못했어요" : ""}
+          </span>
+        )}
+        <div>
+          <Link
+            href={salesFormHref(p)}
+            className="inline-flex h-9 items-center rounded-md border border-border px-3 text-[13px] font-semibold hover:bg-secondary/60"
+          >
+            이 브랜드로 영업 건 만들기
+          </Link>
         </div>
       </Block>
 
