@@ -65,7 +65,7 @@ describe("이벤트 거르기", () => {
       expect(screenEnvelope(env(legacy), ASIDE_ENV)).toEqual({
         ok: true,
         eventId: "Ev1",
-        message: { user: "UASIDE", text: "보냄", ts: "200.2", threadTs: "150.0", channel: "C0YEONRAK1" },
+        message: { user: "UASIDE", viaBot: true, text: "보냄", ts: "200.2", threadTs: "150.0", channel: "C0YEONRAK1" },
       });
     });
 

@@ -66,6 +66,7 @@ export function screenEnvelope(body: SlackEnvelope, env: Record<string, string |
     eventId: body.event_id,
     message: {
       user,
+      ...(fromAside ? { viaBot: true } : {}),
       text: ev.text,
       ts: ev.ts,
       // 스레드 부모 글 자신은 thread_ts === ts로 올 수 있다. 그건 채널 글로 본다.

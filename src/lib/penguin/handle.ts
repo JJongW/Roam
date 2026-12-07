@@ -36,6 +36,8 @@ export interface PenguinMessage {
   ts: string;
   threadTs: string | null;
   channel: string;
+  /** 봇(앱)으로 쓴 글. events.ts가 Aside 봇 글에만 true로 단다. */
+  viaBot?: boolean;
 }
 
 export interface PostInput {
@@ -109,7 +111,8 @@ async function route(msg: PenguinMessage, thread: string, reply: Reply, deps: Pe
       const sent = parseAsideSent(msg.text);
       if (sent) return asideSent(msg, sent, reply, deps);
     }
-    return "ignored-speaker";
+    // 봇으로 쓴 Aside 글만 무시한다. Aside id가 승인자 사람 계정과 같을 때(2026-12-08 Ted) 사람이 직접 쓴 글은 명령과 대화로 이어 간다.
+    if (msg.viaBot || !isApprover) return "ignored-speaker";
   }
   if (!isApprover) return "ignored-speaker";
 
