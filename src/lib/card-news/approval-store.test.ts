@@ -17,6 +17,10 @@ const h = vi.hoisted(() => ({
   rows: [] as Record<string, unknown>[],
   ranges: [] as [number, number][],
   inserts: 0,
+  upsertError: null as { code?: string; message: string } | null,
+  upserts: [] as Record<string, unknown>[],
+  signed: [] as { paths: string[]; expiresIn: number; opts?: unknown }[],
+  signError: null as { message: string } | null,
 }));
 
 function builder() {
@@ -25,6 +29,10 @@ function builder() {
   let single = false;
   const b: Record<string, unknown> = {};
   for (const m of ["select", "in", "eq", "order", "limit"]) b[m] = () => b;
+  b.upsert = (row: Record<string, unknown>) => {
+    h.upserts.push(row);
+    return Promise.resolve({ data: null, error: h.upsertError });
+  };
   b.insert = () => {
     mode = "insert";
     h.inserts++;
@@ -48,7 +56,16 @@ function builder() {
 }
 
 vi.mock("@/lib/env", () => ({ hasSupabase: true }));
-vi.mock("@/lib/supabase/server", () => ({ createServiceClient: () => ({ from: builder }) }));
+const storage = {
+  from: () => ({
+    createSignedUrls: async (paths: string[], expiresIn: number, opts?: unknown) => {
+      h.signed.push({ paths, expiresIn, opts });
+      if (h.signError) return { data: null, error: h.signError };
+      return { data: paths.map((p) => ({ path: p, signedUrl: `https://s/${p}?token=t`, error: null })), error: null };
+    },
+  }),
+};
+vi.mock("@/lib/supabase/server", () => ({ createServiceClient: () => ({ from: builder, storage }) }));
 
 import { getCardNewsApprovalStore } from "./approval-store";
 
@@ -66,6 +83,10 @@ beforeEach(() => {
   h.rows = [];
   h.ranges = [];
   h.inserts = 0;
+  h.upsertError = null;
+  h.upserts = [];
+  h.signed = [];
+  h.signError = null;
 });
 
 describe("카드뉴스 승인 저장소(Supabase)", () => {
@@ -96,5 +117,54 @@ describe("카드뉴스 승인 저장소(Supabase)", () => {
       [0, 999],
       [1000, 1999],
     ]);
+  });
+});
+
+describe("카드뉴스 미리보기(0090)", () => {
+  const base = { episode_id: "e1", slide_urls: ["e/1/01.jpg", "e/1/02.jpg"], caption: "캡션", prepared_by: null, prepared_at: "2026-12-08T05:00:00Z" };
+
+  it("0090 적용 전이라 칸이 없으면 null로 읽는다(화면은 승인 버튼을 끄고 이유를 보임)", async () => {
+    h.rows = [base];
+    const [p] = await getCardNewsApprovalStore().listPreviews(["e1"]);
+    expect(p).toMatchObject({ slideSha256: null, source: null, gateResult: null });
+  });
+
+  it("0090 칸이 있으면 그대로 읽는다", async () => {
+    const gate = { checkedAt: "x", noBrands: true, brands: [], problems: [] };
+    h.rows = [{ ...base, slide_sha256: ["a".repeat(64), "b".repeat(64)], source: "publish-preview", gate_result: gate }];
+    const [p] = await getCardNewsApprovalStore().listPreviews(["e1"]);
+    expect(p).toMatchObject({ slideSha256: ["a".repeat(64), "b".repeat(64)], source: "publish-preview", gateResult: gate });
+  });
+
+  it("미리보기는 편마다 한 줄로 덮어쓴다", async () => {
+    await getCardNewsApprovalStore().savePreview({
+      episodeId: "e1",
+      slideUrls: ["e/1/01.jpg"],
+      caption: "c",
+      preparedBy: null,
+      preparedAt: "2026-12-08T05:00:00Z",
+      slideSha256: ["a".repeat(64)],
+      source: "publish-preview",
+      gateResult: null,
+    });
+    expect(h.upserts[0]).toMatchObject({ episode_id: "e1", slide_sha256: ["a".repeat(64)], source: "publish-preview" });
+  });
+
+  it("칸이 없어 저장에 실패하면 0090을 적용하라고 알린다", async () => {
+    h.upsertError = { code: "PGRST204", message: "Could not find the 'slide_sha256' column" };
+    await expect(
+      getCardNewsApprovalStore().savePreview({ episodeId: "e1", slideUrls: ["x"], caption: "c", preparedBy: null, preparedAt: "t", slideSha256: ["a"], source: "publish-preview", gateResult: null }),
+    ).rejects.toThrow("0090");
+  });
+
+  it("장은 서버에서 잠깐 쓰는 서명 주소로 바꾸고, 예전 http 주소는 그대로 둔다", async () => {
+    const urls = await getCardNewsApprovalStore().signSlides(["https://old/1.jpg", "e/1/02.jpg"]);
+    expect(urls).toEqual(["https://old/1.jpg", "https://s/e/1/02.jpg?token=t"]);
+    expect(h.signed).toEqual([{ paths: ["e/1/02.jpg"], expiresIn: 900, opts: undefined }]);
+  });
+
+  it("버킷이 없어 서명에 실패하면 던진다(화면이 받아 이유로 보임)", async () => {
+    h.signError = { message: "Bucket not found" };
+    await expect(getCardNewsApprovalStore().signSlides(["e/1/01.jpg"])).rejects.toThrow("Bucket not found");
   });
 });

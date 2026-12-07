@@ -12,6 +12,12 @@
  * `--episode <박람회 slug>:<번호>`를 붙이면 실제 게시가 끝난 뒤 그 카드뉴스 편(0084)을 올림으로 표시한다.
  * 드라이런과 --check에선 편이 있는지 읽기만 한다.
  *
+ * `--preview --episode <slug>:<번호>`는 관리자 승인용 미리보기만 만든다(2026-12-08, 0090). 인스타 API를 부르지 않고
+ * 20장까지 받는다. 장과 캡션을 **비공개** 버킷 `card-preview`에 올리고 card_news_preview에 장 지문, 허락 문 결과와 함께 남긴다.
+ * `--publish`는 그 편에 미리보기가 있으면 디스크 장과 캡션이 관리자에서 승인한 것과 같을 때만 게시한다. 미리보기가 없거나
+ * `--episode`가 없으면 REQUIRE_APPROVAL(publish-cli.ts, 지금 false)인 동안 경고와 approval: "none"을 남기고 예전처럼 게시한다.
+ * 결정 근거: docs/decisions/2026-12-08_관리자-개편-게시-미리보기.md
+ *
  * 토큰은 env(IG_ACCESS_TOKEN, 없으면 META_TOKEN)에서만 읽고 출력하지 않는다.
  */
 import { readdir, readFile } from "node:fs/promises";
@@ -21,6 +27,7 @@ import { prepareCarousel, publishCarousel, type PublishConfig } from "@/lib/inst
 import { runPublishCli } from "@/lib/instagram/publish-cli";
 import { createTokenStore, loadIgToken } from "@/lib/instagram/token";
 import { loadPublishGate } from "@/lib/instagram/permission-gate";
+import { PREVIEW_BUCKET, PREVIEW_SOURCE } from "@/lib/card-news/approval";
 
 // Next 밖이라 .env를 직접 읽는다(없으면 조용히 넘어간다 — 드라이런은 env가 필요 없다).
 try {
@@ -52,6 +59,29 @@ async function upload(key: string, bytes: Uint8Array): Promise<string> {
   const { error } = await supabase.storage.from(BUCKET).upload(key, bytes, { contentType: "image/jpeg", upsert: true });
   if (error) throw new Error(`업로드 실패 ${key}: ${error.message}`);
   return supabase.storage.from(BUCKET).getPublicUrl(key).data.publicUrl;
+}
+
+let previewBucketReady = false;
+
+/**
+ * 비공개 미리보기 버킷에 올리고 버킷 안 경로를 돌려준다. 버킷은 Ted가 만든다(0090 머리말). 없거나 공개면 올리지 않고 멈춘다.
+ */
+async function uploadPreview(path: string, bytes: Uint8Array, contentType: string): Promise<string> {
+  const supabase = createClient(
+    need("NEXT_PUBLIC_SUPABASE_URL", process.env.NEXT_PUBLIC_SUPABASE_URL),
+    need("SUPABASE_SERVICE_ROLE_KEY", process.env.SUPABASE_SERVICE_ROLE_KEY),
+  );
+  if (!previewBucketReady) {
+    const { data, error } = await supabase.storage.getBucket(PREVIEW_BUCKET);
+    if (error || !data)
+      throw new Error(`비공개 버킷 ${PREVIEW_BUCKET}가 없어요. Supabase Storage에서 Public을 끈 채로 만들어 주세요`);
+    if (data.public) throw new Error(`${PREVIEW_BUCKET} 버킷이 공개로 되어 있어요. 미리보기는 비공개 버킷에만 올려요`);
+    previewBucketReady = true;
+  }
+  // 경로에 만든 시각이 들어가 겹치지 않는다. 겹치면(같은 초에 두 번) 덮어쓰지 않고 멈춘다.
+  const { error } = await supabase.storage.from(PREVIEW_BUCKET).upload(path, bytes, { contentType, upsert: false });
+  if (error) throw new Error(`미리보기 업로드 실패 ${path}: ${error.message}`);
+  return path;
 }
 
 // 갱신된 토큰(ig_token, 0059)이 있으면 그걸 쓴다 — env 토큰은 첫 발급본이라 60일 뒤 죽는다.
@@ -99,6 +129,58 @@ const code = await runPublishCli(process.argv.slice(2), {
       const { getRepository } = await import("@/lib/repositories");
       const { markEpisodePosted } = await import("@/lib/card-news/posted");
       return markEpisodePosted(await getRepository(), ref, res, new Date().toISOString());
+    },
+    // 실제 게시 전 승인 확인(읽기만). 승인 표(0086)나 지문 칸(0090)이 없으면 이유로 멈춘다.
+    approved: async (ref) => {
+      const { getRepository } = await import("@/lib/repositories");
+      const { findEpisode } = await import("@/lib/card-news/posted");
+      const { approvedForPublish } = await import("@/lib/card-news/approval");
+      const { getCardNewsApprovalStore } = await import("@/lib/card-news/approval-store");
+      const found = await findEpisode(await getRepository(), ref);
+      if (!found.ok) return found;
+      const store = getCardNewsApprovalStore();
+      let preview;
+      try {
+        [preview] = await store.listPreviews([found.episode.id]);
+      } catch {
+        // 0086 표가 없으면 미리보기를 만들 수 없었던 편이다. 미리보기 없음으로 본다(REQUIRE_APPROVAL이 판단).
+        return { ok: "none" as const };
+      }
+      if (!preview) return { ok: "none" as const };
+      try {
+        const [approval] = await store.latestApprovals([found.episode.id]);
+        return approvedForPublish(found.episode, preview, approval);
+      } catch (e) {
+        // 미리보기가 있는데 승인을 못 읽으면 올리지 않는다.
+        return { ok: false as const, reason: `승인 기록을 읽지 못했어요: ${e instanceof Error ? e.message : String(e)}` };
+      }
+    },
+  },
+  // --preview. 인스타 API는 부르지 않는다. 비공개 버킷에 올리고 편의 미리보기 한 줄을 덮어쓴다.
+  preview: {
+    now: () => new Date().toISOString(),
+    upload: uploadPreview,
+    save: async (ref, row) => {
+      const { getRepository } = await import("@/lib/repositories");
+      const { findEpisode } = await import("@/lib/card-news/posted");
+      const { getCardNewsApprovalStore } = await import("@/lib/card-news/approval-store");
+      const found = await findEpisode(await getRepository(), ref);
+      if (!found.ok) return found;
+      try {
+        await getCardNewsApprovalStore().savePreview({
+          episodeId: found.episode.id,
+          slideUrls: row.slidePaths,
+          caption: row.caption,
+          preparedBy: null,
+          preparedAt: row.preparedAt,
+          slideSha256: row.slideSha256,
+          source: PREVIEW_SOURCE,
+          gateResult: row.gateResult,
+        });
+      } catch (e) {
+        return { ok: false, reason: e instanceof Error ? e.message : String(e) };
+      }
+      return { ok: true, line: `${found.episode.no}편 ${found.episode.title} 미리보기를 남겼어요(${row.slidePaths.length}장, 만든 시각 ${row.preparedAt})` };
     },
   },
 }).catch((e: unknown) => {

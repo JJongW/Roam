@@ -5,8 +5,8 @@ import { getAdminActor } from "@/lib/api/http";
 import { adminApproverSlackId } from "@/lib/ops/approvals";
 import { listExhibitionsCached } from "@/lib/repositories/cached";
 import { todayISO } from "@/lib/exhibition/current";
-import { approvalIsCurrent } from "@/lib/card-news/approval";
-import { getCardNewsApprovalStore } from "@/lib/card-news/approval-store";
+import { approvalIsCurrent, staleReason, type CardNewsPreview } from "@/lib/card-news/approval";
+import { getCardNewsApprovalStore, type CardNewsApprovalStore } from "@/lib/card-news/approval-store";
 import {
   CALENDAR_SHOWS,
   buildCalendar,
@@ -76,7 +76,21 @@ async function load(today: string) {
   } catch (e) {
     igError = e instanceof Error ? e.message : String(e);
   }
-  return { today, fairs, episodes, episodeError, articles, previews, approvals, approvalError, canApprove, igPosts, igError };
+  return { today, fairs, episodes, episodeError, articles, previews, approvals, approvalError, canApprove, igPosts, igError, store };
+}
+
+/**
+ * 고른 편의 장을 서버에서 잠깐 쓰는 서명 주소로 바꾼다(비공개 버킷 card-preview). 브라우저에는 서명 주소만 간다.
+ * 버킷이 없거나 서명에 실패하면 500을 내지 않고 이유를 돌려준다. 화면은 장 없이 이유를 보여 주고 승인 버튼을 끈다.
+ */
+async function signedSlides(store: CardNewsApprovalStore, preview: CardNewsPreview | null): Promise<{ urls: string[]; error: string | null }> {
+  if (!preview) return { urls: [], error: null };
+  try {
+    return { urls: await store.signSlides(preview.slideUrls), error: null };
+  } catch (e) {
+    console.error("[admin/content] 카드 장 서명 주소", e);
+    return { urls: [], error: "카드 장을 불러오지 못했어요. 비공개 버킷 card-preview가 있는지 확인해 주세요" };
+  }
 }
 
 /**
@@ -104,6 +118,8 @@ export default async function AdminContentPage({ searchParams }: { searchParams:
     .filter((e) => episodeState(e, approvedIds.has(e.id)) === "waiting" && episodeWhen(e) && kstDay(episodeWhen(e)!) >= d.today)
     .sort((a, b) => episodeWhen(a)!.localeCompare(episodeWhen(b)!))[0];
   const selected = (sp.ep && d.episodes.find((e) => e.id === sp.ep)) || waitingNext || null;
+  const selectedPreview = selected ? (previewOf.get(selected.id) ?? null) : null;
+  const signed = await signedSlides(d.store, selectedPreview);
   const undated = d.episodes.filter((e) => !episodeWhen(e) && e.status !== "held");
   const noEpisodes = fairsWithoutEpisodes(d.fairs, d.episodes, month, d.today);
 
@@ -162,9 +178,10 @@ export default async function AdminContentPage({ searchParams }: { searchParams:
           {selected ? (
             (() => {
               const fairName = fairOf.get(selected.exhibitionId)?.name ?? "행사 기록 없음";
-              const preview = previewOf.get(selected.id) ?? null;
+              const preview = selectedPreview;
               const latest = approvalOf.get(selected.id) ?? null;
               const isCurrent = approvalIsCurrent(latest, selected, preview);
+              const stale = staleReason(latest, selected, preview);
               const state = episodeState(selected, isCurrent) ?? "proposed";
               return (
                 <>
@@ -180,9 +197,20 @@ export default async function AdminContentPage({ searchParams }: { searchParams:
                     permalink={selected.permalink}
                     slideCount={selected.slideCount}
                     brandCount={selected.brands.length}
-                    preview={preview && { slideUrls: preview.slideUrls, caption: preview.caption, preparedAt: preview.preparedAt }}
+                    preview={
+                      preview && {
+                        slideUrls: preview.slideUrls,
+                        signedUrls: signed.urls,
+                        signError: signed.error,
+                        caption: preview.caption,
+                        preparedAt: preview.preparedAt,
+                        slideSha256: preview.slideSha256,
+                        source: preview.source,
+                        gateResult: preview.gateResult,
+                      }
+                    }
                     approval={isCurrent && latest ? { approvedBy: latest.approvedBy, approvedAt: latest.approvedAt, plannedAt: latest.plannedAt } : null}
-                    staleApproval={!!latest && !isCurrent}
+                    staleApproval={stale}
                     canApprove={d.canApprove}
                   />
                   <IgLinkCard
