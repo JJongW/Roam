@@ -67,7 +67,15 @@ export interface PenguinStore {
   saveInbound(i: Omit<PenguinInbound, "id" | "createdAt">): Promise<PenguinInbound>;
   inboundAt(channel: string, ts: string): Promise<PenguinInbound | null>;
   latestInbound(participantId: string): Promise<PenguinInbound | null>;
+  /**
+   * 행사 하나의 답장 초안과 받은 원문, 최근 것 먼저(관리자 연락 보드의 Aside 요청함, 2026-12-07).
+   * to-aside.md, revisions.md를 대신한다. 같은 표를 읽기만 하고 따로 옮겨 적지 않는다.
+   */
+  listByExhibition(exhibitionId: string, limit?: number): Promise<{ drafts: PenguinDraft[]; inbound: PenguinInbound[] }>;
 }
+
+/** 관리자 화면이 한 번에 읽는 줄 수(초안, 받은 원문 각각). */
+export const EXHIBITION_FEED_LIMIT = 300;
 
 const newId = () => globalThis.crypto.randomUUID();
 
@@ -122,6 +130,15 @@ export function createMemoryPenguinStore(): PenguinStore {
     },
     async latestInbound(participantId) {
       return [...inbound].reverse().find((i) => i.participantId === participantId) ?? null;
+    },
+    async listByExhibition(exhibitionId, limit = EXHIBITION_FEED_LIMIT) {
+      const newest = <T extends { exhibitionId: string; createdAt: string }>(xs: T[]) =>
+        xs
+          .filter((x) => x.exhibitionId === exhibitionId)
+          .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+          .slice(0, limit)
+          .map((x) => ({ ...x }));
+      return { drafts: newest(drafts), inbound: newest(inbound) };
     },
   };
 }
@@ -303,6 +320,15 @@ function supabaseStore(): PenguinStore {
         .limit(1);
       if (error) fail("받은 글 읽기", error);
       return data?.[0] ? fromInboundRow(data[0] as InboundRow) : null;
+    },
+    async listByExhibition(exhibitionId, limit = EXHIBITION_FEED_LIMIT) {
+      const [d, i] = await Promise.all([
+        db().from("penguin_draft").select("*").eq("exhibition_id", exhibitionId).order("created_at", { ascending: false }).limit(limit),
+        db().from("penguin_inbound").select("*").eq("exhibition_id", exhibitionId).order("created_at", { ascending: false }).limit(limit),
+      ]);
+      if (d.error) fail("행사 초안 읽기", d.error);
+      if (i.error) fail("행사 받은 글 읽기", i.error);
+      return { drafts: (d.data as DraftRow[]).map(fromDraftRow), inbound: (i.data as InboundRow[]).map(fromInboundRow) };
     },
   };
 }

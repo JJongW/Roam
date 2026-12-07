@@ -105,7 +105,7 @@ export async function loadAdminToday(
       if (!graph) return { state: "unavailable", reason: "읽지 못했어요" } as QueueCount;
       const items = await intakeQueue(repo, { today, exhibitions, graph, files: repoFiles });
       if (!items) return { state: "unavailable", reason: "읽지 못했어요" } as QueueCount;
-      return { state: "ok", count: items.length, notes: items.map((i) => `${i.slug}: ${FILE_KIND_LABEL[i.kind]}`) } as QueueCount;
+      return { state: "ok", count: items.length, notes: items.map((i) => `${i.fairName}: ${FILE_KIND_LABEL[i.kind]}`) } as QueueCount;
     }),
     safely(async () => ({ state: "ok", count: (await issueGroups(repo)).length }) as QueueCount),
     safely(async () =>

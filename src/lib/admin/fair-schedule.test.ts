@@ -108,7 +108,7 @@ describe("행사 준비 일정 판정(D-21, D-14, D-7, 개막, 끝난 뒤)", () 
       ],
       TODAY,
     );
-    const w = buildWarnings(cards);
+    const w = buildWarnings(cards, TODAY);
     expect(w.map((x) => [x.fairId, x.stage, x.lateDays])).toEqual([
       ["f1", "contact", 11],
       ["f1", "cardNews", 4],
@@ -146,7 +146,7 @@ describe("행사 준비 일정 판정(D-21, D-14, D-7, 개막, 끝난 뒤)", () 
   it("미룸: 서울일러스트 연락은 보냄이 0곳이어도 늦음이 아니라 미룸, 보내기 시작하면 진행 중", () => {
     const s = stage(fair({ ...SIF, contact: { sent: 0, total: 101 } }), "contact");
     expect(s).toMatchObject({ state: "deferred", status: "미룸" });
-    expect(s.detail).toContain("Ted 12-06");
+    expect(s.detail).toBe("Ted 결정 12-06. 다시 시작: 홈테이블데코 첫 DM을 다 보낸 다음 날");
     expect(stage(fair({ ...SIF, contact: { sent: 5, total: 101 } }), "contact").state).toBe("progress");
   });
 
@@ -162,13 +162,26 @@ describe("행사 준비 일정 판정(D-21, D-14, D-7, 개막, 끝난 뒤)", () 
       [fair(), fair({ ...SIF, contact: { sent: 0, total: 101 }, cardNews: null, service: { floorplan: false, booths: 0, brands: 101 } })],
       "2026-12-12",
     );
-    const w = buildWarnings(cards);
+    const w = buildWarnings(cards, "2026-12-12");
     expect(w.filter((x) => x.level === "late").every((x) => x.fairId === "f1")).toBe(true);
     expect(w.filter((x) => x.level === "deferred").map((x) => x.stage)).toEqual(["contact", "service"]);
     expect(w.findIndex((x) => x.level === "deferred")).toBeGreaterThan(w.findLastIndex((x) => x.level === "late"));
     for (const x of w) expect(x.text).not.toMatch(/·|전시/);
+    // 이유와 다시 시작할 때를 겹쳐 말하지 않는다.
+    expect(w.find((x) => x.stage === "contact" && x.level === "deferred")!.text).toBe(
+      "서울일러스트레이션페어 브랜드 연락은 미뤘어요(Ted 결정 12-06). 다시 시작: 홈테이블데코 첫 DM을 다 보낸 다음 날, D-21 연락 날짜는 12-03",
+    );
     // 서울일러스트 D-7(12-17)은 미룸이라 12-12 기준 이번 주 마감에 없다.
     expect(weekDeadlines(cards, "2026-12-12").items.some((i) => i.fairName === SIF.name)).toBe(false);
   });
-});
 
+  it("미룸 경고는 그 단계 날짜 7일 전부터만: 서울일러스트 D-7(12-17)은 12-10부터", () => {
+    const sif = fair({ ...SIF, contact: { sent: 0, total: 101 }, cardNews: null, service: { floorplan: false, booths: 0, brands: 101 } });
+    const at = (today: string) =>
+      buildWarnings(buildFairCards([sif], today), today)
+        .filter((x) => x.level === "deferred")
+        .map((x) => x.stage);
+    expect(at("2026-12-09")).toEqual(["contact"]);
+    expect(at("2026-12-10")).toEqual(["contact", "service"]);
+  });
+});

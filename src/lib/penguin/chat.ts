@@ -12,7 +12,7 @@ import type { Job } from "@/lib/types";
 import type { DraftWriter } from "./claude";
 import { NEW_CONTACT_HEAD } from "./aside";
 import { confirmMessage } from "./format";
-import { command, type PenguinDeps, type PenguinMessage, type Reply } from "./handle";
+import { command, setStatus, type PenguinDeps, type PenguinMessage, type Reply } from "./handle";
 import {
   CHAT_FALLBACK_LINE,
   RECENT_MAX,
@@ -117,11 +117,14 @@ export async function runPenguinChatJob(job: Job, deps: ChatJobDeps): Promise<Ch
     return "fallback";
   }
 
-  // 4. 실행(상태 바꾸기는 확인만 단다)
+  // 4. 실행. 보드 상태 바꾸기는 묻지 않고 바로 하고(목록에서 찾아 둔 출전 id로, penguin: 기록이라 관리자 보드에 되돌리기가 붙는다),
+  //    처리함 기록, 보내기, 버리기는 확인 [네]를 단다.
   const keep = (list ?? []).flatMap((i) => [i.name, i.exhibitionName]);
   try {
     for (const step of steps) {
       if (step.do === "reply") await reply(penguinSays(step.text, keep));
+      else if (step.do === "set-status")
+        await setStatus({ participantId: step.pid, name: step.name }, step.no, step.word, msg.user, reply, deps, { auto: true });
       else if (step.do === "confirm") {
         const m = confirmMessage(step.action);
         await reply(m.text, m.blocks);

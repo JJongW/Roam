@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { AtSign, ExternalLink, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { api, ApiClientError } from "@/lib/api/client";
-import type { LinkBrand, LinkRow, LinkSide } from "@/lib/brands/links";
+import { mergeChains, type LinkBrand, type LinkRow, type LinkSide } from "@/lib/brands/links";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/common/states";
@@ -47,13 +47,19 @@ function Side({ s }: { s: LinkSide }) {
 
 function BrandLine({ b }: { b: LinkBrand }) {
   const ig = b.instagramUrl?.replace(/^https?:\/\/(www\.)?instagram\.com\//, "").replace(/\/$/, "");
-  if (!ig && !b.aliases.length) return null;
+  if (!ig && !b.websiteUrl && !b.aliases.length) return null;
   return (
     <p className="flex flex-wrap gap-x-3 text-xs text-muted-foreground">
       {ig && (
         <a href={b.instagramUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-0.5 underline">
           <AtSign className="size-3" />
           {ig}
+        </a>
+      )}
+      {b.websiteUrl && (
+        <a href={b.websiteUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-0.5 underline">
+          <ExternalLink className="size-3" />
+          {b.websiteUrl.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")}
         </a>
       )}
       {b.aliases.length > 0 && <span>다른 이름 {b.aliases.join(", ")}</span>}
@@ -68,6 +74,17 @@ export function LinkQueue({ rows, rejectedCount }: { rows: LinkRow[]; rejectedCo
   const allOn = rows.length > 0 && selected.size === rows.length;
   const someOn = selected.size > 0 && !allOn;
   const ids = useMemo(() => rows.map((r) => r.id), [rows]);
+  // 브랜드를 같이 쓰는 짝: 둘 다 이으면 브랜드 셋 이상이 합쳐진다. 줄마다 알려 주고, 같이 고르면 잇기를 막는다.
+  const chainOf = useMemo(() => {
+    const m = new Map<string, string[]>();
+    for (const g of mergeChains(rows)) for (const id of g) m.set(id, g.filter((x) => x !== id));
+    return m;
+  }, [rows]);
+  const pickedChains = useMemo(() => mergeChains(rows.filter((r) => selected.has(r.id))), [rows, selected]);
+  const nameOf = (id: string) => {
+    const r = rows.find((x) => x.id === id);
+    return r ? `${r.subject?.name ?? "이 참가"} → ${r.target.name}` : id;
+  };
 
   function toggle(id: string) {
     setSelected((s) => {
@@ -85,7 +102,7 @@ export function LinkQueue({ rows, rejectedCount }: { rows: LinkRow[]; rejectedCo
         "/api/admin/brands/links",
         { ids: [...selected], decision },
       );
-      const verb = decision === "approved" ? "연결했어요" : "연결 안 함으로 뒀어요. 다시 묻지 않아요";
+      const verb = decision === "approved" ? "같은 브랜드로 이었어요" : "다른 브랜드로 뒀어요. 다시 묻지 않아요";
       if (r.skipped > 0) toast.warning(`${r.done}건 ${verb}. ${r.skipped}건은 이미 처리됐거나 하지 못했어요`);
       else toast.success(`${r.done}건 ${verb}`);
       setSelected(new Set());
@@ -113,10 +130,10 @@ export function LinkQueue({ rows, rejectedCount }: { rows: LinkRow[]; rejectedCo
   return (
     <div className="space-y-4">
       <p className="text-sm text-muted-foreground">
-        인스타나 웹 주소가 같은 곳은 이미 같은 브랜드로 이었어요. 여기는 이름만 같은 짝이에요. 이름이 같아도 다른 곳일 수
-        있어서 나란히 놓고 골라요. 부스가 아직 없는 참가도 여기 올라와요. 연결하면 이 참가가 그 브랜드로 옮겨지고, 인입이
-        따로 만든 브랜드는 그 브랜드에 합쳐져요. 연결 안 함으로 둔 짝은 다시 묻지 않아요
-        {rejectedCount > 0 ? `(지금까지 ${rejectedCount}건)` : ""}.
+        인스타나 웹 주소가 같은 곳은 이미 같은 브랜드로 이었어요. 여기는 이름이나 다른 이름이 겹쳐서 사람이 봐야 하는
+        짝이에요. 겹치는 근거는 줄마다 꼬리표로 달았어요. 이름이 같아도 다른 곳일 수 있어서 나란히 놓고 골라요. 부스가 아직
+        없는 참가도 여기 올라와요. 이으면 이 참가가 그 브랜드로 옮겨지고, 인입이 따로 만든 브랜드는 그 브랜드에 합쳐져요.
+        다른 브랜드로 둔 짝은 다시 묻지 않아요{rejectedCount > 0 ? `(지금까지 ${rejectedCount}건)` : ""}.
       </p>
 
       <div className="sticky top-14 z-10 flex flex-wrap items-center gap-2 rounded-xl border border-border bg-background/95 p-3 backdrop-blur md:top-0">
@@ -138,17 +155,24 @@ export function LinkQueue({ rows, rejectedCount }: { rows: LinkRow[]; rejectedCo
           {selected.size}/{rows.length}건 골랐어요
         </span>
         <div className="ml-auto flex flex-wrap gap-2">
-          <Button size="sm" disabled={selected.size === 0 || !!busy} onClick={() => decide("approved")}>
-            {busy === "approved" ? <Loader2 className="animate-spin" /> : `선택한 ${selected.size}건 연결`}
+          <Button size="sm" disabled={selected.size === 0 || pickedChains.length > 0 || !!busy} onClick={() => decide("approved")}>
+            {busy === "approved" ? <Loader2 className="animate-spin" /> : `같은 브랜드로 잇기 (짝 ${selected.size}개)`}
           </Button>
           <Button size="sm" variant="outline" disabled={selected.size === 0 || !!busy} onClick={() => decide("rejected")}>
-            {busy === "rejected" ? <Loader2 className="animate-spin" /> : "연결 안 함"}
+            {busy === "rejected" ? <Loader2 className="animate-spin" /> : `다른 브랜드로 두기 (짝 ${selected.size}개)`}
           </Button>
           <Button size="sm" variant="ghost" disabled={!!busy} onClick={scan}>
             {busy === "scan" ? <Loader2 className="animate-spin" /> : "새 후보 찾기"}
           </Button>
         </div>
       </div>
+
+      {pickedChains.length > 0 && (
+        <p role="alert" className="rounded-xl bg-destructive/10 px-3 py-2 text-sm font-semibold text-destructive">
+          같이 이으면 브랜드 셋 이상이 하나로 합쳐지는 짝을 골랐어요({pickedChains.map((g) => g.map(nameOf).join(", ")).join(" / ")}).
+          맞는 짝 하나만 골라 이어 주세요.
+        </p>
+      )}
 
       {rows.length === 0 ? (
         <EmptyState title="확인할 짝이 없어요" description="새 박람회 목록이 들어오면 여기 쌓여요." bordered />
@@ -164,7 +188,7 @@ export function LinkQueue({ rows, rejectedCount }: { rows: LinkRow[]; rejectedCo
                     className="mt-1 size-4 accent-primary"
                     checked={on}
                     onChange={() => toggle(r.id)}
-                    aria-label={`${r.subject?.name ?? r.id} 참가를 ${r.target.name}에 잇기 선택`}
+                    aria-label={`${r.subject?.name ?? r.id} 참가를 ${r.target.name}에 잇기 고르기`}
                   />
                   <span className="text-sm font-semibold">
                     {r.subject ? `${r.subject.exhibitionName}의 "${r.subject.name}" 참가` : "이 참가"}를 브랜드 &ldquo;{r.target.name}&rdquo;에 이어도 될까요?
@@ -176,6 +200,11 @@ export function LinkQueue({ rows, rejectedCount }: { rows: LinkRow[]; rejectedCo
                       {e}
                     </span>
                   ))}
+                  {chainOf.has(r.id) && (
+                    <span className="rounded-full bg-destructive/10 px-2 py-0.5 text-xs font-semibold text-destructive">
+                      브랜드가 겹치는 짝이 있어요: {chainOf.get(r.id)!.map(nameOf).join(", ")}. 둘 다 이으면 브랜드 셋이 합쳐져요
+                    </span>
+                  )}
                 </div>
                 <div className="grid gap-4 pl-7 md:grid-cols-2">
                   <div className="space-y-1">
