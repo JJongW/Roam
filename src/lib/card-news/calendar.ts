@@ -226,7 +226,7 @@ export function cardNewsWarnings(fairs: FairLite[], episodes: CardNewsEpisode[],
     }),
     today,
   );
-  return buildWarnings(cards).filter((w) => w.stage === "cardNews");
+  return buildWarnings(cards, today).filter((w) => w.stage === "cardNews");
 }
 
 /** 이 달 달력에 일정이 걸린 행사 가운데 편 기록이 하나도 없는 행사(끝난 행사는 뺀다). */

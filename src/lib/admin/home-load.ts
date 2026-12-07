@@ -1,4 +1,5 @@
 import "server-only";
+import { isPostedEpisode } from "@/lib/card-news/approval";
 import type { Repository } from "@/lib/repositories/types";
 import type { BoothListItem, Exhibition } from "@/lib/types";
 import type { BoardRow } from "@/lib/brands/board";
@@ -159,7 +160,7 @@ export async function loadAdminHome(
       venue: e.venue || null,
       // 보냄 = 안 보냄이 아닌 줄 전부(연락 보드 "보냄" 합계와 같은 셈).
       contact: rows ? contactFacts(rows) : null,
-      cardNews: eps ? { episodes: eps.length, posted: eps.filter((x) => x.status === "posted").length } : null,
+      cardNews: eps ? { episodes: eps.length, posted: eps.filter(isPostedEpisode).length } : null,
       service: {
         floorplan: floorplanSlugs.has(e.slug),
         booths: booths ? booths.filter((b) => (b.kind ?? "exhibitor") === "exhibitor").length : null,
