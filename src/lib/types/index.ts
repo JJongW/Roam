@@ -1612,3 +1612,95 @@ export interface BrandTagDetail {
   /** 붙은 태그와 바꾼 태그의 조상 이름(맨 위부터, 자기 포함). 예: ["문구", "종이 제품", "메모패드"]. */
   paths: Record<string, string[]>;
 }
+
+// ─── 영업 건(0087)과 관리자 역할 표(0089), 2026-12-08 PRD 인터뷰 13 ─────────────
+
+export type SalesDealStage = "contact" | "first-talk" | "one-pager" | "terms" | "quote" | "production" | "report";
+export type SalesDealStatus = "open" | "won" | "lost" | "paused";
+export type SalesDealKind = "brand" | "organizer";
+export type SalesDealProduct = "brand-article" | "sns-extension" | "fair-package" | "organizer-guide";
+export type SalesDealTier = "pilot" | "paid";
+
+export interface SalesDeal {
+  id: string;
+  exhibitorId: string | null;
+  counterpart: string;
+  kind: SalesDealKind;
+  product: SalesDealProduct;
+  tier: SalesDealTier;
+  exhibitionId: string | null;
+  stage: SalesDealStage;
+  stageEnteredAt: string;
+  status: SalesDealStatus;
+  lostReason: string | null;
+  disclosureCheckedAt: string | null;
+  quotedKrw: number | null;
+  /** 사람이 적은 다음 할 날(KST 'YYYY-MM-DD'). 비면 단계 기한으로 센다. */
+  nextDueOn: string | null;
+  note: string | null;
+  createdBy: string | null;
+  updatedBy: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SalesDealInput {
+  exhibitorId: string | null;
+  counterpart: string;
+  kind: SalesDealKind;
+  product: SalesDealProduct;
+  tier: SalesDealTier;
+  exhibitionId: string | null;
+  nextDueOn: string | null;
+  note: string | null;
+}
+
+/** 영업 건에서 고칠 수 있는 칸(단계 옮김, 상태, 표시 문구 확인). 보낸 칸만 바뀐다. */
+export interface SalesDealPatch {
+  stage?: SalesDealStage;
+  stageEnteredAt?: string;
+  status?: SalesDealStatus;
+  lostReason?: string | null;
+  disclosureCheckedAt?: string | null;
+}
+
+export type SalesPaymentKind = "advance" | "balance" | "other";
+
+export interface SalesDealPayment {
+  id: string;
+  dealId: string;
+  kind: SalesPaymentKind;
+  amountKrw: number;
+  receivedOn: string;
+  withholdingReceiptOn: string | null;
+  note: string | null;
+  createdBy: string | null;
+  createdAt: string;
+}
+
+export interface SalesDealPaymentInput {
+  dealId: string;
+  kind: SalesPaymentKind;
+  amountKrw: number;
+  receivedOn: string;
+  withholdingReceiptOn: string | null;
+  note: string | null;
+}
+
+export type AdminRoleKey = "approver" | "member" | "proxy";
+export type AdminPermissionKey = "read" | "edit" | "approve" | "destructive" | "manage-roles";
+
+export interface AdminRoleRow {
+  email: string;
+  role: AdminRoleKey;
+  updatedBy: string | null;
+  updatedAt: string;
+}
+
+export interface AdminPermissionOverride {
+  email: string;
+  permission: AdminPermissionKey;
+  allow: boolean;
+  setBy: string | null;
+  setAt: string;
+}

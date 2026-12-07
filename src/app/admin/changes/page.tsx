@@ -2,6 +2,9 @@ import { getRepository } from "@/lib/repositories";
 import { Card } from "@/components/ui/card";
 import { Chip } from "@/components/ui/chip";
 import { SettingsNav } from "@/components/admin/settings/settings-nav";
+import { UndoButton } from "@/components/admin/sales/sales-actions";
+import { canUndo } from "@/lib/admin/undo";
+import { maskEmail } from "@/lib/admin/settings";
 
 const SOURCE_LABEL: Record<string, string> = {
   intake: "인입",
@@ -15,7 +18,14 @@ const ENTITY_LABEL: Record<string, string> = {
   booth: "부스",
   exhibition: "행사",
   event: "이벤트",
+  sales_deal: "영업 건",
+  sales_deal_payment: "받은 돈",
+  admin_role: "역할 표",
 };
+
+/** 역할 표 줄의 열쇠는 메일이라 가린 값만 보여요(설정 화면과 같은 가리기). */
+const shownId = (entity: string, id: string) => (entity === "admin_role" || id.includes("@") ? maskEmail(id) : id);
+const shownActor = (a: string | null | undefined) => (a ? (a.includes("@") ? maskEmail(a) : a) : null);
 
 function preview(v: unknown): string {
   if (v == null) return "—";
@@ -53,8 +63,9 @@ export default async function AdminChangesPage() {
                   {ENTITY_LABEL[c.entity] ?? c.entity}
                 </span>
                 <code className="text-xs text-muted-foreground">
-                  {c.entityId}
+                  {shownId(c.entity, c.entityId)}
                 </code>
+                {shownActor(c.actor) && <span className="text-xs text-muted-foreground">{shownActor(c.actor)}</span>}
                 <span className="ml-auto text-xs text-muted-foreground tabular">
                   {c.createdAt.slice(0, 16).replace("T", " ")}
                 </span>
@@ -62,6 +73,7 @@ export default async function AdminChangesPage() {
               {c.reason && (
                 <p className="text-sm text-muted-foreground">{c.reason}</p>
               )}
+              {canUndo(c) && <UndoButton changeId={c.id} />}
               <ul className="space-y-2">
                 {Object.entries(c.fieldDiffs).map(([field, d]) => (
                   <li key={field} className="text-sm">

@@ -85,6 +85,15 @@ import type {
   TagReviewQueue,
   TagVerdictInput,
   TaxonomyTag,
+  SalesDeal,
+  SalesDealInput,
+  SalesDealPatch,
+  SalesDealPayment,
+  SalesDealPaymentInput,
+  AdminRoleKey,
+  AdminRoleRow,
+  AdminPermissionKey,
+  AdminPermissionOverride,
 } from "@/lib/types";
 import type { TaxonomySearchOpts } from "@/lib/tags/review";
 import type { TasteAccuracy } from "@/lib/memory/taste";
@@ -502,13 +511,35 @@ export interface Repository {
    *  900부스 인입이 이력 한 줄 때문에 통째로 멈추면 도구로서 못 쓴다. 대신
    *  실패는 반드시 에러 로그로 남는다. */
   recordChange(entry: ChangeEntry): Promise<void>;
-  /** 이력 조회. entity·entityId·scopeId로 좁힌다. */
+  /** 이력 조회. id, entity, entityId, scopeId로 좁힌다. */
   listChanges(opts?: {
+    id?: string;
     entity?: string;
     entityId?: string;
     scopeId?: string;
     limit?: number;
   }): Promise<ChangeRecord[]>;
+
+  // 영업 건(0087) — 서비스 롤 전용. 표가 없으면(0087 적용 전) MissingTableError를 던진다(lib/repositories/errors.ts).
+  listSalesDeals(opts?: { exhibitorId?: string }): Promise<SalesDeal[]>;
+  getSalesDeal(id: string): Promise<SalesDeal | null>;
+  createSalesDeal(input: SalesDealInput, actor: string | null): Promise<SalesDeal>;
+  /**
+   * 보낸 칸만 고친다. expectUpdatedAt을 주면 그때 읽은 줄일 때만 고친다(compare-and-set). 안 맞거나 없으면 null.
+   */
+  updateSalesDeal(id: string, patch: SalesDealPatch, opts: { actor: string | null; expectUpdatedAt?: string }): Promise<SalesDeal | null>;
+  listSalesDealPayments(opts?: { dealId?: string }): Promise<SalesDealPayment[]>;
+  addSalesDealPayment(input: SalesDealPaymentInput, actor: string | null): Promise<SalesDealPayment>;
+  /** 받은 돈 한 줄 지우기(넣기 되돌리기). 지웠으면 true. */
+  deleteSalesDealPayment(id: string): Promise<boolean>;
+
+  // 관리자 역할 표(0089) — 서비스 롤 전용. 표가 없으면 MissingTableError.
+  listAdminRoles(): Promise<AdminRoleRow[]>;
+  listAdminPermissionOverrides(): Promise<AdminPermissionOverride[]>;
+  /** role이 null이면 그 사람 줄을 지운다(기본 역할로). */
+  setAdminRole(email: string, role: AdminRoleKey | null, actor: string | null): Promise<void>;
+  /** allow가 null이면 덮어쓰기를 지운다(역할 기본값으로). */
+  setAdminPermissionOverride(email: string, permission: AdminPermissionKey, allow: boolean | null, actor: string | null): Promise<void>;
 
   upsertBoothEnrichment(
     boothId: string,

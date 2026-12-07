@@ -122,7 +122,17 @@ import type {
   ProfileField,
   ProfileFieldStatus,
   ProfileSubject,
+  SalesDeal,
+  SalesDealInput,
+  SalesDealPatch,
+  SalesDealPayment,
+  SalesDealPaymentInput,
+  AdminRoleKey,
+  AdminRoleRow,
+  AdminPermissionKey,
+  AdminPermissionOverride,
 } from "@/lib/types";
+import { MissingTableError } from "@/lib/repositories/errors";
 import { profileFieldId } from "@/lib/brands/profile";
 import {
   buildReviewQueue,
@@ -310,6 +320,44 @@ function str(v: unknown): string {
 /** 마이그레이션 적용 전이라 표가 없는 에러인지(Postgres 42P01, PostgREST 스키마 캐시 PGRST205). */
 function isMissingTable(error: { code?: string } | null | undefined): boolean {
   return error?.code === "42P01" || error?.code === "PGRST205";
+}
+
+function mapSalesDeal(r: Row): SalesDeal {
+  return {
+    id: str(r.id),
+    exhibitorId: r.exhibitor_id == null ? null : String(r.exhibitor_id),
+    counterpart: str(r.counterpart),
+    kind: str(r.kind) as SalesDeal["kind"],
+    product: str(r.product) as SalesDeal["product"],
+    tier: (r.tier == null ? "pilot" : String(r.tier)) as SalesDeal["tier"],
+    exhibitionId: r.exhibition_id == null ? null : String(r.exhibition_id),
+    stage: str(r.stage) as SalesDeal["stage"],
+    stageEnteredAt: str(r.stage_entered_at ?? r.created_at),
+    status: str(r.status) as SalesDeal["status"],
+    lostReason: r.lost_reason == null ? null : String(r.lost_reason),
+    disclosureCheckedAt: r.disclosure_checked_at == null ? null : String(r.disclosure_checked_at),
+    quotedKrw: r.quoted_krw == null ? null : Number(r.quoted_krw),
+    nextDueOn: r.next_due_on == null ? null : String(r.next_due_on),
+    note: r.note == null ? null : String(r.note),
+    createdBy: r.created_by == null ? null : String(r.created_by),
+    updatedBy: r.updated_by == null ? null : String(r.updated_by),
+    createdAt: str(r.created_at),
+    updatedAt: str(r.updated_at),
+  };
+}
+
+function mapSalesPayment(r: Row): SalesDealPayment {
+  return {
+    id: str(r.id),
+    dealId: str(r.deal_id),
+    kind: str(r.kind) as SalesDealPayment["kind"],
+    amountKrw: num(r.amount_krw),
+    receivedOn: str(r.received_on),
+    withholdingReceiptOn: r.withholding_receipt_on == null ? null : String(r.withholding_receipt_on),
+    note: r.note == null ? null : String(r.note),
+    createdBy: r.created_by == null ? null : String(r.created_by),
+    createdAt: str(r.created_at),
+  };
 }
 
 function isUuid(v: string): boolean {
@@ -3315,6 +3363,7 @@ export class SupabaseRepository implements Repository {
   }
 
   async listChanges(opts?: {
+    id?: string;
     entity?: string;
     entityId?: string;
     scopeId?: string;
@@ -3326,6 +3375,7 @@ export class SupabaseRepository implements Repository {
       .select("*")
       .order("created_at", { ascending: false })
       .limit(opts?.limit ?? 100);
+    if (opts?.id) q = q.eq("id", opts.id);
     if (opts?.entity) q = q.eq("entity", opts.entity);
     if (opts?.entityId) q = q.eq("entity_id", opts.entityId);
     if (opts?.scopeId) q = q.eq("scope_id", opts.scopeId);
@@ -3345,6 +3395,192 @@ export class SupabaseRepository implements Repository {
         createdAt: str(r.created_at),
       };
     });
+  }
+
+  // 영업 건(0087) — 서비스 롤 전용(정책 없음 = anon 차단). 표가 없으면 MissingTableError(빈 목록으로 위장하지 않는다).
+  async listSalesDeals(opts?: { exhibitorId?: string }): Promise<SalesDeal[]> {
+    const db = createServiceClient();
+    let q = db.from("sales_deal").select("*").order("created_at", { ascending: false }).limit(500);
+    if (opts?.exhibitorId) q = q.eq("exhibitor_id", opts.exhibitorId);
+    const { data, error } = await q;
+    if (error) {
+      if (isMissingTable(error)) throw new MissingTableError("sales_deal", error.code);
+      throw new Error(`영업 건 조회 실패: ${error.message}`);
+    }
+    return (data ?? []).map((r) => mapSalesDeal(r as Row));
+  }
+
+  async getSalesDeal(id: string): Promise<SalesDeal | null> {
+    if (!isUuid(id)) return null;
+    const db = createServiceClient();
+    const { data, error } = await db.from("sales_deal").select("*").eq("id", id).maybeSingle();
+    if (error) {
+      if (isMissingTable(error)) throw new MissingTableError("sales_deal", error.code);
+      throw new Error(`영업 건 조회 실패: ${error.message}`);
+    }
+    return data ? mapSalesDeal(data as Row) : null;
+  }
+
+  async createSalesDeal(input: SalesDealInput, actor: string | null): Promise<SalesDeal> {
+    const db = createServiceClient();
+    const at = now();
+    const res = await db
+      .from("sales_deal")
+      .insert({
+        exhibitor_id: input.exhibitorId,
+        counterpart: input.counterpart,
+        kind: input.kind,
+        product: input.product,
+        tier: input.tier,
+        exhibition_id: input.exhibitionId,
+        stage: "contact",
+        stage_entered_at: at,
+        status: "open",
+        next_due_on: input.nextDueOn,
+        note: input.note,
+        created_by: actor,
+        updated_by: actor,
+        created_at: at,
+        updated_at: at,
+      })
+      .select("*");
+    if (isMissingTable(res.error)) throw new MissingTableError("sales_deal", res.error?.code);
+    return mapSalesDeal((wrote(res, "영업 건 넣기") as Row[])[0]);
+  }
+
+  async updateSalesDeal(
+    id: string,
+    patch: SalesDealPatch,
+    opts: { actor: string | null; expectUpdatedAt?: string },
+  ): Promise<SalesDeal | null> {
+    if (!isUuid(id)) return null;
+    const db = createServiceClient();
+    const row: Row = { updated_at: now(), updated_by: opts.actor };
+    if (patch.stage !== undefined) row.stage = patch.stage;
+    if (patch.stageEnteredAt !== undefined) row.stage_entered_at = patch.stageEnteredAt;
+    if (patch.status !== undefined) row.status = patch.status;
+    if (patch.lostReason !== undefined) row.lost_reason = patch.lostReason;
+    if (patch.disclosureCheckedAt !== undefined) row.disclosure_checked_at = patch.disclosureCheckedAt;
+    let q = db.from("sales_deal").update(row).eq("id", id);
+    if (opts.expectUpdatedAt) q = q.eq("updated_at", opts.expectUpdatedAt);
+    const res = await q.select("*");
+    if (isMissingTable(res.error)) throw new MissingTableError("sales_deal", res.error?.code);
+    const rows = maybeWrote(res, "영업 건 고치기") as Row[] | null;
+    return rows && rows.length > 0 ? mapSalesDeal(rows[0]) : null;
+  }
+
+  async listSalesDealPayments(opts?: { dealId?: string }): Promise<SalesDealPayment[]> {
+    const db = createServiceClient();
+    let q = db.from("sales_deal_payment").select("*").order("received_on", { ascending: true }).limit(2000);
+    if (opts?.dealId) {
+      if (!isUuid(opts.dealId)) return [];
+      q = q.eq("deal_id", opts.dealId);
+    }
+    const { data, error } = await q;
+    if (error) {
+      if (isMissingTable(error)) throw new MissingTableError("sales_deal_payment", error.code);
+      throw new Error(`받은 돈 조회 실패: ${error.message}`);
+    }
+    return (data ?? []).map((r) => mapSalesPayment(r as Row));
+  }
+
+  async addSalesDealPayment(input: SalesDealPaymentInput, actor: string | null): Promise<SalesDealPayment> {
+    const db = createServiceClient();
+    const res = await db
+      .from("sales_deal_payment")
+      .insert({
+        deal_id: input.dealId,
+        kind: input.kind,
+        amount_krw: input.amountKrw,
+        received_on: input.receivedOn,
+        withholding_receipt_on: input.withholdingReceiptOn,
+        note: input.note,
+        created_by: actor,
+        created_at: now(),
+      })
+      .select("*");
+    if (isMissingTable(res.error)) throw new MissingTableError("sales_deal_payment", res.error?.code);
+    return mapSalesPayment((wrote(res, "받은 돈 넣기") as Row[])[0]);
+  }
+
+  async deleteSalesDealPayment(id: string): Promise<boolean> {
+    if (!isUuid(id)) return false;
+    const db = createServiceClient();
+    const res = await db.from("sales_deal_payment").delete().eq("id", id).select("id");
+    if (isMissingTable(res.error)) throw new MissingTableError("sales_deal_payment", res.error?.code);
+    const rows = maybeWrote(res, "받은 돈 지우기") as Row[] | null;
+    return !!rows && rows.length > 0;
+  }
+
+  // 관리자 역할 표(0089) — 서비스 롤 전용. 표가 없으면 MissingTableError.
+  async listAdminRoles(): Promise<AdminRoleRow[]> {
+    const db = createServiceClient();
+    const { data, error } = await db.from("admin_role").select("*");
+    if (error) {
+      if (isMissingTable(error)) throw new MissingTableError("admin_role", error.code);
+      throw new Error(`역할 표 조회 실패: ${error.message}`);
+    }
+    return (data ?? []).map((r) => {
+      const x = r as Row;
+      return {
+        email: str(x.email),
+        role: str(x.role) as AdminRoleKey,
+        updatedBy: x.updated_by == null ? null : String(x.updated_by),
+        updatedAt: str(x.updated_at),
+      };
+    });
+  }
+
+  async listAdminPermissionOverrides(): Promise<AdminPermissionOverride[]> {
+    const db = createServiceClient();
+    const { data, error } = await db.from("admin_permission_override").select("*");
+    if (error) {
+      if (isMissingTable(error)) throw new MissingTableError("admin_permission_override", error.code);
+      throw new Error(`권한 덮어쓰기 조회 실패: ${error.message}`);
+    }
+    return (data ?? []).map((r) => {
+      const x = r as Row;
+      return {
+        email: str(x.email),
+        permission: str(x.permission) as AdminPermissionKey,
+        allow: x.allow === true,
+        setBy: x.set_by == null ? null : String(x.set_by),
+        setAt: str(x.set_at),
+      };
+    });
+  }
+
+  async setAdminRole(email: string, role: AdminRoleKey | null, actor: string | null): Promise<void> {
+    const db = createServiceClient();
+    const key = email.trim().toLowerCase();
+    const res =
+      role === null
+        ? await db.from("admin_role").delete().eq("email", key).select("email")
+        : await db
+            .from("admin_role")
+            .upsert({ email: key, role, created_by: actor, updated_by: actor, updated_at: now() }, { onConflict: "email" })
+            .select("email");
+    if (isMissingTable(res.error)) throw new MissingTableError("admin_role", res.error?.code);
+    maybeWrote(res, "역할 저장");
+  }
+
+  async setAdminPermissionOverride(
+    email: string,
+    permission: AdminPermissionKey,
+    allow: boolean | null,
+    actor: string | null,
+  ): Promise<void> {
+    const db = createServiceClient();
+    const key = email.trim().toLowerCase();
+    const res =
+      allow === null
+        ? await db.from("admin_permission_override").delete().eq("email", key).eq("permission", permission).select("email")
+        : await db
+            .from("admin_permission_override")
+            .upsert({ email: key, permission, allow, set_by: actor, set_at: now() }, { onConflict: "email,permission" })
+            .select("email");
+    if (isMissingTable(res.error)) throw new MissingTableError("admin_permission_override", res.error?.code);
+    maybeWrote(res, "권한 덮어쓰기 저장");
   }
 
   async upsertBoothEnrichment(

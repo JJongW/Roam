@@ -122,6 +122,15 @@ import type {
   ProfileField,
   ProfileFieldStatus,
   ProfileSubject,
+  SalesDeal,
+  SalesDealInput,
+  SalesDealPatch,
+  SalesDealPayment,
+  SalesDealPaymentInput,
+  AdminRoleKey,
+  AdminRoleRow,
+  AdminPermissionKey,
+  AdminPermissionOverride,
 } from "@/lib/types";
 import {
   emptyContact,
@@ -204,6 +213,11 @@ interface Store {
   /** 0081 — 할 일 틀과 박람회별 제안. */
   opsTemplates: OpsTemplate[];
   opsPlans: OpsFairPlan[];
+  /** 0087 — 영업 건과 받은 돈. 0089 — 관리자 역할 표. HMR로 살아남은 옛 store엔 없을 수 있다. */
+  salesDeals?: SalesDeal[];
+  salesPayments?: SalesDealPayment[];
+  adminRoles?: AdminRoleRow[];
+  adminOverrides?: AdminPermissionOverride[];
   /** 0084 — 카드뉴스 편과 편마다 브랜드 줄. 브랜드 이름은 읽을 때 출전에서 붙인다. */
   cardNewsEpisodes?: Omit<CardNewsEpisode, "brands">[];
   cardNewsBrands?: Omit<CardNewsEpisodeBrand, "name">[];
@@ -1258,6 +1272,140 @@ export class MockRepository implements Repository {
     return { ok: true, article: structuredClone(a), before };
   }
 
+  // 영업 건(0087)과 받은 돈.
+  private salesDeals(): SalesDeal[] {
+    const st = store();
+    st.salesDeals ??= [];
+    return st.salesDeals;
+  }
+  private salesPayments(): SalesDealPayment[] {
+    const st = store();
+    st.salesPayments ??= [];
+    return st.salesPayments;
+  }
+
+  async listSalesDeals(opts?: { exhibitorId?: string }): Promise<SalesDeal[]> {
+    return this.salesDeals()
+      .filter((d) => !opts?.exhibitorId || d.exhibitorId === opts.exhibitorId)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .map((d) => ({ ...d }));
+  }
+
+  async getSalesDeal(id: string): Promise<SalesDeal | null> {
+    const d = this.salesDeals().find((x) => x.id === id);
+    return d ? { ...d } : null;
+  }
+
+  async createSalesDeal(input: SalesDealInput, actor: string | null): Promise<SalesDeal> {
+    const at = now();
+    const d: SalesDeal = {
+      id: crypto.randomUUID(),
+      ...input,
+      stage: "contact",
+      stageEnteredAt: at,
+      status: "open",
+      lostReason: null,
+      disclosureCheckedAt: null,
+      quotedKrw: null,
+      createdBy: actor,
+      updatedBy: actor,
+      createdAt: at,
+      updatedAt: at,
+    };
+    this.salesDeals().push(d);
+    return { ...d };
+  }
+
+  async updateSalesDeal(
+    id: string,
+    patch: SalesDealPatch,
+    opts: { actor: string | null; expectUpdatedAt?: string },
+  ): Promise<SalesDeal | null> {
+    const d = this.salesDeals().find((x) => x.id === id);
+    if (!d) return null;
+    if (opts.expectUpdatedAt && d.updatedAt !== opts.expectUpdatedAt) return null;
+    for (const [k, v] of Object.entries(patch)) if (v !== undefined) (d as unknown as Record<string, unknown>)[k] = v;
+    // 같은 밀리초에 두 번 고쳐도 compare-and-set 열쇠가 달라지게 한 칸씩 민다.
+    let at = now();
+    if (at <= d.updatedAt) at = new Date(Date.parse(d.updatedAt) + 1).toISOString();
+    d.updatedAt = at;
+    d.updatedBy = opts.actor;
+    return { ...d };
+  }
+
+  async listSalesDealPayments(opts?: { dealId?: string }): Promise<SalesDealPayment[]> {
+    return this.salesPayments()
+      .filter((p) => !opts?.dealId || p.dealId === opts.dealId)
+      .sort((a, b) => a.receivedOn.localeCompare(b.receivedOn))
+      .map((p) => ({ ...p }));
+  }
+
+  async addSalesDealPayment(input: SalesDealPaymentInput, actor: string | null): Promise<SalesDealPayment> {
+    if (!this.salesDeals().some((d) => d.id === input.dealId)) throw new Error("받은 돈 넣기 실패: 영업 건이 없어요");
+    const p: SalesDealPayment = { id: crypto.randomUUID(), ...input, createdBy: actor, createdAt: now() };
+    this.salesPayments().push(p);
+    return { ...p };
+  }
+
+  async deleteSalesDealPayment(id: string): Promise<boolean> {
+    const list = this.salesPayments();
+    const i = list.findIndex((p) => p.id === id);
+    if (i < 0) return false;
+    list.splice(i, 1);
+    return true;
+  }
+
+  // 관리자 역할 표(0089).
+  private adminRoles(): AdminRoleRow[] {
+    const st = store();
+    st.adminRoles ??= [];
+    return st.adminRoles;
+  }
+  private adminOverrides(): AdminPermissionOverride[] {
+    const st = store();
+    st.adminOverrides ??= [];
+    return st.adminOverrides;
+  }
+
+  async listAdminRoles(): Promise<AdminRoleRow[]> {
+    return this.adminRoles().map((r) => ({ ...r }));
+  }
+
+  async listAdminPermissionOverrides(): Promise<AdminPermissionOverride[]> {
+    return this.adminOverrides().map((o) => ({ ...o }));
+  }
+
+  async setAdminRole(email: string, role: AdminRoleKey | null, actor: string | null): Promise<void> {
+    const key = email.trim().toLowerCase();
+    const list = this.adminRoles();
+    const i = list.findIndex((r) => r.email === key);
+    if (role === null) {
+      if (i >= 0) list.splice(i, 1);
+      return;
+    }
+    const row: AdminRoleRow = { email: key, role, updatedBy: actor, updatedAt: now() };
+    if (i >= 0) list[i] = row;
+    else list.push(row);
+  }
+
+  async setAdminPermissionOverride(
+    email: string,
+    permission: AdminPermissionKey,
+    allow: boolean | null,
+    actor: string | null,
+  ): Promise<void> {
+    const key = email.trim().toLowerCase();
+    const list = this.adminOverrides();
+    const i = list.findIndex((o) => o.email === key && o.permission === permission);
+    if (allow === null) {
+      if (i >= 0) list.splice(i, 1);
+      return;
+    }
+    const row: AdminPermissionOverride = { email: key, permission, allow, setBy: actor, setAt: now() };
+    if (i >= 0) list[i] = row;
+    else list.push(row);
+  }
+
   // 운영 할 일(0079). HMR로 살아남은 옛 store엔 칸이 없을 수 있다.
   private opsTasks(): OpsTask[] {
     const st = store();
@@ -1866,6 +2014,7 @@ export class MockRepository implements Repository {
   }
 
   async listChanges(opts?: {
+    id?: string;
     entity?: string;
     entityId?: string;
     scopeId?: string;
@@ -1876,6 +2025,7 @@ export class MockRepository implements Repository {
     let rows = [...store().changes]
       .reverse()
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    if (opts?.id) rows = rows.filter((r) => r.id === opts.id);
     if (opts?.entity) rows = rows.filter((r) => r.entity === opts.entity);
     if (opts?.entityId) rows = rows.filter((r) => r.entityId === opts.entityId);
     if (opts?.scopeId) rows = rows.filter((r) => r.scopeId === opts.scopeId);
