@@ -56,14 +56,12 @@ type Fair = { id: string; slug: string; name: string };
 
 export function ContactBoard({
   exhibition,
-  exhibitions,
   initialRows,
   today,
   mode,
   unlinkedBooths,
 }: {
   exhibition: Fair;
-  exhibitions: { id: string; name: string }[];
   initialRows: BoardRow[];
   today: string;
   /** 저장 자리. participant = 브랜드 연락처 + 출전 허락(목표), booth = 옛 부스 키(폴백). */
@@ -293,18 +291,8 @@ export function ContactBoard({
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
-        <Select value={exhibition.id} onValueChange={(id) => router.push(`/admin/brands/contacts?fair=${encodeURIComponent(id)}`)}>
-          <SelectTrigger className="w-72 max-w-full" aria-label="박람회">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {exhibitions.map((e) => (
-              <SelectItem key={e.id} value={e.id}>
-                {e.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        {/* 행사는 관리자 위쪽 고르기 한 곳에서 바꾼다(2026-12-07, 메뉴 B). ?fair=도 그대로 받는다. */}
+        <h1 className="text-lg font-extrabold">{exhibition.name}</h1>
         <p className="text-xs text-muted-foreground">
           보내는 곳은 Roam 계정뿐이에요. 인스타 <b className="text-foreground">@{OUTREACH_SENDER.instagram}</b>, 메일{" "}
           <b className="text-foreground">{OUTREACH_SENDER.email}</b>. 이 화면은 보내지 않아요.

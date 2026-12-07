@@ -1,7 +1,10 @@
+import { Suspense } from "react";
 import { AdminSidebar, AdminTopNav, type AdminNavCounts } from "@/components/admin/admin-nav";
+import { AdminFairBar } from "@/components/admin/admin-fair-bar";
 import { getRepository } from "@/lib/repositories";
+import { getAdminFairScope } from "@/lib/admin/fair-scope";
 import { AdminUnlock } from "@/components/admin/admin-unlock";
-import { isAdminAuthed } from "@/lib/api/http";
+import { getAdminActor, isAdminAuthed } from "@/lib/api/http";
 import { adminEmailGateActive } from "@/lib/env";
 
 export const metadata = { title: "Admin" };
@@ -16,19 +19,26 @@ export default async function AdminLayout({
     return <AdminUnlock useGoogle={adminEmailGateActive} />;
   }
 
-  const counts = await navCounts();
+  const [counts, scope, actor] = await Promise.all([navCounts(), getAdminFairScope(), getAdminActor()]);
+  // 내 자리는 이메일만 보인다. 이메일이 아니면(로그인 사용자 id) 보이지 않는다.
+  const me = actor && actor.includes("@") ? actor : null;
+  const fairs = scope.exhibitions.map((e) => ({ id: e.id, slug: e.slug, name: e.name, startDate: e.startDate }));
   return (
     <div className="flex min-h-dvh">
-      <AdminSidebar counts={counts} />
+      <AdminSidebar counts={counts} me={me} />
       <div className="flex min-w-0 flex-1 flex-col">
         <AdminTopNav counts={counts} />
+        {/* 위쪽 행사 고르기(2026-12-07 Ted, 메뉴 B). 고른 값은 쿠키 하나라 어느 화면에서나 같은 행사가 이어진다. */}
+        <div className="border-b border-border px-[var(--spacing-global-gutter)] py-3 md:px-8">
+          <Suspense>
+            <AdminFairBar fairs={fairs} selectedId={scope.exhibition?.id} />
+          </Suspense>
+        </div>
         <main
           id="main"
           className="mx-auto w-full max-w-5xl flex-1 px-[var(--spacing-global-gutter)] py-6 md:px-8 has-[[data-admin-wide]]:max-w-6xl"
         >
-          {/* 넓게 쓰는 화면은 맨 바깥에 data-admin-wide를 단다(지금은 홈뿐). 나머지 화면 폭은 그대로다. */}
-          {/* 박람회 선택기는 여기 두지 않는다. 박람회 하나를 보는 화면만
-              AdminFairHeader로 제목 옆에 그린다(src/lib/admin/fair-scope.ts). */}
+          {/* 넓게 쓰는 화면은 맨 바깥에 data-admin-wide를 단다(홈, 전체 개요). 나머지 화면 폭은 그대로다. */}
           {children}
         </main>
       </div>
@@ -36,13 +46,27 @@ export default async function AdminLayout({
   );
 }
 
-/** 메뉴 옆 숫자. 못 세면(0083 적용 전 등) 숫자만 빼고 메뉴는 그대로 그린다 — 어드민 전체가 멈추면 안 된다. */
+/**
+ * 메뉴 옆 숫자. 실제로 세는 것만 단다(태그 검토 남은 곳, 연결 확인 대기). 둘 다 줄을 읽지 않는 count라
+ * 모든 관리자 화면에서 불러도 가볍다. 저장소를 못 열거나 못 세면(0083 적용 전 등) 그 숫자만 빼고 메뉴는
+ * 그대로 그린다. 어드민 전체가 멈추면 안 된다.
+ */
 async function navCounts(): Promise<AdminNavCounts> {
   try {
-    const tagReview = await (await getRepository()).countBrandsWithPendingTags();
-    return { "/admin/tags/review": tagReview };
+    const repo = await getRepository();
+    const [tagReview, links] = await Promise.all([
+      repo.countBrandsWithPendingTags().catch((e) => {
+        console.error("[admin] 태그 검토 남은 곳 세기 실패:", e);
+        return undefined;
+      }),
+      repo.countExhibitorLinkCandidates("pending").catch((e) => {
+        console.error("[admin] 연결 확인 대기 세기 실패:", e);
+        return undefined;
+      }),
+    ]);
+    return { "/admin/tags/review": tagReview, "/admin/brands/links": links };
   } catch (e) {
-    console.error("[admin] 태그 검토 남은 곳 세기 실패:", e);
+    console.error("[admin] 메뉴 숫자 세기 실패:", e);
     return {};
   }
 }

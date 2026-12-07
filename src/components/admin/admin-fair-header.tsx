@@ -1,19 +1,18 @@
 import type { Exhibition } from "@/lib/types";
-import { ExhibitionSwitcher } from "./exhibition-switcher";
 
 /**
- * 박람회 하나를 보는 관리자 화면의 머리 줄. 제목 옆에 선택기를 두고, 제목 아래에 지금 어느
- * 박람회 기준인지 적는다. 전체 화면은 이걸 쓰지 않는다(선택기가 뜨면 거르는 것처럼 읽힌다).
+ * 박람회 하나를 보는 관리자 화면의 머리 줄. 제목 아래에 지금 어느 박람회 기준인지 적는다.
+ * 행사 고르기는 2026-12-07부터 레이아웃 위쪽 한 곳(AdminFairBar)에 있다(메뉴 B). 전체 화면은 이걸 쓰지 않는다.
+ * `exhibitions`는 예전 호출부와 맞추려고 받기만 한다.
  */
 export function AdminFairHeader({
   title,
-  exhibitions,
   exhibition,
   description,
   children,
 }: {
   title: string;
-  exhibitions: Exhibition[];
+  exhibitions?: Exhibition[];
   exhibition: Exhibition | undefined;
   description?: string;
   children?: React.ReactNode;
@@ -33,9 +32,6 @@ export function AdminFairHeader({
         </p>
         {children}
         {description && <p className="text-sm text-muted-foreground">{description}</p>}
-      </div>
-      <div className="shrink-0">
-        <ExhibitionSwitcher exhibitions={exhibitions} selectedId={exhibition?.id} />
       </div>
     </header>
   );
