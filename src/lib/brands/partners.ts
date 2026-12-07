@@ -80,6 +80,8 @@ export interface Partner {
   handle: string | null;
   doNotContact: boolean;
   relation: PartnerRelation;
+  /** 관계를 정한 출전의 행사 이름(지난 행사 허락이 다음 행사 허락처럼 읽히지 않게 알약에 붙인다). 기록으로 정하지 않았으면 null. */
+  relationFair: string | null;
   /** 최근 행사 먼저. */
   history: PartnerHistoryRow[];
   /** 안 끝난 행사 가운데 가장 먼저 여는 출전. */
@@ -120,25 +122,31 @@ const md = (s: string) => `${s.slice(5, 7)}-${s.slice(8, 10)}`;
 
 export const allowedUseLabel = (u: string) => ALLOWED_USE_LABEL[u] ?? u;
 
-function relationOf(p: Pick<Partner, "doNotContact" | "linkIds" | "history">): PartnerRelation {
-  if (p.doNotContact) return "dnc";
-  if (p.linkIds.length) return "link";
+function relationOf(p: Pick<Partner, "doNotContact" | "linkIds" | "history">): { relation: PartnerRelation; relationFair: string | null } {
+  if (p.doNotContact) return { relation: "dnc", relationFair: null };
+  if (p.linkIds.length) return { relation: "link", relationFair: null };
   // 기록이 있는 가장 최근 출전으로 본다. 기록이 하나도 없으면 아직 안 물음.
   const latest = p.history.find((h) => h.status !== "not-sent");
-  if (!latest) return "not-asked";
+  if (!latest) return { relation: "not-asked", relationFair: null };
+  const of = (relation: PartnerRelation) => ({ relation, relationFair: latest.fairName });
   switch (latest.status) {
     case "granted":
     case "partial":
-      return "granted";
+      return of("granted");
     case "declined":
-      return "declined";
+      return of("declined");
     case "withdrawn":
-      return "withdrawn";
+      return of("withdrawn");
     case "no-reply":
-      return "no-reply";
+      return of("no-reply");
     default:
-      return "waiting";
+      return of("waiting");
   }
+}
+
+/** 목록 알약 글: "허락함(새해 준비상점)". 행사가 정해지지 않은 관계(연락 금지, 연결 확인, 아직 안 물음)는 이름만. */
+export function relationText(p: Pick<Partner, "relation" | "relationFair">): string {
+  return p.relationFair ? `${RELATION_LABEL[p.relation]}(${p.relationFair})` : RELATION_LABEL[p.relation];
 }
 
 export function buildPartners(input: {
@@ -200,10 +208,12 @@ export function buildPartners(input: {
     const upcoming = history.filter((h) => !h.ended).sort((a, b) => a.startDate.localeCompare(b.startDate));
     const next = upcoming[0] ?? null;
     const doNotContact = out?.doNotContact ?? false;
-    // 다시 연락할 곳: 끝난 행사에서 거절, 다음 행사 명단에 있고 그 행사엔 아직 안 물음. 연락 금지면 뺀다.
-    const pastDecline = history.find((h) => h.ended && h.status === "declined");
-    const askAgain = upcoming.find((h) => h.status === "not-sent");
-    const reContact = !doNotContact && pastDecline && askAgain ? { past: pastDecline, next: askAgain } : null;
+    // 다시 연락할 곳(2026-12-07 헤더 결정): 가장 가까운 다음 행사 하나만 보고 거기에 아직 안 물었을 때만.
+    // 지난 거절은 끝난 행사 가운데 기록이 있는 가장 최근 출전이 거절일 때만 잡는다(거절 뒤 더 최근에 허락했으면 아님).
+    // 연락 금지면 뺀다.
+    const lastPast = history.find((h) => h.ended && h.status !== "not-sent");
+    const pastDecline = lastPast?.status === "declined" ? lastPast : null;
+    const reContact = !doNotContact && pastDecline && next?.status === "not-sent" ? { past: pastDecline, next } : null;
     const linkIds = linksOf.get(ex.id) ?? [];
     const episodes = history.flatMap((h) => episodesOf.get(h.participantId) ?? []);
 
@@ -219,7 +229,7 @@ export function buildPartners(input: {
       episodes,
       linkIds,
     };
-    return { ...partner, relation: relationOf(partner) };
+    return { ...partner, ...relationOf(partner) };
   });
 }
 

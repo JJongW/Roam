@@ -4,7 +4,7 @@ import {
   allowedUseLabel,
   PARTNER_FILTERS,
   partnerSubline,
-  RELATION_LABEL,
+  relationText,
   RELATION_TONE,
   type Partner,
   type PartnerFilter,
@@ -96,7 +96,7 @@ export function PartnerList({ list, selected, f, q, total }: { list: Partner[]; 
             <b className="block truncate text-sm">{p.name}</b>
             <small className="block truncate text-[11px] text-muted-foreground">{partnerSubline(p)}</small>
           </span>
-          <Pill tone={p.reContact ? "accent" : RELATION_TONE[p.relation]}>{p.reContact ? "다시 연락할 곳" : RELATION_LABEL[p.relation]}</Pill>
+          <Pill tone={p.reContact ? "accent" : RELATION_TONE[p.relation]}>{p.reContact ? "다시 연락할 곳" : relationText(p)}</Pill>
           <span className={cn("truncate text-xs", !p.next && "text-muted-foreground")}>{p.next ? p.next.fairName : "없음"}</span>
         </Link>
       ))}
@@ -226,7 +226,7 @@ export function PartnerDetail({
       </Block>
 
       <div className="flex flex-wrap items-start gap-2 border-t border-border pt-3">
-        <DoNotContactButton exhibitorId={p.exhibitorId} name={p.name} on={p.doNotContact} canApprove={canApprove} canSave={canSaveDnc} />
+        <DoNotContactButton exhibitorId={p.exhibitorId} on={p.doNotContact} canApprove={canApprove} canSave={canSaveDnc} />
         {p.lastGrant && <WithdrawButton participantId={p.lastGrant.participantId} fairName={p.lastGrant.fairName} />}
         {p.next && !p.doNotContact && (
           <Link
@@ -248,7 +248,7 @@ export function PartnerLinks({ p, rows, rejectedCount }: { p: Partner; rows: Lin
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-lg font-bold">연결 확인 {mine.length}</h2>
         <span className="text-xs text-muted-foreground">
-          {p.name}이 걸린 짝만 보여요. 판단은 참가 단위이고 부스는 몰라도 돼요. 전체 목록은{" "}
+          이 브랜드가 걸린 짝만 보여요. 판단은 참가 단위이고 부스는 몰라도 돼요. 전체 목록은{" "}
           <Link href="/admin/brands/links" className="font-semibold text-primary hover:underline">
             연결 확인
           </Link>

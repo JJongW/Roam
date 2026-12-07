@@ -44,12 +44,24 @@ describe("POST /api/admin/partners/do-not-contact", () => {
     const ex = (await repo.loadExhibitorGraph()).participants[1].exhibitorId;
     const on = await post({ exhibitorId: ex, on: true });
     expect(on.status).toBe(200);
-    expect((await on.json()).data ?? {}).toBeDefined();
     expect((await repo.listBrandOutreach([ex]))[0].doNotContact).toBe(true);
     expect((await repo.listBrandOutreachLogs([ex])).some((l) => l.summary.includes("연락하지 않기로 함"))).toBe(true);
     expect((await post({ exhibitorId: ex, on: true })).status).toBe(409);
     expect((await post({ exhibitorId: ex, on: false })).status).toBe(200);
     expect((await repo.listBrandOutreach([ex]))[0].doNotContact).toBe(false);
+  });
+
+  it("옛 부스 키 모드(brand_contact)면 서버도 409로 거절하고 저장하지 않는다", async () => {
+    const repo = await getRepository();
+    const ex = (await repo.loadExhibitorGraph()).participants[2].exhibitorId;
+    const spy = vi.spyOn(repo, "hasParticipantOutreach").mockResolvedValue(false);
+    try {
+      const res = await post({ exhibitorId: ex, on: true });
+      expect(res.status).toBe(409);
+    } finally {
+      spy.mockRestore();
+    }
+    expect((await repo.listBrandOutreach([ex]))[0]?.doNotContact ?? false).toBe(false);
   });
 
   it("출전이 없는 브랜드는 404", async () => {

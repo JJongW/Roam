@@ -39,7 +39,7 @@ export default async function AdminPartnersPage({ searchParams }: Props) {
           허락한 브랜드, 받은 사진과 실린 곳, 다음 행사에 다시 연락할 곳을 브랜드마다 봐요. 허락은 행사마다 따로예요.
         </p>
         {data.missing.length > 0 && (
-          <p className="mt-1 text-xs text-warning">{data.missing.join(", ")}을 읽지 못했어요. 그 칸은 기록 없음으로 보여요.</p>
+          <p className="mt-1 text-xs text-warning">읽지 못한 칸: {data.missing.join(", ")}. 그 칸은 기록 없음으로 보여요.</p>
         )}
       </div>
       <PartnerFilters f={f} q={q} counts={counts} />

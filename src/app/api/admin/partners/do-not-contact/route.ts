@@ -26,6 +26,8 @@ export async function POST(req: Request) {
 
     const repo = await getRepository();
     const [graph, store] = await Promise.all([repo.loadExhibitorGraph(), getOutreachStore(repo)]);
+    // 옛 부스 키(brand_contact)에는 연락 금지 칸이 없다. 화면만 막지 않고 서버도 거절한다.
+    if (store.mode !== "participant") return fail("CONFLICT", "연락 금지는 브랜드 연락처 표(brand_outreach)가 있어야 저장돼요");
     // 연락 금지는 브랜드에 걸리지만 저장 길목은 출전을 받는다. 그 브랜드의 아무 출전 하나로 저장하면 브랜드 전체에 걸린다.
     const subject = subjectsFromGraph(graph).find((s) => s.exhibitorId === exhibitorId);
     if (!subject) return notFound("이 브랜드의 출전을 찾을 수 없어요");

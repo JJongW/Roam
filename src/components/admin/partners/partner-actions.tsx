@@ -13,13 +13,11 @@ import { Button } from "@/components/ui/button";
  */
 export function DoNotContactButton({
   exhibitorId,
-  name,
   on,
   canApprove,
   canSave,
 }: {
   exhibitorId: string;
-  name: string;
   on: boolean;
   canApprove: boolean;
   canSave: boolean;
@@ -33,7 +31,7 @@ export function DoNotContactButton({
     setBusy(true);
     try {
       await api.post("/api/admin/partners/do-not-contact", { exhibitorId, on: next });
-      toast.success(next ? `${name}을 연락 금지로 뒀어요` : `${name}의 연락 금지를 풀었어요`);
+      toast.success(next ? "연락 금지로 뒀어요" : "연락 금지를 풀었어요");
       setAsking(false);
       router.refresh();
     } catch (e) {
