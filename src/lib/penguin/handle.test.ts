@@ -381,6 +381,17 @@ describe("Aside 새 연락", () => {
     expect(await say(deps, { user: ASIDE, text: "목록" })).toBe("ignored-speaker");
     expect(posts).toEqual([]);
   });
+
+  it("Aside 형식 밖의 글은 승인자 목록에 있어도 명령이나 대화로 넘기지 않는다(봇끼리 돌지 않게)", async () => {
+    const { deps, posts, repo } = await setup();
+    deps.approvers = [TED, ASIDE];
+    expect(await say(deps, { user: ASIDE, text: "메일 두 통 확인했어요" })).toBe("ignored-speaker");
+    expect(await say(deps, { user: ASIDE, text: "목록" })).toBe("ignored-speaker");
+    expect(await say(deps, { user: ASIDE, text: "고마워요", threadTs: "300.0" })).toBe("ignored-speaker");
+    expect(posts).toEqual([]);
+    expect(posts.some((p) => p.text === CHAT_ACK_LINE)).toBe(false);
+    expect(await repo.listJobs({ type: PENGUIN_CHAT_JOB })).toEqual([]);
+  });
 });
 
 describe("아침 한 통", () => {

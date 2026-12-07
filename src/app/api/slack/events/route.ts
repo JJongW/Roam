@@ -14,7 +14,8 @@ import { penguinDeps } from "@/lib/penguin/server";
  * - 슬랙은 3초 안에 200을 기다린다. 처리는 응답 뒤 after()에서 한다(maxDuration 안에서 돈다).
  * - 재전송(X-Slack-Retry-Num)은 바로 200으로 끝낸다. 첫 전송을 after에서 이미 처리하고 있다.
  *   그래도 같은 event_id가 두 번 오면 slack_event_seen(0080) 선점으로 한 번만 처리한다.
- * - 봇 글(bot_id), 펭귄 자신의 글, 고친 글과 지운 글(subtype)은 무시한다.
+ * - 봇 글(bot_id), 펭귄 자신의 글, 고친 글과 지운 글(subtype)은 무시한다. 봇 글 가운데 Aside 것만 받는다
+ *   (SLACK_ASIDE_USER_ID, SLACK_ASIDE_BOT_ID, 2026-12-07). 판단은 lib/penguin/events.ts 한 곳에 있다.
  * 조용히 끝나는 길마다 "[penguin]" 머리로 이유를 남긴다(값과 비밀값은 빼고 이름과 이유만).
  */
 export const maxDuration = 60;
