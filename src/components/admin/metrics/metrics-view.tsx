@@ -254,7 +254,7 @@ export function FairTab({ view }: { view: FairMetricsView }) {
       </div>
 
       <p className="text-xs text-muted-foreground">
-        나빠짐 기준: 지도 열기 실패 비율 {WARN_MAP_FAIL_RATE * 100}% 넘음(지도 연 시도 {WARN_MIN_MAP_ATTEMPTS}번 이상일 때만, 실패는 iOS 기록만. 웹은
+        나빠짐 기준: 지도 열기 실패 비율 {WARN_MAP_FAIL_RATE * 100}% 넘음(iOS 지도 연 시도 {WARN_MIN_MAP_ATTEMPTS}번 이상일 때만, 분자와 분모 모두 iOS만. 웹은
         성공만 보내요), 하트 남긴 비율이 직전 행사보다 {WARN_HEART_DROP * 100}% 넘게 낮음(개막 후 같은 날수, 두 행사 모두 지도 연 사람{" "}
         {WARN_MIN_MAP_PEOPLE}명 이상일 때만).
       </p>
