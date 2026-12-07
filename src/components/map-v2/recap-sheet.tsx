@@ -2,11 +2,12 @@
 
 import { useEffect, useState } from "react";
 import { clsx } from "clsx";
+import { ChevronRight } from "lucide-react";
 import { RomiAvatar } from "@/components/v2/romi-avatar";
 import { BottomSheet } from "@/components/map-v2/bottom-sheet";
 import { useAuthStore } from "@/lib/stores/auth";
 import { readRecap, RECAP_MAX, saveRecap } from "@/lib/recap/visit-memory";
-import { dayKo, label, romi, system } from "@/lib/copy/v1";
+import { dayKo, feedback, label, romi, system } from "@/lib/copy/v1";
 import { lenBucket, SCREEN, track } from "@/lib/analytics/app-track";
 
 /**
@@ -14,18 +15,23 @@ import { lenBucket, SCREEN, track } from "@/lib/analytics/app-track";
  * 입구는 로미 시트 맨 아래 "오늘은 여기까지 할게요"(12-01)이고 열린 날에만 열린다.
  * 쓴 말은 고치지 않고 이 브라우저에만 둔다(서버에 글 칸이 없다, 11-17 회고 글 기기만).
  * 숫자 칸은 0인 것은 뺀다(세지 않은 것을 재촉하지 않는다).
+ * 12-03 끝 한 줄 "Roam에 바라는 점도 있으세요?"(2026-12-08 의견 보내기)는 의견 시트를 따로 연다.
+ * 회고 글과 다른 칸이고, 그 시트에서 보내기를 눌러야만 나간다. 회고 글은 보내지 않는다.
  */
 export function RecapSheet({
   slug,
   fairName,
   stats,
   signedIn,
+  onFeedback,
   onClose,
 }: {
   slug: string;
   fairName: string;
   stats: { visited: number; good: number; memos: number };
   signedIn: boolean;
+  /** 12-03 끝 한 줄을 눌렀을 때 의견 시트를 연다(회고 글은 넘기지 않는다). */
+  onFeedback?: () => void;
   onClose: () => void;
 }) {
   // 시트는 누른 뒤에만 열려 브라우저 저장소를 바로 읽어도 된다. 전에 남긴 말이 있으면 이어서 쓴다.
@@ -119,6 +125,19 @@ export function RecapSheet({
             </div>
           ))}
         </div>
+      )}
+      {onFeedback && (
+        <button
+          type="button"
+          onClick={onFeedback}
+          className="flex w-full items-center gap-v2-x3 py-v2-x2-5 text-left active:bg-v2-bg-transparent-pressed"
+        >
+          <span className="min-w-0 flex-1 text-v2-t4 font-v2-medium text-v2-fg-neutral">{feedback.recapAsk}</span>
+          <ChevronRight
+            aria-hidden
+            className="size-[var(--roam-v2-icon-size-md)] shrink-0 text-v2-fg-neutral-muted"
+          />
+        </button>
       )}
       {signedIn ? (
         <Primary onClick={onClose}>{label.close}</Primary>

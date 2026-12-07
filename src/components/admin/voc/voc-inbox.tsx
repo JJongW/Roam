@@ -1,0 +1,117 @@
+"use client";
+
+import { useState } from "react";
+import { toast } from "sonner";
+import { api, ApiClientError } from "@/lib/api/client";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { nextVocStatus } from "@/lib/voc/schema";
+import { VOC_STATUS_LABEL, vocTime, type VocTag } from "@/lib/voc/view";
+import type { VocFeedback, VocStatus } from "@/lib/types";
+
+export interface VocInboxItem {
+  feedback: VocFeedback;
+  tags: VocTag[];
+}
+
+const STATUS_TONE: Record<VocStatus, string> = {
+  new: "bg-primary/15 text-primary",
+  read: "bg-secondary text-foreground",
+  done: "bg-success/20 text-foreground",
+};
+
+/**
+ * VOC 받은함(시안 A): 목록과 오른쪽 상세. 원문은 고치지 않고 그대로 보인다.
+ * 상태 단추 하나로 새 의견 → 읽음 → 처리함 → 새 의견을 돈다(관리자만, /api/admin/voc/[id]).
+ */
+export function VocInbox({ items }: { items: VocInboxItem[] }) {
+  const [rows, setRows] = useState(items);
+  const [selectedId, setSelectedId] = useState<string | null>(items[0]?.feedback.id ?? null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const selected = rows.find((r) => r.feedback.id === selectedId) ?? null;
+
+  const toggle = async (id: string, cur: VocStatus) => {
+    const status = nextVocStatus(cur);
+    setBusy(id);
+    try {
+      await api.post(`/api/admin/voc/${id}`, { status });
+      setRows((rs) => rs.map((r) => (r.feedback.id === id ? { ...r, feedback: { ...r.feedback, status } } : r)));
+    } catch (e) {
+      toast.error(e instanceof ApiClientError ? e.error.message : "상태를 바꾸지 못했어요");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  if (rows.length === 0) return <p className="text-sm text-muted-foreground">기록 없음. 앱 안 의견이 들어오면 여기 쌓여요.</p>;
+
+  return (
+    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+      <ul className="min-w-0 divide-y divide-border rounded-xl border border-border bg-card">
+        {rows.map(({ feedback: f, tags }) => (
+          <li key={f.id}>
+            <button
+              type="button"
+              onClick={() => setSelectedId(f.id)}
+              aria-current={f.id === selectedId}
+              className={cn(
+                "flex w-full min-w-0 flex-col gap-1.5 p-3 text-left hover:bg-secondary/60",
+                f.id === selectedId && "bg-secondary",
+              )}
+            >
+              <span className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                <span className={cn("rounded-full px-2 py-0.5 font-medium", STATUS_TONE[f.status])}>
+                  {VOC_STATUS_LABEL[f.status]}
+                </span>
+                <span>앱 안 의견</span>
+                {tags.map((t) => (
+                  <span key={t.name} className="rounded-full bg-secondary px-2 py-0.5">
+                    {t.value}
+                  </span>
+                ))}
+                <span className="ml-auto tabular-nums">{vocTime(f.createdAt)}</span>
+              </span>
+              <span className="line-clamp-2 break-words text-sm">{f.text}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {selected && (
+        <section className="min-w-0 space-y-3 rounded-xl border border-border bg-card p-4 lg:sticky lg:top-4 lg:self-start">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="font-semibold">앱 안 의견</h2>
+            <span className="text-sm tabular-nums text-muted-foreground">{vocTime(selected.feedback.createdAt)}</span>
+            <Button
+              size="sm"
+              variant="outline"
+              className="ml-auto"
+              disabled={busy === selected.feedback.id}
+              onClick={() => toggle(selected.feedback.id, selected.feedback.status)}
+              aria-label={`상태: ${VOC_STATUS_LABEL[selected.feedback.status]}. 눌러서 ${VOC_STATUS_LABEL[nextVocStatus(selected.feedback.status)]}으로`}
+            >
+              {VOC_STATUS_LABEL[selected.feedback.status]}
+            </Button>
+          </div>
+          <div className="space-y-1">
+            <p className="text-xs text-muted-foreground">원문(고치지 않음)</p>
+            <p className="whitespace-pre-wrap break-words rounded-lg bg-secondary p-3 text-sm">{selected.feedback.text}</p>
+          </div>
+          <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm">
+            {selected.tags.map((t) => (
+              <Tag key={t.name} name={t.name} value={t.value} />
+            ))}
+          </dl>
+        </section>
+      )}
+    </div>
+  );
+}
+
+function Tag({ name, value }: { name: string; value: string }) {
+  return (
+    <>
+      <dt className="text-muted-foreground">{name}</dt>
+      <dd className="break-words">{value}</dd>
+    </>
+  );
+}

@@ -51,6 +51,9 @@ import type {
   UpcomingParticipation,
   NoteWithContext,
   SurveyResponse,
+  NewVocFeedback,
+  VocFeedback,
+  VocStatus,
   Booth,
   BoothListItem,
   BoothDetail,
@@ -175,6 +178,8 @@ interface Store {
   notes: BoothNote[];
   analytics: AnalyticsEvent[];
   surveyResponses: SurveyResponse[];
+  /** 0091 — VOC 의견. */
+  vocFeedback?: VocFeedback[];
   aiQueries: AiQueryLog[];
   userSignals: UserSignal[];
   changes: ChangeRecord[];
@@ -2912,6 +2917,40 @@ export class MockRepository implements Repository {
 
   async listSurveyResponses(surveyId: string): Promise<SurveyResponse[]> {
     return store().surveyResponses.filter((r) => r.surveyId === surveyId);
+  }
+
+  async insertVocFeedback(row: NewVocFeedback): Promise<"saved" | "not-ready"> {
+    const s = store();
+    (s.vocFeedback ??= []).push({
+      id: crypto.randomUUID(),
+      createdAt: now(),
+      source: "app",
+      entry: row.entry,
+      platform: row.platform,
+      appVersion: row.appVersion ?? null,
+      exhibitionSlug: row.exhibitionSlug ?? null,
+      screen: row.screen ?? null,
+      userId: row.userId ?? null,
+      deviceId: row.deviceId ?? null,
+      text: row.text,
+      status: "new",
+      tags: [],
+    });
+    return "saved";
+  }
+
+  async listVocFeedback(opts: { limit: number }): Promise<VocFeedback[] | "not-ready"> {
+    return [...(store().vocFeedback ?? [])]
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .slice(0, opts.limit)
+      .map((r) => structuredClone(r));
+  }
+
+  async setVocFeedbackStatus(id: string, status: VocStatus): Promise<VocFeedback | null | "not-ready"> {
+    const row = (store().vocFeedback ?? []).find((r) => r.id === id);
+    if (!row) return null;
+    row.status = status;
+    return structuredClone(row);
   }
 
   async recordAnalytics(

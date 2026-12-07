@@ -2,11 +2,11 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, Heart, Library, MapPin, NotebookPen, Palette, Search } from "lucide-react";
+import { ChevronLeft, ChevronRight, Heart, Library, MapPin, MessageSquareText, NotebookPen, Palette, Search } from "lucide-react";
 import { RomiAvatar } from "@/components/v2/romi-avatar";
 import { BottomSheet } from "@/components/map-v2/bottom-sheet";
 import { isHearted, isVisited, type BoothRecord } from "@/lib/stores/visit";
-import { label, romi, system, type AmenityId } from "@/lib/copy/v1";
+import { feedback, label, romi, system, type AmenityId } from "@/lib/copy/v1";
 import { SCREEN, track } from "@/lib/analytics/app-track";
 import { entryCopy } from "@/lib/copy/map-entry";
 import type { BoothListItem } from "@/lib/types";
@@ -45,6 +45,7 @@ export interface KnownInfo {
  * - 둘러보기: "부스 목록 보기"(UI 8-01, 11-11 입구는 로미 시트 넷째 줄), "제가 알고 있는 것"(7-02 다섯째 줄).
  * - 1-07 "제가 알고 있는 것": 고르신 사진, 오늘(행사장/미리 보는 중), 하트 남긴 곳. 고른 것만 보이고 바꿀 수 있다.
  * - 10-03 열리기 전에는 설명 줄이 "12월 11일에 열려요. 남기신 하트는 제가 기억하고 있어요."
+ * - "불편한 점 말하기"(2026-12-08 의견 보내기): 둘러보기 맨 아래, "오늘은 여기까지 할게요" 바로 위. 의견 시트(로미 머리)를 연다.
  * 웹에 없는 기능(로미에게 묻기 입력, 오늘 프로그램)은 줄을 두지 않는다.
  * 남긴 것은 이 박람회 것만이다. 웹은 하트를 남긴 시각이 없어 "오늘"만 가르지 않는다.
  */
@@ -61,6 +62,7 @@ export function RomiSheet({
   onWhereFound,
   onPickLeft,
   onDoneForToday,
+  onFeedback,
   onClose,
   initialPage = "main",
   prefairBody,
@@ -80,6 +82,8 @@ export function RomiSheet({
   /** 7-03 남기신 것 줄을 눌렀을 때: 시트를 닫고 지도에서 그 부스 카드를 연다. */
   onPickLeft: (boothId: string) => void;
   onDoneForToday: () => void;
+  /** "불편한 점 말하기": 로미 시트를 닫고 의견 시트를 연다. */
+  onFeedback?: () => void;
   onClose: () => void;
   /** 1-09 "지금 어디인지 알려 주기"는 바로 그 쪽으로, 8-04 "답 바꾸기"는 1-07로 연다. */
   initialPage?: "main" | "where" | "known";
@@ -351,6 +355,25 @@ export function RomiSheet({
             <span className="flex min-w-0 flex-1 flex-col gap-v2-x0-5 font-v2-medium">
               <span className="text-v2-t5 text-v2-fg-neutral">{entryCopy.knownTitle}</span>
               <span className="text-v2-t3 text-v2-fg-neutral-muted">{entryCopy.knownRowSub}</span>
+            </span>
+            <ChevronRight
+              aria-hidden
+              className="size-[var(--roam-v2-icon-size-md)] shrink-0 text-v2-fg-neutral-muted"
+            />
+          </button>
+        )}
+        {onFeedback && (
+          <button
+            type="button"
+            onClick={onFeedback}
+            className="flex w-full items-center gap-v2-x3 py-v2-x3 text-left active:bg-v2-bg-transparent-pressed"
+          >
+            <MessageSquareText
+              aria-hidden
+              className="size-[var(--roam-v2-icon-size-md)] shrink-0 text-v2-fg-neutral"
+            />
+            <span className="min-w-0 flex-1 text-v2-t5 font-v2-medium text-v2-fg-neutral">
+              {feedback.romiTitle}
             </span>
             <ChevronRight
               aria-hidden

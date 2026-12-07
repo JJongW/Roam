@@ -17,6 +17,9 @@ import type {
   NotificationStatus,
   NoteWithContext,
   SurveyResponse,
+  NewVocFeedback,
+  VocFeedback,
+  VocStatus,
   Booth,
   BoothListItem,
   BoothDetail,
@@ -812,6 +815,15 @@ export interface Repository {
   }): Promise<SurveyResponse>;
   /** 관리자 집계용 전체 응답. 실패는 던진다(빈 배열로 위장하지 않는다). */
   listSurveyResponses(surveyId: string): Promise<SurveyResponse[]>;
+
+  // VOC 의견(0091) — 서비스 롤 전용. /api/feedback과 /admin/voc만 부른다.
+  // 표가 아직 없으면(0091 적용 전) 던지지 않고 "not-ready"를 돌려준다. 그 밖의 실패는 던진다(0건으로 위장하지 않는다).
+  /** 원문은 그대로 넣는다(앞뒤 공백 자르기는 API가 한다). source는 app, status는 new. */
+  insertVocFeedback(row: NewVocFeedback): Promise<"saved" | "not-ready">;
+  /** 최근 것 먼저 limit건. */
+  listVocFeedback(opts: { limit: number }): Promise<VocFeedback[] | "not-ready">;
+  /** 없는 id면 null. */
+  setVocFeedbackStatus(id: string, status: VocStatus): Promise<VocFeedback | null | "not-ready">;
 
   // analytics
   /** `userId`는 로그인 사용자 id. 취향 세그먼트 × 행동 교차 분석의 조인 키이므로

@@ -67,6 +67,8 @@ export const V2_FILES = [
   "src/components/map-v2/romi-sheet.tsx",
   "src/components/map-v2/route-sheet.tsx",
   "src/components/map-v2/recap-sheet.tsx",
+  // 의견 보내기(2026-12-08)
+  "src/components/feedback/feedback-sheet.tsx",
   "src/components/inbox/inbox-bell.tsx",
   "src/components/inbox/inbox-screen.tsx",
   "src/components/booth-v2/mini-map.tsx",
