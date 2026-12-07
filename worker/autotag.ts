@@ -24,6 +24,7 @@ import os from "node:os";
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { readTaxonomyDir } from "@/lib/tags/taxonomy-dir";
+import { workerHeartbeat } from "./heartbeat";
 
 const argv = process.argv.slice(2).filter((a) => a !== "--");
 const one = (name: string) => {
@@ -399,9 +400,12 @@ async function main() {
     } catch (e) {
       log("회수 실패(계속 진행)", { error: e instanceof Error ? e.message : String(e) });
     }
+    // 돌았다는 기록(0085): 잡마다 한 줄, 10분마다 살아 있음. --once는 남기지 않는다.
+    const beat = await workerHeartbeat("autotag", { skip: ONCE });
     while (!stopping) {
       let worked = false;
       try {
+        await beat.alive();
         const j = await repo.claimJob(WORKER, [job.AUTOTAG_JOB]);
         if (j) {
           worked = true;
@@ -409,9 +413,11 @@ async function main() {
           log("잡 시작", { jobId: j.id, attempt: j.attempts });
           const outcome = await job.runAutotagJob(j, deps);
           log("잡 끝", { jobId: j.id, outcome, ms: Date.now() - t0 });
+          await beat.jobDone({ ok: outcome !== "failed", summary: `태깅 ${outcome}`, startedAt: new Date(t0).toISOString() });
         }
       } catch (e) {
         log("루프 오류", { error: e instanceof Error ? e.message : String(e) });
+        await beat.alive(e);
       }
       if (ONCE) break;
       if (!worked)

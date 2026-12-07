@@ -30,6 +30,7 @@ import { PENGUIN_CHAT_JOB, PENGUIN_DRAFT_JOB, runPenguinJob } from "@/lib/pengui
 import { getPenguinStore } from "@/lib/penguin/store";
 import { createSlackClient } from "@/lib/slack/client";
 import { createServiceClient } from "@/lib/supabase/server";
+import { workerHeartbeat } from "./heartbeat";
 
 const WORKER = `${os.hostname()}:${process.pid}:penguin`;
 /** 이 워커가 집는 잡. 초안(penguin_draft)과 대화 읽기(penguin_chat, 2026-12-02 Ted). */
@@ -121,23 +122,29 @@ async function main() {
     log("회수 실패(계속 진행)", { error: e instanceof Error ? e.message : String(e) });
   }
 
+  // 돌았다는 기록(0085): 잡마다 한 줄, 10분마다 살아 있음. --once는 남기지 않는다.
+  const beat = await workerHeartbeat("penguin", { skip: ONCE });
   while (!stopping) {
     let worked = false;
     try {
+      await beat.alive();
       const job = await repo.claimJob(WORKER, JOB_TYPES);
       if (job) {
         worked = true;
         const started = Date.now();
+        const startedAt = new Date(started).toISOString();
         log("잡 시작", { jobId: job.id, type: job.type, attempt: job.attempts, max: job.maxAttempts, mode: (job.payload as { mode?: string }).mode });
         const outcome =
           job.type === PENGUIN_CHAT_JOB
             ? await runPenguinChatJob(job, { ...chatDeps, today: todayISO(), nowMs: Date.now() })
             : await runPenguinJob(job, { ...deps, today: todayISO() });
         log("잡 끝", { jobId: job.id, outcome, ms: Date.now() - started });
+        await beat.jobDone({ ok: outcome !== "failed", summary: `${job.type} ${outcome}`, startedAt });
       }
     } catch (e) {
       // 큐 자체가 안 되는 상황(네트워크, 인증). 죽지 말고 쉬었다 다시 — 맥은 네트워크가 끊겼다 돌아오는 게 보통이다.
       log("루프 오류", { error: e instanceof Error ? e.message : String(e) });
+      await beat.alive(e);
     }
     if (ONCE) break;
     if (!worked) await sleep(POLL_MS);

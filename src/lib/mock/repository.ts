@@ -104,6 +104,8 @@ import type {
   CardNewsEpisode,
   CardNewsEpisodeBrand,
   CardNewsEpisodePatch,
+  BotHeartbeat,
+  NewBotHeartbeat,
   CardNewsBrandPatch,
   VisitorSession,
   WelcomeKit,
@@ -323,6 +325,9 @@ function paginate<T extends { id: string }>(
     start + limit < items.length ? (slice[slice.length - 1]?.id ?? null) : null;
   return { data: slice, nextCursor };
 }
+
+/** 봇 실행 기록(0085). 메모리라 프로세스마다 따로다(로컬 개발과 테스트 전용). */
+const mockHeartbeats: BotHeartbeat[] = [];
 
 export class MockRepository implements Repository {
   readonly mode = "mock" as const;
@@ -1758,6 +1763,18 @@ export class MockRepository implements Repository {
       .map((b) => ({ ...b, name: names.get(b.participantId) ?? "" }))
       .sort(compareCardNewsBrands);
     return structuredClone({ ...e, brands });
+  }
+
+  async recordBotHeartbeat(row: NewBotHeartbeat): Promise<void> {
+    mockHeartbeats.push({ ...row, id: `hb_${mockHeartbeats.length + 1}`, finishedAt: row.finishedAt ?? new Date().toISOString() });
+  }
+
+  async listBotHeartbeats(opts: { since: string; limit?: number; bot?: string; kind?: BotHeartbeat["kind"] }): Promise<BotHeartbeat[]> {
+    return mockHeartbeats
+      .filter((h) => h.finishedAt >= opts.since && (!opts.bot || h.bot === opts.bot) && (!opts.kind || h.kind === opts.kind))
+      .sort((a, b) => b.finishedAt.localeCompare(a.finishedAt))
+      .slice(0, opts.limit ?? 2000)
+      .map((h) => ({ ...h }));
   }
 
   async listCardNewsEpisodes(opts?: { exhibitionId?: string }): Promise<CardNewsEpisode[]> {

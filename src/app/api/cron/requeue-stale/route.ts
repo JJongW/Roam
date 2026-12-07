@@ -1,6 +1,7 @@
 import { ok } from "@/lib/api/http";
 import { createServiceClient } from "@/lib/supabase/server";
 import { hasSupabase } from "@/lib/env";
+import { cronBeat } from "@/lib/ops/cron-beat";
 
 /**
  * 죽은 워커가 들고 있는 잡을 회수한다(0052의 `requeue_stale_jobs`).
@@ -25,8 +26,13 @@ export async function GET(req: Request) {
   }
   if (!hasSupabase) return ok({ requeued: 0, note: "supabase 미설정" });
 
+  const startedAt = new Date().toISOString();
   const db = createServiceClient();
   const { data, error } = await db.rpc("requeue_stale_jobs", {});
-  if (error) throw new Error(`잡 회수 실패: ${error.message}`);
+  if (error) {
+    await cronBeat("requeue-stale", startedAt, { ok: false, error: error.message });
+    throw new Error(`잡 회수 실패: ${error.message}`);
+  }
+  await cronBeat("requeue-stale", startedAt, { ok: true });
   return ok({ requeued: Number(data ?? 0) });
 }

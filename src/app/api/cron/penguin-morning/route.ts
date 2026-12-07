@@ -1,4 +1,5 @@
 import { ok } from "@/lib/api/http";
+import { cronBeat } from "@/lib/ops/cron-beat";
 import { getRepository } from "@/lib/repositories";
 import { todayISO } from "@/lib/exhibition/current";
 import { runPenguinMorning } from "@/lib/penguin/morning";
@@ -22,6 +23,7 @@ export async function GET(req: Request) {
     return new Response("unauthorized", { status: 401 });
   }
   if (!process.env.SLACK_PENGUIN_BOT_TOKEN) return ok({ status: "skipped", note: "SLACK_PENGUIN_BOT_TOKEN 없음" });
+  const startedAt = new Date().toISOString();
   try {
     const slack = penguinSlack();
     const report = await runPenguinMorning({
@@ -31,9 +33,11 @@ export async function GET(req: Request) {
       post: ({ text }) => slack.postMessage({ text }),
     });
     console.log(`[penguin-morning] ${JSON.stringify(report)}`);
+    await cronBeat("penguin-morning", startedAt, { ok: true });
     return ok(report);
   } catch (e) {
     console.error("[penguin-morning] 실패", { error: e instanceof Error ? e.message : String(e) });
+    await cronBeat("penguin-morning", startedAt, { ok: false, error: e });
     return new Response("error", { status: 500 });
   }
 }

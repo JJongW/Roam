@@ -25,6 +25,8 @@ import { generateArticle } from "@/lib/articles/generate";
 import { ARTICLE_DRAFT_JOB } from "@/lib/articles/jobs";
 import { articleLlmWriter } from "@/lib/articles/llm";
 import type { Job } from "@/lib/types";
+import { workerHeartbeat } from "./heartbeat";
+import { chamsaeProxy } from "./chamsae-proxy";
 
 const WORKER = `${os.hostname()}:${process.pid}`;
 /** 큐가 비었을 때 쉬는 시간. 잡이 하루 수십 건이라 촘촘히 돌 이유가 없다. */
@@ -105,7 +107,9 @@ function log(msg: string, extra?: Record<string, unknown>) {
   console.log(JSON.stringify(line));
 }
 
-async function tick(): Promise<boolean> {
+type Beat = Awaited<ReturnType<typeof workerHeartbeat>>;
+
+async function tick(beat: Beat): Promise<boolean> {
   const repo = await getRepository();
   const job = await repo.claimJob(WORKER, TYPES.length ? TYPES : undefined);
   if (!job) return false;
@@ -127,12 +131,14 @@ async function tick(): Promise<boolean> {
     const result = await handler(job, { repo });
     await repo.finishJob(job.id, { ok: true, result });
     log("잡 완료", { jobId: job.id, ms: Date.now() - started });
+    await beat.jobDone({ ok: true, summary: job.type, startedAt: new Date(started).toISOString() });
   } catch (e) {
     const error = e instanceof Error ? e.message : String(e);
     // 지수 백오프 — 같은 실패를 즉시 반복하면 요금만 나간다.
     const retryAfterMs = Math.min(15 * 60_000, 2 ** job.attempts * 30_000);
     await repo.finishJob(job.id, { ok: false, error, retryAfterMs });
     log("잡 실패", { jobId: job.id, error, retryAfterMs });
+    await beat.jobDone({ ok: false, summary: job.type, error: e, startedAt: new Date(started).toISOString() });
   }
   return true;
 }
@@ -152,14 +158,21 @@ async function main() {
       error: e instanceof Error ? e.message : String(e),
     });
   }
+  // 돌았다는 기록(0085): 잡마다 한 줄, 10분마다 살아 있음. WORKER_ONCE는 남기지 않는다.
+  const beat = await workerHeartbeat("worker", { skip: ONCE });
+  // 소식참새 대신 기록(참새는 DB 비밀값을 받지 않는다). 10분에 한 번 참새 상태 파일과 로그를 읽는다. WORKER_ONCE는 건너뛴다.
+  const chamsae = ONCE ? null : chamsaeProxy();
   while (!stopping) {
     let worked = false;
     try {
-      worked = await tick();
+      await beat.alive();
+      await chamsae?.();
+      worked = await tick(beat);
     } catch (e) {
       // 큐 자체가 안 되는 상황(네트워크·인증). 죽지 말고 쉬었다 다시 — 맥미니는
       // 집 컴퓨터라 네트워크가 끊겼다 돌아오는 게 정상 상황이다.
       log("루프 오류", { error: e instanceof Error ? e.message : String(e) });
+      await beat.alive(e);
     }
     if (ONCE) {
       log(worked ? "잡 하나 처리하고 종료(WORKER_ONCE)" : "큐가 비어 종료(WORKER_ONCE)");
