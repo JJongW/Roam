@@ -14,6 +14,7 @@
 --   approved_at : 누른 시각
 --   planned_at  : 승인한 게시 시각(편의 planned_at을 그대로 적는다)
 --   slide_count, caption_sha256, preview_prepared_at : 무엇을 보고 승인했는지
+--   (episode_id, planned_at, preview_prepared_at)은 한 번만 남는다. 두 번 눌러도, 동시에 보내도 한 줄이다.
 --   실제 게시는 지금처럼 npm run ig:publish가 한다. 이 표는 게시하지 않는다.
 --
 -- 서비스 롤 전용(정책 없음 = anon 차단, 0084와 같다). 적용은 손으로 한다(Supabase SQL Editor).
@@ -38,7 +39,8 @@ create table if not exists card_news_approval (
   planned_at           timestamptz not null,
   slide_count          integer not null check (slide_count between 1 and 20),
   caption_sha256       text not null check (caption_sha256 ~ '^[0-9a-f]{64}$'),
-  preview_prepared_at  timestamptz not null
+  preview_prepared_at  timestamptz not null,
+  unique (episode_id, planned_at, preview_prepared_at)
 );
 
 create index if not exists card_news_approval_episode_idx on card_news_approval (episode_id, approved_at desc);

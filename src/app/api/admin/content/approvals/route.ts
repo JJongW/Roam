@@ -10,6 +10,7 @@ import { getCardNewsApprovalStore } from "@/lib/card-news/approval-store";
  * 게시하지 않는다. 실제 게시는 지금처럼 npm run ig:publish가 한다.
  * 화면이 버튼을 켠 조건(카드 장을 다 봄, 캡션을 끝까지 읽음)을 여기서 다시 본다. 그사이 올릴 시각이나 미리보기가
  * 바뀌었으면 거절한다(본 것과 승인한 것이 달라지지 않게). 이미 같은 것을 승인했으면 새 줄을 남기지 않는다.
+ * 동시에 두 번 보내 둘 다 위 확인을 지나도 표의 unique(0086)가 한 줄만 남기고, 늦은 쪽은 그 줄을 "already"로 받는다.
  */
 export async function POST(req: Request) {
   return withErrorBoundary(req, async () => {
@@ -36,7 +37,7 @@ export async function POST(req: Request) {
     const [latest] = await store.latestApprovals([ep.id]);
     if (approvalIsCurrent(latest, ep, preview)) return ok({ state: "already" as const, approval: latest });
 
-    const approval = await store.addApproval({
+    const { approval, created } = await store.addApproval({
       episodeId: ep.id,
       approvedBy: actor,
       plannedAt: ep.plannedAt!,
@@ -44,6 +45,6 @@ export async function POST(req: Request) {
       captionSha256: createHash("sha256").update(preview!.caption).digest("hex"),
       previewPreparedAt: preview!.preparedAt,
     });
-    return ok({ state: "done" as const, approval });
+    return ok({ state: created ? ("done" as const) : ("already" as const), approval });
   });
 }

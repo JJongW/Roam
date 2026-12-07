@@ -11,8 +11,15 @@ export interface CardNewsApprovalStore {
   listPreviews(episodeIds: string[]): Promise<CardNewsPreview[]>;
   /** 편마다 가장 최근 승인 하나. */
   latestApprovals(episodeIds: string[]): Promise<CardNewsApproval[]>;
-  addApproval(a: Omit<CardNewsApproval, "id" | "approvedAt">): Promise<CardNewsApproval>;
+  /**
+   * 승인 한 줄을 덧붙인다. 같은 편, 같은 올릴 시각, 같은 미리보기로 이미 남은 줄이 있으면(동시에 두 번 보낸 경우 포함)
+   * 새로 쓰지 않고 그 줄을 돌려준다(0086 unique). created는 이번에 새로 썼는지.
+   */
+  addApproval(a: Omit<CardNewsApproval, "id" | "approvedAt">): Promise<{ approval: CardNewsApproval; created: boolean }>;
 }
+
+const sameKey = (x: Pick<CardNewsApproval, "episodeId" | "plannedAt" | "previewPreparedAt">, y: typeof x) =>
+  x.episodeId === y.episodeId && Date.parse(x.plannedAt) === Date.parse(y.plannedAt) && Date.parse(x.previewPreparedAt) === Date.parse(y.previewPreparedAt);
 
 export function createMemoryApprovalStore(seed: { previews?: CardNewsPreview[] } = {}): CardNewsApprovalStore & {
   previews: CardNewsPreview[];
@@ -33,9 +40,11 @@ export function createMemoryApprovalStore(seed: { previews?: CardNewsPreview[] }
       return [...out.values()];
     },
     async addApproval(a) {
+      const existing = approvals.find((x) => sameKey(x, a));
+      if (existing) return { approval: { ...existing }, created: false };
       const row = { ...a, id: `ap_${++n}`, approvedAt: new Date(Date.now() + n).toISOString() };
       approvals.push(row);
-      return { ...row };
+      return { approval: { ...row }, created: true };
     },
   };
 }
@@ -70,6 +79,10 @@ const fromApproval = (r: ApprovalRow): CardNewsApproval => ({
   previewPreparedAt: r.preview_prepared_at,
 });
 
+const PAGE = 1000;
+/** Postgres unique 위반. */
+const UNIQUE_VIOLATION = "23505";
+
 function fail(what: string, error: { message: string }): never {
   throw new Error(`[card-news] ${what} 실패: ${error.message}`);
 }
@@ -85,15 +98,22 @@ function supabaseStore(): CardNewsApprovalStore {
     },
     async latestApprovals(ids) {
       if (ids.length === 0) return [];
-      const { data, error } = await db()
-        .from("card_news_approval")
-        .select("*")
-        .in("episode_id", ids)
-        .order("approved_at", { ascending: false })
-        .limit(2000);
-      if (error) fail("승인 기록 읽기", error);
+      // PostgREST는 한 번에 1천 줄까지만 준다. 잘린 채 "승인 없음"으로 보이지 않게 끝까지 넘겨 읽는다.
+      const rows: ApprovalRow[] = [];
+      for (let from = 0; ; from += PAGE) {
+        const { data, error } = await db()
+          .from("card_news_approval")
+          .select("*")
+          .in("episode_id", ids)
+          .order("approved_at", { ascending: false })
+          .order("id", { ascending: true })
+          .range(from, from + PAGE - 1);
+        if (error) fail("승인 기록 읽기", error);
+        rows.push(...((data ?? []) as ApprovalRow[]));
+        if (!data || data.length < PAGE) break;
+      }
       const out = new Map<string, CardNewsApproval>();
-      for (const r of (data ?? []) as ApprovalRow[]) if (!out.has(r.episode_id)) out.set(r.episode_id, fromApproval(r));
+      for (const r of rows) if (!out.has(r.episode_id)) out.set(r.episode_id, fromApproval(r));
       return [...out.values()];
     },
     async addApproval(a) {
@@ -109,16 +129,30 @@ function supabaseStore(): CardNewsApprovalStore {
         })
         .select("*")
         .single();
+      if (error?.code === UNIQUE_VIOLATION) {
+        // 같은 승인이 이미 있다(동시에 두 번 보냄). 그 줄을 돌려준다.
+        const { data: rows, error: readError } = await db()
+          .from("card_news_approval")
+          .select("*")
+          .eq("episode_id", a.episodeId)
+          .eq("planned_at", a.plannedAt)
+          .eq("preview_prepared_at", a.previewPreparedAt)
+          .limit(1);
+        if (readError) fail("이미 남은 승인 읽기", readError);
+        if (!rows?.[0]) fail("승인 기록 남기기", { message: "겹친다고 했지만 기존 줄을 찾지 못했어요" });
+        return { approval: fromApproval(rows[0] as ApprovalRow), created: false };
+      }
       if (error || !data) fail("승인 기록 남기기", error ?? { message: "저장된 행이 없어요" });
-      return fromApproval(data as ApprovalRow);
+      return { approval: fromApproval(data as ApprovalRow), created: true };
     },
   };
 }
 
-let memory: ReturnType<typeof createMemoryApprovalStore> | null = null;
+// 키가 없을 때(mock)의 저장소. MockRepository처럼 globalThis에 둬서 HMR과 라우트 사이에서 같은 것을 쓴다.
+const g = globalThis as unknown as { __roamCardNewsApprovals?: ReturnType<typeof createMemoryApprovalStore> };
 
 export function getCardNewsApprovalStore(): CardNewsApprovalStore {
   if (hasSupabase) return supabaseStore();
-  memory ??= createMemoryApprovalStore();
-  return memory;
+  g.__roamCardNewsApprovals ??= createMemoryApprovalStore();
+  return g.__roamCardNewsApprovals;
 }

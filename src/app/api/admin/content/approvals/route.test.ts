@@ -91,6 +91,14 @@ describe("POST /api/admin/content/approvals", () => {
     expect((await post({ seenSlides: 1 })).status).toBe(409);
   });
 
+  it("동시에 두 번 보내도 한 줄만 남고, 늦은 쪽은 그 줄을 받는다", async () => {
+    const [a, b] = await Promise.all([post({}), post({})]);
+    expect([a.status, b.status]).toEqual([200, 200]);
+    const states = [(await a.json()).data.state, (await b.json()).data.state].sort();
+    expect(states).toEqual(["already", "done"]);
+    expect(h.store.approvals).toHaveLength(1);
+  });
+
   it("누군지 모르면 403", async () => {
     h.actor = null;
     expect((await post({})).status).toBe(403);
