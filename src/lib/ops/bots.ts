@@ -135,14 +135,15 @@ export const BOTS: BotDef[] = [
     name: "Vercel Cron",
     kind: "server",
     where: "서버",
-    schedule: "9시 펭귄 아침 목록, 10시 브랜드 등장 알림, 12시 멈춘 일 다시, 13시 인스타 토큰 갱신",
+    schedule: "9시 펭귄 아침 목록, 10시 브랜드 등장 알림, 12시 멈춘 일 다시, 13시 인스타 토큰 갱신, 13시 30분 인스타 성과 수집",
     keys: [
       { key: "cron:penguin-morning", label: "펭귄 아침 목록", staleAfterMin: DAY + 60 },
       { key: "cron:brand-appear", label: "브랜드 등장 알림", staleAfterMin: DAY + 60 },
       { key: "cron:requeue-stale", label: "멈춘 일 다시", staleAfterMin: DAY + 60 },
       { key: "cron:ig-token-refresh", label: "인스타 토큰 갱신", staleAfterMin: DAY + 60 },
+      { key: "cron:ig-insights", label: "인스타 성과 수집", staleAfterMin: DAY + 60 },
     ],
-    auto: ["펭귄 아침 목록", "멈춘 일 다시 줄 세우기", "인스타 토큰 갱신", "브랜드 등장 알림"],
+    auto: ["펭귄 아침 목록", "멈춘 일 다시 줄 세우기", "인스타 토큰 갱신", "인스타 성과 수집", "브랜드 등장 알림"],
     approval: [],
   },
 ];

@@ -4,6 +4,15 @@ import { approverSetup, botTokens, buildPeople, maskEmail, permissionsOf, type A
 import { SettingsNav } from "@/components/admin/settings/settings-nav";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
+import { getRepository } from "@/lib/repositories";
+import { getAdminActor } from "@/lib/api/http";
+import { adminApproverSlackId } from "@/lib/ops/approvals";
+import { loadRoleTables } from "@/lib/admin/roles-service";
+import { approverCount, effectiveAccess, ROLE_KEYS, ROLE_LABEL } from "@/lib/admin/roles";
+import { canUndo } from "@/lib/admin/undo";
+import type { ChangeRecord } from "@/lib/types";
+import { PermissionSwitch, ResetOverrides, RoleSegment } from "@/components/admin/settings/role-controls";
+import { UndoButton } from "@/components/admin/sales/sales-actions";
 
 export const metadata = { title: "관리자와 권한" };
 export const dynamic = "force-dynamic";
@@ -25,6 +34,22 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
   const selected = people.find((x) => x.key === p) ?? people[0] ?? null;
   const tokens = botTokens(process.env);
   const setup = approverSetup(process.env);
+  const repo = await getRepository();
+  const [roleLoad, actor] = await Promise.all([loadRoleTables(repo), getAdminActor()]);
+  const tables = roleLoad.state === "ok" ? roleLoad.tables : null;
+  const canEdit = !!adminApproverSlackId(actor);
+  const isSelf = !!selected && !!actor && selected.email === actor.trim().toLowerCase();
+  const access = tables && selected ? effectiveAccess(selected, tables) : null;
+  const lastApprover = !!(tables && access?.role === "approver" && approverCount(people, tables) <= 1);
+  let log: ChangeRecord[] | null = [];
+  if (tables && selected) {
+    try {
+      log = await repo.listChanges({ entity: "admin_role", entityId: selected.email, limit: 10 });
+    } catch (e) {
+      console.error("[admin/settings] 변경 이력 읽기 실패", e);
+      log = null;
+    }
+  }
 
   return (
     <div data-admin-wide className="grid gap-5">
@@ -32,8 +57,15 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
       <div>
         <h1 className="text-2xl font-bold">관리자와 권한</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          지금 관리자 문은 ADMIN_EMAILS 메일 목록 하나라 역할이 없어요. 아래 권한은 지금 규칙으로 읽은 것이고, 여기서 바꾸지 않아요.
+          {tables
+            ? "들어오는 문은 지금처럼 ADMIN_EMAILS예요. 이 표는 들어온 사람이 무엇을 할 수 있는지만 정해요. 바꾸면 바로 저장되고 변경 이력에 남아요."
+            : "지금 관리자 문은 ADMIN_EMAILS 메일 목록 하나라 역할이 없어요. 아래 권한은 지금 규칙으로 읽은 것이고, 여기서 바꾸지 않아요."}
         </p>
+        {roleLoad.state === "missing" && (
+          <p className="mt-1 text-xs text-warning">역할 표(0089)가 아직 운영에 없어서 보기만 해요. 0089를 적용하면 역할과 권한을 여기서 바꿀 수 있어요.</p>
+        )}
+        {roleLoad.state === "error" && <p className="mt-1 text-xs text-warning">역할 표를 읽지 못해서 보기만 해요. 잠시 뒤 새로 고쳐 주세요.</p>}
+        {tables && !canEdit && <p className="mt-1 text-xs text-muted-foreground">권한은 슬랙 승인자와 이어진 관리자만 바꿀 수 있어요. 지금은 보기만 해요.</p>}
       </div>
 
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
@@ -41,7 +73,7 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
           <div className="grid grid-cols-[1fr_6rem_6rem] gap-3 bg-secondary px-4 py-2 text-[11px] font-bold text-muted-foreground">
             <span>사람</span>
             <span>관리자</span>
-            <span>승인자</span>
+            <span>{tables ? "역할" : "승인자"}</span>
           </div>
           {people.length === 0 && <p className="px-4 py-6 text-sm text-muted-foreground">ADMIN_EMAILS가 비어 있어요. 기록 없음</p>}
           {people.map((x) => (
@@ -57,7 +89,16 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
             >
               <span className="truncate font-semibold">{maskEmail(x.email)}</span>
               <span className={cn("text-xs", !x.admin && "text-muted-foreground")}>{x.admin ? "관리자" : "목록 밖"}</span>
-              <span className={cn("text-xs", !x.approver && "text-muted-foreground")}>{x.approver ? "승인자" : "아님"}</span>
+              {tables ? (
+                <span className="text-xs">
+                  {ROLE_LABEL[effectiveAccess(x, tables).role]}
+                  {effectiveAccess(x, tables).permissions.some((q) => q.override !== null) && (
+                    <span className="ml-1 rounded bg-warning/10 px-1 text-[10px] text-warning">덮어씀</span>
+                  )}
+                </span>
+              ) : (
+                <span className={cn("text-xs", !x.approver && "text-muted-foreground")}>{x.approver ? "승인자" : "아님"}</span>
+              )}
             </Link>
           ))}
           <div className="grid grid-cols-[1fr_6rem_6rem] items-start gap-3 border-t border-border px-4 py-2.5 text-sm">
@@ -72,7 +113,7 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
           </div>
         </div>
 
-        {selected ? (
+        {selected && !tables ? (
           <Card className="grid content-start gap-3 p-5" aria-label="권한">
             <div>
               <span className="text-xs text-muted-foreground">권한 보기</span>
@@ -108,6 +149,87 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
               </tbody>
             </table>
             <p className="text-[11px] text-muted-foreground">권한을 사람마다 바꾸려면 역할 표와 승인이 필요해요. 지금은 보기만 해요.</p>
+          </Card>
+        ) : null}
+        {selected && tables && access ? (
+          <Card className="grid content-start gap-3 p-5" aria-label="권한">
+            <div>
+              <span className="text-xs text-muted-foreground">권한</span>
+              <h2 className="text-lg font-bold">{maskEmail(selected.email)}</h2>
+              <span className="text-xs text-muted-foreground">
+                {selected.admin ? "관리자" : "관리자 목록 밖"}, 슬랙 {selected.slack ?? "연결 없음"}
+                {access.roleFrom === "default" ? ". 역할 표에 줄이 없어 지금 규칙(승인자 연결)으로 읽었어요" : ""}
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="text-muted-foreground">역할</span>
+              <RoleSegment
+                person={selected.key}
+                role={access.role}
+                roles={ROLE_KEYS.map((k) => ({ key: k, label: ROLE_LABEL[k] }))}
+                disabled={!canEdit || lastApprover || isSelf}
+              />
+            </div>
+            {(lastApprover || isSelf) && canEdit && (
+              <small className="text-[11px] text-muted-foreground">
+                {isSelf ? "자기 역할은 다른 승인자가 바꿔요(자기 권한 바꾸기를 끌 수 없어요)" : "마지막 승인자라 역할을 바꿀 수 없어요"}
+              </small>
+            )}
+            <table className="w-full text-left text-xs">
+              <thead className="text-[11px] font-bold text-muted-foreground">
+                <tr>
+                  <th scope="col" className="py-1.5">할 일</th>
+                  <th scope="col" className="py-1.5">{ROLE_LABEL[access.role]} 기본값</th>
+                  <th scope="col" className="py-1.5">이 사람</th>
+                </tr>
+              </thead>
+              <tbody>
+                {access.permissions.map((q) => {
+                  const rule = permissionsOf(selected).find((r) => r.what === q.what)?.rule;
+                  const lock = q.key === "manage-roles" && q.effective && (isSelf || lastApprover);
+                  return (
+                    <tr key={q.key} className="border-t border-border align-top">
+                      <td className="py-2 pr-3">
+                        <b className="block">{q.what}</b>
+                        {rule && <small className="text-[11px] text-muted-foreground">지금 실제 규칙: {rule}</small>}
+                      </td>
+                      <td className="py-2 pr-3 text-muted-foreground">{q.roleDefault ? "할 수 있어요" : "못 해요"}</td>
+                      <td className="py-2">
+                        <span className="flex items-center gap-2">
+                          <PermissionSwitch person={selected.key} permission={q.key} what={q.what} checked={q.effective} disabled={!canEdit || lock} />
+                          {q.override !== null && <span className="rounded bg-warning/10 px-1 text-[10px] text-warning">덮어씀</span>}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+            <div className="flex flex-wrap items-center gap-2">
+              <ResetOverrides person={selected.key} disabled={!canEdit || !access.permissions.some((q) => q.override !== null)} />
+              <span className="text-[11px] text-muted-foreground">바꾸면 바로 저장되고 변경 이력에 남아요</span>
+            </div>
+            <p className="text-[11px] text-muted-foreground">
+              이 표는 아직 다른 관리자 화면을 막지 않아요. 실제로 막는 규칙은 각 줄의 &quot;지금 실제 규칙&quot;이에요(다음 단계에서 이 표로 막아요).
+            </p>
+            <div className="grid gap-1.5 border-t border-border pt-3">
+              <b className="text-xs">변경 이력</b>
+              {log === null ? (
+                <span className="text-xs text-muted-foreground">변경 이력을 읽지 못했어요</span>
+              ) : log.length === 0 ? (
+                <span className="text-xs text-muted-foreground">기록 없음</span>
+              ) : (
+                log.map((c) => (
+                  <div key={c.id} className="flex items-center justify-between gap-2 rounded-lg bg-secondary px-3 py-2 text-[11px]">
+                    <span>
+                      <span className="text-muted-foreground">{c.createdAt.slice(5, 16).replace("T", " ")}</span>{" "}
+                      {c.actor ? maskEmail(c.actor) : "누군지 기록 없음"}: {c.reason}
+                    </span>
+                    {canUndo(c) && <UndoButton changeId={c.id} disabled={!canEdit} />}
+                  </div>
+                ))
+              )}
+            </div>
           </Card>
         ) : null}
       </div>

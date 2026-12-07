@@ -266,9 +266,11 @@ export interface PerfRow {
   fairLink: string | null;
   note: string | null;
   permalink: string | null;
+  /** 인스타 게시물 id(0084). 숫자는 화면이 0088 표에서 이 id로 찾는다. */
+  mediaId: string | null;
 }
 
-/** 게시된 회차 성과 줄. 도달, 저장, 팔로우는 수집이 멈춰 화면이 "수집 필요"로 둔다. 최근 올린 것 먼저, 시각 모름은 뒤. */
+/** 게시된 회차 성과 줄. 도달, 저장, 팔로우는 화면이 0088 표에서 mediaId로 찾는다. 최근 올린 것 먼저, 시각 모름은 뒤. */
 export function perfRows(episodes: CardNewsEpisode[], fairs: FairLite[], limit = 12): PerfRow[] {
   const fairOf = new Map(fairs.map((f) => [f.id, f]));
   return episodes
@@ -281,7 +283,7 @@ export function perfRows(episodes: CardNewsEpisode[], fairs: FairLite[], limit =
       const notes: string[] = [];
       if (!ep.postedAt) notes.push("올린 시각 기록 없음");
       if (ep.status !== "posted") notes.push(`편 상태는 아직 "${CARD_NEWS_STATUS_LABEL[ep.status as CardNewsStatus]}"`);
-      if (!ep.mediaId) notes.push("media id가 없어 행사와 잇지 못해요");
+      if (!ep.mediaId) notes.push("인스타 게시물과 잇지 않았어요");
       return {
         id: ep.id,
         label: `${name} ${ep.no}편`,
@@ -291,6 +293,7 @@ export function perfRows(episodes: CardNewsEpisode[], fairs: FairLite[], limit =
         fairLink: ep.mediaId && f ? `${f.name}, ${ep.postedAt ? fairPhaseLabel(kstDay(ep.postedAt), f) : "날짜 기록 없음"}` : null,
         note: notes.length ? notes.join(", ") : null,
         permalink: ep.permalink,
+        mediaId: ep.mediaId,
       };
     });
 }

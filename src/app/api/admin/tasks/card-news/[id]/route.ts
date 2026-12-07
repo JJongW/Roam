@@ -1,6 +1,8 @@
-import { notFound, ok, parseBody, requireAdmin, withErrorBoundary } from "@/lib/api/http";
+import { fail, notFound, ok, parseBody, requireAdmin, withErrorBoundary } from "@/lib/api/http";
 import { getRepository } from "@/lib/repositories";
 import { cardNewsEpisodeActionSchema } from "@/lib/card-news/schema";
+import { postViews } from "@/lib/instagram/insights";
+import { getInsightsStore } from "@/lib/instagram/insights-server";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -24,6 +26,27 @@ export async function POST(req: Request, { params }: Ctx) {
       if (!ep.brands.some((b) => b.participantId === a.participantId)) return notFound("이 편에 없는 브랜드예요");
       await repo.upsertCardNewsEpisodeBrand(id, a.participantId, { confirm: a.confirm });
       return ok({ episode: await repo.getCardNewsEpisode(id) });
+    }
+    if (a.action === "media") {
+      const ep = await repo.getCardNewsEpisode(id);
+      if (!ep) return notFound("편을 찾을 수 없어요");
+      if (a.mediaId === null) {
+        // 잘못 이은 게시물을 푼다. 주소도 그 게시물 것이라 같이 비운다. 올림 상태와 시각은 그대로 둔다.
+        return ok({ episode: await repo.updateCardNewsEpisode(id, { mediaId: null, permalink: null }) });
+      }
+      // 수집한 게시물만 이을 수 있다(고르는 목록과 같은 원천). 아무 숫자나 받지 않는다.
+      const post = postViews(await getInsightsStore().listMediaSnapshots({ mediaIds: [a.mediaId] }))[0];
+      if (!post) return notFound("수집한 인스타 게시물 기록에 없는 게시물이에요");
+      const other = (await repo.listCardNewsEpisodes()).find((e) => e.mediaId === a.mediaId && e.id !== id);
+      if (other) return fail("CONFLICT", `이 게시물은 이미 다른 편(${other.no}편 ${other.title})과 이어져 있어요`);
+      // 게시물이 있으니 올린 것은 사실이다. 아직 올림이 아니면 게시물의 올린 시각으로 올림 표시도 한다.
+      const episode = await repo.updateCardNewsEpisode(id, {
+        mediaId: a.mediaId,
+        permalink: post.permalink ?? ep.permalink,
+        ...(ep.status !== "posted" ? { status: "posted" as const, postedAt: ep.postedAt ?? post.postedAt } : {}),
+      });
+      if (!episode) return notFound("편을 찾을 수 없어요");
+      return ok({ episode });
     }
     const patch =
       a.action === "status"
