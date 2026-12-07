@@ -105,6 +105,32 @@ describe("POST /api/feedback", () => {
     expect((await post({ ...base, deviceId: "dev-9" }, "192.0.2.99")).status).toBe(429);
   });
 
+  it("계정이 app_user에 없어 외래 키 오류(23503)가 나면 계정 없이 한 번만 다시 넣는다", async () => {
+    h.userId = "bearer-only-user";
+    const repo = await getRepository();
+    const real = repo.insertVocFeedback.bind(repo);
+    const spy = vi
+      .spyOn(repo, "insertVocFeedback")
+      .mockRejectedValueOnce(new Error("VOC 의견 저장 실패: insert or update violates foreign key constraint (23503)"))
+      .mockImplementation(real);
+    const res = await post(base);
+    expect(res.status).toBe(201);
+    expect(spy).toHaveBeenCalledTimes(2);
+    expect(spy.mock.calls[1][0].userId).toBeNull();
+    expect((await rows())[0].userId).toBeNull();
+  });
+
+  it("외래 키 오류가 또 나면 더 다시 넣지 않고 500", async () => {
+    h.userId = "bearer-only-user";
+    const repo = await getRepository();
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const spy = vi
+      .spyOn(repo, "insertVocFeedback")
+      .mockRejectedValue(new Error("VOC 의견 저장 실패: fk (23503)"));
+    expect((await post(base)).status).toBe(500);
+    expect(spy).toHaveBeenCalledTimes(2);
+  });
+
   it("표가 없으면(0091 적용 전) 500이 아니라 503 not-ready", async () => {
     const repo = await getRepository();
     vi.spyOn(repo, "insertVocFeedback").mockResolvedValue("not-ready");

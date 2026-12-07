@@ -43,7 +43,7 @@ export async function POST(req: Request) {
 
   try {
     const repo = await getRepository();
-    const saved = await repo.insertVocFeedback({
+    const row = {
       entry: input.entry,
       platform: input.platform,
       text: input.text,
@@ -52,7 +52,15 @@ export async function POST(req: Request) {
       screen: input.screen,
       deviceId: input.deviceId,
       userId,
-    });
+    };
+    let saved: "saved" | "not-ready";
+    try {
+      saved = await repo.insertVocFeedback(row);
+    } catch (e) {
+      // Bearer로 온 계정이 app_user에 아직 없으면 외래 키 오류(23503)가 난다. 의견은 계정 없이 한 번만 다시 넣는다.
+      if (!userId || !isForeignKeyError(e)) throw e;
+      saved = await repo.insertVocFeedback({ ...row, userId: null });
+    }
     if (saved === "not-ready") return json({ error: "not-ready" }, 503);
   } catch (e) {
     // 원문이 섞여 들어갈 수 있는 값은 지우고 남긴다.
@@ -61,4 +69,10 @@ export async function POST(req: Request) {
     return json({ error: "failed" }, 500);
   }
   return json({ ok: true }, 201);
+}
+
+/** 저장소 쓰기 실패 문구는 "… (코드)"로 끝난다(supabase/repository.ts maybeWrote). 외래 키 위반은 23503. */
+function isForeignKeyError(e: unknown): boolean {
+  const code = (e as { code?: unknown } | null)?.code;
+  return code === "23503" || (e instanceof Error && /\(23503\)/.test(e.message));
 }
