@@ -262,16 +262,31 @@ export function EpisodeSteps({ name, steps }: { name: string; steps: StepRow[] }
   );
 }
 
-const need = <span className="ml-1 whitespace-nowrap rounded border border-dashed border-muted-foreground px-1 text-[10px] font-medium text-muted-foreground">수집 필요</span>;
+/** 게시된 회차 성과 칸 하나에 보일 숫자(0088 마지막 읽기). */
+export interface PerfNumbers {
+  reach: number | null;
+  saved: number | null;
+  follows: number | null;
+  ageHours: number;
+}
 
-/** 게시된 회차 성과. 도달, 저장, 팔로우는 수집이 10-21에 멈춰 "수집 필요". 행사 연결은 편의 media id로 잇는다. */
-export function PerfTable({ rows }: { rows: PerfRow[] }) {
+const noRecord = <span className="text-muted-foreground">기록 없음</span>;
+const cell = (n: number | null | undefined) => (typeof n === "number" ? n : noRecord);
+
+/** 게시된 회차 성과. 도달, 저장, 팔로우는 이은 게시물의 마지막 읽기(지표 > 인스타와 같은 표). 게시물과 잇지 않은 편은 기록 없음. */
+export function PerfTable({ rows, numbers, readError }: { rows: PerfRow[]; numbers: Map<string, PerfNumbers>; readError?: string | null }) {
   return (
     <section aria-label="게시된 회차 성과" className="grid gap-2.5">
       <div className="flex flex-wrap items-baseline justify-between gap-3">
         <h2 className="text-lg font-bold">게시된 회차 성과</h2>
         <span className="text-xs text-muted-foreground">
-          게시 24시간과 7일 뒤에 읽어요. 인스타 수집은 10-21에 멈춰 다시 돌려야 해요{need}
+          {readError ? "인스타 기록을 읽지 못했어요. 마이그레이션 0088을 적용했는지 확인해 주세요" : "매일 13시 30분에 읽은 마지막 숫자예요. 24시간과 7일 값은 "}
+          {!readError && (
+            <Link href="/admin/metrics?tab=instagram" className="font-semibold text-primary hover:underline">
+              지표 인스타
+            </Link>
+          )}
+          {!readError && "에서 봐요"}
         </span>
       </div>
       {rows.length === 0 ? (
@@ -299,9 +314,19 @@ export function PerfTable({ rows }: { rows: PerfRow[] }) {
                     </small>
                   </td>
                   <td className="px-4 py-2.5 tabular">{r.postedAt ? `${mmdd(kstDay(r.postedAt))} ${kstTime(r.postedAt)}` : "기록 없음"}</td>
-                  <td className="px-4 py-2.5">{need}</td>
-                  <td className="px-4 py-2.5">{need}</td>
-                  <td className="px-4 py-2.5">{need}</td>
+                  {(() => {
+                    const n = r.mediaId ? numbers.get(r.mediaId) : undefined;
+                    return (
+                      <>
+                        <td className="px-4 py-2.5 tabular">
+                          {cell(n?.reach)}
+                          {n && <small className="ml-1 text-muted-foreground">(게시 {n.ageHours}시간)</small>}
+                        </td>
+                        <td className="px-4 py-2.5 tabular">{cell(n?.saved)}</td>
+                        <td className="px-4 py-2.5 tabular">{cell(n?.follows)}</td>
+                      </>
+                    );
+                  })()}
                   <td className="px-4 py-2.5">{r.fairLink ?? <span className="text-muted-foreground">연결 기록 없음</span>}</td>
                   <td className="px-4 py-2.5">
                     <span className="text-muted-foreground">{r.note}</span>

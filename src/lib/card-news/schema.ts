@@ -78,6 +78,8 @@ export const cardNewsEpisodeActionSchema = z.discriminatedUnion("action", [
   }),
   z.object({ action: z.literal("note"), note: note.nullable() }),
   z.object({ action: z.literal("brand"), participantId: z.string().min(1), confirm }),
+  // 이미 올린 게시물을 편에 잇는다(0088, 콘텐츠 > 인스타 게시물 잇기). null이면 잇기를 푼다.
+  z.object({ action: z.literal("media"), mediaId: z.string().regex(/^\d{5,40}$/, "media id는 숫자예요").nullable() }),
 ]);
 export type CardNewsEpisodeAction = z.infer<typeof cardNewsEpisodeActionSchema>;
 

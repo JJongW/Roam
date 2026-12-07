@@ -5,6 +5,7 @@
 //   *전체*
 //   - 지도 연 사람 웹 40(전날 35) iOS 8(전날 9)
 //   ...
+//   - 인스타 팔로워 12(전날 10, +2), 도달 가장 큰 게시물 "새해 준비상점 6편" 도달 140(게시 29시간)   (기록 있을 때만)
 //   *새해 준비상점(12/4~12/6, 2일 남음)*
 //   - 지도 연 사람 웹 25(전날 20) iOS 4(전날 3)
 //   *측정 점검*
@@ -72,6 +73,8 @@ export interface DailyInput {
   fairs: FairLite[];
   /** 잠들어 빠진 앞날(오래된 것부터, day는 빼고). 한 줄씩 싣는다. */
   missedDays?: string[];
+  /** 어제 인스타 한 줄(lib/instagram/insights.ts owlInstagramLine). 기록이 없으면 null이고 줄을 뺀다. */
+  instagramLine?: string | null;
 }
 
 export interface DailyReport {
@@ -105,6 +108,7 @@ export function formatDailyReport(input: DailyInput): DailyReport {
   lines.push(`- 로그인 ${login("web")} ${login("ios")}`);
   lines.push(ratioLine("다시 온 비율 1일", retention(events, day, 1)));
   lines.push(ratioLine("다시 온 비율 7일", retention(events, day, 7)));
+  if (input.instagramLine) lines.push(input.instagramLine);
 
   for (const { fair, phase } of openFairs(input.fairs, day)) {
     const c = countDay(events, day, fair.id);
