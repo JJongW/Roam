@@ -7,7 +7,7 @@ import type { ExhibitorGraph } from "@/lib/types";
 import { runPenguinEvent, type PenguinDeps, type PenguinMessage, type PostInput } from "./handle";
 import { createMemoryPenguinStore } from "./store";
 import { handlePenguinConfirm } from "./button";
-import { PENGUIN_CONFIRM_NO, PENGUIN_CONFIRM_YES } from "./format";
+import { PENGUIN_CONFIRM_YES } from "./format";
 import { recentLines, runPenguinChatJob, type RecentMessage } from "./chat";
 import { CHAT_ACK_LINE, CHAT_FALLBACK_LINE } from "./intent";
 import { DRAFTING_LINE, PENGUIN_CHAT_JOB, PENGUIN_DRAFT_JOB } from "./job";
@@ -114,44 +114,26 @@ describe("대화로 읽기", () => {
     expect(drafts[0].payload).toMatchObject({ mode: "draft", participantId: "pt_il", listNo: 2 });
   });
 
-  it("상태를 바꾸는 말은 [네] [아니요]로 묻고, [네]를 눌러야 바뀐다", async () => {
+  it("상태를 바꾸는 말은 묻지 않고 바로 바꾼다(되돌리기는 관리자 보드 기록에서)", async () => {
     const { deps, updates, repo, drainChat } = await setup(['{"intent":"status","nos":[1],"status":"허락"}']);
     await say(deps, { text: "목록", ts: "300.0" });
     expect(await say(deps, { text: "일미터는 허락해 줬어요", threadTs: "300.0" })).toBe("chat");
     await drainChat();
+    expect(updates.at(-1)!.text).toBe("1번 일미터 상태를 허락으로 바꿨어요.");
+    expect(updates.at(-1)!.blocks).toBeUndefined();
+    expect(await statusOf(repo, "pt_il")).toBe("granted");
+  });
 
-    const ask = updates.at(-1)!;
-    expect(ask.text).toBe("1 일미터를 허락으로 기록할까요?");
-    const actions = (ask.blocks as { type: string; elements?: { action_id: string; value: string }[] }[]).find((b) => b.type === "actions")!;
-    expect(actions.elements!.map((e) => e.action_id)).toEqual([PENGUIN_CONFIRM_YES, PENGUIN_CONFIRM_NO]);
-    expect(await statusOf(repo, "pt_il")).toBe("replied");
-
-    const value = actions.elements![0].value;
-    const message = { text: ask.text, blocks: ask.blocks };
+  it("예전에 올라간 상태 확인 [네]는 지금도 승인자만 누를 수 있다", async () => {
+    const { deps, repo } = await setup([]);
+    await say(deps, { text: "목록", ts: "310.0" });
+    const value = JSON.stringify({ k: "status", pid: "pt_il", no: 1, name: "일미터", word: "거절" });
+    const message = { text: "1 일미터를 거절로 기록할까요?", blocks: [] };
     const outsider = await handlePenguinConfirm({ actionId: PENGUIN_CONFIRM_YES, value, userId: "USTRANGER", message, nowMs: deps.nowMs, deps });
     expect(outsider).toMatchObject({ response_type: "ephemeral" });
     expect(await statusOf(repo, "pt_il")).toBe("replied");
-
-    const done = (await handlePenguinConfirm({ actionId: PENGUIN_CONFIRM_YES, value, userId: TED, message, nowMs: deps.nowMs, deps })) as {
-      blocks: { type: string; elements?: { text: string }[] }[];
-    };
-    expect(await statusOf(repo, "pt_il")).toBe("granted");
-    expect(done.blocks.some((b) => b.type === "actions")).toBe(false);
-    expect(done.blocks.at(-1)!.elements![0].text).toContain("1번 일미터 상태를 허락으로 바꿨어요.");
-  });
-
-  it("[아니요]를 누르면 바꾸지 않는다", async () => {
-    const { deps, updates, repo, drainChat } = await setup(['{"intent":"status","nos":[1],"status":"거절"}']);
-    await say(deps, { text: "목록", ts: "310.0" });
-    await say(deps, { text: "거기 거절했대", threadTs: "310.0" });
-    await drainChat();
-    const ask = updates.at(-1)!;
-    const value = (ask.blocks as { type: string; elements?: { value: string }[] }[]).find((b) => b.type === "actions")!.elements![1].value;
-    const r = (await handlePenguinConfirm({ actionId: PENGUIN_CONFIRM_NO, value, userId: TED, message: ask, nowMs: deps.nowMs, deps })) as {
-      blocks: { type: string; elements?: { text: string }[] }[];
-    };
-    expect(r.blocks.at(-1)!.elements![0].text).toContain("안 하기로 했어요");
-    expect(await statusOf(repo, "pt_il")).toBe("replied");
+    await handlePenguinConfirm({ actionId: PENGUIN_CONFIRM_YES, value, userId: TED, message, nowMs: deps.nowMs, deps });
+    expect(await statusOf(repo, "pt_il")).toBe("declined");
   });
 
   it("정규식 명령은 지금처럼 바로 실행한다(대화 잡도 확인도 없다)", async () => {

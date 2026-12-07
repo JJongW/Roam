@@ -77,7 +77,7 @@ describe("의도 → 할 일(번호를 지어내지 않는다)", () => {
 
   it("상태 바꾸기는 바로 하지 않고 확인을 받는다(출전 id를 담는다)", () => {
     expect(plan({ intent: "status", nos: [2], status: "허락" })).toEqual([
-      { do: "confirm", action: { k: "status", pid: "pt_2", no: 2, name: "타임맵", word: "허락" } },
+      { do: "command", cmd: { kind: "status", no: 2, status: "granted", word: "허락" } },
     ]);
     expect(plan({ intent: "done", nos: [3] })).toEqual([{ do: "confirm", action: { k: "done", pid: "pt_3", no: 3, name: "키므 & 더로바" } }]);
     expect(plan({ intent: "status", nos: [], status: "거절" })).toEqual([

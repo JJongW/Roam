@@ -3,10 +3,10 @@
 // 정해 둔 명령(commands.ts 정규식)으로 안 읽히는 말만 여기로 온다. 맥 워커가 claude -p(구독, 도구 0)에
 // CHAT_SYSTEM과 chatUserPrompt를 넘겨 의도 JSON 하나를 받고, parseIntent로 읽고, planIntent로 할 일을 정한다.
 // 모델은 "무엇을 원하는지"만 고른다. 번호가 목록에 있는지, 되물을지, 확인을 받을지는 여기 코드가 정한다
-// ("서비스가 판단, LLM은 말만"). 상태를 바꾸는 의도는 바로 실행하지 않고 [네] [아니요] 확인을 받는다.
+// ("서비스가 판단, LLM은 말만"). 보드 상태 바꾸기는 바로 하고, 처리함, 보내기, 버리기는 [네] [아니요] 확인을 받는다.
 // 설계: docs/decisions/2026-12-02_우편펭귄-대화.md "대화로 알아듣기"
 import { z } from "zod";
-import type { PenguinCommand, PenguinStatusWord } from "./commands";
+import { STATUS_WORD, type PenguinCommand, type PenguinStatusWord } from "./commands";
 import type { PenguinListItem } from "./store";
 
 /** Vercel이 명령이 아닌 말을 대기열에 넣고 그 자리에 바로 다는 한 줄. 워커가 답할 때 이 글을 답으로 바꾼다. */
@@ -236,7 +236,9 @@ const cutLine = (cut: boolean): ChatStep[] => (cut ? [{ do: "reply", text: `한 
 
 /**
  * 의도 → 할 일. 순수. 번호를 지어내지 않는다: 번호가 없거나 목록에 없으면 되묻는다.
- * 상태를 바꾸는 일(status, done, send, discard)은 confirm으로만 낸다(바로 실행하지 않는다).
+ * 보드 상태 바꾸기(status)는 묻지 않고 바로 한다(2026-12-07 Ted, PRD 인터뷰 7: "묻지 않고 자동으로 바꾸고, 틀리면 되돌리기").
+ * 되돌리기는 관리자 연락 보드의 그 브랜드 기록에서 한다. 처리함 기록(done), 보내기(send), 버리기(discard)는 지금처럼
+ * confirm으로만 낸다 — 봇 권한에서 자동은 읽기와 보고, 빈칸 채우기, 보드 상태 바꾸기뿐이다.
  */
 export function planIntent(p: PlanInput): ChatStep[] {
   const { intent, list } = p;
@@ -265,16 +267,13 @@ export function planIntent(p: PlanInput): ChatStep[] {
       const what = `${intent.intent === "status" ? WORD_TO[intent.status] : "처리함으로"} 기록할까요?`;
       if (!intent.nos.length) return [{ do: "reply", text: `몇 번을 ${what} ${options(list)}` }];
       const { found, missing, cut } = pick(list, intent.nos);
-      const confirms = found.map(
-        (i): ChatStep => ({
-          do: "confirm",
-          action:
-            intent.intent === "status"
-              ? { k: "status", pid: i.participantId, no: i.no, name: i.name, word: intent.status }
-              : { k: "done", pid: i.participantId, no: i.no, name: i.name },
-        }),
+      const steps = found.map(
+        (i): ChatStep =>
+          intent.intent === "status"
+            ? { do: "command", cmd: { kind: "status", no: i.no, status: STATUS_WORD[intent.status], word: intent.status } }
+            : { do: "confirm", action: { k: "done", pid: i.participantId, no: i.no, name: i.name } },
       );
-      return [...confirms, ...missingLine(missing), ...cutLine(cut)];
+      return [...steps, ...missingLine(missing), ...cutLine(cut)];
     }
     case "send":
     case "discard": {

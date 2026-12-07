@@ -24,6 +24,8 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { STATUS_STYLE } from "@/components/admin/brands/contact-status";
+import { AsideThread } from "@/components/admin/brands/aside-inbox";
+import { penguinStatusUndo, type AsideFeed } from "@/lib/brands/aside-feed";
 
 export interface ContactSheetTarget {
   brand: string;
@@ -64,10 +66,13 @@ export function BrandContactSheet({
   target,
   onClose,
   onChanged,
+  aside,
 }: {
   target: ContactSheetTarget | null;
   onClose: () => void;
   onChanged: (participantId: string, view: ContactView, log: LogItem | null) => void;
+  /** 이 출전의 우편펭귄 초안과 받은 원문. 없으면(못 읽음) 그 칸을 그리지 않는다. */
+  aside?: AsideFeed | null;
 }) {
   return (
     <Sheet open={!!target} onOpenChange={(o) => !o && onClose()}>
@@ -77,18 +82,26 @@ export function BrandContactSheet({
           <SheetDescription>{target?.subtitle}</SheetDescription>
         </SheetHeader>
         {/* key로 부스가 바뀔 때마다 새로 그린다 — 이전 부스의 입력이 남지 않게. */}
-        {target && <ContactEditor key={target.participantId} target={target} onChanged={onChanged} />}
+        {target && <ContactEditor key={target.participantId} target={target} onChanged={onChanged} aside={aside} />}
       </SheetContent>
     </Sheet>
   );
 }
 
-function ContactEditor({
+/**
+ * 브랜드 하나의 모든 기록. 좁은 화면은 아래 시트 안에, 넓은 화면은 연락 보드 오른쪽 칸에 그린다(시안 A, 2026-12-07).
+ * compact면 한 줄로 쌓는다(오른쪽 칸이 좁아서).
+ */
+export function ContactEditor({
   target,
   onChanged,
+  aside,
+  compact = false,
 }: {
   target: ContactSheetTarget;
   onChanged: (participantId: string, view: ContactView, log: LogItem | null) => void;
+  aside?: AsideFeed | null;
+  compact?: boolean;
 }) {
   const { participantId } = target;
   const [loading, setLoading] = useState(true);
@@ -144,7 +157,7 @@ function ContactEditor({
 
   const canSend = (contact.status === "not-sent" || contact.status === "no-reply") && !contact.doNotContact;
   return (
-    <div className="grid gap-6 px-5 pt-3 pb-8 md:grid-cols-2">
+    <div className={cn("grid gap-6", compact ? "pb-2" : "px-5 pt-3 pb-8 md:grid-cols-2")}>
       {!state.writable && (
         <p className="rounded-xl bg-secondary px-4 py-2.5 text-sm text-muted-foreground md:col-span-2">
           부스가 아직 없는 브랜드라 지금은 저장할 수 없어요. 연락 저장 자리를 브랜드 기준으로 옮기는 정리(STEP 1)가 운영에 들어가면 열려요.
@@ -243,7 +256,8 @@ function ContactEditor({
         )}
       </section>
 
-      <div className={cn(!state.writable && "pointer-events-none opacity-60")}>
+      <div className={cn("space-y-6", !state.writable && "pointer-events-none opacity-60")}>
+        {aside && <AsideThread feed={aside} />}
         <Inbox contact={contact} logs={logs} busy={busy} act={act} />
       </div>
     </div>
@@ -378,11 +392,20 @@ const RECEIVED = [
   { kind: "takedown-request", label: "내려 달라는 요청" },
 ] as const;
 
+/** "답장으로", "거절로", "답 없음으로": 받침이 없거나 ㄹ이면 "로". */
+function withRo(word: string) {
+  const code = word.charCodeAt(word.length - 1) - 0xac00;
+  if (code < 0 || code > 11171) return `${word}(으)로`;
+  const jong = code % 28;
+  return `${word}${jong === 0 || jong === 8 ? "로" : "으로"}`;
+}
+
 /** 받은 연락은 버튼 하나로. 요지는 적고 싶을 때만. */
 function Inbox({ contact, logs, busy, act }: { contact: ContactView; logs: LogItem[]; busy: string | null; act: Act }) {
   const [note, setNote] = useState("");
   const [memo, setMemo] = useState("");
   const open = openRequest(logs);
+  const undo = penguinStatusUndo(contact.status, logs);
   return (
     <section className="space-y-3">
       <p className="text-xs font-bold text-muted-foreground">받은 연락과 기록</p>
@@ -453,6 +476,19 @@ function Inbox({ contact, logs, busy, act }: { contact: ContactView; logs: LogIt
               >
                 {l.summary}
               </p>
+              {undo?.logId === l.id && (
+                <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                  <span className="text-xs text-muted-foreground">우편펭귄이 묻지 않고 바꿨어요</span>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={!!busy}
+                    onClick={() => act("undo", { type: "set-status", status: undo.from }, "되돌렸어요")}
+                  >
+                    {busy === "undo" ? <Loader2 className="animate-spin" /> : `되돌리기 (${withRo(CONTACT_STATUS_VIEW_LABEL[undo.from])})`}
+                  </Button>
+                </div>
+              )}
             </li>
           ))}
         </ol>

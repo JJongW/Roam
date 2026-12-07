@@ -18,6 +18,7 @@ export const CONTACT_SKIPPED_SLUGS: ReadonlySet<string> = new Set(["moongu-2026-
 
 /** 미룬 단계 하나. 이유와 다시 시작하는 조건. */
 export interface Deferral {
+  /** 왜 미뤘나. 다시 시작할 때는 resumeWhen에만 적는다(경고 줄이 둘을 이어 쓴다). */
   reason: string;
   resumeWhen: string;
 }
@@ -28,7 +29,7 @@ export interface Deferral {
  */
 export const CONTACT_DEFERRED: Readonly<Record<string, Deferral>> = {
   "seoul-illustration-fair-v22": {
-    reason: "홈테이블데코 첫 DM을 다 보낸 다음 날 시작(Ted 12-06)",
+    reason: "Ted 결정 12-06",
     resumeWhen: "홈테이블데코 첫 DM을 다 보낸 다음 날",
   },
 };
@@ -40,8 +41,8 @@ export const CONTACT_DEFERRED: Readonly<Record<string, Deferral>> = {
  */
 export const FLOORPLAN_NOT_RELEASED: Readonly<Record<string, Deferral>> = {
   "seoul-illustration-fair-v22": {
-    reason: "공식 배치도가 아직 안 나왔어요",
-    resumeWhen: "배치도가 나오는 날 배치도 장과 지도를 준비",
+    reason: "공식 배치도가 아직 안 나옴",
+    resumeWhen: "배치도가 나오는 날",
   },
 };
 
@@ -172,7 +173,7 @@ function contactStage(f: FairScheduleInput, today: string): StageView {
     return { ...base, state: "progress", status: "진행 중", detail: [`보냄 ${sent}/${total}`, start, ...extra].filter(Boolean).join(", ") };
   }
   const deferral = CONTACT_DEFERRED[f.slug];
-  if (deferral) return { ...base, state: "deferred", status: "미룸", detail: deferral.reason, deferral };
+  if (deferral) return { ...base, state: "deferred", status: "미룸", detail: deferredDetail(deferral), deferral };
   const late = daysBetweenISO(due, today);
   if (late > 0) return { ...base, state: "late", status: lateStatus(late), detail: `보냄 0/${total}, ${md(due)}까지 시작`, lateDays: late };
   return { ...base, state: "planned", status: "예정", detail: `${md(due)}까지 시작, 보낼 곳 ${total}` };
@@ -206,7 +207,7 @@ function serviceStage(f: FairScheduleInput, today: string): StageView {
   // 브랜드 수를 못 읽었으면 판정하지 않는다.
   if (next === "brandsUnknown") return { ...base, state: "unknown", status: "기록 없음", detail: `${md(due)}까지, 브랜드 수를 읽지 못했어요` };
   const deferral = FLOORPLAN_NOT_RELEASED[f.slug];
-  if (deferral) return { ...base, state: "deferred", status: "미룸", detail: `${deferral.reason}, ${deferral.resumeWhen}`, deferral };
+  if (deferral) return { ...base, state: "deferred", status: "미룸", detail: deferredDetail(deferral), deferral };
   const late = daysBetweenISO(due, today);
   const note = READINESS_NOTE[next];
   if (late > 0) return { ...base, state: "late", status: lateStatus(late), detail: `${md(due)}까지, ${note}`, lateDays: late };
@@ -259,17 +260,22 @@ export function buildFairCards(fairs: FairScheduleInput[], today: string): FairC
     }));
 }
 
+/** 미룸 경고는 그 단계 날짜 며칠 전부터 보이나(2026-12-07 1단계 검증: 서울일러스트 D-7 미룸이 날짜 훨씬 전부터 떴음). */
+export const DEFERRED_WARN_DAYS = 7;
+
 const DEFERRED_TEXT: Record<DeadlineKey, string> = {
   contact: "브랜드 연락은",
   cardNews: "카드뉴스는",
   service: "배치도와 지도 준비는",
 };
 
+const deferredDetail = (d: Deferral) => `${d.reason}. 다시 시작: ${d.resumeWhen}`;
+
 /**
  * 경고 줄: 날짜가 지났는데 기록상 시작하지 않은 준비 단계(늦음)와 Ted가 미룬 단계(미룸).
- * 늦음이 먼저, 많이 늦은 것부터. 미룸은 그 뒤에 회색으로.
+ * 늦음이 먼저, 많이 늦은 것부터. 미룸은 그 뒤에 회색으로, 그 단계 날짜 DEFERRED_WARN_DAYS일 전부터만.
  */
-export function buildWarnings(cards: FairCardView[]): ScheduleWarning[] {
+export function buildWarnings(cards: FairCardView[], today: string): ScheduleWarning[] {
   const late: ScheduleWarning[] = [];
   const deferred: ScheduleWarning[] = [];
   for (const c of cards) {
@@ -278,12 +284,12 @@ export function buildWarnings(cards: FairCardView[]): ScheduleWarning[] {
       const common = { fairId: c.id, fairName: c.name, stage: s.key, href: s.href ?? "/admin", linkLabel: WARNING_LINK[s.key] };
       if (s.state === "late") {
         late.push({ ...common, level: "late", lateDays: s.lateDays ?? 0, text: WARNING_TEXT[s.key](c.name, s) });
-      } else if (s.state === "deferred" && s.deferral) {
+      } else if (s.state === "deferred" && s.deferral && today >= addDaysISO(s.due, -DEFERRED_WARN_DAYS)) {
         deferred.push({
           ...common,
           level: "deferred",
           lateDays: 0,
-          text: `${c.name} ${DEFERRED_TEXT[s.key]} 미뤘어요. ${s.deferral.reason}. 다시 시작: ${s.deferral.resumeWhen} (${STAGE_LABEL[s.key]} 날짜 ${md(s.due)})`,
+          text: `${c.name} ${DEFERRED_TEXT[s.key]} 미뤘어요(${s.deferral.reason}). 다시 시작: ${s.deferral.resumeWhen}, ${STAGE_LABEL[s.key]} 날짜는 ${md(s.due)}`,
         });
       }
     }
