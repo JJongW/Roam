@@ -43,7 +43,8 @@ beforeEach(() => {
   ranges.length = 0;
 });
 
-describe("SupabaseRepository.listBotHeartbeats 쪽 넘기기", () => {
+// repository.ts를 처음 읽는 데 테스트를 같이 돌리면 5초를 넘기기도 해서 넉넉히 둔다.
+describe("SupabaseRepository.listBotHeartbeats 쪽 넘기기", { timeout: 30_000 }, () => {
   it("7일 치 실행 줄이 1천 줄을 넘어도 다 들어온다", async () => {
     const { SupabaseRepository } = await import("./repository");
     const rows = await new SupabaseRepository().listBotHeartbeats({ since: new Date(NOW - 7 * DAY).toISOString(), kind: "run", limit: 5000 });
