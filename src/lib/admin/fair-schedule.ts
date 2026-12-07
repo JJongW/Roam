@@ -197,7 +197,7 @@ function contactStage(f: FairScheduleInput, today: string): StageView {
 
 function cardNewsStage(f: FairScheduleInput, today: string): StageView {
   const due = addDaysISO(f.startDate, -STAGE_OFFSET.cardNews);
-  const base = { key: "cardNews" as const, label: STAGE_LABEL.cardNews, due, href: "/admin/tasks/card-news" };
+  const base = { key: "cardNews" as const, label: STAGE_LABEL.cardNews, due, href: "/admin/content" };
   // 편이 하나도 없으면 "안 만들었다"가 아니라 "기록이 없다"로 본다. 카드뉴스는 Figma와 인스타에서 만들고,
   // 이 표는 헤더가 파일로 맞출 때만 채워진다.
   if (!f.cardNews || f.cardNews.episodes === 0) return { ...base, state: "unknown", status: "기록 없음", detail: `${md(due)}부터, 편 기록이 없어요` };

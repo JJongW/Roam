@@ -88,3 +88,16 @@ export function parseEpisodeRef(ref: string): { slug: string; no: number } | nul
   const no = Number(m[2]);
   return no >= 1 ? { slug: m[1], no } : null;
 }
+
+/**
+ * 게시 승인(0086, 관리자 > 콘텐츠). 화면이 본 것을 같이 보낸다: 승인할 올릴 시각, 미리보기를 만든 시각,
+ * 본 장 수, 캡션을 끝까지 읽었는지. 서버가 지금 기록과 다시 맞춰 본다(그사이 바뀌었으면 거절).
+ */
+export const cardNewsApprovalSchema = z.object({
+  episodeId: z.string().min(1),
+  plannedAt: instant,
+  previewPreparedAt: z.string().min(1),
+  seenSlides: z.number().int().min(0).max(20),
+  captionRead: z.boolean(),
+});
+export type CardNewsApprovalInput = z.infer<typeof cardNewsApprovalSchema>;

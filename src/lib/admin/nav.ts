@@ -8,6 +8,7 @@ import {
   Bot,
   Building2,
   CalendarClock,
+  CalendarDays,
   ClipboardCheck,
   ClipboardList,
   FileText,
@@ -73,6 +74,8 @@ export const ADMIN_NAV: AdminNavGroup[] = [
     label: "콘텐츠",
     icon: Megaphone,
     items: [
+      // 게시 달력(2026-12-07 PRD 인터뷰 10, 시안 A): 행사 일정, 카드뉴스 편, 아티클을 한 달력에. 게시 승인도 여기서.
+      { href: "/admin/content", label: "게시 달력", icon: CalendarDays },
       // 인스타 카드뉴스 편 현황(0084). 주소는 할 일 아래 그대로 둔다.
       { href: "/admin/tasks/card-news", label: "카드뉴스", icon: GalleryHorizontal },
       { href: "/admin/articles", label: "아티클", icon: Newspaper },
