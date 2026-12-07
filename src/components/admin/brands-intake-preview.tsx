@@ -58,6 +58,20 @@ export function BrandsIntakePreview({
           detail: `기존: ${m.existing.map((e) => e.name).join(", ")}`,
         }))}
       />
+      <List
+        title={`인스타나 사이트가 기존 브랜드 여러 곳에 맞은 항목 ${plan.identityMatches.length}건, 하나를 고르지 않고 새로 만들어요`}
+        tone="warn"
+        note={
+          plan.exhibitionId
+            ? "적용하면 이 참가가 맞은 브랜드마다 한 줄씩 브랜드 연결 화면(/admin/brands/links)에 올라와요. 나란히 비교해서 같은 브랜드면 연결하고, 아니면 연결 안 함으로 둬 주세요."
+            : "행사가 없는 파일이라 참가가 없어 연결 확인에는 올리지 않아요. 같은 브랜드가 맞으면 브랜드 화면에서 합쳐 주세요."
+        }
+        rows={plan.identityMatches.map((m) => ({
+          key: m.key,
+          text: `${m.name} (${m.key})`,
+          detail: `기존: ${m.existing.map((e) => e.name).join(", ")}`,
+        }))}
+      />
       <List title={`경고 ${plan.warnings.length}건`} tone="warn" rows={plan.warnings.map((w, i) => ({ key: String(i), text: w }))} />
       <List
         title={`기존 브랜드에 이어지는 ${linked.length}곳`}
