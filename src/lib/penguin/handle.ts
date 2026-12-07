@@ -14,6 +14,7 @@ import "server-only";
 //     맥 워커(worker/penguin.ts)가 집어 Ted 맥의 claude -p(구독)로 쓰고 스레드에 올린다(2026-12-02 Ted).
 //     나머지 명령은 Claude가 필요 없어 맥이 꺼져 있어도 여기서 바로 끝난다.
 // 펭귄은 브랜드에 직접 보내지 않는다. 보내기는 Aside가 한다.
+import { REPLY_CHECK_ON } from "@/lib/brands/aside-feed";
 import type { Repository } from "@/lib/repositories/types";
 import { openRequest, planContactAction, type ActionPlan } from "@/lib/brands/contact-actions";
 import type { ContactSubject, OutreachStore } from "@/lib/brands/outreach-store";
@@ -74,7 +75,10 @@ export type Outcome =
   | "error";
 
 const STATUS_TO: Record<PenguinStatusWord, string> = { 허락: "허락으로", "일부 허락": "일부 허락으로", 거절: "거절로" };
+/** 사람이 슬랙에서 친 명령과 확인 [네]. */
 const actorOf = (userId: string) => `slack:${userId}`;
+/** 우편펭귄이 대화를 읽고 묻지 않고 바꾼 것(보드 상태 바꾸기, 2026-12-07 Ted). 되돌리기가 이 모양만 본다(brands/aside-feed.ts). */
+const autoActorOf = (userId: string) => `penguin:${userId}`;
 
 export async function runPenguinEvent(eventId: string, msg: PenguinMessage, deps: PenguinDeps): Promise<Outcome> {
   if (!(await deps.store.claimEvent(eventId))) return "duplicate";
@@ -201,7 +205,10 @@ export async function command(
 
 type StateDeps = Pick<PenguinDeps, "repo" | "today" | "outreach">;
 
-/** 상태 바꾸기. 정규식 명령(`2 허락`)과 대화 확인 [네](button.ts)가 같이 쓴다. */
+/**
+ * 상태 바꾸기. 정규식 명령(`2 허락`), 대화 확인 [네](button.ts), 대화 자동 변경(chat.ts, auto)이 같이 쓴다.
+ * auto면 기록 주인을 penguin:으로 남겨 관리자 보드에 되돌리기가 붙는다.
+ */
 export async function setStatus(
   item: { participantId: string; name: string },
   no: number,
@@ -209,8 +216,9 @@ export async function setStatus(
   userId: string,
   reply: Reply,
   deps: StateDeps,
+  opts: { auto?: boolean } = {},
 ): Promise<boolean> {
-  const ok = await applyAction(item.participantId, { type: "set-status", status: STATUS_WORD[word] }, userId, reply, deps);
+  const ok = await applyAction(item.participantId, { type: "set-status", status: STATUS_WORD[word] }, userId, reply, deps, opts.auto);
   if (ok) await reply(`${no}번 ${item.name} 상태를 ${STATUS_TO[word]} 바꿨어요.`);
   return ok;
 }
@@ -247,14 +255,18 @@ async function findNo(msg: PenguinMessage, no: number, reply: Reply, deps: Pengu
 }
 
 /** 현황판 저장소에 기존 함수(planContactAction → store.apply)로 쓴다. 관리자 화면의 한 번 누르기와 같은 길이다. */
-async function applyAction(participantId: string, action: ContactAction, userId: string, reply: Reply, deps: StateDeps) {
+async function applyAction(participantId: string, action: ContactAction, userId: string, reply: Reply, deps: StateDeps, auto = false) {
   const t = await subjectState(participantId, deps);
   if (!t) {
     await reply("현황판에서 그 출전을 찾지 못했어요.");
     return false;
   }
-  const plan = planContactAction(t.state.view, action, { today: deps.today, logs: t.state.logs });
-  return applyPlan(t, plan, userId, reply);
+  let plan = planContactAction(t.state.view, action, { today: deps.today, logs: t.state.logs });
+  // 상태를 바꾸며 "연락 받음" 체크를 새로 켰으면 기록에 남긴다. 되돌리기가 그것도 같이 끈다(켜기 전부터 켜져 있었으면 안 붙는다).
+  if (plan.ok && action.type === "set-status" && plan.patch.checklist?.["reply-received"] && !t.state.view.checklist["reply-received"]) {
+    plan = { ...plan, log: { ...plan.log, summary: `${plan.log.summary}${REPLY_CHECK_ON}` } };
+  }
+  return applyPlan(t, plan, userId, reply, auto);
 }
 
 async function applyPlan(
@@ -262,12 +274,13 @@ async function applyPlan(
   plan: ActionPlan,
   actorId: string,
   reply: Reply,
+  auto = false,
 ) {
   if (!plan.ok) {
     await reply(`바꾸지 않았어요: ${plan.reason}`);
     return false;
   }
-  const r = await t.store.apply(t.subject, plan, actorOf(actorId));
+  const r = await t.store.apply(t.subject, plan, auto ? autoActorOf(actorId) : actorOf(actorId));
   if (!r.ok) {
     await reply(`저장하지 못했어요: ${r.reason}`);
     return false;

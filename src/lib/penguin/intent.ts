@@ -6,7 +6,7 @@
 // ("서비스가 판단, LLM은 말만"). 보드 상태 바꾸기는 바로 하고, 처리함, 보내기, 버리기는 [네] [아니요] 확인을 받는다.
 // 설계: docs/decisions/2026-12-02_우편펭귄-대화.md "대화로 알아듣기"
 import { z } from "zod";
-import { STATUS_WORD, type PenguinCommand, type PenguinStatusWord } from "./commands";
+import type { PenguinCommand, PenguinStatusWord } from "./commands";
 import type { PenguinListItem } from "./store";
 
 /** Vercel이 명령이 아닌 말을 대기열에 넣고 그 자리에 바로 다는 한 줄. 워커가 답할 때 이 글을 답으로 바꾼다. */
@@ -200,6 +200,8 @@ export function confirmQuestion(a: ConfirmAction): string {
 
 export type ChatStep =
   | { do: "command"; cmd: PenguinCommand }
+  /** 보드 상태 바꾸기(자동). 목록에서 이미 찾은 출전(pid)으로 바로 바꾼다. 번호로 다시 찾지 않는다. */
+  | { do: "set-status"; pid: string; no: number; name: string; word: PenguinStatusWord }
   | { do: "confirm"; action: ConfirmAction }
   | { do: "reply"; text: string };
 
@@ -270,7 +272,7 @@ export function planIntent(p: PlanInput): ChatStep[] {
       const steps = found.map(
         (i): ChatStep =>
           intent.intent === "status"
-            ? { do: "command", cmd: { kind: "status", no: i.no, status: STATUS_WORD[intent.status], word: intent.status } }
+            ? { do: "set-status", pid: i.participantId, no: i.no, name: i.name, word: intent.status }
             : { do: "confirm", action: { k: "done", pid: i.participantId, no: i.no, name: i.name } },
       );
       return [...steps, ...missingLine(missing), ...cutLine(cut)];

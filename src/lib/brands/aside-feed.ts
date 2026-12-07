@@ -43,29 +43,48 @@ export function feedFor(feed: AsideFeed | null, participantId: string): AsideFee
 // ─── 우편펭귄 상태 바꾸기 되돌리기 ──────────────────────────────────────────
 
 const STATUS_BY_LABEL = new Map((Object.entries(CONTACT_STATUS_LABEL) as [BrandContactStatus, string][]).map(([s, label]) => [label, s]));
-const STATUS_CHANGE = /^상태 바꿈: (.+) → (.+)$/;
+/** 펭귄이 상태를 바꾸며 "연락 받음" 체크를 새로 켰을 때 기록 문장 끝에 붙는다(handle.ts). 켜기 전부터 켜져 있었으면 붙지 않는다. */
+export const REPLY_CHECK_ON = ", 연락 받음 체크도 켬";
+const STATUS_CHANGE = /^상태 바꿈: (.+?) → (.+?)(, 연락 받음 체크도 켬)?$/;
 
-/** 우편펭귄(슬랙)이 남긴 기록. handle.ts의 actorOf와 같은 모양이다. */
-export const isPenguinActor = (actor: string | null) => !!actor?.startsWith("slack:");
+/**
+ * 기록을 남긴 쪽(handle.ts actorOf, autoActorOf와 같은 모양).
+ * - penguin:<슬랙 id>: 우편펭귄이 대화를 읽고 묻지 않고 바꾼 것(자동). 되돌리기 대상.
+ * - slack:<슬랙 id>: 사람이 슬랙에서 친 명령(`2 허락`)이나 확인 [네]. 사람이 고른 것이라 되돌리기를 달지 않는다.
+ */
+export const isPenguinAutoActor = (actor: string | null) => !!actor?.startsWith("penguin:");
+export const isSlackCommandActor = (actor: string | null) => !!actor?.startsWith("slack:");
+
+/** 상태 바꿈 기록 아래 작은 글. 펭귄 자동 변경에만 "묻지 않고"를 붙인다(헤더 결정 12-07). */
+export function statusChangeNote(log: Pick<LogItem, "summary" | "actor">): string | null {
+  if (!STATUS_CHANGE.test(log.summary)) return null;
+  if (isPenguinAutoActor(log.actor)) return "우편펭귄이 묻지 않고 바꿨어요";
+  if (isSlackCommandActor(log.actor)) return "슬랙에서 바꿈";
+  return null;
+}
 
 export interface StatusUndo {
   logId: string;
   from: BrandContactStatus;
   to: BrandContactStatus;
+  /** 펭귄이 그때 켠 "연락 받음" 체크도 끈다. 펭귄이 켜기 전부터 켜져 있었으면 false(그대로 둔다). */
+  replyCheckOff: boolean;
 }
 
 /**
  * 되돌릴 수 있는 우편펭귄 상태 바꾸기(2026-12-07 Ted: "묻지 않고 자동으로 바꾸고, 틀리면 되돌리기 버튼").
- * 되돌리기는 하나만: 이 출전의 가장 최근 상태 바꾸기가 우편펭귄 것이고, 지금 상태가 그때 바꾼 상태 그대로일 때만.
+ * 되돌리기는 펭귄이 바꾼 것을 전부 되돌린다(헤더 결정 12-07 반복 2): 상태, 그리고 그때 새로 켠 "연락 받음" 체크.
+ * 되돌리기는 하나만: 이 출전의 가장 최근 상태 바꾸기가 우편펭귄 자동 변경이고, 지금 상태가 그때 바꾼 상태 그대로일 때만.
+ * 사람이 슬랙에서 친 명령은 되돌리기를 달지 않는다.
  * 되돌리면 관리자 이름으로 새 "상태 바꿈" 기록이 남아 다시 되돌릴 수 없다. 받은 연락 기록이 답장으로 올린 상태는
  * 기록 문장에 이전 상태가 없어 되돌리지 않는다.
  */
 export function penguinStatusUndo(status: BrandContactStatus, logs: LogItem[]): StatusUndo | null {
   const last = [...logs].sort((a, b) => b.occurredAt.localeCompare(a.occurredAt)).find((l) => STATUS_CHANGE.test(l.summary));
-  if (!last || !isPenguinActor(last.actor)) return null;
-  const [, fromLabel, toLabel] = STATUS_CHANGE.exec(last.summary)!;
+  if (!last || !isPenguinAutoActor(last.actor)) return null;
+  const [, fromLabel, toLabel, checkOn] = STATUS_CHANGE.exec(last.summary)!;
   const from = STATUS_BY_LABEL.get(fromLabel);
   const to = STATUS_BY_LABEL.get(toLabel);
   if (!from || !to || to !== status) return null;
-  return { logId: last.id, from, to };
+  return { logId: last.id, from, to, replyCheckOff: !!checkOn };
 }

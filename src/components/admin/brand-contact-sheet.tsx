@@ -25,7 +25,7 @@ import { Switch } from "@/components/ui/switch";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { STATUS_STYLE } from "@/components/admin/brands/contact-status";
 import { AsideThread } from "@/components/admin/brands/aside-inbox";
-import { penguinStatusUndo, type AsideFeed } from "@/lib/brands/aside-feed";
+import { penguinStatusUndo, statusChangeNote, type AsideFeed } from "@/lib/brands/aside-feed";
 
 export interface ContactSheetTarget {
   brand: string;
@@ -476,17 +476,27 @@ function Inbox({ contact, logs, busy, act }: { contact: ContactView; logs: LogIt
               >
                 {l.summary}
               </p>
-              {undo?.logId === l.id && (
+              {statusChangeNote(l) && (
                 <div className="mt-1.5 flex flex-wrap items-center gap-2">
-                  <span className="text-xs text-muted-foreground">우편펭귄이 묻지 않고 바꿨어요</span>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={!!busy}
-                    onClick={() => act("undo", { type: "set-status", status: undo.from }, "되돌렸어요")}
-                  >
-                    {busy === "undo" ? <Loader2 className="animate-spin" /> : `되돌리기 (${withRo(CONTACT_STATUS_VIEW_LABEL[undo.from])})`}
-                  </Button>
+                  <span className="text-xs text-muted-foreground">{statusChangeNote(l)}</span>
+                  {undo?.logId === l.id && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={!!busy}
+                      onClick={async () => {
+                        // 펭귄이 바꾼 것을 전부 되돌린다: 상태, 그리고 그때 새로 켠 연락 받음 체크(헤더 결정 12-07).
+                        const back = await act("undo", { type: "set-status", status: undo.from }, undo.replyCheckOff ? undefined : "되돌렸어요");
+                        if (back && undo.replyCheckOff) await act("undo", { type: "toggle-check", key: "reply-received", on: false }, "되돌렸어요");
+                      }}
+                    >
+                      {busy === "undo" ? (
+                        <Loader2 className="animate-spin" />
+                      ) : (
+                        `되돌리기 (${withRo(CONTACT_STATUS_VIEW_LABEL[undo.from])}${undo.replyCheckOff ? ", 연락 받음 체크 끔" : ""})`
+                      )}
+                    </Button>
+                  )}
                 </div>
               )}
             </li>
