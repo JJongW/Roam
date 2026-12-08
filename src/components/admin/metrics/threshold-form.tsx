@@ -29,7 +29,7 @@ const toForm = (t: MetricThresholds) => Object.fromEntries(FIELDS.map((f) => [f.
 const SOURCE_TEXT: Record<ThresholdsLoad["source"], string> = {
   saved: "관리자에서 바꾼 값이에요",
   default: "기본값이에요",
-  missing: "기본값이에요. 0093 적용 전이라 바꿔도 저장되지 않아요",
+  missing: "기본값이에요. 0094 적용 전이라 바꿔도 저장되지 않아요",
   error: "저장한 값을 읽지 못해 기본값으로 판정해요",
 };
 

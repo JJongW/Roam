@@ -14,11 +14,11 @@ export function getMetricAlertStore(): MetricAlertStore {
   return memory;
 }
 
-export const MISSING_0093 = "0093(지표 기준과 분석 표)가 아직 운영에 없어요";
+export const MISSING_0094 = "0094(지표 기준과 분석 표)가 아직 운영에 없어요";
 
 export interface ThresholdsLoad {
   thresholds: MetricThresholds;
-  /** saved: 관리자에서 바꾼 값, default: 저장한 적 없음, missing: 0093 적용 전, error: 읽기 실패(기본값으로 판정). */
+  /** saved: 관리자에서 바꾼 값, default: 저장한 적 없음, missing: 0094 적용 전, error: 읽기 실패(기본값으로 판정). */
   source: "saved" | "default" | "missing" | "error";
   updatedBy?: string | null;
   updatedAt?: string;

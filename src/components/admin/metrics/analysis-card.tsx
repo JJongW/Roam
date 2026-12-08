@@ -40,7 +40,7 @@ export function AnalysisCard({ fair, today, analysis, minSample }: { fair: Exhib
   const ended = phaseOn(fair, today) === "after";
   let body: React.ReactNode;
   if (analysis.state === "missing") {
-    body = <p className="text-sm text-muted-foreground">분석 표(0093)가 아직 운영에 없어서 읽지 못해요.</p>;
+    body = <p className="text-sm text-muted-foreground">분석 표(0094)가 아직 운영에 없어서 읽지 못해요.</p>;
   } else if (analysis.state === "error") {
     body = <p className="text-sm text-muted-foreground">분석 문장을 읽지 못했어요.</p>;
   } else if (analysis.state === "none") {

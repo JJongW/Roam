@@ -2,7 +2,7 @@
 //
 // 바로 알림(npm run owl -- --watch, launchd kr.roam.owl-watch 30분마다):
 //   홈 경고 줄과 같은 판정(loadHomeMetricWarnings)을 #지표로 보낸다. 같은 경고(행사, 종류, KST 날)는 하루 한 번 —
-//   metric_alert_sent(0093)에 먼저 넣어 잡고, 보내기에 실패하면 푼다.
+//   metric_alert_sent(0094)에 먼저 넣어 잡고, 보내기에 실패하면 푼다.
 // 분석 문장(하루 한 번 9시 회차): 끝난 지 ANALYSIS_LOOKBACK_DAYS일 안의 행사 가운데 분석이 없는 것만 한 번 쓴다.
 // 결정 기록: docs/decisions/2026-12-08_지표-분석-문장과-나빠짐-알림.md
 import { slackEscape } from "@/lib/articles/slack";

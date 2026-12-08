@@ -3,7 +3,7 @@
 import { CartesianGrid, Line, LineChart, ReferenceArea, ReferenceDot, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 /**
- * 관리자 공용 선 그래프(2026-12-08 Ted PRD 인터뷰 15: 날짜별로 달라지는 지표는 막대 말고 선 그래프).
+ * 지표 화면 선 그래프(2026-12-08 Ted PRD 인터뷰 15: 날짜별로 달라지는 지표는 막대 말고 선 그래프).
  * #293의 서버 SVG(line-chart-svg.tsx)와 겹친다. 둘 다 머지되면 그쪽에 점선, 점 표시, 구간 바탕을 더하고 이걸 지운다. 쓰는 쪽은 점(x)마다 값을 주고, 선 여러 개(겹치기 선은 dashed),
  * 점 표시(우리가 한 일 등), 구간 바탕(기간 중 등)을 고른다.
  * 390px에서도 읽히게: 세로축을 좁게, 가로축 글자는 겹치면 건너뛰고(minTickGap), 범례는 줄바꿈한다.

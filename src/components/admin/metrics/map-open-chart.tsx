@@ -1,8 +1,8 @@
-import { AdminLineChart } from "@/components/admin/line-chart";
+import { AdminLineChart } from "@/components/admin/metrics/metrics-line-chart";
 import { MARKER_COLOR, PHASE_LABEL, type SeriesPoint } from "@/lib/admin/fair-metrics";
 
 /**
- * 지도 연 사람, 날짜별(시안 A, 2026-12-08 Ted PRD 인터뷰 15). 공용 선 그래프(components/admin/line-chart.tsx)를 쓴다.
+ * 지도 연 사람, 날짜별(시안 A, 2026-12-08 Ted PRD 인터뷰 15). 공용 선 그래프(components/admin/metrics/metrics-line-chart.tsx)를 쓴다.
  * - 이 행사 선(primary)과 직전 행사 선(점선, 개막 후 같은 날수로 맞춘 값)
  * - 점: 우리가 한 일(카드뉴스 게시, iOS 새 버전 처음 보임)은 primary, 바깥 변화(개막, 폐막)는 warning
  * - 바탕: 개막부터 폐막까지 기간 중

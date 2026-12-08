@@ -62,7 +62,7 @@ export interface FairMetricsView {
   boothsByOpen: BoothRankRow[];
   boothsByHeart: BoothRankRow[];
   warnings: MetricWarning[];
-  /** 판정에 쓴 기준과 그 출처(관리자에서 바꾼 값, 기본값, 0093 적용 전). */
+  /** 판정에 쓴 기준과 그 출처(관리자에서 바꾼 값, 기본값, 0094 적용 전). */
   thresholds: ThresholdsLoad;
   /** 분석 문장(행사가 끝난 뒤 한 번, 지표부엉이가 씀). */
   analysis: AnalysisLoad;

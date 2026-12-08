@@ -112,7 +112,7 @@ framer-motion · zustand · Zod · Supabase(Postgres) · Google Gemini(@google/g
   소식참새 `npm run chamsae -- --dry-run [--since 2026-12-01]`: 하루 한 번(21시) 세 레포 머지 PR, 새 결정 문서, 인계 현황, TestFlight를 #소식에.
   **허용한 출처만 읽는다**(`lib/chamsae/github.ts`의 `allowedContentPath`, DB와 `docs/outreach/` 금지). `docs/decisions/2026-12-02_소식참새-하루-소식.md`.
   지표부엉이 `npm run owl -- --dry-run [--date 2026-12-01] [--mock]`: 매일 9시 어제 지표(웹, iOS 나눠서, 기기=anon_id)와 끝난 박람회 회차 요약을 #지표에.
-  운영 DB는 읽기만(`listAppEventStats`, `listAccountsCreated`). 예외는 0093 두 표: 끝난 행사 분석 문장(`metric_analysis`, 맥 `claude -p`, 근거 숫자 없는 문장은 저장 전에 거름)과
+  운영 DB는 읽기만(`listAppEventStats`, `listAccountsCreated`). 예외는 0094 두 표: 끝난 행사 분석 문장(`metric_analysis`, 맥 `claude -p`, 근거 숫자 없는 문장은 저장 전에 거름)과
   나빠짐 바로 알림 기록(`metric_alert_sent`, `--watch` 30분마다, 같은 경고 하루 한 번). 나빠짐 기준은 `lib/admin/metric-thresholds.ts` 한 곳(관리자에서 바꿈),
   `docs/decisions/2026-12-08_지표-분석-문장과-나빠짐-알림.md`. 웹과 iOS가 실제로 보내는 이벤트 이름은 `lib/owl/events.ts`에 고정하고
   **웹에 `track()`을 더하면 `WEB_EVENTS`도 같이 고친다**(`owl.test.ts`가 `src/`를 훑어 대조). `docs/decisions/2026-12-02_지표부엉이-하루-지표.md`.

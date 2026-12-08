@@ -1,7 +1,7 @@
-// 지표 나빠짐 기준, 바로 알림 기록, 분석 문장 표(0093) 저장소. 2026-12-08 Ted PRD 인터뷰 14.
+// 지표 나빠짐 기준, 바로 알림 기록, 분석 문장 표(0094) 저장소. 2026-12-08 Ted PRD 인터뷰 14.
 // Repository 밖에 따로 둔 이유: 지표 화면, 홈, 지표부엉이만 쓰는 작은 표 셋이라 인스타 성과(insights-store.ts)처럼
 // 메모리(키 없음, 시험)와 Supabase 두 가지만 둔다. 읽기와 쓰기 실패는 던진다(빈 값으로 위장하지 않는다).
-// 0093 적용 전이면 isMissingTableError로 가려 화면은 기본 기준과 "0093 적용 전"을 보인다.
+// 0094 적용 전이면 isMissingTableError로 가려 화면은 기본 기준과 "0094 적용 전"을 보인다.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { parseThresholds, type MetricThresholds } from "./metric-thresholds";
 import type { MetricAnalysis } from "./metric-analysis";
