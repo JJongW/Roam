@@ -8,9 +8,9 @@
 //    편성표가 여럿이면 앞머리에 적힌 날짜(YYYY-MM-DD)가 가장 늦은 것 하나만 쓴다.
 //  - brief.series가 지금 편성표가 아닌 옛 편성표를 가리키면 그 brief는 옛 원고로 보고 쓰지 않는다(드라이런에 알림).
 // 원고만으로는 올림(posted)을 모른다. 그래서 원고가 정하는 상태는 planning(편성표, brief만)과 making(copy 있음) 둘뿐이고,
-// DB에 이미 있는 편은 비어 있는 칸만 채우고 덮거나 지우지 않는다(guardAgainstCurrent). 헤더가 고치는 data/card-news/<slug>.json에 있는 편은 그 파일이 이긴다.
+// DB에 이미 있는 편은 원고든 data 파일이든 빈 칸만 채우고 상태는 앞으로만, 브랜드 줄은 새로 만들기만(guardAgainstCurrent). DB에 없는 편은 data/card-news/<slug>.json 편이 원고보다 이긴다.
 // 순수: 파일 읽기는 RunFiles(경로 → 글)로 받는다.
-import type { CardNewsEpisode } from "@/lib/types";
+import type { CardNewsEpisode, CardNewsStatus } from "@/lib/types";
 import type { CardNewsFile, CardNewsFileEpisode } from "./schema";
 
 export interface RunFiles {
@@ -279,29 +279,64 @@ export function mergeWithDataFile(run: RunEpisode[], file: CardNewsFile | null):
   return [...out.values()].sort((a, b) => a.episode.no - b.episode.no);
 }
 
+const RANK: Record<Exclude<CardNewsStatus, "held">, number> = { planning: 0, making: 1, brand_review: 2, ready: 3, scheduled: 4, posted: 5 };
+
+/** 상태는 앞으로만. DB가 보류이거나 올린 시각이 있으면(올림) 그대로, 들어온 값이 보류면 바꾸지 않는다. */
+function forwardStatus(cur: Pick<CardNewsEpisode, "status" | "postedAt">, next: CardNewsStatus): CardNewsStatus {
+  if (cur.status === "held" || next === "held" || cur.postedAt) return cur.status;
+  return RANK[next] > RANK[cur.status] ? next : cur.status;
+}
+
+const FILL_FIELDS = ["slideCount", "postedAt", "permalink", "mediaId", "exportDir", "note"] as const;
+
 /**
- * 원고에서 온 편(brief, plan)이 DB에 이미 있으면 DB 칸을 덮거나 지우지 않는다(2026-12-09 #307 검증). 비어 있는 칸만 채운다.
- * - 제목, 상태: DB 그대로(사람이 콘텐츠 보드에서 바꿨을 수 있다).
- * - 올릴 시각, 장 수, 메모: DB가 비었고 원고에 값이 있을 때만. null로 덮지 않는다.
- * data 파일에서 온 편은 손대지 않는다(npm run card-news와 같은 규칙, 헤더가 정한 값).
+ * 이 스크립트(card-news:runs)는 DB에 이미 있는 편을 덮거나 지우지 않는다(2026-12-09 #307 검증 두 번). 원고 편과 data 파일 편 모두.
+ * - 제목: DB 그대로. 상태: 원고 편은 DB 그대로, data 파일 편은 앞으로만(올림, 보류는 그대로).
+ * - 나머지 칸: DB가 비었고 들어온 값이 있을 때만 채운다. null로 덮지 않는다.
+ *   올릴 시각은 DB가 비었거나 DB 시각이 "시각 미정"(0100)이고 들어온 시각이 정한 시각일 때만.
+ * - 브랜드 줄: DB에 없는 출전만 새로 만든다(있는 줄의 확인 값은 그대로, applyCreateOnlyBrands가 한 번 더 막는다).
+ * 기존 npm run card-news(data 파일 맞추기)의 동작은 바꾸지 않는다. 이 함수는 이 스크립트만 쓴다.
  */
 export function guardAgainstCurrent(
   eps: RunEpisode[],
-  current: Pick<CardNewsEpisode, "no" | "title" | "status" | "slideCount" | "plannedAt" | "note">[],
+  current: (Pick<CardNewsEpisode, "no" | "title" | "status" | "slideCount" | "plannedAt" | "postedAt" | "permalink" | "mediaId" | "exportDir" | "note"> & {
+    plannedTentative?: boolean;
+    brands?: { participantId: string }[];
+  })[],
 ): RunEpisode[] {
   return eps.map((r) => {
     const cur = current.find((c) => c.no === r.episode.no);
-    if (!cur || r.origin === "file") return r;
+    if (!cur) return r;
     const e = r.episode;
-    const next: CardNewsFileEpisode = { no: e.no, title: cur.title, status: cur.status };
-    if (cur.plannedAt === null && e.plannedAt != null) {
+    // 원고(brief, 편성표)는 상태를 바꾸지 않는다. data 파일(헤더가 고침)만 앞으로 옮긴다.
+    const next: CardNewsFileEpisode = { no: e.no, title: cur.title, status: r.origin === "file" ? forwardStatus(cur, e.status) : cur.status };
+    if (e.plannedAt != null && (cur.plannedAt === null || (cur.plannedTentative && !e.plannedTentative))) {
       next.plannedAt = e.plannedAt;
       if (e.plannedTentative) next.plannedTentative = true;
     }
-    if (cur.slideCount === null && e.slideCount != null) next.slideCount = e.slideCount;
-    if (!cur.note && e.note != null) next.note = e.note;
+    for (const f of FILL_FIELDS) {
+      const v = e[f];
+      if (v != null && (cur[f] === null || cur[f] === "")) (next as Record<string, unknown>)[f] = v;
+    }
+    if (e.brands?.length) {
+      const have = new Set((cur.brands ?? []).map((b) => b.participantId));
+      const fresh = e.brands.filter((b) => !b.participantId || !have.has(b.participantId));
+      if (fresh.length) next.brands = fresh;
+    }
     return { ...r, episode: next };
   });
+}
+
+/** 계획에서 있는 브랜드 줄 고치기를 뺀다(새로 만들기만). 이름으로 찾은 출전이 이미 있는 줄이어도 여기서 막는다. */
+export function applyCreateOnlyBrands<P extends { episodes: { brands: { kind: string; diffs: unknown[]; patch: object }[] }[] }>(plan: P): P {
+  for (const e of plan.episodes)
+    for (const b of e.brands)
+      if (b.kind === "update") {
+        b.kind = "same";
+        b.diffs = [];
+        b.patch = {};
+      }
+  return plan;
 }
 
 /**

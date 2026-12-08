@@ -212,6 +212,7 @@ export default async function AdminContentPage({ searchParams }: { searchParams:
                     status={selected.status}
                     state={state}
                     plannedAt={selected.plannedAt}
+                    plannedTentative={selected.plannedTentative}
                     postedAt={selected.postedAt}
                     permalink={selected.permalink}
                     slideCount={selected.slideCount}

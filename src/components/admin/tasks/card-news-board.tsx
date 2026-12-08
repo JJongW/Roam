@@ -97,7 +97,9 @@ function EpisodeRow({ ep }: { ep: CardNewsEpisode }) {
     : ep.status === "posted"
       ? "올림(시각 모름)"
       : ep.plannedAt
-        ? `${formatKst(ep.plannedAt)} 올릴 예정`
+        ? ep.plannedTentative
+          ? `${new Date(Date.parse(ep.plannedAt) + 9 * 3_600_000).toISOString().slice(5, 10)} 제안, 시각 미정`
+          : `${formatKst(ep.plannedAt)} 올릴 예정`
         : null;
 
   return (

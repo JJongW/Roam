@@ -202,6 +202,9 @@ describe("게시 승인", () => {
     expect(approveBlock(ready, preview, { slides: 3, caption: false })).toContain("캡션을 끝까지");
     expect(approveBlock(ready, preview, { slides: 3, caption: true })).toBeNull();
   });
+  it("시각 미정(0100) 편은 미리보기가 있어도 승인하지 않는다", () => {
+    expect(approveBlock({ ...ready, plannedTentative: true }, preview, { slides: 3, caption: true })).toBe("올릴 시각을 먼저 정해 주세요");
+  });
   it("제안, 올린 편, 시각 없는 편은 승인하지 않는다", () => {
     expect(approveBlock(ep({ status: "making", plannedAt: "2026-12-08T10:00:00Z" }), preview)).toContain("제안 단계");
     expect(approveBlock(ep({ status: "ready", postedAt: "2026-12-08T10:00:00Z" }), preview)).toContain("이미 올린");

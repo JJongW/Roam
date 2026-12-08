@@ -83,6 +83,14 @@ describe("POST /api/admin/content/approvals", () => {
     expect(h.store.approvals[0].captionSha256).toMatch(/^[0-9a-f]{64}$/);
   });
 
+  it("시각 미정(0100) 편은 409로 거절하고 승인 줄을 남기지 않는다", async () => {
+    h.episode = { ...h.episode!, plannedTentative: true };
+    const res = await post({});
+    expect(res.status).toBe(409);
+    expect((await res.json()).error.message).toBe("올릴 시각을 먼저 정해 주세요");
+    expect(h.store.approvals).toHaveLength(0);
+  });
+
   it("같은 것을 다시 누르면 새 줄을 남기지 않는다", async () => {
     await post({});
     expect((await (await post({})).json()).data.state).toBe("already");

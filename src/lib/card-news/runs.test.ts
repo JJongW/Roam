@@ -4,6 +4,7 @@ import type { CardNewsEpisode } from "@/lib/types";
 import { cardNewsFileSchema, type CardNewsFile } from "./schema";
 import { planCardNewsSync } from "./sync";
 import {
+  applyCreateOnlyBrands,
   dropPastProposals,
   episodeNoFromSlug,
   guardAgainstCurrent,
@@ -204,6 +205,87 @@ describe("data 파일과 DB에 맞추기", () => {
     const run = [{ episode: { no: 1, title: "원고", status: "planning" as const, slideCount: null, plannedAt: null }, origin: "brief" as const, source: "runs/b" }];
     const merged = mergeWithDataFile(run, { ...file, episodes: [{ no: 1, title: "행사 소개", status: "making" }] });
     expect(merged[0].episode).toEqual({ no: 1, title: "행사 소개", status: "making" });
+  });
+});
+
+describe("data 파일 편도 DB를 덮지 않는다(card-news:runs 경로만)", () => {
+  const brand = (participantId: string, confirm: "confirmed" | "revision" | "sent") => ({ episodeId: "e", participantId, name: participantId, slideNo: null, confirm, note: null, updatedAt: "" });
+  const dbEp = (o: Partial<CardNewsEpisode>): CardNewsEpisode => ({
+    id: `e${o.no}`,
+    exhibitionId: "exh_n",
+    no: 1,
+    title: "DB 제목",
+    status: "posted",
+    slideCount: 8,
+    plannedAt: null,
+    postedAt: "2026-11-30T11:03:00Z",
+    permalink: null,
+    mediaId: null,
+    exportDir: null,
+    note: "Ted 메모",
+    brands: [],
+    createdAt: "",
+    updatedAt: "",
+    ...o,
+  });
+  const fileEp = (o: Partial<CardNewsFile["episodes"][number]>) => ({ episode: { no: 1, title: "파일 제목", status: "brand_review" as const, ...o }, origin: "file" as const, source: "data/card-news/x.json" });
+
+  it("상태는 앞으로만, 칸은 빈 칸만, 있는 브랜드 줄은 그대로 두고 없는 출전만 새로", () => {
+    const current = [
+      dbEp({ no: 1, brands: [brand("p1", "revision")] }),
+      dbEp({ no: 2, status: "planning", postedAt: null, slideCount: null, note: null }),
+      dbEp({ no: 3, status: "held", postedAt: null }),
+    ];
+    const eps = [
+      fileEp({
+        no: 1,
+        status: "brand_review",
+        slideCount: 10,
+        permalink: "https://www.instagram.com/p/X/",
+        note: null,
+        brands: [
+          { participantId: "p1", name: "p1", confirm: "confirmed" },
+          { participantId: "p2", name: "p2", confirm: "confirmed" },
+        ],
+      }),
+      fileEp({ no: 2, status: "scheduled", slideCount: 16, plannedAt: "2026-12-04T10:00:00+09:00", note: "파일 메모" }),
+      fileEp({ no: 3, status: "ready" }),
+    ];
+    const g = guardAgainstCurrent(eps, current);
+    expect(g[0].episode).toEqual({
+      no: 1,
+      title: "DB 제목",
+      status: "posted",
+      permalink: "https://www.instagram.com/p/X/",
+      brands: [{ participantId: "p2", name: "p2", confirm: "confirmed" }],
+    });
+    expect(g[1].episode).toEqual({ no: 2, title: "DB 제목", status: "scheduled", slideCount: 16, plannedAt: "2026-12-04T10:00:00+09:00", note: "파일 메모" });
+    expect(g[2].episode.status).toBe("held");
+
+    const participants = [
+      { id: "p1", displayName: "p1" },
+      { id: "p2", displayName: "p2" },
+    ];
+    const plan = applyCreateOnlyBrands(planCardNewsSync(toCardNewsFile("x", "exh_n", g), current, participants));
+    const ep1 = plan.episodes[0];
+    expect(ep1.diffs.map((d) => d.field)).toEqual(["permalink"]);
+    expect(ep1.brands.filter((b) => b.kind !== "same").map((b) => [b.participantId, b.kind])).toEqual([["p2", "create"]]);
+  });
+
+  it("이름으로 찾은 출전이 이미 있는 줄이어도 확인 값을 고치지 않는다", () => {
+    const current = [dbEp({ no: 1, brands: [brand("p1", "revision")] })];
+    const g = guardAgainstCurrent([fileEp({ no: 1, brands: [{ participantId: null, name: "가게", confirm: "confirmed" }] })], current);
+    const plan = applyCreateOnlyBrands(planCardNewsSync(toCardNewsFile("x", "exh_n", g), current, [{ id: "p1", displayName: "가게" }]));
+    expect(plan.episodes[0].brands.every((b) => b.kind === "same" && Object.keys(b.patch).length === 0)).toBe(true);
+  });
+
+  it("DB 시각이 시각 미정이면 정한 시각으로 채우고, 정한 시각은 덮지 않는다", () => {
+    const tentative = [dbEp({ no: 1, status: "planning", postedAt: null, plannedAt: "2026-12-10T03:00:00Z", plannedTentative: true })];
+    const g = guardAgainstCurrent([fileEp({ no: 1, status: "scheduled", plannedAt: "2026-12-10T19:00:00+09:00" })], tentative);
+    expect(g[0].episode.plannedAt).toBe("2026-12-10T19:00:00+09:00");
+    expect(planCardNewsSync(toCardNewsFile("x", "exh_n", g), tentative, []).episodes[0].patch).toMatchObject({ plannedTentative: false });
+    const fixed = [dbEp({ no: 1, status: "scheduled", postedAt: null, plannedAt: "2026-12-10T10:00:00Z" })];
+    expect(guardAgainstCurrent([fileEp({ no: 1, status: "scheduled", plannedAt: "2026-12-11T19:00:00+09:00" })], fixed)[0].episode).not.toHaveProperty("plannedAt");
   });
 });
 

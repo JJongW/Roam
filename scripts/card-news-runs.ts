@@ -48,7 +48,7 @@ if (!existsSync(runsDir)) {
   process.exit(1);
 }
 
-const { readRunEpisodes, mergeWithDataFile, guardAgainstCurrent, dropPastProposals, uncommittedSources, toCardNewsFile, formatRunRead } = await import(
+const { readRunEpisodes, mergeWithDataFile, guardAgainstCurrent, applyCreateOnlyBrands, dropPastProposals, uncommittedSources, toCardNewsFile, formatRunRead } = await import(
   "@/lib/card-news/runs"
 );
 const { todayISO } = await import("@/lib/exhibition/current");
@@ -153,6 +153,15 @@ const { summarizeEpisodes } = await import("@/lib/card-news/model");
 const repo = await getRepository();
 const graph = await repo.loadExhibitorGraph();
 
+/** 0100(planned_tentative) 칸이 운영에 있나. 읽기만 한다. */
+async function has0100(): Promise<boolean> {
+  const { createServiceClient } = await import("@/lib/supabase/server");
+  const { error } = await createServiceClient().from("card_news_episode").select("planned_tentative").limit(1);
+  return !error;
+}
+const ready0100 = await has0100();
+if (!ready0100) console.log("! 운영에 0100(card_news_episode.planned_tentative)이 아직 없어요. 드라이런은 되지만 --apply는 0100을 적용한 뒤에만 써요");
+
 async function planFor(r: (typeof reads)[number], exhibitionId: string) {
   const current = await repo.listCardNewsEpisodes({ exhibitionId });
   const { kept, lines: pastLines } = withoutPast(r, current);
@@ -162,7 +171,8 @@ async function planFor(r: (typeof reads)[number], exhibitionId: string) {
     return { error: file.error.issues.map((i) => `${i.path.join(".") || "파일"}: ${i.message}`), current, guarded, pastLines };
   }
   const participants = graph.participants.filter((p) => p.exhibitionId === exhibitionId);
-  return { plan: planCardNewsSync(file.data, current, participants), current, guarded, pastLines };
+  // 이 스크립트는 있는 브랜드 줄을 고치지 않는다(새로 만들기만).
+  return { plan: applyCreateOnlyBrands(planCardNewsSync(file.data, current, participants)), current, guarded, pastLines };
 }
 
 let anyWrites = false;
@@ -196,6 +206,10 @@ if (!anyWrites) process.exit(0);
 if (!apply) {
   console.log("드라이런이에요. 운영에 쓰려면 --apply를 붙여요(Ted만)");
   process.exit(0);
+}
+if (!ready0100) {
+  console.error("✗ 0100이 운영에 없어 아무것도 쓰지 않고 멈춰요. Supabase SQL Editor에서 0100_card_news_planned_tentative.sql을 적용한 뒤 다시 돌려 주세요");
+  process.exit(1);
 }
 const rl = createInterface({ input: process.stdin, output: process.stdout });
 for (const x of ready) {

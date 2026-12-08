@@ -27,6 +27,8 @@ export interface ApprovalCardProps {
   status: CardNewsStatus;
   state: EpisodeState;
   plannedAt: string | null;
+  /** 올릴 시각이 달력 자리용 임시값(0100). 시각 대신 "시각 미정"을 보이고 승인을 막는다. */
+  plannedTentative?: boolean;
   postedAt: string | null;
   permalink: string | null;
   slideCount: number | null;
@@ -117,7 +119,7 @@ export function ApprovalCard(p: ApprovalCardProps) {
     source: p.preview.source,
     gateResult: p.preview.gateResult,
   };
-  const ep = { status: p.status, postedAt: p.postedAt, plannedAt: p.plannedAt };
+  const ep = { status: p.status, postedAt: p.postedAt, plannedAt: p.plannedAt, plannedTentative: p.plannedTentative };
   // 장을 못 불러오면(버킷 없음, 서명 실패) 볼 수 없으니 승인도 막는다.
   const block = approveBlock(ep, forBlock) ?? p.preview?.signError ?? null;
   const seenBlock = block ?? approveBlock(ep, forBlock, { slides: seen.size, caption: captionRead });
@@ -193,7 +195,13 @@ export function ApprovalCard(p: ApprovalCardProps) {
       )}
 
       <div className="grid grid-cols-3 gap-2">
-        <Tile label={p.state === "posted" ? "올린 시각" : "올릴 시각"} value={(p.state === "posted" ? p.postedAt : p.plannedAt) ? when((p.state === "posted" ? p.postedAt : p.plannedAt)!) : "기록 없음"} />
+        <Tile label={p.state === "posted" ? "올린 시각" : "올릴 시각"} value={
+            p.state !== "posted" && p.plannedTentative && p.plannedAt
+              ? "시각 미정"
+              : (p.state === "posted" ? p.postedAt : p.plannedAt)
+                ? when((p.state === "posted" ? p.postedAt : p.plannedAt)!)
+                : "기록 없음"
+          } />
         <Tile label="장 수" value={slides.length ? String(slides.length) : p.slideCount ? String(p.slideCount) : "기록 없음"} />
         <Tile label="나오는 브랜드" value={p.brandCount ? String(p.brandCount) : "기록 없음"} />
       </div>
