@@ -2,7 +2,7 @@ import { z } from "zod";
 import { fail, getAdminActor, ok, parseBody, requireAdmin, withErrorBoundary } from "@/lib/api/http";
 import { getRepository } from "@/lib/repositories";
 import { isMissingTableError } from "@/lib/repositories/errors";
-import { devProgressAccess } from "@/lib/admin/dev-progress-load";
+import { checkAdminAccess } from "@/lib/admin/access-server";
 
 const schema = z.object({
   itemKey: z.string().regex(/^[0-9a-f]{16}$/),
@@ -16,13 +16,13 @@ const schema = z.object({
  */
 export async function POST(req: Request) {
   return withErrorBoundary(req, async () => {
-    // #294(역할 표로 화면 막기) 머지 뒤: requireAdmin("edit")로 열쇠를 단다. 승인자 확인은 아래 devProgressAccess가 한다.
-    const denied = await requireAdmin();
+    // 미룸은 보드 상태 바꾸기라 열쇠는 edit(인터뷰 5). 다만 승인자 역할만 보는 화면이라 같은 문(승인자 역할)도 본다.
+    const denied = await requireAdmin("edit");
     if (denied) return denied;
+    const viewer = await checkAdminAccess({ role: "approver" });
+    if (!viewer.ok) return fail("FORBIDDEN", viewer.message);
     const repo = await getRepository();
     const actor = await getAdminActor();
-    const access = await devProgressAccess(repo, actor);
-    if (!access.ok) return fail("FORBIDDEN", access.reason);
     const parsed = await parseBody(req, schema);
     if (!parsed.ok) return parsed.res;
     try {

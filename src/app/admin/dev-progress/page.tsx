@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { getRepository } from "@/lib/repositories";
-import { getAdminActor } from "@/lib/api/http";
+import { adminPageGate } from "@/components/admin/admin-page-gate";
 import { DOC_REPOS } from "@/lib/admin/decisions";
-import { devProgressAccess, devWarningsOf, loadDevProgress, type DevProgressView } from "@/lib/admin/dev-progress-load";
+import { devWarningsOf, loadDevProgress, type DevProgressView } from "@/lib/admin/dev-progress-load";
 import { LONG_OPEN_DAYS, RECENT_MERGED_DAYS, type GhPr, type ItemRow, type ItemState } from "@/lib/admin/dev-progress";
 import { Card } from "@/components/ui/card";
 import { LineChart } from "@/components/admin/line-chart";
@@ -19,18 +19,10 @@ export const dynamic = "force-dynamic";
  * 버린 안 A(PR 보드)와 C(시간선)의 단점: PR이 없는 PRD 항목이 안 보여요.
  */
 export default async function AdminDevProgressPage() {
+  // 비공개 레포 내용이 보여서 승인자 역할만 열어요(인터뷰 15). 막히면 "이 화면은 승인자만 볼 수 있어요".
+  const blocked = await adminPageGate({ role: "approver" });
+  if (blocked) return blocked;
   const repo = await getRepository();
-  // 이음새: #294(역할 표로 화면 막기)가 main에 들어오면 이 두 줄을 checkAdminAccess({ role: "approver" })(lib/admin/access-server.ts)로,
-  // 아래 막힘 화면을 <AdminBlocked message>(components/admin/admin-blocked.tsx)로 바꾼다. 막는 기준(승인자 역할)은 같다.
-  const access = await devProgressAccess(repo, await getAdminActor());
-  if (!access.ok) {
-    return (
-      <div className="grid gap-3">
-        <h1 className="text-2xl font-bold">개발 진행</h1>
-        <p className="text-sm text-muted-foreground">{access.reason}. 비공개 레포 내용이 보여서 승인자 역할만 열어요.</p>
-      </div>
-    );
-  }
   const v = await loadDevProgress(repo);
   const warnings = devWarningsOf({ deploy: v.deploy, worker: v.worker, missing: v.migrations.missing });
 
@@ -41,9 +33,6 @@ export default async function AdminDevProgressPage() {
         <p className="mt-1 text-sm text-muted-foreground">
           PRD에서 정한 것이 PR과 머지, 배포까지 어디 왔는지 봐요. 원본은 GitHub와 레포 문서이고, 여기서는 읽기만 해요.
         </p>
-        {access.via === "gate" && (
-          <p className="mt-1 text-xs text-muted-foreground">역할 표(0089)가 아직 없어서 지금은 관리자 문으로만 막고 있어요.</p>
-        )}
       </div>
 
       <TopAlerts v={v} warnings={warnings} />

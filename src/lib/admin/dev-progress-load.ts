@@ -3,9 +3,6 @@
 import type { Repository } from "@/lib/repositories/types";
 import { isMissingTableError } from "@/lib/repositories/errors";
 import { DOC_REPOS, DOC_REPO_KEYS, type DocRepo } from "@/lib/admin/decisions";
-import { loadRoleTables } from "@/lib/admin/roles-service";
-import { effectiveAccess } from "@/lib/admin/roles";
-import { adminApproverSlackId } from "@/lib/ops/approvals";
 import type { TestflightBuildRow } from "@/lib/types";
 import {
   buildItemRows,
@@ -48,24 +45,8 @@ type Env = Record<string, string | undefined>;
 export const DEV_PROGRESS_HREF = "/admin/dev-progress";
 
 // --- 보는 사람 ---------------------------------------------------------------
-
-export type DevAccess = { ok: true; via: "role" | "gate" } | { ok: false; reason: string };
-
-/**
- * 승인자 역할만 본다(인터뷰 15, 역할 표 0089). 역할 표가 아직 운영에 없으면 지금 관리자 문(ADMIN_EMAILS)으로만 막는다.
- * #294가 main에 들어오면 checkAdminAccess({ role: "approver" })로 바꾸고 이 함수는 지운다(같은 기준).
- */
-export async function devProgressAccess(repo: Repository, actor: string | null, env: Env = process.env): Promise<DevAccess> {
-  const load = await loadRoleTables(repo);
-  if (load.state === "missing") return { ok: true, via: "gate" };
-  if (load.state === "error") return { ok: false, reason: "역할 표를 읽지 못해 열지 않았어요. 잠시 뒤 다시 열어 주세요" };
-  if (!actor || !actor.includes("@")) {
-    // 관리자 문이 꺼진 로컬 개발에서만 메일 없이 열린다.
-    return env.NODE_ENV !== "production" ? { ok: true, via: "gate" } : { ok: false, reason: "승인자 역할만 볼 수 있어요" };
-  }
-  const access = effectiveAccess({ email: actor, approver: !!adminApproverSlackId(actor, env) }, load.tables);
-  return access.role === "approver" ? { ok: true, via: "role" } : { ok: false, reason: "승인자 역할만 볼 수 있어요" };
-}
+// 승인자 역할만 본다(인터뷰 15). 판정은 관리자 권한 한 곳(lib/admin/access.ts, #294)이 한다:
+// 페이지는 adminPageGate({ role: "approver" }), 미룸 API는 checkAdminAccess({ role: "approver" }), 홈 경고 줄은 그 결과를 받는다.
 
 // --- 마이그레이션 ------------------------------------------------------------
 
@@ -285,12 +266,13 @@ export function devWarningsOf(input: { deploy: Gh<Deploy | null>; worker: Worker
 /** 홈 경고 줄용. GitHub 응답은 5분 캐시라 홈을 자주 열어도 한도에 안 걸린다. 던지지 않는다. */
 export async function loadHomeDevWarnings(
   repo: Repository,
-  actor: string | null,
+  /** 승인자 역할인가(checkAdminAccess({ role: "approver" }).ok). 아니면 GitHub를 부르지 않고 비운다. */
+  canSee: boolean,
   opts: { env?: Env; fetchImpl?: typeof fetch; nowMs?: number } = {},
 ): Promise<DevWarning[]> {
   try {
     // 개발 항목은 승인자에게만 보인다(개발 진행 화면과 같은 문, 0089 없으면 지금 관리자 기준).
-    if (!(await devProgressAccess(repo, actor, opts.env ?? process.env)).ok) return [];
+    if (!canSee) return [];
     const gh = githubClient(opts.env ?? process.env, opts.fetchImpl ?? fetch);
     const [deploy, worker, migrations] = await Promise.all([
       readProductionDeploy(gh),

@@ -15,6 +15,7 @@ vi.mock("@/lib/env", async (importOriginal) => {
 
 import { getRepository } from "@/lib/repositories";
 import { DELETE } from "@/app/api/admin/users/[id]/route";
+import { POST as defer } from "@/app/api/admin/dev-progress/defer/route";
 
 const del = () => DELETE(new Request("http://localhost/api/admin/users/nobody", { method: "DELETE" }), { params: Promise.resolve({ id: "nobody" }) });
 
@@ -43,5 +44,22 @@ describe("DELETE /api/admin/users/[id] (destructive)", () => {
   it("승인자는 문을 지나 라우트 본문까지 가요(없는 계정이라 404)", async () => {
     h.cookie = signAdminEmail("ted@roam.kr");
     expect((await del()).status).toBe(404);
+  });
+});
+
+describe("POST /api/admin/dev-progress/defer (edit + 승인자 역할만 보는 화면)", () => {
+  const post = () =>
+    defer(new Request("http://localhost/api/admin/dev-progress/defer", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ itemKey: "0123456789abcdef", label: null, deferred: true }) }));
+
+  it("팀원은 빈칸 채우기가 있어도 승인자만 보는 화면이라 403", async () => {
+    h.cookie = signAdminEmail("kim@roam.kr");
+    const res = await post();
+    expect(res.status).toBe(403);
+    expect(JSON.stringify(await res.json())).toContain("이 화면은 승인자만 볼 수 있어요");
+  });
+
+  it("승인자는 미룸을 남겨요", async () => {
+    h.cookie = signAdminEmail("ted@roam.kr");
+    expect((await post()).status).toBe(200);
   });
 });
