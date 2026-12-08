@@ -3,11 +3,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { User } from "@/lib/types";
 import { cloudinarySignLimiter } from "@/lib/cloudinary-limiter";
 
-const h = vi.hoisted(() => ({ user: null as User | null, admin: false, adminEdit: true, signed: [] as string[] }));
+const h = vi.hoisted(() => ({ user: null as User | null, admin: false, adminEmail: "a@roam.ai.kr", adminEdit: true, signed: [] as string[] }));
 vi.mock("@/lib/api/session", () => ({ getCurrentUser: async () => h.user }));
 vi.mock("@/lib/api/http", async (orig) => ({
   ...(await orig<typeof import("@/lib/api/http")>()),
   isAdminAuthed: async () => h.admin,
+  getAdminActor: async () => (h.admin ? h.adminEmail : null),
 }));
 vi.mock("@/lib/admin/access-server", () => ({
   checkAdminAccess: async () => (h.adminEdit ? { ok: true } : { ok: false, message: "권한이 없어요" }),
@@ -40,6 +41,7 @@ beforeEach(() => {
   h.user = null;
   h.admin = false;
   h.adminEdit = true;
+  h.adminEmail = "a@roam.ai.kr";
   h.signed = [];
   cloudinarySignLimiter.reset();
 });
@@ -84,5 +86,13 @@ describe("POST /api/cloudinary/sign", () => {
     expect((await res.json()).error.code).toBe("RATE_LIMITED");
     h.user = user("u2");
     expect((await post({ folder: "notes" })).status).toBe(200);
+  });
+
+  it("운영자는 메일마다 따로 센다", async () => {
+    h.admin = true;
+    for (let i = 0; i < 60; i++) expect((await post({ folder: "booth" })).status).toBe(200);
+    expect((await post({ folder: "booth" })).status).toBe(429);
+    h.adminEmail = "b@roam.ai.kr";
+    expect((await post({ folder: "booth" })).status).toBe(200);
   });
 });

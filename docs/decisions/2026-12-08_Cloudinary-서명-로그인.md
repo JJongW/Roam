@@ -6,7 +6,7 @@ _2026-12-08 · Ted 결정 · 보안 수정_
 - `POST /api/cloudinary/sign`은 로그인한 분(`getCurrentUser`: 웹 `roam_user` 쿠키, iOS `Authorization: Bearer`)이나
   편집 권한이 있는 운영자(관리자 쿠키 + 역할 표 `edit`)에게만 서명을 준다. 아니면 401.
 - `booth` 폴더(부스 사진)는 운영자만. 방문객이 고르면 403.
-- 한 사람마다 10분에 60번(`src/lib/cloudinary-limiter.ts`, `/api/feedback`이 처음 만든 `createRateLimiter` 재사용). 넘으면 429 `RATE_LIMITED`.
+- 한 사람마다(방문객은 계정, 운영자는 메일마다, 12-08 고침) 10분에 60번(`src/lib/cloudinary-limiter.ts`, `/api/feedback`이 처음 만든 `createRateLimiter` 재사용). 넘으면 429 `RATE_LIMITED`.
 
 ## 왜
 예전엔 로그인 확인이 없어 누구나 서명을 받아 우리 Cloudinary 계정에 올릴 수 있었다.

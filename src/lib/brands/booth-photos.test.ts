@@ -22,28 +22,26 @@ const photos = (over: Partial<ProfileField> = {}): ProfileField => ({
 });
 const granted = { status: "granted", allowedUse: ["sent-photo"] };
 
-describe("brandPhotoPaths — 허락 받은 브랜드 사진만(2026-12-04 Ted)", () => {
-  it("사람이 확인한 사진 칸 + 그 회차 사진 허락이면 사진 주소를 낸다", () => {
-    expect(brandPhotoPaths(photos(), granted)).toEqual(["https://cdn/brand-photos/a.jpg", "https://cdn/brand-photos/b.jpg"]);
-    expect(brandPhotoPaths(photos({ status: "artist_confirmed" }), { status: "partial", allowedUse: ["account-photo"] })).toHaveLength(2);
+describe("brandPhotoPaths — 사람이 확인한 브랜드 사진, 허락과 상관없이(Ted 12-08 기준)", () => {
+  it("사람이 확인한 사진 칸이면 사진 주소를 낸다", () => {
+    expect(brandPhotoPaths(photos())).toEqual(["https://cdn/brand-photos/a.jpg", "https://cdn/brand-photos/b.jpg"]);
+    expect(brandPhotoPaths(photos({ status: "artist_confirmed" }))).toHaveLength(2);
+  });
+
+  it("허락을 보지 않는다(허락은 인스타 카드뉴스에만)", () => {
+    // 허락 표(permissions)에 아무것도 없어도 withBrandPhotos가 사진을 붙인다(아래 withBrandPhotos 테스트의 x2).
+    expect(brandPhotoPaths(photos())).toHaveLength(2);
   });
 
   it("주최 측 사이트에서 모은 사진 칸(collected)은 브랜드 사진이 아니다 — booth.images로 이미 나간다", () => {
-    expect(brandPhotoPaths(photos({ status: "collected" }), granted)).toEqual([]);
-    expect(brandPhotoPaths(photos({ status: "ai_draft" }), granted)).toEqual([]);
-    expect(brandPhotoPaths(photos({ status: "stale" }), granted)).toEqual([]);
-  });
-
-  it("허락이 없거나 사진 범위가 아니면 내지 않는다", () => {
-    expect(brandPhotoPaths(photos(), null)).toEqual([]);
-    expect(brandPhotoPaths(photos(), { status: "replied", allowedUse: ["sent-photo"] })).toEqual([]);
-    expect(brandPhotoPaths(photos(), { status: "declined", allowedUse: ["sent-photo"] })).toEqual([]);
-    expect(brandPhotoPaths(photos(), { status: "granted", allowedUse: ["text"] })).toEqual([]);
+    expect(brandPhotoPaths(photos({ status: "collected" }))).toEqual([]);
+    expect(brandPhotoPaths(photos({ status: "ai_draft" }))).toEqual([]);
+    expect(brandPhotoPaths(photos({ status: "stale" }))).toEqual([]);
   });
 
   it("값 모양이 틀린 줄은 건너뛴다", () => {
-    expect(brandPhotoPaths(photos({ value: [{ path: " " }, { scope: "x" }, "y", { path: "p.jpg", scope: "s" }] }), granted)).toEqual(["p.jpg"]);
-    expect(brandPhotoPaths(photos({ field: "intro" }), granted)).toEqual([]);
+    expect(brandPhotoPaths(photos({ value: [{ path: " " }, { scope: "x" }, "y", { path: "p.jpg", scope: "s" }] }))).toEqual(["p.jpg"]);
+    expect(brandPhotoPaths(photos({ field: "intro" }))).toEqual([]);
   });
 });
 
@@ -68,7 +66,7 @@ describe("withBrandPhotos", () => {
       ...over,
     }) as unknown as Repository;
 
-  it("허락이 선 부스만 브랜드 사진을 앞에 붙이고 몇 장인지 알린다", async () => {
+  it("브랜드 사진이 있는 부스는 허락이 없어도 앞에 붙이고 몇 장인지 알린다", async () => {
     const out = await withBrandPhotos(repo(), [
       { id: "b1", images: ["/booths/o1.webp"] },
       { id: "b2", images: ["/booths/o2.webp"] },
@@ -79,8 +77,12 @@ describe("withBrandPhotos", () => {
       images: ["https://cdn/brand-photos/a.jpg", "https://cdn/brand-photos/b.jpg", "/booths/o1.webp"],
       brandPhotoCount: 2,
     });
-    // 허락이 없는 브랜드(x2)와 연결이 없는 부스는 그대로(키도 안 붙는다).
-    expect(out[1]).toEqual({ id: "b2", images: ["/booths/o2.webp"] });
+    // 허락이 없는 브랜드(x2)도 브랜드 사진 먼저. 연결이 없는 부스는 그대로(키도 안 붙는다).
+    expect(out[1]).toEqual({
+      id: "b2",
+      images: ["https://cdn/brand-photos/a.jpg", "https://cdn/brand-photos/b.jpg", "/booths/o2.webp"],
+      brandPhotoCount: 2,
+    });
     expect(out[2]).toEqual({ id: "b3", images: [] });
   });
 

@@ -97,9 +97,19 @@ describe("GET /api/booths/[id] 브랜드가 보내 준 자료 먼저", () => {
     expect(body.data.booth.brandPhotoCount).toBe(1);
   });
 
-  it("허락이 없으면 사진은 주최 측 그대로, brandPhotoCount 키도 없다", async () => {
+  it("회차 허락이 없어도 브랜드 사진 먼저(Ted 12-08 기준: 서비스 사진은 허락과 상관없음)", async () => {
     store().profileFields.push(
       field("ex:ex1:photos", "photos", [{ path: "https://cdn/brand-photos/k.jpg", scope: "보낸 사진" }], "reviewed", ["brand-sent:x"]),
+    );
+    const before = (await repo.getBoothDetail(boothId))!.booth.images;
+    const body = await (await GET(new Request("http://localhost"), ctx(boothId))).json();
+    expect(body.data.booth.images).toEqual(["https://cdn/brand-photos/k.jpg", ...before]);
+    expect(body.data.booth.brandPhotoCount).toBe(1);
+  });
+
+  it("사진 칸이 주최 측에서 모은 것(collected)이면 주최 측 사진 그대로, brandPhotoCount 키도 없다", async () => {
+    store().profileFields.push(
+      field("ex:ex1:photos", "photos", [{ path: "https://cdn/brand-photos/k.jpg", scope: "모은 사진" }], "collected", ["roam:booth/x"]),
     );
     const before = (await repo.getBoothDetail(boothId))!.booth.images;
     const body = await (await GET(new Request("http://localhost"), ctx(boothId))).json();
