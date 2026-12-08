@@ -23,6 +23,10 @@ const EMPTY: string[] = [];
  * browser, uploaded to Cloudinary (roam/notes), and stored as URLs on the
  * visit record (synced to the server when signed in). Shared by the map popup
  * (compact) and the booth detail panel.
+ *
+ * 사진은 로그인해야 넣을 수 있다(Ted 12-08, 업로드 서명이 로그인을 요구함). 로그인 안 한 분이 사진 넣기를
+ * 누르면 올리지 않고 안내 한 줄과 로그인 버튼(지금 화면 위 로그인 시트, 페이지 이동 없음 → 로그인 뒤 그대로 이 부스)을 보인다.
+ * 올리는 중 401(세션 만료)도 같은 안내. 메모 글은 로그인 없이 그대로 쓴다.
  */
 export function NotePhotos({
   boothId,
@@ -38,6 +42,10 @@ export function NotePhotos({
   const photos = useVisitStore((s) => s.records[boothId]?.photos) ?? EMPTY;
   const setPhotos = useVisitStore((s) => s.setPhotos);
   const [busy, setBusy] = useState(false);
+  // 안내를 띄운 그때의 계정(로그인 안 했으면 null). 로그인해 계정이 바뀌면 안내가 저절로 사라진다.
+  // 세션이 끝난 401은 화면의 user가 아직 남아 있어도 띄워야 해서 boolean이 아니라 계정으로 잰다.
+  const [needLoginFor, setNeedLoginFor] = useState<string | null | undefined>(undefined);
+  const needLogin = needLoginFor !== undefined && needLoginFor === (user?.id ?? null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const full = photos.length >= NOTE_PHOTO_MAX_COUNT;
@@ -61,6 +69,7 @@ export function NotePhotos({
       // 못 건졌다. 현장 네트워크에서 가장 흔한 실패가 이 모양이다.
       let failed = 0;
       let offline = false;
+      let unauthorized = false;
       for (const file of picked) {
         if (file.size > NOTE_PHOTO_MAX_MB * 1024 * 1024) {
           toast.error(t("notes.photoMaxSize", { mb: NOTE_PHOTO_MAX_MB }));
@@ -69,8 +78,14 @@ export function NotePhotos({
         try {
           urls.push(await uploadNotePhoto(file));
         } catch (e) {
+          const kind = errorKindOf(e);
+          if (kind === "UNAUTHORIZED") {
+            // 세션이 끝났다. 나머지도 같은 답이라 멈추고 로그인 안내로 돌린다.
+            unauthorized = true;
+            break;
+          }
           failed += 1;
-          if (errorKindOf(e) === "OFFLINE") offline = true;
+          if (kind === "OFFLINE") offline = true;
         }
       }
       if (urls.length > 0) {
@@ -83,6 +98,7 @@ export function NotePhotos({
             : t("notes.photoAttached"),
         );
       }
+      if (unauthorized) setNeedLoginFor(user?.id ?? null);
       if (failed > 0) {
         // 연결이 끊긴 거라면 그렇게 말한다 — 다시 눌러도 같은 결과다.
         toast.error(
@@ -140,7 +156,13 @@ export function NotePhotos({
       {!full && (
         <button
           type="button"
-          onClick={() => inputRef.current?.click()}
+          onClick={() => {
+            if (!user) {
+              setNeedLoginFor(null);
+              return;
+            }
+            inputRef.current?.click();
+          }}
           disabled={busy}
           aria-label={t("notes.photoAdd")}
           className={cn(
@@ -169,6 +191,19 @@ export function NotePhotos({
         className="hidden"
         onChange={onPick}
       />
+
+      {needLogin && (
+        <p className="w-full text-xs text-muted-foreground">
+          {t("notes.photoLoginHint")}{" "}
+          <button
+            type="button"
+            onClick={() => useAuthStore.getState().openLogin("note_photo")}
+            className="font-semibold text-primary underline-offset-2 hover:underline"
+          >
+            {t("notes.photoLogin")}
+          </button>
+        </p>
+      )}
     </div>
   );
 }
