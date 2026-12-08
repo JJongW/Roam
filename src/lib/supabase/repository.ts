@@ -296,7 +296,7 @@ function toVocFeedback(r: Row): VocFeedback {
     text: String(r.text ?? ""),
     status: r.status as VocStatus,
     tags: Array.isArray(r.tags) ? (r.tags as unknown[]).map(String) : [],
-    // 0096 적용 전이면 칸이 없어 undefined로 온다 — null로 둔다.
+    // 0098 적용 전이면 칸이 없어 undefined로 온다 — null로 둔다.
     sourceRef: (r.source_ref as string | null | undefined) ?? null,
     addedBy: (r.added_by as string | null | undefined) ?? null,
     author: (r.author as string | null | undefined) ?? null,

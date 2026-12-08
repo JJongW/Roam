@@ -42,7 +42,7 @@ export interface HandleDeps {
   replyToComment(commentId: string, text: string): Promise<void>;
   markResult(commentId: string, status: "sent" | "failed", error?: string): Promise<void>;
   /**
-   * 댓글 원문 저장(VOC, 0096 ig_comment, PRD 인터뷰 9와 16). 우리 계정 댓글이 아니면 규칙과 상관없이 모두 넣는다.
+   * 댓글 원문 저장(VOC, 0098 ig_comment, PRD 인터뷰 9와 16). 우리 계정 댓글이 아니면 규칙과 상관없이 모두 넣는다.
    * 저장이 실패해도 DM 흐름은 그대로 간다(던지지 않게 감싼다). 없으면 저장하지 않는다.
    */
   saveComment?(event: CommentEvent): Promise<"saved" | "duplicate" | "not-ready">;

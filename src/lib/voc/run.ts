@@ -36,7 +36,7 @@ export async function classifyComments(deps: VocRunDeps): Promise<StepReport> {
   const report: StepReport = { notReady: false, checked: 0, toVoc: 0, failedBatches: 0 };
   const rows = await deps.repo.listIgComments({ filter: "unchecked", limit: deps.limit ?? COMMENTS_PER_RUN });
   if (rows === "not-ready") {
-    deps.log("인스타 댓글 표가 없어요(0096 적용 전). 건너뛰어요");
+    deps.log("인스타 댓글 표가 없어요(0098 적용 전). 건너뛰어요");
     return { ...report, notReady: true };
   }
   for (const batch of chunks(rows, VOC_BATCH)) {
@@ -67,7 +67,7 @@ export async function classifyComments(deps: VocRunDeps): Promise<StepReport> {
           author: c.fromUsername ? `@${c.fromUsername}` : null,
         });
         if (added === "not-ready") {
-          deps.log("VOC 출처 칸이 없어요(0096 적용 전). 건너뛰어요");
+          deps.log("VOC 출처 칸이 없어요(0098 적용 전). 건너뛰어요");
           return { ...report, notReady: true };
         }
         await deps.repo.linkIgCommentToVoc(c.commentId, added.feedback.id, "ai");

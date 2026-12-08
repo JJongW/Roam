@@ -9,7 +9,7 @@ import { runVocCleanup, vocCleanupSummary } from "@/lib/voc/cleanup";
  * 카드뉴스 사진 정리(3시 30분)와 겹치지 않게 15분 뒤다. 규칙은 lib/voc/cleanup.ts 한 곳이다.
  * 결정 기록: docs/decisions/2026-12-09_VOC-인스타-댓글-저장과-고르기.md
  *
- * 지우는 잡이라 storage-cleanup처럼 CRON_SECRET이 없으면 돌지 않는다(401). 표가 없으면(0096 적용 전) 아무것도 안 하고 200.
+ * 지우는 잡이라 storage-cleanup처럼 CRON_SECRET이 없으면 돌지 않는다(401). 표가 없으면(0098 적용 전) 아무것도 안 하고 200.
  */
 export const maxDuration = 60;
 

@@ -194,7 +194,7 @@ interface Store {
   surveyResponses: SurveyResponse[];
   /** 0091 — VOC 의견. */
   vocFeedback?: VocFeedback[];
-  /** 0096 — 인스타 댓글 원문. */
+  /** 0098 — 인스타 댓글 원문. */
   igComments?: IgComment[];
   aiQueries: AiQueryLog[];
   userSignals: UserSignal[];
