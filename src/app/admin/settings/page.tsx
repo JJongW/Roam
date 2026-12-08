@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { isApproverActor } from "@/lib/admin/access-server";
+import { slackApproversConfigured } from "@/lib/admin/approver";
 import { adminEmailAllowlist } from "@/lib/env";
 import { approverSetup, botTokens, buildPeople, maskEmail, permissionsOf, type Allow } from "@/lib/admin/settings";
 import { SettingsNav } from "@/components/admin/settings/settings-nav";
@@ -41,6 +42,7 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
   const [roleLoad, actor] = await Promise.all([loadRoleTables(repo), getAdminActor()]);
   const tables = roleLoad.state === "ok" ? roleLoad.tables : null;
   const canEdit = await isApproverActor(actor);
+  const noSlack = !slackApproversConfigured(adminEmailAllowlist, process.env);
   const isSelf = !!selected && !!actor && selected.email === actor.trim().toLowerCase();
   const access = tables && selected ? effectiveAccess(selected, tables) : null;
   const lastApprover = !!(tables && access?.role === "approver" && approverCount(people, tables) <= 1);
@@ -189,7 +191,12 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
               <tbody>
                 {access.permissions.map((q) => {
                   // 표대로 막는다(인터뷰 13). 승인과 권한 바꾸기는 누가 눌렀는지 슬랙 id로 남겨서 슬랙 승인자 연결도 있어야 눌린다.
-                  const rule = q.key === "approve" || q.key === "manage-roles" ? "표에서 켜도 슬랙 승인자와 이어진 관리자여야 눌려요(ADMIN_SLACK_USER_IDS)" : null;
+                  const rule =
+                    q.key === "approve" || q.key === "manage-roles"
+                      ? noSlack
+                        ? "슬랙 승인자가 없어서 표에서 승인자인 관리자가 눌러요"
+                        : "표에서 켜도 슬랙 승인자와 이어진 관리자여야 눌려요(ADMIN_SLACK_USER_IDS)"
+                      : null;
                   const lock = q.key === "manage-roles" && q.effective && (isSelf || lastApprover);
                   return (
                     <tr key={q.key} className="border-t border-border align-top">

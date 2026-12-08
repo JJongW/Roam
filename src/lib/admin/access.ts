@@ -148,11 +148,20 @@ export function deniedMessage(need: AdminNeed): string {
 /** 관리자 화면 맨 위에 띄울 줄들. 표 없음이나 읽기 실패, 슬랙 승인자 0명, 첫 설정(승인자 줄 0개). 없으면 빈 배열. */
 export function accessNotices(access: AdminAccess): string[] {
   const out: string[] = [];
+  const missingNoSlack = access.fallbackReason === "missing" && access.noSlack;
   if (access.fallbackReason === "missing")
-    out.push("역할 표(0089)가 아직 운영에 없어서 지금은 ADMIN_EMAILS 기준으로 열어 두었어요. 승인과 권한 바꾸기는 슬랙 승인자만 돼요");
-  if (access.fallbackReason === "error") out.push("역할 표를 읽지 못해서 지금은 ADMIN_EMAILS 기준으로 열어 두었어요. 잠시 뒤 새로 고쳐 주세요");
-  if (access.fallbackReason === "error" && access.noSlack) out.push(APPROVAL_PAUSED_NOTICE);
-  else if (access.noSlack) out.push(NO_SLACK_APPROVER_NOTICE);
+    out.push(
+      // 슬랙 0명이면 실제로 관리자 누구나 승인하니 그대로 적는다(12-08 검증). 슬랙 0명 줄은 겹치니 뺀다.
+      missingNoSlack
+        ? "역할 표(0089)가 아직 운영에 없어서 지금은 ADMIN_EMAILS 기준으로 열어 두었어요. 슬랙 승인자가 없어서 관리자 누구나 승인할 수 있어요"
+        : "역할 표(0089)가 아직 운영에 없어서 지금은 ADMIN_EMAILS 기준으로 열어 두었어요. 승인과 권한 바꾸기는 슬랙 승인자만 돼요",
+    );
+  // 슬랙 0명 + 표 못 읽음은 멈춤 줄 하나만(ADMIN_EMAILS로 열었다는 줄과 엇갈리지 않게, 12-08 검증).
+  if (access.fallbackReason === "error" && access.noSlack) out.push(`${APPROVAL_PAUSED_NOTICE}. 읽기 화면은 그대로 열려 있어요`);
+  else {
+    if (access.fallbackReason === "error") out.push("역할 표를 읽지 못해서 지금은 ADMIN_EMAILS 기준으로 열어 두었어요. 잠시 뒤 새로 고쳐 주세요");
+    if (access.noSlack && !missingNoSlack) out.push(NO_SLACK_APPROVER_NOTICE);
+  }
   if (access.bootstrap)
     out.push("역할 표에 승인자가 아직 없고 슬랙 승인자도 없어서, 표에 줄이 없는 관리자를 승인자로 보고 있어요. 설정에서 승인자를 한 명 이상 정하면 이 규칙은 꺼져요");
   return out;
