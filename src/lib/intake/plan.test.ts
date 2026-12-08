@@ -34,7 +34,8 @@ const categories: Category[] = [
 function run(file: IntakeFile, over: Partial<PlanInput> = {}) {
   return planIntake({
     file,
-    booths: [],
+    // 이 박람회가 이미 "수집의 집"(c1)을 쓴다. 분류 이름은 이 박람회 분류 안에서만 찾는다(2026-12-08).
+    booths: [booth({ code: "Z99" })],
     halls,
     categories,
     floorplanBooths: [{ code: "H01", x: 120, y: 340, w: 40, h: 40 }],
@@ -255,5 +256,60 @@ describe("planIntake — 채움", () => {
     expect(plan.fills).toHaveLength(0);
     expect(plan.conflicts).toHaveLength(0);
     expect(plan.unchanged).toBe(1);
+  });
+});
+
+// 2026-12-08 버그: category 표는 모든 박람회가 같이 쓴다. 이름이 같다고 다른 박람회 분류를 다시 쓰면
+// 카페쇼 "기타"가 sw-etc, sfs-etc에 붙었다. slug 먼저, 이름은 이 박람회 분류 안에서만.
+describe("planIntake — 분류는 slug 먼저, 다른 박람회 같은 이름 분류는 안 씀", () => {
+  const shared: Category[] = [
+    { id: "c1", slug: "collect", name: "수집의 집", color: "#000", icon: "box" },
+    { id: "c_sw", slug: "sw-etc", name: "기타", color: "#111", icon: "tag" },
+    { id: "c_sw_f", slug: "sw-facility", name: "편의시설", color: "#222", icon: "tag" },
+  ];
+
+  it("다른 박람회에 같은 이름(기타)이 있어도 파일의 slug(cs-etc)로 새로 만든다", () => {
+    const plan = run(
+      file([
+        { code: "H01", name: "카페 하나", category: "기타", categorySlug: "cs-etc", categoryColor: "#9CA3AF" },
+        { code: "H02", name: "카페 둘", category: "기타", categorySlug: "cs-etc" },
+      ]),
+      { categories: shared },
+    );
+    expect(plan.errors).toEqual([]);
+    expect(plan.newCategories).toEqual([{ slug: "cs-etc", name: "기타", color: "#9CA3AF" }]);
+    expect(plan.creates.map((c) => c.categorySlug)).toEqual(["cs-etc", "cs-etc"]);
+    expect(plan.reusedCategories).toEqual([]);
+  });
+
+  it("slug 없이 이름만 적었고 그 이름이 다른 박람회 분류뿐이면 에러(다시 쓰지 않음)", () => {
+    const plan = run(file([{ code: "H01", name: "카페 하나", category: "기타" }]), { categories: shared });
+    expect(plan.creates).toHaveLength(0);
+    expect(plan.errors[0].message).toContain("categorySlug");
+  });
+
+  it("이 박람회가 이미 쓰는 분류는 이름으로도 찾고, 미리보기에 기존 분야로 보인다", () => {
+    const plan = run(file([{ code: "H01", name: "누키트", category: "수집의 집" }]), { categories: shared });
+    expect(plan.creates[0]).toMatchObject({ categorySlug: "collect", categoryName: "수집의 집" });
+    expect(plan.reusedCategories).toEqual([{ slug: "collect", name: "수집의 집" }]);
+  });
+
+  it("이미 있는 slug를 적으면 그 분류에 붙이고, 이름이 다르면 경고", () => {
+    const plan = run(file([{ code: "H01", name: "카페 하나", category: "그밖", categorySlug: "sw-etc" }]), { categories: shared });
+    expect(plan.creates[0]).toMatchObject({ categorySlug: "sw-etc", categoryName: "기타" });
+    expect(plan.newCategories).toEqual([]);
+    expect(plan.warnings.some((w) => w.includes("sw-etc"))).toBe(true);
+  });
+
+  it("같은 파일이 한 slug를 두 이름으로 쓰면 에러", () => {
+    const plan = run(
+      file([
+        { code: "H01", name: "가", category: "기타", categorySlug: "cs-etc" },
+        { code: "H02", name: "나", category: "편의시설", categorySlug: "cs-etc" },
+      ]),
+      { categories: shared },
+    );
+    expect(plan.creates).toHaveLength(1);
+    expect(plan.errors[0].code).toBe("H02");
   });
 });

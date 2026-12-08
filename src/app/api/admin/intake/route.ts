@@ -136,7 +136,8 @@ async function applyPlan(
     repo.listCategories(exhibitionId),
   ]);
   const hallIdByName = new Map(halls.map((h) => [h.name, h.id]));
-  const categoryIdByName = new Map(categories.map((c) => [c.name, c.id]));
+  // 분류는 slug로만 찾는다. 이름으로 찾으면 다른 박람회의 같은 이름 분류에 붙는다(2026-12-08 버그).
+  const categoryIdBySlug = new Map(categories.map((c) => [c.slug, c.id]));
 
   for (const name of plan.newHalls) {
     try {
@@ -150,7 +151,7 @@ async function applyPlan(
   for (const { slug, name, color } of plan.newCategories) {
     try {
       const category = await repo.createCategory({ slug, name, color });
-      categoryIdByName.set(name, category.id);
+      categoryIdBySlug.set(slug, category.id);
       result.createdCategories += 1;
     } catch (e) {
       result.failures.push({ code: `category:${name}`, message: msg(e) });
@@ -159,11 +160,11 @@ async function applyPlan(
 
   for (const c of plan.creates) {
     const hallId = hallIdByName.get(c.hallName);
-    const categoryId = categoryIdByName.get(c.categoryName);
+    const categoryId = categoryIdBySlug.get(c.categorySlug);
     if (!hallId || !categoryId) {
       result.failures.push({
         code: c.code,
-        message: `홀과 카테고리가 준비되지 않았어요 (${c.hallName} / ${c.categoryName})`,
+        message: `홀과 카테고리가 준비되지 않았어요 (${c.hallName} / ${c.categoryName}, ${c.categorySlug})`,
       });
       continue;
     }
