@@ -5,8 +5,11 @@ import { eventsCsv } from "./metrics-csv";
 import {
   compareDays,
   compareWithPrevious,
+  alignPrevious,
   dailySeries,
   duringFair,
+  eventGapWarning,
+  firstSeenVersions,
   fairNumbers,
   fairWindow,
   metricWarnings,
@@ -149,6 +152,63 @@ describe("행사 지표", () => {
   it("문구에 가운뎃점과 전시가 없다", () => {
     const w = metricWarnings(FAIR, fairNumbers([ev("map_load_result", "2026-12-04", "a", { loadOk: false })]), null);
     expect(JSON.stringify(w)).not.toMatch(/·|전시/);
+  });
+});
+
+describe("선 그래프 겹치기와 점(인터뷰 15)", () => {
+  it("폐막 점, 직전 행사 선은 개막 후 같은 날수로 맞춘다", () => {
+    const cur = dailySeries([], FAIR, "2026-12-07", []);
+    expect(cur.find((p) => p.day === "2026-12-06")?.markers).toEqual([{ kind: "outside", label: "폐막" }]);
+    const prevRows = [ev("map_load_result", "2026-11-26", "p1", { exhibitionId: "f0" }), ev("map_load_result", "2026-11-27", "p1", { exhibitionId: "f0" }), ev("map_load_result", "2026-11-27", "p2", { exhibitionId: "f0" })];
+    const prevSeries = dailySeries(prevRows, PREV, "2026-12-07", []);
+    const aligned = alignPrevious(cur, FAIR, prevSeries, PREV);
+    // 개막 날(12-04)에는 직전 행사 개막 날(11-26), 둘째 날(12-05)에는 11-27.
+    expect(aligned.find((p) => p.day === "2026-12-04")?.prevMapOpen).toBe(1);
+    expect(aligned.find((p) => p.day === "2026-12-05")?.prevMapOpen).toBe(2);
+    // 직전 행사 범위(개막 7일 전부터 끝난 뒤 3일) 밖이면 null.
+    expect(alignPrevious(cur, FAIR, prevSeries.slice(0, 3), PREV).find((p) => p.day === "2026-12-07")?.prevMapOpen).toBeNull();
+  });
+
+  it("iOS 새 버전은 처음 보인 날에 점. 읽은 첫날에 이미 있던 버전은 빼요", () => {
+    const rows = [
+      ev("map_load_result", "2026-11-27", "a", { appVersion: "1.0.1" }),
+      ev("map_load_result", "2026-12-05", "b", { appVersion: "1.0.2" }),
+      ev("map_load_result", "2026-12-06", "c", { appVersion: "1.0.2" }),
+      ev("map_load_result", "2026-12-05", "w", { platform: "web", appVersion: "web-9" }),
+    ];
+    const rel = firstSeenVersions(rows, "2026-11-27");
+    expect(rel).toEqual([{ day: "2026-12-05", label: "iOS 1.0.2 처음 보임" }]);
+    const s = dailySeries(rows, FAIR, "2026-12-07", [], rel);
+    expect(s.find((p) => p.day === "2026-12-05")?.markers).toEqual([{ kind: "ours", label: "iOS 1.0.2 처음 보임" }]);
+  });
+});
+
+describe("이벤트 끊김(인터뷰 14)", () => {
+  const devs = (n: number) => Array.from({ length: n }, (_, i) => ev("map_load_result", "2026-12-05", `d${i}`, { createdAt: "2026-12-05T01:30:00.000Z" }));
+  const kst = (hhmm: string) => Date.parse(`2026-12-05T${hhmm}:00+09:00`);
+  const rows = devs(30); // KST 10:30에 30명
+  const during = fairNumbers(rows);
+
+  it("운영 시간 안 2시간 동안 0건이면 뜬다", () => {
+    const w = eventGapWarning(FAIR, rows, during, kst("13:00"));
+    expect(w?.kind).toBe("event-gap");
+    expect(w?.text).toContain("2시간 동안 0건");
+    expect(w?.text).toContain("오늘 마지막 기록 10:30");
+    expect(w?.text).not.toMatch(/·|전시/);
+  });
+
+  it("2시간 안에 기록이 있거나, 운영 시간 밖이거나, 표본이 적거나, 기간이 아니면 안 뜬다", () => {
+    expect(eventGapWarning(FAIR, rows, during, kst("12:00"))).toBeNull();
+    expect(eventGapWarning(FAIR, rows, during, kst("11:30"))).toBeNull(); // 9:30부터라 운영 시작 전이 섞임
+    expect(eventGapWarning(FAIR, rows, during, kst("18:30"))).toBeNull();
+    expect(eventGapWarning(FAIR, rows.slice(0, 29), fairNumbers(rows.slice(0, 29)), kst("13:00"))).toBeNull();
+    expect(eventGapWarning(FAIR, rows, during, Date.parse("2026-12-08T13:00:00+09:00"))).toBeNull();
+  });
+
+  it("기준은 관리자에서 바꾼 값을 쓴다", () => {
+    const t = { mapFailRate: 0.05, heartDrop: 0.3, minSample: 10, eventGapHours: 1, openHour: 9, closeHour: 20 };
+    expect(eventGapWarning(FAIR, rows, during, kst("12:00"), t)?.text).toContain("1시간 동안 0건");
+    expect(metricWarnings(FAIR, fairNumbers([ev("map_load_result", "2026-12-04", "a", { loadOk: false })]), null, { ...t, minSample: 1 })[0]?.kind).toBe("map-fail");
   });
 });
 
