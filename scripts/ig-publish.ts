@@ -10,7 +10,8 @@
  * docs/decisions/2026-10-14_instagram-auto-publish.md
  *
  * `--episode <박람회 slug>:<번호>`를 붙이면 실제 게시가 끝난 뒤 그 카드뉴스 편(0084)을 올림으로 표시한다.
- * 드라이런과 --check에선 편이 있는지 읽기만 한다.
+ * 드라이런과 --check에선 편이 있는지 읽기만 한다. --check, --preview, --publish는 드라이런(--check), 허락 문, 미리보기 결과를
+ * 그 편의 검사 기록(card_news_check, 0092)에 한 줄씩 남긴다. 기본 드라이런은 아무 데도 쓰지 않는다.
  *
  * `--preview --episode <slug>:<번호>`는 관리자 승인용 미리보기만 만든다(2026-12-08, 0090). 인스타 API를 부르지 않고
  * 20장까지 받는다. 장과 캡션을 **비공개** 버킷 `card-preview`에 올리고 card_news_preview에 장 지문, 허락 문 결과와 함께 남긴다.
@@ -153,6 +154,24 @@ const code = await runPublishCli(process.argv.slice(2), {
       } catch (e) {
         // 미리보기가 있는데 승인을 못 읽으면 올리지 않는다.
         return { ok: false as const, reason: `승인 기록을 읽지 못했어요: ${e instanceof Error ? e.message : String(e)}` };
+      }
+    },
+  },
+  // 검사 기록(0092). --check, --preview, --publish에서 드라이런, 허락 문, 미리보기 결과를 편에 한 줄씩 덧붙인다.
+  // 0092 적용 전이면 이유를 돌려주고 CLI는 경고만 찍는다.
+  checkLog: {
+    record: async (ref, entry) => {
+      const { getRepository } = await import("@/lib/repositories");
+      const { findEpisode } = await import("@/lib/card-news/posted");
+      const { getCardNewsCheckStore } = await import("@/lib/card-news/check-log-store");
+      const { CHECK_SOURCE_PUBLISH } = await import("@/lib/card-news/check-log");
+      const found = await findEpisode(await getRepository(), ref);
+      if (!found.ok) return found;
+      try {
+        await getCardNewsCheckStore().add({ episodeId: found.episode.id, ...entry, source: CHECK_SOURCE_PUBLISH });
+        return { ok: true };
+      } catch (e) {
+        return { ok: false, reason: e instanceof Error ? e.message : String(e) };
       }
     },
   },
