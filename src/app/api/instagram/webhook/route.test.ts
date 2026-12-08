@@ -128,7 +128,7 @@ describe("POST 댓글 이벤트", () => {
     expect(mocks.fetchMediaCaption).toHaveBeenCalledWith("m-cap");
   });
 
-  it("댓글 원문을 규칙과 상관없이 저장한다(VOC, 0098)", async () => {
+  it("댓글 원문을 규칙과 상관없이 저장한다(VOC, 0097)", async () => {
     const other = payload.replace('"지도 주세요"', '"주차는 어디에 하나요?"').replace('"c1"', '"c-voc"');
     expect((await POST(post(other, sign(other)))).status).toBe(200);
     expect(mocks.sendPrivateReply).not.toHaveBeenCalled();

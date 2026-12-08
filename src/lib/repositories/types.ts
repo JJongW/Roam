@@ -872,12 +872,12 @@ export interface Repository {
   /** 없는 id면 null. */
   setVocFeedbackStatus(id: string, status: VocStatus): Promise<VocFeedback | null | "not-ready">;
   /**
-   * 앱 밖 출처(인스타 댓글 등)를 VOC로 옮긴다(0098). 같은 (source, sourceRef)가 이미 있으면 그 줄을 created=false로 돌려준다.
-   * 원문(text)은 그대로 넣는다. 0098 적용 전이면 "not-ready".
+   * 앱 밖 출처(인스타 댓글 등)를 VOC로 옮긴다(0097). 같은 (source, sourceRef)가 이미 있으면 그 줄을 created=false로 돌려준다.
+   * 원문(text)은 그대로 넣는다. 0097 적용 전이면 "not-ready".
    */
   addVocItem(row: NewVocItem): Promise<{ feedback: VocFeedback; created: boolean } | "not-ready">;
 
-  // 인스타 댓글(0098) — 서비스 롤 전용. 웹훅이 넣고, 맥 워커(worker/voc.ts)가 고르고, /admin/voc가 읽는다.
+  // 인스타 댓글(0097) — 서비스 롤 전용. 웹훅이 넣고, 맥 워커(worker/voc.ts)가 고르고, /admin/voc가 읽는다.
   /** 원문을 그대로 넣는다. 같은 댓글 id가 이미 있으면 "duplicate"(웹훅 재전송). 표가 없으면 "not-ready". */
   saveIgComment(c: NewIgComment): Promise<"saved" | "duplicate" | "not-ready">;
   getIgComment(commentId: string): Promise<IgComment | null | "not-ready">;

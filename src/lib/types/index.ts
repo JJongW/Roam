@@ -408,11 +408,11 @@ export interface VocFeedback {
   text: string;
   status: VocStatus;
   tags: string[];
-  /** 0098 — 출처 안의 id(인스타 댓글 id 등). 앱 안 의견은 null. */
+  /** 0097 — 출처 안의 id(인스타 댓글 id 등). 앱 안 의견은 null. */
   sourceRef: string | null;
-  /** 0098 — 옮긴 쪽. "ai"(자동으로 옮김) 또는 옮긴 관리자 메일. 앱 안 의견은 null. */
+  /** 0097 — 옮긴 쪽. "ai"(자동으로 옮김) 또는 옮긴 관리자 메일. 앱 안 의견은 null. */
   addedBy: string | null;
-  /** 0098 — 보낸 분 표기(인스타 계정 등). 목록에서는 가린다(lib/voc/view.ts maskAuthor). */
+  /** 0097 — 보낸 분 표기(인스타 계정 등). 목록에서는 가린다(lib/voc/view.ts maskAuthor). */
   author: string | null;
 }
 
@@ -426,7 +426,7 @@ export interface NewVocItem {
   exhibitionSlug?: string | null;
 }
 
-/** 0098 인스타 댓글 원문. 우리 계정이 단 댓글은 없다. VOC로 안 간 줄은 90일 뒤 지운다. */
+/** 0097 인스타 댓글 원문. 우리 계정이 단 댓글은 없다. VOC로 안 간 줄은 90일 뒤 지운다. */
 export interface IgComment {
   commentId: string;
   mediaId: string | null;

@@ -137,7 +137,7 @@ framer-motion · zustand · Zod · Supabase(Postgres) · Google Gemini(@google/g
   실패는 재시도 안 함. 설정·Meta 제약 `docs/decisions/2026-10-14_instagram-comment-auto-dm.md`.
   토큰(60일)은 cron `/api/cron/ig-token-refresh`가 7일마다 갱신해 `ig_token`(0059)에 두고,
   웹훅·게시 CLI는 `ig_token` > env 순으로 읽는다(`lib/instagram/token.ts`).
-  **VOC**: 웹훅은 우리 계정 것이 아닌 댓글 원문을 규칙과 상관없이 `ig_comment`(0098)에 다 넣는다(실패해도 DM은 그대로). 맥 `npm run voc -- --apply`
+  **VOC**: 웹훅은 우리 계정 것이 아닌 댓글 원문을 규칙과 상관없이 `ig_comment`(0097)에 다 넣는다(실패해도 DM은 그대로). 맥 `npm run voc -- --apply`
   (launchd `kr.roam.voc`, 15분, 펭귄과 같은 `claude -p` 안전 플래그)가 질문과 불편만 원문 그대로 `voc_feedback`으로 옮기고, VOC 아닌 댓글은
   `/api/cron/voc-cleanup`이 90일 뒤 지운다(`lib/voc/cleanup.ts`). `docs/decisions/2026-12-09_VOC-인스타-댓글-저장과-고르기.md`.
 - **인스타 카드뉴스 자동 게시**: `npm run ig:publish -- --dir <JPG 폴더> --caption <캡션.txt> (--brands <브랜드.json> | --no-brands) [--check | --publish]`

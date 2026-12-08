@@ -55,7 +55,7 @@ export async function POST(req: Request) {
     const outcomes = await handleWebhook(payload, {
       igUserId: env.IG_USER_ID!,
       ...createDmStore(),
-      // 댓글 원문은 다 저장한다(VOC, 0098). 고르기는 맥 워커가 한다(worker/voc.ts).
+      // 댓글 원문은 다 저장한다(VOC, 0097). 고르기는 맥 워커가 한다(worker/voc.ts).
       saveComment: (c) =>
         repo.saveIgComment({
           commentId: c.commentId,

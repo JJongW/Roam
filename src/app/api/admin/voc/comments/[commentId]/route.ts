@@ -15,7 +15,7 @@ export async function POST(req: Request, { params }: Ctx) {
     if (!/^[A-Za-z0-9_-]{1,100}$/.test(commentId)) return notFound("댓글을 찾을 수 없어요");
     const repo = await getRepository();
     const c = await repo.getIgComment(commentId);
-    if (c === "not-ready") return fail("CONFLICT", "인스타 댓글 표가 아직 없어요. 0098을 적용해 주세요.");
+    if (c === "not-ready") return fail("CONFLICT", "인스타 댓글 표가 아직 없어요. 0097을 적용해 주세요.");
     if (!c) return notFound("댓글을 찾을 수 없어요");
     if (c.vocFeedbackId) return ok({ feedbackId: c.vocFeedbackId, created: false });
     const by = (await getAdminActor()) ?? "관리자";
@@ -26,7 +26,7 @@ export async function POST(req: Request, { params }: Ctx) {
       addedBy: by,
       author: c.fromUsername ? `@${c.fromUsername}` : null,
     });
-    if (added === "not-ready") return fail("CONFLICT", "VOC 출처 칸이 아직 없어요. 0098을 적용해 주세요.");
+    if (added === "not-ready") return fail("CONFLICT", "VOC 출처 칸이 아직 없어요. 0097을 적용해 주세요.");
     await repo.linkIgCommentToVoc(c.commentId, added.feedback.id, by);
     return ok({ feedbackId: added.feedback.id, created: added.created });
   });

@@ -119,7 +119,7 @@ export default async function AdminVocPage() {
           <p className="rounded-xl border border-destructive/40 p-3 text-sm text-destructive">인스타 댓글을 읽지 못했어요. ({commentsError})</p>
         ) : comments === "not-ready" ? (
           <p className="rounded-xl border border-dashed border-border p-4 text-sm text-muted-foreground">
-            댓글을 담을 표가 아직 없어요. 마이그레이션 0098(ig_comment)을 적용하면 새 댓글이 쌓여요.
+            댓글을 담을 표가 아직 없어요. 마이그레이션 0097(ig_comment)을 적용하면 새 댓글이 쌓여요.
           </p>
         ) : (
           <VocComments comments={comments} nowMs={nowMs} />

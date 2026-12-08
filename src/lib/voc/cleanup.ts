@@ -29,6 +29,6 @@ export async function runVocCleanup(
 }
 
 export function vocCleanupSummary(r: VocCleanupReport): string {
-  if (r.notReady) return "인스타 댓글 표가 없어요(0098 적용 전)";
+  if (r.notReady) return "인스타 댓글 표가 없어요(0097 적용 전)";
   return `VOC로 안 간 댓글 ${r.matched}개 중 ${r.deleted}개 지움(${r.cutoff.slice(0, 10)} 전에 받은 것)`;
 }
