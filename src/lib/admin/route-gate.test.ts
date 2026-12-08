@@ -25,6 +25,7 @@ beforeEach(async () => {
   h.cookie = null;
   const repo = await getRepository();
   for (const r of await repo.listAdminRoles()) await repo.setAdminRole(r.email, null, null);
+  await repo.setAdminRole("ted@roam.kr", "approver", "test");
   await repo.setAdminRole("kim@roam.kr", "member", "test");
 });
 

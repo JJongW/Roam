@@ -1,6 +1,6 @@
 // 역할 표(0089) 규칙: 승인자만, 마지막 승인자, 자기 "권한 바꾸기", 덮어쓰기 정리, 되돌리기 상태.
 import { describe, expect, it } from "vitest";
-import { approverCount, effectiveAccess, personState, planRoleChange, undoState, type RoleTables } from "./roles";
+import { accessIn, approverCount, effectiveAccess, personState, planRoleChange, undoState, type RoleTables } from "./roles";
 
 const ted = { email: "ted@roam.kr", approver: true, admin: true };
 const kim = { email: "kim@roam.kr", approver: true, admin: true };
@@ -57,5 +57,25 @@ describe("undoState", () => {
     const cur = personState("pal@roam.kr", { roles: [{ email: "pal@roam.kr", role: "proxy", updatedBy: null, updatedAt: "" }], overrides: [] });
     expect(undoState(cur, { role: { before: null, after: "proxy" } })?.role).toBeNull();
     expect(undoState(cur, { role: { before: null, after: "approver" } })).toBeNull();
+  });
+});
+
+describe("첫 설정(승인자 0명)", () => {
+  const people = [ted, kim, pal];
+  const t: RoleTables = {
+    roles: [
+      { email: "ted@roam.kr", role: "member", updatedBy: null, updatedAt: "" },
+      { email: "kim@roam.kr", role: "member", updatedBy: null, updatedAt: "" },
+    ],
+    overrides: [],
+  };
+  it("관리자를 승인자로 보고, 나를 먼저 승인자로 정하는 건 돼요", () => {
+    expect(accessIn(pal, people, t)).toMatchObject({ role: "approver", roleFrom: "bootstrap" });
+    const r = planRoleChange({ actor: "ted@roam.kr", actorIsApprover: true, target: ted, people, tables: t, change: { type: "role", role: "approver" } });
+    expect(r.ok).toBe(true);
+  });
+  it("남을 먼저 승인자로 정해 내 권한 바꾸기가 꺼지면 409", () => {
+    const r = planRoleChange({ actor: "ted@roam.kr", actorIsApprover: true, target: pal, people, tables: t, change: { type: "role", role: "approver" } });
+    expect(r).toMatchObject({ ok: false, status: 409 });
   });
 });

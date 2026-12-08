@@ -13,7 +13,7 @@ vi.mock("@/lib/api/http", async (importOriginal) => {
 });
 vi.mock("@/lib/env", async (importOriginal) => {
   const mod = await importOriginal<typeof import("@/lib/env")>();
-  return { ...mod, adminEmailGateActive: true };
+  return { ...mod, adminEmailGateActive: true, adminEmailAllowlist: ["ted@roam.kr", "kim@roam.kr", "aside@roam.kr"] };
 });
 vi.mock("@/lib/repositories", () => ({
   getRepository: async () => ({
@@ -45,7 +45,7 @@ describe("checkAdminAccess", () => {
   });
 
   it("팀원: 빈칸 채우기는 되고, 승인자만 보는 화면은 해요체로 막혀요", async () => {
-    h.roles = [row("kim@roam.kr", "member")];
+    h.roles = [row("ted@roam.kr", "approver"), row("kim@roam.kr", "member")];
     expect((await checkAdminAccess("edit")).ok).toBe(true);
     const r = await checkAdminAccess({ role: "approver" });
     expect(r).toMatchObject({ ok: false, message: "이 화면은 승인자만 볼 수 있어요" });
@@ -54,7 +54,7 @@ describe("checkAdminAccess", () => {
 
   it("대행: 게시 승인이 막혀요", async () => {
     h.actor = "aside@roam.kr";
-    h.roles = [row("aside@roam.kr", "proxy")];
+    h.roles = [row("ted@roam.kr", "approver"), row("aside@roam.kr", "proxy")];
     expect((await checkAdminAccess("read")).ok).toBe(true);
     expect((await checkAdminAccess("approve")).ok).toBe(false);
   });

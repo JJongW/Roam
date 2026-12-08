@@ -7,7 +7,7 @@ import { AdminUnlock } from "@/components/admin/admin-unlock";
 import { getAdminActor, isAdminAuthed } from "@/lib/api/http";
 import { adminEmailGateActive } from "@/lib/env";
 import { getAdminAccess } from "@/lib/admin/access-server";
-import { deniedMessage, fallbackNotice } from "@/lib/admin/access";
+import { accessNotices, deniedMessage } from "@/lib/admin/access";
 import { AdminAccessNotice, AdminBlocked } from "@/components/admin/admin-blocked";
 
 export const metadata = { title: "Admin" };
@@ -32,7 +32,7 @@ export default async function AdminLayout({
       </main>
     );
   }
-  const notice = fallbackNotice(access);
+  const notices = accessNotices(access);
 
   const [counts, scope, actor] = await Promise.all([navCounts(), getAdminFairScope(), getAdminActor()]);
   // 내 자리는 이메일만 보인다. 이메일이 아니면(로그인 사용자 id) 보이지 않는다.
@@ -43,7 +43,9 @@ export default async function AdminLayout({
       <AdminSidebar counts={counts} me={me} />
       <div className="flex min-w-0 flex-1 flex-col">
         <AdminTopNav counts={counts} />
-        {notice && <AdminAccessNotice text={notice} />}
+        {notices.map((n) => (
+          <AdminAccessNotice key={n} text={n} />
+        ))}
         {/* 위쪽 행사 고르기(2026-12-07 Ted, 메뉴 B). 고른 값은 쿠키 하나라 어느 화면에서나 같은 행사가 이어진다. */}
         <div className="border-b border-border px-[var(--spacing-global-gutter)] py-3 md:px-8">
           <Suspense>

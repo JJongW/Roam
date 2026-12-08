@@ -1,10 +1,11 @@
 import { createHash } from "node:crypto";
+import { isApproverAdmin } from "@/lib/admin/approver";
+import { adminEmailAllowlist } from "@/lib/env";
 import { fail, getAdminActor, notFound, ok, parseBody, requireAdmin, withErrorBoundary } from "@/lib/api/http";
 import { getRepository } from "@/lib/repositories";
 import { cardNewsApprovalSchema } from "@/lib/card-news/schema";
 import { approvalIsCurrent, approveBlock } from "@/lib/card-news/approval";
 import { getCardNewsApprovalStore } from "@/lib/card-news/approval-store";
-import { adminApproverSlackId } from "@/lib/ops/approvals";
 
 /**
  * 카드뉴스 게시 승인(0086, 2026-12-07 PRD 인터뷰 10). 누가, 언제, 어느 시각으로 승인했는지 한 줄을 남긴다.
@@ -23,7 +24,7 @@ export async function POST(req: Request) {
     const actor = await getAdminActor();
     if (!actor) return fail("FORBIDDEN", "누가 승인하는지 알 수 없어요. 관리자 계정으로 다시 들어와 주세요");
     // 승인자는 자동화 화면 승인(#280)과 같은 기준 하나다: 관리자 메일이 슬랙 승인자(SLACK_APPROVER_USER_IDS)와 이어져 있어야 한다.
-    if (!adminApproverSlackId(actor)) return fail("FORBIDDEN", "이 관리자 계정은 슬랙 승인자와 이어져 있지 않아요(ADMIN_SLACK_USER_IDS)");
+    if (!isApproverAdmin(actor, adminEmailAllowlist, process.env)) return fail("FORBIDDEN", "이 관리자 계정은 슬랙 승인자와 이어져 있지 않아요(ADMIN_SLACK_USER_IDS)");
 
     const repo = await getRepository();
     const ep = await repo.getCardNewsEpisode(input.episodeId);

@@ -5,7 +5,7 @@
 // 표 읽기는 요청 하나에 한 번이다(React cache). 던지지 않는다: 표를 못 읽으면 예전 규칙으로 판정한다.
 import { cache } from "react";
 import { getAdminActor } from "@/lib/api/http";
-import { adminEmailGateActive } from "@/lib/env";
+import { adminEmailAllowlist, adminEmailGateActive } from "@/lib/env";
 import { getRepository } from "@/lib/repositories";
 import { loadRoleTables, type RoleTablesLoad } from "./roles-service";
 import { judgeAccess, resolveAdminAccess, type AdminAccess, type AdminCheckOptions, type AdminNeed } from "./access";
@@ -22,9 +22,10 @@ async function loadTables(): Promise<RoleTablesLoad> {
 /** 지금 요청의 관리자 권한. 문(isAdminAuthed)을 지난 뒤에만 부른다. */
 export const getAdminAccess = cache(async (): Promise<AdminAccess> => {
   // 게이트가 꺼진 로컬 개발과 테스트는 지금처럼 연다. 쿠키도 표도 읽지 않는다(요청 밖에서 부르면 cookies()가 던진다).
-  if (!adminEmailGateActive) return resolveAdminAccess({ email: null, gateActive: false, load: { state: "missing" }, env: process.env });
+  if (!adminEmailGateActive) return resolveAdminAccess({ email: null, allowlist: adminEmailAllowlist, gateActive: false, load: { state: "missing" }, env: process.env });
   const [email, load] = await Promise.all([getAdminActor(), loadTables()]);
   return resolveAdminAccess({
+    allowlist: adminEmailAllowlist,
     email: email && email.includes("@") ? email : null,
     gateActive: adminEmailGateActive,
     load,

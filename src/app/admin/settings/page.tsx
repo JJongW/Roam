@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { isApproverAdmin } from "@/lib/admin/approver";
 import { adminEmailAllowlist } from "@/lib/env";
 import { approverSetup, botTokens, buildPeople, maskEmail, permissionsOf, type Allow } from "@/lib/admin/settings";
 import { SettingsNav } from "@/components/admin/settings/settings-nav";
@@ -6,9 +7,8 @@ import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { getRepository } from "@/lib/repositories";
 import { getAdminActor } from "@/lib/api/http";
-import { adminApproverSlackId } from "@/lib/ops/approvals";
 import { loadRoleTables } from "@/lib/admin/roles-service";
-import { approverCount, effectiveAccess, ROLE_KEYS, ROLE_LABEL } from "@/lib/admin/roles";
+import { accessIn, approverCount, noApprovers, ROLE_KEYS, ROLE_LABEL } from "@/lib/admin/roles";
 import { canUndo } from "@/lib/admin/undo";
 import type { ChangeRecord } from "@/lib/types";
 import { PermissionSwitch, ResetOverrides, RoleSegment } from "@/components/admin/settings/role-controls";
@@ -40,10 +40,12 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
   const repo = await getRepository();
   const [roleLoad, actor] = await Promise.all([loadRoleTables(repo), getAdminActor()]);
   const tables = roleLoad.state === "ok" ? roleLoad.tables : null;
-  const canEdit = !!adminApproverSlackId(actor);
-  const isSelf = !!selected && !!actor && selected.email === actor.trim().toLowerCase();
-  const access = tables && selected ? effectiveAccess(selected, tables) : null;
-  const lastApprover = !!(tables && access?.role === "approver" && approverCount(people, tables) <= 1);
+  const canEdit = isApproverAdmin(actor, adminEmailAllowlist, process.env);
+  // 첫 설정(승인자가 아무도 없어 관리자를 승인자로 보는 중)이면 자기 역할을 승인자로 정할 수 있게 둔다.
+  const bootstrap = !!tables && noApprovers(people, tables);
+  const isSelf = !!selected && !!actor && selected.email === actor.trim().toLowerCase() && !bootstrap;
+  const access = tables && selected ? accessIn(selected, people, tables) : null;
+  const lastApprover = !!(tables && !bootstrap && access?.role === "approver" && approverCount(people, tables) <= 1);
   let log: ChangeRecord[] | null = [];
   if (tables && selected) {
     try {
@@ -94,8 +96,8 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
               <span className={cn("text-xs", !x.admin && "text-muted-foreground")}>{x.admin ? "관리자" : "목록 밖"}</span>
               {tables ? (
                 <span className="text-xs">
-                  {ROLE_LABEL[effectiveAccess(x, tables).role]}
-                  {effectiveAccess(x, tables).permissions.some((q) => q.override !== null) && (
+                  {ROLE_LABEL[accessIn(x, people, tables).role]}
+                  {accessIn(x, people, tables).permissions.some((q) => q.override !== null) && (
                     <span className="ml-1 rounded bg-warning/10 px-1 text-[10px] text-warning">덮어씀</span>
                   )}
                 </span>
@@ -162,6 +164,7 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
               <span className="text-xs text-muted-foreground">
                 {selected.admin ? "관리자" : "관리자 목록 밖"}, 슬랙 {selected.slack ?? "연결 없음"}
                 {access.roleFrom === "default" ? ". 역할 표에 줄이 없어 지금 규칙(승인자 연결)으로 읽었어요" : ""}
+                {access.roleFrom === "bootstrap" ? ". 승인자가 아직 아무도 없어 관리자를 승인자로 보고 있어요. 먼저 내 역할을 승인자로 정해 주세요" : ""}
               </span>
             </div>
             <div className="flex flex-wrap items-center gap-2 text-xs">
