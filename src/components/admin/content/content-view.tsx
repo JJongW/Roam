@@ -230,19 +230,21 @@ export function ContentCalendar({
 
 const STEP_DOT: Record<StepRow["state"], string> = {
   done: "border-success bg-success",
+  fail: "border-destructive bg-destructive",
   now: "border-[5px] border-primary",
   gap: "border-border",
   todo: "border-border",
 };
 const STEP_TEXT: Record<StepRow["state"], string> = {
   done: "text-success",
+  fail: "font-bold text-destructive",
   now: "font-bold text-primary",
   gap: "text-warning",
   todo: "text-muted-foreground",
 };
 
 /** 회차 단계와 어디에 기록이 남나. */
-export function EpisodeSteps({ name, steps }: { name: string; steps: StepRow[] }) {
+export function EpisodeSteps({ name, steps, checkError }: { name: string; steps: StepRow[]; checkError?: string | null }) {
   return (
     <Card className="grid gap-3 p-5" aria-label="회차 단계">
       <div className="flex items-baseline justify-between gap-3">
@@ -251,13 +253,21 @@ export function EpisodeSteps({ name, steps }: { name: string; steps: StepRow[] }
       </div>
       <ol>
         {steps.map((s, i) => (
-          <li key={s.label} className={cn("grid grid-cols-[20px_1fr_auto] items-center gap-2 py-1.5 text-xs", i > 0 && "border-t border-border")}>
+          <li key={s.label} className={cn("grid grid-cols-[20px_1fr_auto] items-center gap-x-2 py-1.5 text-xs", i > 0 && "border-t border-border")}>
             <span className={cn("size-4 rounded-full border-2", STEP_DOT[s.state])} />
             <span>{s.label}</span>
             <span className={cn("text-right text-[11px]", STEP_TEXT[s.state])}>{s.status}</span>
+            {s.note && <span className="col-start-2 col-end-4 text-[11px] text-muted-foreground">{s.note}</span>}
           </li>
         ))}
       </ol>
+      {checkError ? (
+        <p className="text-[11px] text-muted-foreground">검사 기록을 읽지 못해 검사 칸은 기록 없음으로 보여요. 마이그레이션 0092를 적용했는지 확인해 주세요.</p>
+      ) : (
+        <p className="text-[11px] text-muted-foreground">
+          드라이런, 허락 문, 미리보기는 ig:publish가 남기고, 윤문, 문구 검사, 브랜드 검토는 npm run card-news:check로 들어와요.
+        </p>
+      )}
     </Card>
   );
 }

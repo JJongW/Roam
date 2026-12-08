@@ -459,3 +459,90 @@ describe("runPublishCli --preview(관리자 승인 미리보기, 0090)", () => {
     expect(lines.join("\n")).toContain("0090");
   });
 });
+
+describe("runPublishCli 검사 기록(0092, PRD 인터뷰 10)", () => {
+  const files = { "01.jpg": JPEG, "02.jpg": JPEG };
+  const checkLog = () => ({ record: vi.fn(async () => ({ ok: true }) as const) });
+  const steps = (log: ReturnType<typeof checkLog>) =>
+    (log.record.mock.calls as unknown as [string, { step: string; result: string; summary: string | null }][]).map(([ref, e]) => `${ref} ${e.step} ${e.result}`);
+
+  it("기본 드라이런은 --episode가 있어도 아무것도 남기지 않는다", async () => {
+    const log = checkLog();
+    const { deps, lines } = cliDeps(files, { checkLog: log });
+    expect(await runPublishCli(["--dir", "d", "--caption", "c", "--no-brands", "--episode", EP], deps)).toBe(0);
+    expect(log.record).not.toHaveBeenCalled();
+    expect(lines.join("\n")).toContain("회차 검사 기록은 --check, --preview, --publish부터 남아요");
+  });
+
+  it("--check는 허락 문과 드라이런 통과를 남긴다. --episode가 없으면 남기지 않는다", async () => {
+    const log = checkLog();
+    const { deps } = cliDeps(files, { checkLog: log });
+    expect(await runPublishCli(["--dir", "d", "--caption", "c", "--no-brands", "--check", "--episode", EP], deps)).toBe(0);
+    expect(steps(log)).toEqual([`${EP} permission_gate pass`, `${EP} dry_run pass`]);
+    const log2 = checkLog();
+    const b = cliDeps(files, { checkLog: log2 });
+    expect(await runPublishCli(["--dir", "d", "--caption", "c", "--no-brands", "--check"], b.deps)).toBe(0);
+    expect(log2.record).not.toHaveBeenCalled();
+  });
+
+  it("--check가 허락 문에 걸리면 허락 문과 드라이런 둘 다 걸림, 이유가 요약에 들어간다", async () => {
+    const log = checkLog();
+    const brands = JSON.stringify({ version: "publish-brands.v1", brands: [{ participantId: "pt1", name: "달빛" }] });
+    const checkPermissions = vi.fn(async () => ["달빛: 허락 기록이 없어요"]);
+    const { deps } = cliDeps(files, { checkLog: log, checkPermissions }, { "b.json": brands });
+    expect(await runPublishCli(["--dir", "d", "--caption", "c", "--brands", "b.json", "--check", "--episode", EP], deps)).toBe(1);
+    expect(steps(log)).toEqual([`${EP} permission_gate fail`, `${EP} dry_run fail`]);
+    expect((log.record.mock.calls[0] as unknown as [string, { summary: string }])[1].summary).toBe("달빛: 허락 기록이 없어요");
+    expect(deps.upload).not.toHaveBeenCalled();
+  });
+
+  it("--check가 캐러셀 준비에서 멈추면 걸림을 남기고 예외는 그대로 던진다", async () => {
+    const log = checkLog();
+    const { deps } = cliDeps(files, { checkLog: log, prepare: vi.fn(async () => { throw new Error("컨테이너 ERROR"); }) });
+    await expect(runPublishCli(["--dir", "d", "--caption", "c", "--no-brands", "--check", "--episode", EP], deps)).rejects.toThrow("컨테이너 ERROR");
+    expect(steps(log)).toEqual([`${EP} permission_gate pass`, `${EP} dry_run fail`]);
+  });
+
+  it("장 검사에 걸린 --check도 걸림으로 남긴다", async () => {
+    const log = checkLog();
+    const { deps } = cliDeps({ "01.png": PNG, "02.jpg": JPEG }, { checkLog: log });
+    expect(await runPublishCli(["--dir", "d", "--caption", "c", "--no-brands", "--check", "--episode", EP], deps)).toBe(1);
+    expect(steps(log)).toEqual([`${EP} dry_run fail`]);
+  });
+
+  it("--preview는 허락 문에 걸려도 미리보기를 만들고 허락 문 걸림, 미리보기 통과를 남긴다", async () => {
+    const log = checkLog();
+    const brands = JSON.stringify({ version: "publish-brands.v1", brands: [{ participantId: "pt1", name: "달빛" }] });
+    const preview = { now: () => "2026-12-08T05:02:03.456Z", upload: vi.fn(async (p: string) => p), save: vi.fn(async () => ({ ok: true as const, line: "ok" })) };
+    const { deps } = cliDeps(files, { checkLog: log, preview, checkPermissions: vi.fn(async () => ["달빛: 허락 기록이 없어요"]) }, { "b.json": brands });
+    expect(await runPublishCli(["--dir", "d", "--caption", "c", "--brands", "b.json", "--preview", "--episode", EP], deps)).toBe(0);
+    expect(steps(log)).toEqual([`${EP} permission_gate fail`, `${EP} preview pass`]);
+  });
+
+  it("--publish의 장 검사 걸림은 드라이런이 아니라 게시 단계로 남고, 게시가 끝나면 게시 통과를 남긴다", async () => {
+    const log = checkLog();
+    const bad = cliDeps({ "01.png": PNG, "02.jpg": JPEG }, { checkLog: log });
+    expect(await runPublishCli(["--dir", "d", "--caption", "c", "--no-brands", "--publish", "--yes", "--episode", EP], bad.deps)).toBe(1);
+    expect(steps(log)).toEqual([`${EP} publish fail`]);
+    const log2 = checkLog();
+    const ok = cliDeps(files, { checkLog: log2 });
+    expect(await runPublishCli(["--dir", "d", "--caption", "c", "--no-brands", "--publish", "--yes", "--episode", EP], ok.deps)).toBe(0);
+    expect(steps(log2)).toEqual([`${EP} permission_gate pass`, `${EP} publish pass`]);
+  });
+
+  it("--publish가 승인과 달라 멈추면 게시 걸림", async () => {
+    const log = checkLog();
+    const ep = approvedEpisode(files, { captionSha256: "0".repeat(64) });
+    const { deps } = cliDeps(files, { checkLog: log, episode: ep });
+    expect(await runPublishCli(["--dir", "d", "--caption", "c", "--no-brands", "--publish", "--yes", "--episode", EP], deps)).toBe(1);
+    expect(steps(log)).toEqual([`${EP} permission_gate pass`, `${EP} publish fail`]);
+  });
+
+  it("기록에 실패해도 게시 흐름은 멈추지 않고 경고만 찍는다", async () => {
+    const log = { record: vi.fn(async () => ({ ok: false, reason: "card_news_check 표가 없어요" }) as const) };
+    const { deps, lines } = cliDeps(files, { checkLog: log });
+    expect(await runPublishCli(["--dir", "d", "--caption", "c", "--no-brands", "--publish", "--yes", "--episode", EP], deps)).toBe(0);
+    expect(deps.publish).toHaveBeenCalled();
+    expect(lines.join("\n")).toContain("! 검사 기록을 남기지 못했어요(permission_gate): card_news_check 표가 없어요");
+  });
+});

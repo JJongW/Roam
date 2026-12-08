@@ -3,6 +3,8 @@
 import { shortFairName } from "@/lib/card-news/calendar";
 import { followerRows, postViews, reachSum, type IgAccountDay, type IgInsightsStore, type IgPostView } from "@/lib/instagram/insights";
 import type { CardNewsEpisode } from "@/lib/types";
+import type { IgMediaSnapshot } from "@/lib/instagram/insights";
+import type { LineSeries } from "./line-chart";
 
 /** 화면이 보는 게시물 범위: 최근 90일 올린 것 + 회차와 이어진 것 전부. */
 export const IG_VIEW_DAYS = 90;
@@ -26,6 +28,32 @@ export interface IgView {
   error: string | null;
   followers: Array<IgAccountDay & { change: number | null }>;
   posts: IgPostRow[];
+  /** 게시물별 도달 추이(가로축 게시 뒤 시간). 고른 행사 먼저, 최근 올린 것 먼저 REACH_TREND_POSTS개까지. */
+  reachTrend: LineSeries[];
+}
+
+/** 도달 추이 그래프에 겹쳐 그릴 게시물 수(색 토큰 다섯). */
+export const REACH_TREND_POSTS = 5;
+
+/**
+ * 게시물별 도달 추이 선. 점 = 그 게시물을 한 번 읽은 것(가로 게시 뒤 시간, 세로 도달). 읽기 실패나 도달 없는 줄은 뺀다
+ * (가까운 값으로 메우지 않는다). 점이 하나도 없는 게시물은 선을 만들지 않는다. posts 순서를 따른다.
+ */
+export function reachTrend(posts: Pick<IgPostRow, "mediaId" | "postedAt" | "captionHead" | "episode">[], snaps: IgMediaSnapshot[], limit = REACH_TREND_POSTS): LineSeries[] {
+  const by = new Map<string, IgMediaSnapshot[]>();
+  for (const s of snaps) if (!s.insightsError && typeof s.metrics.reach === "number") by.set(s.mediaId, [...(by.get(s.mediaId) ?? []), s]);
+  const out: LineSeries[] = [];
+  for (const p of posts) {
+    const list = by.get(p.mediaId);
+    if (!list?.length) continue;
+    out.push({
+      id: p.mediaId,
+      label: p.episode?.label ?? p.captionHead ?? `${p.postedAt.slice(5, 10)} 게시물`,
+      points: list.map((s) => ({ x: s.ageHours, y: s.metrics.reach as number })).sort((a, b) => a.x - b.x),
+    });
+    if (out.length >= limit) break;
+  }
+  return out;
 }
 
 type FairName = { id: string; name: string };
@@ -57,9 +85,9 @@ export async function loadInstagramView(
       })
       // 고른 행사의 게시물 먼저, 그 안에서는 최근 올린 것 먼저(postViews 순서를 지킨다).
       .sort((a, b) => Number(b.thisFair) - Number(a.thisFair));
-    return { error: null, followers: followerRows(days), posts };
+    return { error: null, followers: followerRows(days), posts, reachTrend: reachTrend(posts, snaps) };
   } catch (e) {
-    return { error: e instanceof Error ? e.message : String(e), followers: [], posts: [] };
+    return { error: e instanceof Error ? e.message : String(e), followers: [], posts: [], reachTrend: [] };
   }
 }
 
