@@ -21,6 +21,9 @@ const f: VocFeedback = {
   text: "길 안내가 헷갈렸어요",
   status: "new",
   tags: [],
+  sourceRef: null,
+  addedBy: null,
+  author: null,
 };
 
 afterEach(() => vi.unstubAllGlobals());

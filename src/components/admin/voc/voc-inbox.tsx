@@ -6,7 +6,7 @@ import { api, ApiClientError } from "@/lib/api/client";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { nextVocStatus } from "@/lib/voc/schema";
-import { VOC_STATUS_LABEL, vocTime, type VocTag } from "@/lib/voc/view";
+import { VOC_SOURCE_LABEL, VOC_STATUS_LABEL, maskPersonal, vocTime, type VocTag } from "@/lib/voc/view";
 import type { VocFeedback, VocStatus } from "@/lib/types";
 
 export interface VocInboxItem {
@@ -43,7 +43,7 @@ export function VocInbox({ items }: { items: VocInboxItem[] }) {
     }
   };
 
-  if (rows.length === 0) return <p className="text-sm text-muted-foreground">기록 없음. 앱 안 의견이 들어오면 여기 쌓여요.</p>;
+  if (rows.length === 0) return <p className="text-sm text-muted-foreground">기록 없음. 의견이 들어오면 여기 쌓여요.</p>;
 
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
@@ -63,7 +63,7 @@ export function VocInbox({ items }: { items: VocInboxItem[] }) {
                 <span className={cn("rounded-full px-2 py-0.5 font-medium", STATUS_TONE[f.status])}>
                   {VOC_STATUS_LABEL[f.status]}
                 </span>
-                <span>앱 안 의견</span>
+                <span>{VOC_SOURCE_LABEL[f.source]}</span>
                 {tags.map((t) => (
                   <span key={t.name} className="rounded-full bg-secondary px-2 py-0.5">
                     {t.value}
@@ -71,7 +71,8 @@ export function VocInbox({ items }: { items: VocInboxItem[] }) {
                 ))}
                 <span className="ml-auto tabular-nums">{vocTime(f.createdAt)}</span>
               </span>
-              <span className="line-clamp-2 break-words text-sm">{f.text}</span>
+              {/* 목록에서는 개인 정보로 보이는 것을 가린다. 원문은 오른쪽 상세에서 그대로 보인다(PRD 인터뷰 9). */}
+              <span className="line-clamp-2 break-words text-sm">{maskPersonal(f.text)}</span>
             </button>
           </li>
         ))}
@@ -79,7 +80,7 @@ export function VocInbox({ items }: { items: VocInboxItem[] }) {
       {selected && (
         <section className="min-w-0 space-y-3 rounded-xl border border-border bg-card p-4 lg:sticky lg:top-4 lg:self-start">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="font-semibold">앱 안 의견</h2>
+            <h2 className="font-semibold">{VOC_SOURCE_LABEL[selected.feedback.source]}</h2>
             <span className="text-sm tabular-nums text-muted-foreground">{vocTime(selected.feedback.createdAt)}</span>
             <Button
               size="sm"

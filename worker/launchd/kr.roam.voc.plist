@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  VOC 고르기 - 15분마다 새 인스타 댓글을 맥의 claude -p(구독)로 읽어 질문이나 불편만 VOC로 옮긴다(원문 그대로).
+  install.sh는 이 파일을 등록하지 않는다. 설치 명령은 docs/decisions/2026-12-09_VOC-인스타-댓글-저장과-고르기.md.
+  로그: ~/Library/Logs/roam-voc.log
+  읽을 게 없으면 claude를 부르지 않고 끝난다. 맥이 잠들어 있으면 깨어난 뒤 한 번 돈다.
+-->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>kr.roam.voc</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/zsh</string>
+    <string>__WORKTREE__/worker/launchd/voc.sh</string>
+    <string>--apply</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <!-- launchd의 PATH는 비어 있다. node(nvm)와 claude(/opt/homebrew/bin 또는 ~/.local/bin)를 찾아야 한다. nvm 경로라 node 버전을 바꾸면 다시 설치한다. -->
+    <key>PATH</key><string>__NODE_BIN__:__HOME__/.local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+    <!-- <key>PENGUIN_CLAUDE_BIN</key><string>/opt/homebrew/bin/claude</string> -->
+  </dict>
+  <key>StartInterval</key><integer>900</integer>
+  <key>RunAtLoad</key><true/>
+  <key>StandardOutPath</key><string>__HOME__/Library/Logs/roam-voc.log</string>
+  <key>StandardErrorPath</key><string>__HOME__/Library/Logs/roam-voc.log</string>
+</dict>
+</plist>

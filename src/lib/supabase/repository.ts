@@ -39,6 +39,9 @@ import type {
   NoteWithContext,
   SurveyResponse,
   NewVocFeedback,
+  NewVocItem,
+  IgComment,
+  NewIgComment,
   VocFeedback,
   VocStatus,
   AnalyticsType,
@@ -293,6 +296,27 @@ function toVocFeedback(r: Row): VocFeedback {
     text: String(r.text ?? ""),
     status: r.status as VocStatus,
     tags: Array.isArray(r.tags) ? (r.tags as unknown[]).map(String) : [],
+    // 0096 적용 전이면 칸이 없어 undefined로 온다 — null로 둔다.
+    sourceRef: (r.source_ref as string | null | undefined) ?? null,
+    addedBy: (r.added_by as string | null | undefined) ?? null,
+    author: (r.author as string | null | undefined) ?? null,
+  };
+}
+
+function toIgComment(r: Row): IgComment {
+  return {
+    commentId: String(r.comment_id),
+    mediaId: (r.media_id as string | null) ?? null,
+    parentId: (r.parent_id as string | null) ?? null,
+    fromId: (r.from_id as string | null) ?? null,
+    fromUsername: (r.from_username as string | null) ?? null,
+    text: String(r.text ?? ""),
+    receivedAt: String(r.received_at),
+    aiVerdict: (r.ai_verdict as IgComment["aiVerdict"]) ?? null,
+    aiReason: (r.ai_reason as string | null) ?? null,
+    aiCheckedAt: (r.ai_checked_at as string | null) ?? null,
+    vocFeedbackId: (r.voc_feedback_id as string | null) ?? null,
+    pickedBy: (r.picked_by as string | null) ?? null,
   };
 }
 
@@ -5309,6 +5333,126 @@ export class SupabaseRepository implements Repository {
     if (isMissingTable(res.error)) return "not-ready";
     const row = maybeWrote(res, "VOC 의견 상태 바꾸기");
     return row ? toVocFeedback(row as Row) : null;
+  }
+
+  async addVocItem(row: NewVocItem): Promise<{ feedback: VocFeedback; created: boolean } | "not-ready"> {
+    const db = await this.db(true);
+    const res = await db
+      .from("voc_feedback")
+      .insert({
+        source: row.source,
+        text: row.text,
+        source_ref: row.sourceRef,
+        added_by: row.addedBy,
+        author: row.author ?? null,
+        exhibition_slug: row.exhibitionSlug ?? null,
+      })
+      .select()
+      .single();
+    if (isMissingTable(res.error) || isMissingColumn(res.error)) return "not-ready";
+    if (res.error?.code === "23505") {
+      // 같은 출처, 같은 id가 이미 있다(웹훅 재전송, 워커 두 번 돌기).
+      const { data, error } = await db
+        .from("voc_feedback")
+        .select("*")
+        .eq("source", row.source)
+        .eq("source_ref", row.sourceRef)
+        .maybeSingle();
+      if (error) throw new Error(`VOC 같은 줄 읽기 실패: ${error.message}`);
+      if (!data) throw new Error("VOC 같은 줄이 있다는데 읽히지 않아요");
+      return { feedback: toVocFeedback(data as Row), created: false };
+    }
+    // 실패 문구에 원문이 실리지 않게 PostgREST 메시지만 남긴다.
+    const data = wrote(res, "VOC 옮기기");
+    return { feedback: toVocFeedback(data as Row), created: true };
+  }
+
+  async saveIgComment(c: NewIgComment): Promise<"saved" | "duplicate" | "not-ready"> {
+    const db = await this.db(true);
+    const res = await db
+      .from("ig_comment")
+      .insert({
+        comment_id: c.commentId,
+        media_id: c.mediaId ?? null,
+        parent_id: c.parentId ?? null,
+        from_id: c.fromId ?? null,
+        from_username: c.fromUsername ?? null,
+        text: c.text,
+      })
+      .select("comment_id")
+      .single();
+    if (isMissingTable(res.error)) return "not-ready";
+    if (res.error?.code === "23505") return "duplicate";
+    wrote(res, "인스타 댓글 저장");
+    return "saved";
+  }
+
+  async getIgComment(commentId: string): Promise<IgComment | null | "not-ready"> {
+    const db = await this.db(true);
+    const { data, error } = await db.from("ig_comment").select("*").eq("comment_id", commentId).maybeSingle();
+    if (isMissingTable(error)) return "not-ready";
+    if (error) throw new Error(`인스타 댓글 읽기 실패: ${error.message}`);
+    return data ? toIgComment(data as Row) : null;
+  }
+
+  async listIgComments(opts: { filter: "unchecked" | "not-in-voc"; limit: number }): Promise<IgComment[] | "not-ready"> {
+    const db = await this.db(true);
+    const q = db.from("ig_comment").select("*");
+    const { data, error } =
+      opts.filter === "unchecked"
+        ? await q.is("ai_checked_at", null).order("received_at", { ascending: true }).limit(opts.limit)
+        : await q.is("voc_feedback_id", null).order("received_at", { ascending: false }).limit(opts.limit);
+    if (isMissingTable(error)) return "not-ready";
+    if (error) throw new Error(`인스타 댓글 목록 읽기 실패: ${error.message}`);
+    return (data ?? []).map((r) => toIgComment(r as Row));
+  }
+
+  async setIgCommentVerdict(commentId: string, v: { verdict: "voc" | "skip"; reason: string | null }): Promise<void> {
+    const db = await this.db(true);
+    const res = await db
+      .from("ig_comment")
+      .update({ ai_verdict: v.verdict, ai_reason: v.reason, ai_checked_at: new Date().toISOString() })
+      .eq("comment_id", commentId)
+      .select("comment_id");
+    wrote(res, "인스타 댓글 AI 결과 저장");
+  }
+
+  async linkIgCommentToVoc(commentId: string, vocFeedbackId: string, pickedBy: string): Promise<void> {
+    const db = await this.db(true);
+    const res = await db
+      .from("ig_comment")
+      .update({ voc_feedback_id: vocFeedbackId, picked_by: pickedBy })
+      .eq("comment_id", commentId)
+      .select("comment_id");
+    wrote(res, "인스타 댓글 VOC 잇기");
+  }
+
+  async deleteStaleIgComments(beforeIso: string, opts: { limit: number; apply: boolean }): Promise<{ matched: number; deleted: number } | "not-ready"> {
+    const db = await this.db(true);
+    const { data, error } = await db
+      .from("ig_comment")
+      .select("comment_id")
+      .is("voc_feedback_id", null)
+      .lt("received_at", beforeIso)
+      .order("received_at", { ascending: true })
+      .limit(opts.limit);
+    if (isMissingTable(error)) return "not-ready";
+    if (error) throw new Error(`지울 인스타 댓글 읽기 실패: ${error.message}`);
+    const ids = (data ?? []).map((r) => String((r as Row).comment_id));
+    if (!opts.apply || ids.length === 0) return { matched: ids.length, deleted: 0 };
+    let deleted = 0;
+    for (let i = 0; i < ids.length; i += 200) {
+      // 지우는 사이 VOC로 올라간 댓글은 남긴다(voc_feedback_id is null을 다시 건다).
+      const res = await db
+        .from("ig_comment")
+        .delete()
+        .in("comment_id", ids.slice(i, i + 200))
+        .is("voc_feedback_id", null)
+        .select("comment_id");
+      const rows = wrote(res, "인스타 댓글 지우기");
+      deleted += (rows as unknown[]).length;
+    }
+    return { matched: ids.length, deleted };
   }
 
   async recordAnalytics(

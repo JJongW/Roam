@@ -9,6 +9,11 @@ const mocks = vi.hoisted(() => ({
   claim: vi.fn(async () => true),
   markResult: vi.fn(async () => {}),
   fetchMediaCaption: vi.fn(async (): Promise<string> => ""),
+  saveIgComment: vi.fn(async (): Promise<"saved" | "duplicate" | "not-ready"> => "saved"),
+}));
+
+vi.mock("@/lib/repositories", () => ({
+  getRepository: async () => ({ saveIgComment: mocks.saveIgComment }),
 }));
 
 vi.mock("@/lib/env", () => ({
@@ -121,6 +126,34 @@ describe("POST 댓글 이벤트", () => {
     expect(mocks.sendPrivateReply).toHaveBeenCalledWith("c-cap-2", "캡션 링크");
     expect(mocks.fetchMediaCaption).toHaveBeenCalledTimes(1);
     expect(mocks.fetchMediaCaption).toHaveBeenCalledWith("m-cap");
+  });
+
+  it("댓글 원문을 규칙과 상관없이 저장한다(VOC, 0096)", async () => {
+    const other = payload.replace('"지도 주세요"', '"주차는 어디에 하나요?"').replace('"c1"', '"c-voc"');
+    expect((await POST(post(other, sign(other)))).status).toBe(200);
+    expect(mocks.sendPrivateReply).not.toHaveBeenCalled();
+    expect(mocks.saveIgComment).toHaveBeenCalledWith({
+      commentId: "c-voc",
+      text: "주차는 어디에 하나요?",
+      mediaId: "m1",
+      parentId: undefined,
+      fromId: "u1",
+      fromUsername: "visitor",
+    });
+  });
+
+  it("원문 저장이 실패해도 DM은 그대로 보낸다", async () => {
+    mocks.saveIgComment.mockRejectedValueOnce(new Error("db down"));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const res = await POST(post(payload, sign(payload)));
+    expect(res.status).toBe(200);
+    expect(mocks.sendPrivateReply).toHaveBeenCalledTimes(1);
+  });
+
+  it("우리 계정이 단 댓글은 저장하지 않는다", async () => {
+    const own = payload.replace('"id": "u1"', '"id": "ig_self"').replace('{ id: "u1"', '{ id: "ig_self"').replace('"u1"', '"ig_self"');
+    expect((await POST(post(own, sign(own)))).status).toBe(200);
+    expect(mocks.saveIgComment).not.toHaveBeenCalled();
   });
 
   it("JSON이 깨지면 400", async () => {

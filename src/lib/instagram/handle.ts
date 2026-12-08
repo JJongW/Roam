@@ -22,6 +22,7 @@ export interface CommentEvent {
   commentId: string;
   text: string;
   mediaId?: string;
+  parentId?: string;
   fromId?: string;
   fromUsername?: string;
 }
@@ -40,6 +41,11 @@ export interface HandleDeps {
   sendPrivateReply(commentId: string, text: string): Promise<void>;
   replyToComment(commentId: string, text: string): Promise<void>;
   markResult(commentId: string, status: "sent" | "failed", error?: string): Promise<void>;
+  /**
+   * 댓글 원문 저장(VOC, 0096 ig_comment, PRD 인터뷰 9와 16). 우리 계정 댓글이 아니면 규칙과 상관없이 모두 넣는다.
+   * 저장이 실패해도 DM 흐름은 그대로 간다(던지지 않게 감싼다). 없으면 저장하지 않는다.
+   */
+  saveComment?(event: CommentEvent): Promise<"saved" | "duplicate" | "not-ready">;
 }
 
 export type Outcome =
@@ -57,6 +63,7 @@ export function extractComments(payload: IgWebhookPayload): Array<CommentEvent &
         commentId: v.id,
         text: v.text,
         mediaId: v.media?.id,
+        parentId: v.parent_id,
         fromId: v.from?.id,
         fromUsername: v.from?.username,
         accountId: entry.id,
@@ -87,6 +94,14 @@ export async function handleWebhook(
     if (c.fromId && (c.fromId === deps.igUserId || c.fromId === c.accountId)) {
       outcomes.push({ commentId: c.commentId, result: "skipped", reason: "own" });
       continue;
+    }
+    if (deps.saveComment) {
+      try {
+        await deps.saveComment(c);
+      } catch (e) {
+        // 원문 저장은 DM 흐름을 막지 않는다. 로그에는 댓글 id와 이유만(본문은 쓰지 않는다).
+        console.error(`[ig-comment] 저장 실패 ${c.commentId}: ${e instanceof Error ? e.message.split("\n")[0] : String(e)}`);
+      }
     }
     let rule: DmRule | null;
     try {
