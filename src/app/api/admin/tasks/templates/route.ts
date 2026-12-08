@@ -6,7 +6,7 @@ import { assignStepKeys } from "@/lib/tokki/templates";
 /** 할 일 틀 만들기(어드민, 0081). 새 박람회 추천안의 틀 고르기에 다음 메시지부터 보인다. */
 export async function POST(req: Request) {
   return withErrorBoundary(req, async () => {
-    const denied = await requireAdmin();
+    const denied = await requireAdmin("edit");
     if (denied) return denied;
     const parsed = await parseBody(req, opsTemplateSchema);
     if (!parsed.ok) return parsed.res;

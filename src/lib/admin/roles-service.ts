@@ -2,7 +2,7 @@
 // 규칙은 lib/admin/roles.ts(순수). 쓸 때마다 change_log(entity admin_role, 열쇠는 메일)에 한 줄 남긴다.
 import type { Repository } from "@/lib/repositories/types";
 import { isMissingTableError } from "@/lib/repositories/errors";
-import { adminApproverSlackId } from "@/lib/ops/approvals";
+import { isApproverAdmin } from "@/lib/admin/approver";
 import { buildPeople, type Person } from "@/lib/admin/settings";
 import { PERMISSION_KEYS, personState, planRoleChange, type PersonRoleState, type RoleChange, type RoleTables } from "./roles";
 
@@ -33,7 +33,7 @@ function personOf(email: string, people: Person[], allowlist: string[], env: Env
     people.find((p) => p.email === e) ?? {
       email: e,
       admin: allowlist.map((x) => x.trim().toLowerCase()).includes(e),
-      approver: !!adminApproverSlackId(e, env),
+      approver: isApproverAdmin(e, allowlist, env),
     }
   );
 }
@@ -62,7 +62,7 @@ export async function changeRole(
 ): Promise<RoleWrite> {
   const { actor, env, allowlist } = input;
   // 승인자 확인은 표를 읽기 전에 한다(표가 없어도 403이 먼저).
-  if (!actor || !adminApproverSlackId(actor, env))
+  if (!actor || !isApproverAdmin(actor, allowlist, env))
     return { ok: false, status: 403, reason: "권한은 슬랙 승인자와 이어진 관리자만 바꿀 수 있어요(ADMIN_SLACK_USER_IDS)" };
   const load = await loadRoleTables(repo);
   if (load.state === "missing") return { ok: false, status: 503, reason: MISSING_0089 };

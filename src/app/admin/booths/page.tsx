@@ -2,10 +2,13 @@ import { getRepository } from "@/lib/repositories";
 import { getAdminFairScope } from "@/lib/admin/fair-scope";
 import { AdminFairHeader } from "@/components/admin/admin-fair-header";
 import { BoothManager } from "@/components/admin/booth-manager";
+import { adminPageGate } from "@/components/admin/admin-page-gate";
 
 export const metadata = { title: "부스 관리" };
 
 export default async function AdminBoothsPage() {
+  const blocked = await adminPageGate();
+  if (blocked) return blocked;
   const repo = await getRepository();
   const { exhibitions, exhibition } = await getAdminFairScope();
   if (!exhibition) return <p className="text-muted-foreground">행사가 없어요.</p>;

@@ -5,7 +5,7 @@ import { bookmarkInputSchema } from "@/lib/schemas";
 type Ctx = { params: Promise<{ id: string }> };
 
 export async function DELETE(req: Request, { params }: Ctx) {
-  const denied = await requireAdmin();
+  const denied = await requireAdmin("destructive");
   if (denied) return denied;
   const { id } = await params;
   const parsed = await parseBody(req, bookmarkInputSchema);

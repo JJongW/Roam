@@ -7,7 +7,7 @@ type Ctx = { params: Promise<{ participantId: string }> };
 /** 출전 하나의 연락(브랜드 연락처 + 이 회차 허락)과 기록. 저장한 적 없으면 빈 값을 준다. */
 export async function GET(req: Request, { params }: Ctx) {
   return withErrorBoundary(req, async () => {
-    const denied = await requireAdmin();
+    const denied = await requireAdmin("read");
     if (denied) return denied;
     const { participantId } = await params;
     const repo = await getRepository();

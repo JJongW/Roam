@@ -14,7 +14,7 @@ type Ctx = { params: Promise<{ episodeId: string }> };
  */
 export async function GET(req: Request, { params }: Ctx) {
   return withErrorBoundary(req, async () => {
-    const denied = await requireAdmin();
+    const denied = await requireAdmin("read");
     if (denied) return denied;
     const { episodeId } = await params;
     const ep = await (await getRepository()).getCardNewsEpisode(episodeId);

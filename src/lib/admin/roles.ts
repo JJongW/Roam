@@ -2,9 +2,9 @@
 //
 // 역할 셋(승인자, 팀원, 대행) 위에 사람마다 권한 한 칸씩 덮어쓴다. 권한 다섯 줄은 지금 설정 화면의 다섯 줄과 같다.
 // - 표에 줄이 없는 사람의 역할은 지금 규칙에서 읽는다: 슬랙 승인자와 이어진 관리자면 승인자, 아니면 팀원.
-// - 바꾸기는 슬랙 승인자와 이어진 관리자(adminApproverSlackId)만 한다. 이 표의 "권한 바꾸기"로 문을 열지 않는다(아직 보여 주기만).
+// - 바꾸기는 슬랙 승인자와 이어진 관리자(adminApproverSlackId)만 한다. 이 표의 "권한 바꾸기"만으로는 바꾸지 못한다.
 // - 마지막 승인자는 못 뺀다. 자기 자신의 "권한 바꾸기"는 끌 수 없다.
-// - 이 표로 아직 다른 관리자 화면을 막지 않는다. 다음 단계는 결정 문서의 TODO(2026-12-08_관리자-개편-영업과-역할.md).
+// - 관리자 화면과 API는 이 표로 막는다(lib/admin/access.ts, 2026-12-08_역할-표로-화면-막기.md).
 import type { FieldDiffs } from "@/lib/audit/diff";
 import type { AdminPermissionKey, AdminPermissionOverride, AdminRoleKey, AdminRoleRow } from "@/lib/types";
 import type { Person } from "@/lib/admin/settings";
@@ -48,8 +48,8 @@ export interface EffectivePermission {
 
 export interface EffectiveAccess {
   role: AdminRoleKey;
-  /** 역할을 표에서 읽었나, 지금 규칙(승인자 연결)에서 읽었나. */
-  roleFrom: "table" | "default";
+  /** 역할을 표에서 읽었나, 지금 규칙(승인자 연결)에서 읽었나, 첫 설정(승인자 줄 0개라 관리자를 승인자로)인가. */
+  roleFrom: "table" | "default" | "bootstrap";
   permissions: EffectivePermission[];
 }
 
@@ -58,16 +58,33 @@ const key = (email: string) => email.trim().toLowerCase();
 /** 표에 줄이 없을 때의 역할: 슬랙 승인자와 이어진 관리자면 승인자, 아니면 팀원. */
 export const defaultRole = (p: Pick<Person, "approver">): AdminRoleKey => (p.approver ? "approver" : "member");
 
-export function effectiveAccess(p: Pick<Person, "email" | "approver">, t: RoleTables): EffectiveAccess {
+type Who = Pick<Person, "email" | "approver"> & { admin?: boolean };
+
+/** 보통 규칙의 역할: 표의 줄, 없으면 승인자 연결. */
+const normalRole = (p: Who, t: RoleTables): AdminRoleKey => t.roles.find((r) => r.email === key(p.email))?.role ?? defaultRole(p);
+
+/**
+ * 첫 설정(헤더 12-08 잠김 막기): 관리자 가운데 보통 규칙으로 승인자인 사람이 한 명도 없나
+ * (승인자 역할 줄이 없고, 줄 없는 슬랙 승인자도 없음). 그러면 ADMIN_EMAILS 관리자를 승인자로 본다.
+ * 승인자가 한 명이라도 생기면 꺼진다.
+ */
+export const noApprovers = (people: Who[], t: RoleTables) => !people.some((p) => p.admin && normalRole(p, t) === "approver");
+
+/** bootstrap이 참이면(첫 설정) 관리자는 승인자. 사람 목록이 있으면 accessIn을 쓴다. */
+export function effectiveAccess(p: Who, t: RoleTables, bootstrap = false): EffectiveAccess {
   const row = t.roles.find((r) => r.email === key(p.email));
-  const role = row?.role ?? defaultRole(p);
+  const boot = bootstrap && !!p.admin;
+  const role = boot ? "approver" : normalRole(p, t);
   const permissions = PERMISSIONS.map(({ key: k, what }) => {
     const o = t.overrides.find((x) => x.email === key(p.email) && x.permission === k);
     const roleDefault = ROLE_DEFAULTS[role][k];
     return { key: k, what, roleDefault, override: o ? o.allow : null, effective: o ? o.allow : roleDefault };
   });
-  return { role, roleFrom: row ? "table" : "default", permissions };
+  return { role, roleFrom: boot ? "bootstrap" : row ? "table" : "default", permissions };
 }
+
+/** 사람 목록까지 보고 정한 실제 권한(첫 설정 규칙 포함). */
+export const accessIn = (p: Who, people: Who[], t: RoleTables) => effectiveAccess(p, t, noApprovers(people, t));
 
 /** 사람 하나의 바꿀 수 있는 상태: 표의 역할(없으면 null)과 권한마다 덮어쓴 값(없으면 null). change_log에 남기는 값도 이것이다. */
 export interface PersonRoleState {
@@ -101,7 +118,7 @@ function applyState(t: RoleTables, email: string, s: PersonRoleState): RoleTable
   return { roles, overrides };
 }
 
-/** 승인자 수: 역할이 승인자이고 "권한 바꾸기"가 켜진 관리자. */
+/** 승인자 수: 보통 규칙으로 역할이 승인자이고 "권한 바꾸기"가 켜진 관리자(첫 설정 규칙은 세지 않는다). */
 export function approverCount(people: Pick<Person, "email" | "approver" | "admin">[], t: RoleTables): number {
   return people.filter((p) => {
     if (!p.admin) return false;
@@ -151,8 +168,14 @@ export function planRoleChange(input: {
 
   const after = applyState(tables, target.email, next);
   if (key(target.email) === key(actor)) {
-    const mine = effectiveAccess(target, after).permissions.find((x) => x.key === "manage-roles")!;
+    const mine = accessIn(target, people, after).permissions.find((x) => x.key === "manage-roles")!;
     if (!mine.effective) return { ok: false, status: 409, reason: "자기 자신의 권한 바꾸기는 끌 수 없어요" };
+  } else {
+    // 다른 사람을 바꿨는데 내 "권한 바꾸기"가 꺼지는 경우(첫 설정에서 남을 먼저 승인자로 정하면 첫 설정 규칙이 꺼진다).
+    const me = people.find((p) => p.email === key(actor));
+    const manage = (t: RoleTables) => !!me && accessIn(me, people, t).permissions.find((x) => x.key === "manage-roles")!.effective;
+    if (me && manage(tables) && !manage(after))
+      return { ok: false, status: 409, reason: "이렇게 바꾸면 내 권한 바꾸기가 꺼져요. 먼저 내 역할을 승인자로 정해 주세요" };
   }
   if (approverCount(people, tables) > 0 && approverCount(people, after) === 0)
     return { ok: false, status: 409, reason: "마지막 승인자라 뺄 수 없어요. 다른 사람을 먼저 승인자로 두세요" };

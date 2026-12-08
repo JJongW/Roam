@@ -40,7 +40,7 @@ export async function GET(_req: Request, { params }: Ctx) {
 // 없었다(전에는 booth 테이블 RLS가 우연히 막아줬을 뿐이라 보안이 아니었다). 이제
 // 쓰기 자체는 서비스 롤로 RLS를 건너뛰므로(repository.ts) 여기 인가가 유일한 방어선.
 export async function PATCH(req: Request, { params }: Ctx) {
-  const denied = await requireAdmin();
+  const denied = await requireAdmin("edit");
   if (denied) return denied;
   const { id } = await params;
   const parsed = await parseBody(req, boothPatchInputSchema);
@@ -63,7 +63,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
 }
 
 export async function DELETE(_req: Request, { params }: Ctx) {
-  const denied = await requireAdmin();
+  const denied = await requireAdmin("destructive");
   if (denied) return denied;
   const { id } = await params;
   const repo = await getRepository();

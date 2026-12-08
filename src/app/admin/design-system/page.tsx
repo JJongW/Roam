@@ -3,6 +3,7 @@ import { MotionDemo } from "@/components/admin/design-system/motion-demo";
 import { ProgressCircleDemo } from "@/components/admin/design-system/progress-circle-demo";
 import { MenuDemo } from "@/components/admin/design-system/menu-demo";
 import { SettingsNav } from "@/components/admin/settings/settings-nav";
+import { adminPageGate } from "@/components/admin/admin-page-gate";
 
 export const metadata = { title: "디자인 시스템" };
 
@@ -91,7 +92,9 @@ const SHADOW_STEPS = [
   { name: "pop", varName: "--shadow-pop", label: "팝오버, 강조 (SEED s3)" },
 ] as const;
 
-export default function DesignSystemPage() {
+export default async function DesignSystemPage() {
+  const blocked = await adminPageGate();
+  if (blocked) return blocked;
   return (
     <div className="space-y-6">
       <SettingsNav current="/admin/design-system" />

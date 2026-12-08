@@ -21,7 +21,7 @@ export async function GET(_req: Request, { params }: Ctx) {
 
 // PATCH/DELETE treat the param as the exhibition id (admin).
 export async function PATCH(req: Request, { params }: Ctx) {
-  const denied = await requireAdmin();
+  const denied = await requireAdmin("edit");
   if (denied) return denied;
   const { slug: id } = await params;
   const parsed = await parseBody(req, exhibitionPatchInputSchema);
@@ -33,7 +33,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
 }
 
 export async function DELETE(_req: Request, { params }: Ctx) {
-  const denied = await requireAdmin();
+  const denied = await requireAdmin("destructive");
   if (denied) return denied;
   const { slug: id } = await params;
   const repo = await getRepository();

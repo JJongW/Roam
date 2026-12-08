@@ -7,7 +7,7 @@ const bodySchema = z.object({ exhibitionSlug: z.string().min(1), apply: z.boolea
 
 /** 이미 아는 브랜드의 지난 회차 정보를 이번 회차 초안으로 넘긴다. apply=false면 목록만. */
 export async function POST(req: Request) {
-  const denied = await requireAdmin();
+  const denied = await requireAdmin("edit");
   if (denied) return denied;
   const parsed = await parseBody(req, bodySchema);
   if (!parsed.ok) return parsed.res;

@@ -14,11 +14,16 @@ import { todayISO } from "@/lib/exhibition/current";
  */
 export async function POST(req: Request) {
   return withErrorBoundary(req, async () => {
-    const denied = await requireAdmin();
+    const denied = await requireAdmin("edit");
     if (denied) return denied;
     const parsed = await parseBody(req, contactActionsInputSchema);
     if (!parsed.ok) return parsed.res;
     const { targets, action } = parsed.data;
+    // 연락 금지는 승인(인터뷰 5): partners/do-not-contact와 같게 승인 권한과 슬랙 승인자 연결.
+    if (action.type === "set-do-not-contact") {
+      const blocked = await requireAdmin("approve", { slackApprover: true });
+      if (blocked) return blocked;
+    }
     const repo = await getRepository();
     const [actor, graph, store] = await Promise.all([getAdminActor(), repo.loadExhibitorGraph(), getOutreachStore(repo)]);
     const today = todayISO();

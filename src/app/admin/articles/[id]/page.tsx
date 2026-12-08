@@ -6,6 +6,7 @@ import { KIND_LABEL } from "@/lib/articles/slack";
 import { verifyArticleAction, type ArticleAction } from "@/lib/articles/signed-link";
 import { ArticleView } from "@/components/admin/articles/article-view";
 import { DecisionPanel } from "@/components/admin/articles/decision-panel";
+import { adminPageGate } from "@/components/admin/admin-page-gate";
 
 export const dynamic = "force-dynamic";
 
@@ -26,6 +27,8 @@ const LINK_PROBLEM = {
  * 서명 링크(?action&exp&sig)는 확인 문구만 띄운다 — 상태는 DecisionPanel의 POST로만 바뀐다.
  */
 export default async function AdminArticlePage({ params, searchParams }: Props) {
+  const blocked = await adminPageGate();
+  if (blocked) return blocked;
   const { id } = await params;
   const q = await searchParams;
   const repo = await getRepository();

@@ -33,7 +33,7 @@ const bodySchema = z.object({
  * 연료가 된다. 초안 자체가 아니라 그 차이가 학습 재료다.
  */
 export async function POST(req: Request, { params }: Ctx) {
-  const denied = await requireAdmin();
+  const denied = await requireAdmin("edit");
   if (denied) return denied;
   const { id } = await params;
   const parsed = await parseBody(req, bodySchema);

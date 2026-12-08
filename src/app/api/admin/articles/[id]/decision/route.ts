@@ -17,7 +17,8 @@ const bodySchema = z.object({
  */
 export async function POST(req: Request, { params }: Ctx) {
   return withErrorBoundary(req, async () => {
-    const denied = await requireAdmin();
+    // 게시 승인(인터뷰 5): 표가 있으면 승인 권한과 슬랙 승인자 연결, 표가 없으면 지금처럼 관리자 누구나.
+    const denied = await requireAdmin("approve", { slackApprover: true, fallbackAnyAdmin: true });
     if (denied) return denied;
     const { id } = await params;
     const parsed = await parseBody(req, bodySchema);

@@ -8,6 +8,7 @@ import { gridRange, monthGrid, monthLabel, monthParam, shiftMonth } from "@/lib/
 import { periodLabel } from "@/lib/tokki/dates";
 import { stepLabel } from "@/lib/tokki/templates";
 import type { OpsTask, OpsTemplate } from "@/lib/types";
+import { adminPageGate } from "@/components/admin/admin-page-gate";
 
 export const dynamic = "force-dynamic";
 
@@ -18,6 +19,8 @@ export const dynamic = "force-dynamic";
  * - 할 일 목록: 열린 할 일은 마감순, 끝낸 할 일은 최근 30개(0079 그대로).
  */
 export default async function AdminTasksPage({ searchParams }: { searchParams: Promise<{ month?: string }> }) {
+  const blocked = await adminPageGate();
+  if (blocked) return blocked;
   const repo = await getRepository();
   const today = todayISO();
   const month = monthParam((await searchParams).month, today);

@@ -16,7 +16,7 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-  const denied = await requireAdmin();
+  const denied = await requireAdmin("destructive");
   if (denied) return denied;
   const parsed = await parseBody(req, exhibitionInputSchema);
   if (!parsed.ok) return parsed.res;

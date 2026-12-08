@@ -19,7 +19,7 @@ const bodySchema = z.object({
  * 것도 같은 이유다(사이에 다른 사람이 검수했을 수 있다).
  */
 export async function POST(req: Request) {
-  const denied = await requireAdmin();
+  const denied = await requireAdmin("edit");
   if (denied) return denied;
   const parsed = await parseBody(req, bodySchema);
   if (!parsed.ok) return parsed.res;

@@ -6,12 +6,15 @@ import { AdminSection } from "@/components/admin/section";
 import { IssueLogList } from "@/components/admin/issue-log-list";
 import { DataIssueList } from "@/components/admin/data-issue-list";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { adminPageGate } from "@/components/admin/admin-page-gate";
 
 export const metadata = { title: "오류/이슈" };
 
 type Props = { searchParams: Promise<{ tab?: string }> };
 
 export default async function AdminErrorsPage({ searchParams }: Props) {
+  const blocked = await adminPageGate();
+  if (blocked) return blocked;
   const { tab } = await searchParams;
   const repo = await getRepository();
   const { exhibitions, exhibition } = await getAdminFairScope();

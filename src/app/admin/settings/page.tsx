@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { isApproverAdmin } from "@/lib/admin/approver";
 import { adminEmailAllowlist } from "@/lib/env";
 import { approverSetup, botTokens, buildPeople, maskEmail, permissionsOf, type Allow } from "@/lib/admin/settings";
 import { SettingsNav } from "@/components/admin/settings/settings-nav";
@@ -6,13 +7,13 @@ import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { getRepository } from "@/lib/repositories";
 import { getAdminActor } from "@/lib/api/http";
-import { adminApproverSlackId } from "@/lib/ops/approvals";
 import { loadRoleTables } from "@/lib/admin/roles-service";
-import { approverCount, effectiveAccess, ROLE_KEYS, ROLE_LABEL } from "@/lib/admin/roles";
+import { accessIn, approverCount, noApprovers, ROLE_KEYS, ROLE_LABEL } from "@/lib/admin/roles";
 import { canUndo } from "@/lib/admin/undo";
 import type { ChangeRecord } from "@/lib/types";
 import { PermissionSwitch, ResetOverrides, RoleSegment } from "@/components/admin/settings/role-controls";
 import { UndoButton } from "@/components/admin/sales/sales-actions";
+import { adminPageGate } from "@/components/admin/admin-page-gate";
 
 export const metadata = { title: "관리자와 권한" };
 export const dynamic = "force-dynamic";
@@ -29,6 +30,8 @@ const ALLOW: Record<Allow, { label: string; cls: string }> = {
  * 메일과 슬랙 id는 가린 값만, 토큰은 설정됨까지만 보여요.
  */
 export default async function AdminSettingsPage({ searchParams }: { searchParams: Promise<{ p?: string }> }) {
+  const blocked = await adminPageGate();
+  if (blocked) return blocked;
   const people = buildPeople(adminEmailAllowlist, process.env);
   const { p } = await searchParams;
   const selected = people.find((x) => x.key === p) ?? people[0] ?? null;
@@ -37,10 +40,12 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
   const repo = await getRepository();
   const [roleLoad, actor] = await Promise.all([loadRoleTables(repo), getAdminActor()]);
   const tables = roleLoad.state === "ok" ? roleLoad.tables : null;
-  const canEdit = !!adminApproverSlackId(actor);
-  const isSelf = !!selected && !!actor && selected.email === actor.trim().toLowerCase();
-  const access = tables && selected ? effectiveAccess(selected, tables) : null;
-  const lastApprover = !!(tables && access?.role === "approver" && approverCount(people, tables) <= 1);
+  const canEdit = isApproverAdmin(actor, adminEmailAllowlist, process.env);
+  // 첫 설정(승인자가 아무도 없어 관리자를 승인자로 보는 중)이면 자기 역할을 승인자로 정할 수 있게 둔다.
+  const bootstrap = !!tables && noApprovers(people, tables);
+  const isSelf = !!selected && !!actor && selected.email === actor.trim().toLowerCase() && !bootstrap;
+  const access = tables && selected ? accessIn(selected, people, tables) : null;
+  const lastApprover = !!(tables && !bootstrap && access?.role === "approver" && approverCount(people, tables) <= 1);
   let log: ChangeRecord[] | null = [];
   if (tables && selected) {
     try {
@@ -58,7 +63,7 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
         <h1 className="text-2xl font-bold">관리자와 권한</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           {tables
-            ? "들어오는 문은 지금처럼 ADMIN_EMAILS예요. 이 표는 들어온 사람이 무엇을 할 수 있는지만 정해요. 바꾸면 바로 저장되고 변경 이력에 남아요."
+            ? "들어오는 문은 지금처럼 ADMIN_EMAILS예요. 들어온 사람이 무엇을 할 수 있는지는 이 표가 정하고, 관리자 화면과 API가 이 표대로 막아요. 바꾸면 바로 저장되고 변경 이력에 남아요."
             : "지금 관리자 문은 ADMIN_EMAILS 메일 목록 하나라 역할이 없어요. 아래 권한은 지금 규칙으로 읽은 것이고, 여기서 바꾸지 않아요."}
         </p>
         {roleLoad.state === "missing" && (
@@ -91,8 +96,8 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
               <span className={cn("text-xs", !x.admin && "text-muted-foreground")}>{x.admin ? "관리자" : "목록 밖"}</span>
               {tables ? (
                 <span className="text-xs">
-                  {ROLE_LABEL[effectiveAccess(x, tables).role]}
-                  {effectiveAccess(x, tables).permissions.some((q) => q.override !== null) && (
+                  {ROLE_LABEL[accessIn(x, people, tables).role]}
+                  {accessIn(x, people, tables).permissions.some((q) => q.override !== null) && (
                     <span className="ml-1 rounded bg-warning/10 px-1 text-[10px] text-warning">덮어씀</span>
                   )}
                 </span>
@@ -159,6 +164,7 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
               <span className="text-xs text-muted-foreground">
                 {selected.admin ? "관리자" : "관리자 목록 밖"}, 슬랙 {selected.slack ?? "연결 없음"}
                 {access.roleFrom === "default" ? ". 역할 표에 줄이 없어 지금 규칙(승인자 연결)으로 읽었어요" : ""}
+                {access.roleFrom === "bootstrap" ? ". 승인자가 아직 아무도 없어 관리자를 승인자로 보고 있어요. 먼저 내 역할을 승인자로 정해 주세요" : ""}
               </span>
             </div>
             <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -185,13 +191,14 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
               </thead>
               <tbody>
                 {access.permissions.map((q) => {
-                  const rule = permissionsOf(selected).find((r) => r.what === q.what)?.rule;
+                  // 표대로 막는다(인터뷰 13). 승인과 권한 바꾸기는 누가 눌렀는지 슬랙 id로 남겨서 슬랙 승인자 연결도 있어야 눌린다.
+                  const rule = q.key === "approve" || q.key === "manage-roles" ? "표에서 켜도 슬랙 승인자와 이어진 관리자여야 눌려요(ADMIN_SLACK_USER_IDS)" : null;
                   const lock = q.key === "manage-roles" && q.effective && (isSelf || lastApprover);
                   return (
                     <tr key={q.key} className="border-t border-border align-top">
                       <td className="py-2 pr-3">
                         <b className="block">{q.what}</b>
-                        {rule && <small className="text-[11px] text-muted-foreground">지금 실제 규칙: {rule}</small>}
+                        {rule && <small className="text-[11px] text-muted-foreground">{rule}</small>}
                       </td>
                       <td className="py-2 pr-3 text-muted-foreground">{q.roleDefault ? "할 수 있어요" : "못 해요"}</td>
                       <td className="py-2">

@@ -13,7 +13,7 @@ type Ctx = { params: Promise<{ exhibitionId: string }> };
  */
 export async function POST(req: Request, { params }: Ctx) {
   return withErrorBoundary(req, async () => {
-    const denied = await requireAdmin();
+    const denied = await requireAdmin("edit");
     if (denied) return denied;
     const { exhibitionId } = await params;
     const parsed = await parseBody(req, opsPlanActionSchema);

@@ -11,7 +11,7 @@ const bodySchema = z.object({ exhibitionId: z.string().min(1) });
  * 목록에 없으면 자동 선택으로 폴백한다.
  */
 export async function POST(req: Request) {
-  const denied = await requireAdmin();
+  const denied = await requireAdmin("read");
   if (denied) return denied;
   const parsed = await parseBody(req, bodySchema);
   if (!parsed.ok) return parsed.res;

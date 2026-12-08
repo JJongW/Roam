@@ -13,6 +13,7 @@ import { AdminFairHeader } from "@/components/admin/admin-fair-header";
 import { AsidePanel } from "@/components/admin/slack/aside-panel";
 import { TokkiTodo, type TodoRow } from "@/components/admin/slack/tokki-todo";
 import { cn } from "@/lib/utils";
+import { adminPageGate } from "@/components/admin/admin-page-gate";
 
 export const metadata = { title: "슬랙 모아 보기" };
 export const dynamic = "force-dynamic";
@@ -37,6 +38,8 @@ const when = (ts: string) =>
  * Aside 요청함은 연락 보드와 같은 표(penguin_draft, penguin_inbound)라 고른 행사 기준이다.
  */
 export default async function AdminSlackPage({ searchParams }: { searchParams: Promise<{ ch?: string }> }) {
+  const blocked = await adminPageGate();
+  if (blocked) return blocked;
   const raw = (await searchParams).ch;
   const ch: Ch = raw === "aside" || (SLACK_BOT_NAMES as string[]).includes(raw ?? "") ? (raw as Ch) : "aside";
   const { exhibitions, exhibition } = await getAdminFairScope();

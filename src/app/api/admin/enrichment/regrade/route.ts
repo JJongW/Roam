@@ -16,7 +16,7 @@ const bodySchema = z.object({ exhibitionSlug: z.string().min(1) });
  * 계속 "재조사 대상"으로 남아 불필요한 Gemini 호출을 부른다.
  */
 export async function POST(req: Request) {
-  const denied = await requireAdmin();
+  const denied = await requireAdmin("edit");
   if (denied) return denied;
   const parsed = await parseBody(req, bodySchema);
   if (!parsed.ok) return parsed.res;

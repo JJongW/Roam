@@ -19,7 +19,7 @@ const schema = z
 /** 받은 돈 한 줄 넣기(선금, 잔금, 기타). 넣기는 변경 이력 줄에서 되돌린다(그 줄을 지운다). */
 export async function POST(req: Request, { params }: Ctx) {
   return withErrorBoundary(req, async () => {
-    const denied = await requireAdmin();
+    const denied = await requireAdmin("edit");
     if (denied) return denied;
     const parsed = await parseBody(req, schema);
     if (!parsed.ok) return parsed.res;

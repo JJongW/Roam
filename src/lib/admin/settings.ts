@@ -4,7 +4,7 @@
 // - 관리자인가: ADMIN_EMAILS에 있나
 // - 승인자인가: adminApproverSlackId(관리자 메일이 ADMIN_SLACK_USER_IDS로 슬랙 승인자 SLACK_APPROVER_USER_IDS와 이어짐)
 // 메일과 슬랙 id는 가린 값만 내고, 토큰은 "설정됨"까지만 말한다. 값 자체는 돌려주지 않는다.
-import { adminApproverSlackId } from "@/lib/ops/approvals";
+import { isApproverAdmin } from "@/lib/admin/approver";
 import { SLACK_BOTS, SLACK_BOT_NAMES, botTokenEnv, type SlackBot } from "@/lib/slack/bots";
 
 type Env = Record<string, string | undefined>;
@@ -52,7 +52,7 @@ export function buildPeople(allowlist: string[], env: Env): Person[] {
   return emails
     .map((email) => {
       const slack = slackOf(email, env);
-      return { email, admin: admins.has(email), slack: slack ? maskSlackId(slack) : null, approver: !!adminApproverSlackId(email, env) };
+      return { email, admin: admins.has(email), slack: slack ? maskSlackId(slack) : null, approver: isApproverAdmin(email, allowlist, env) };
     })
     .sort((a, b) => Number(b.admin) - Number(a.admin) || Number(b.approver) - Number(a.approver) || a.email.localeCompare(b.email))
     .map((p, i) => ({ ...p, key: String(i + 1) }));

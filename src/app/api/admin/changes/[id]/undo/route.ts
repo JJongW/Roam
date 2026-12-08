@@ -12,10 +12,15 @@ type Ctx = { params: Promise<{ id: string }> };
  */
 export async function POST(req: Request, { params }: Ctx) {
   return withErrorBoundary(req, async () => {
-    const denied = await requireAdmin();
+    const denied = await requireAdmin("read");
     if (denied) return denied;
     const { id } = await params;
-    const r = await undoChange(await getRepository(), id, { actor: await getAdminActor(), allowlist: adminEmailAllowlist, env: process.env });
+    const repo = await getRepository();
+    // 역할 표 줄은 권한 바꾸기, 나머지(영업 건, 받은 돈)는 빈칸 채우기(인터뷰 13).
+    const [c] = await repo.listChanges({ id, limit: 1 });
+    const blocked = c?.entity === "admin_role" ? await requireAdmin("manage-roles") : await requireAdmin("edit");
+    if (blocked) return blocked;
+    const r = await undoChange(repo, id, { actor: await getAdminActor(), allowlist: adminEmailAllowlist, env: process.env });
     return r.ok ? ok({ undone: id }) : writeFail(r.status, r.reason);
   });
 }

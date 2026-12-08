@@ -11,7 +11,7 @@ import { type ZodType } from "zod";
 import { flattenZod } from "@/lib/api/field-errors";
 import { SESSION_COOKIE, USER_COOKIE, ADMIN_COOKIE } from "@/lib/constants";
 import { adminEmailAllowlist, adminEmailGateActive } from "@/lib/env";
-import type { ApiError, ApiErrorCode } from "@/lib/types";
+import type { AdminPermissionKey, ApiError, ApiErrorCode } from "@/lib/types";
 
 const STATUS: Record<ApiErrorCode, number> = {
   VALIDATION: 400,
@@ -169,12 +169,23 @@ export async function isAdminAuthed(): Promise<boolean> {
 }
 
 /**
- * Guard an admin-only route handler. Returns a 401 response when the
- * request lacks a valid admin cookie, or `null` when access is allowed.
+ * 관리자 API 문. 관리자 쿠키가 없으면 401, 역할 표(0089)로 본 권한이 없으면 403, 되면 null.
+ * 라우트마다 권한 열쇠 하나를 꼭 적는다(2026-12-08 PRD 인터뷰 13). 열쇠와 판정 규칙은 `lib/admin/access.ts`,
+ * 라우트별 열쇠 목록은 `lib/admin/api-permissions.test.ts`가 지킨다.
+ * - read: 읽기와 보고(GET) / edit: 빈칸 채우기, 보드 상태 / approve: 게시, 발송, 연락 금지 승인
+ * - destructive: 삭제, 합치기, 운영 등록 / manage-roles: 권한 바꾸기
+ * 표가 없거나 못 읽으면 예전 규칙(관리자면 돼요, 승인과 권한 바꾸기는 슬랙 승인자)으로 돌아간다.
+ * opts.slackApprover: 슬랙 승인자 연결도 본다. opts.fallbackAnyAdmin: 표를 못 읽을 땐 관리자 누구나(그 라우트의 지금 운영).
+ * 판정 모듈은 동적 import다: 이 파일을 쓰는 모든 라우트에 저장소가 딸려 들어오지 않게(withErrorBoundary와 같은 이유).
  */
-export async function requireAdmin(): Promise<NextResponse | null> {
-  if (await isAdminAuthed()) return null;
-  return fail("UNAUTHORIZED", "운영자 인증이 필요해요");
+export async function requireAdmin(
+  permission: AdminPermissionKey,
+  opts?: { slackApprover?: boolean; fallbackAnyAdmin?: boolean },
+): Promise<NextResponse | null> {
+  if (!(await isAdminAuthed())) return fail("UNAUTHORIZED", "운영자 인증이 필요해요");
+  const { checkAdminAccess } = await import("@/lib/admin/access-server");
+  const r = await checkAdminAccess(permission, opts);
+  return r.ok ? null : fail("FORBIDDEN", r.message);
 }
 
 /** 운영자 기록의 "누가" — 관리자 쿠키의 Google 이메일, 없으면 로그인 사용자 id.

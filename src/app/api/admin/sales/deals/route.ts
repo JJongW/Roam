@@ -22,7 +22,7 @@ const schema = z
 /** 영업 건 넣기(2026-12-08 PRD 인터뷰 13, 영업 시안 A). 수익 화면의 "+ 영업 건"과 브랜드 파트너 상세의 버튼이 같은 폼으로 부른다. */
 export async function POST(req: Request) {
   return withErrorBoundary(req, async () => {
-    const denied = await requireAdmin();
+    const denied = await requireAdmin("edit");
     if (denied) return denied;
     const parsed = await parseBody(req, schema);
     if (!parsed.ok) return parsed.res;

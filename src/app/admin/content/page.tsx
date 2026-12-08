@@ -1,8 +1,10 @@
+import { adminPageGate } from "@/components/admin/admin-page-gate";
+import { isApproverAdmin } from "@/lib/admin/approver";
+import { adminEmailAllowlist } from "@/lib/env";
 import Link from "next/link";
 import { Card } from "@/components/ui/card";
 import { getRepository } from "@/lib/repositories";
 import { getAdminActor } from "@/lib/api/http";
-import { adminApproverSlackId } from "@/lib/ops/approvals";
 import { listExhibitionsCached } from "@/lib/repositories/cached";
 import { todayISO } from "@/lib/exhibition/current";
 import { approvalIsCurrent, staleReason, type CardNewsPreview } from "@/lib/card-news/approval";
@@ -68,7 +70,7 @@ async function load(today: string) {
   });
   const fairs = exhibitions.map((e) => ({ id: e.id, slug: e.slug, name: e.name, startDate: e.startDate, endDate: e.endDate }));
   // 승인 버튼은 자동화 화면과 같은 승인자 기준(adminApproverSlackId)일 때만 켠다. API도 같은 기준으로 403을 돌려준다.
-  const canApprove = !!adminApproverSlackId(await getAdminActor());
+  const canApprove = isApproverAdmin(await getAdminActor(), adminEmailAllowlist, process.env);
   // 인스타 숫자(0088). 최근 90일 올린 게시물 + 편과 이은 게시물. 0088 적용 전이면 잇기와 성과 칸만 안내로 바뀐다.
   let igPosts: IgPostView[] = [];
   let igError: string | null = null;
@@ -113,6 +115,8 @@ async function loadChecks(episodeId: string | null): Promise<{ checks: CardNewsC
  * 승인은 기록만 남긴다. 실제 게시는 지금처럼 npm run ig:publish가 한다.
  */
 export default async function AdminContentPage({ searchParams }: { searchParams: SP }) {
+  const blocked = await adminPageGate();
+  if (blocked) return blocked;
   const sp = await searchParams;
   const d = await load(todayISO());
   const month = parseMonth(sp.month, d.today);

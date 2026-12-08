@@ -16,7 +16,7 @@ import { mergeChains } from "@/lib/brands/links";
  */
 export async function POST(req: Request) {
   return withErrorBoundary(req, async () => {
-    const denied = await requireAdmin();
+    const denied = await requireAdmin("destructive");
     if (denied) return denied;
     const parsed = await parseBody(req, linkDecisionBatchSchema);
     if (!parsed.ok) return parsed.res;

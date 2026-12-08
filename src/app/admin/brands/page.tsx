@@ -5,11 +5,14 @@ import { getOutreachStore, subjectsFromGraph } from "@/lib/brands/outreach-store
 import { boardStatusMap, rowsFromStates } from "@/lib/brands/board-load";
 import { todayISO } from "@/lib/exhibition/current";
 import { BrandDirectory } from "@/components/admin/brand-directory";
+import { adminPageGate } from "@/components/admin/admin-page-gate";
 
 export const metadata = { title: "브랜드" };
 
 /** 모든 박람회의 브랜드 목록. 칸 채움, 출전 횟수, 품목, 결로 거르고 묶는다. */
 export default async function AdminBrandsPage() {
+  const blocked = await adminPageGate();
+  if (blocked) return blocked;
   const repo = await getRepository();
   const data = await loadBrandData(repo);
   // 연락 배지는 연락 보드와 같은 저장 길목에서 읽는다(출전 열쇠). 옛 brand_contact(부스 열쇠)를

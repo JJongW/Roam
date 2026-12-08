@@ -6,7 +6,7 @@ import { valueDef } from "@/lib/values";
 type Ctx = { params: Promise<{ id: string }> };
 
 export async function GET(_req: Request, { params }: Ctx) {
-  const denied = await requireAdmin();
+  const denied = await requireAdmin("read");
   if (denied) return denied;
   const { id } = await params;
   const repo = await getRepository();
@@ -32,7 +32,7 @@ export async function GET(_req: Request, { params }: Ctx) {
 }
 
 export async function DELETE(_req: Request, { params }: Ctx) {
-  const denied = await requireAdmin();
+  const denied = await requireAdmin("destructive");
   if (denied) return denied;
   const { id } = await params;
   const repo = await getRepository();

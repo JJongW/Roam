@@ -3,8 +3,11 @@ import { AdminSection } from "@/components/admin/section";
 import { getRepository } from "@/lib/repositories";
 import { todayISO } from "@/lib/exhibition/current";
 import { FILE_KIND_LABEL, intakeQueue, type IntakeQueueItem } from "@/lib/intake/queue";
+import { adminPageGate } from "@/components/admin/admin-page-gate";
 
 export default async function AdminIntakePage() {
+  const blocked = await adminPageGate();
+  if (blocked) return blocked;
   const repo = await getRepository();
   // 관리자 홈의 "인입 대기"와 같은 함수다(lib/intake/queue.ts).
   let items: IntakeQueueItem[] | null = null;

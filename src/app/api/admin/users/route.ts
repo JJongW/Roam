@@ -2,7 +2,7 @@ import { getRepository } from "@/lib/repositories";
 import { ok, requireAdmin } from "@/lib/api/http";
 
 export async function GET() {
-  const denied = await requireAdmin();
+  const denied = await requireAdmin("read");
   if (denied) return denied;
   const repo = await getRepository();
   // 화면이 "N개 계정"을 총계처럼 읽히게 쓰고 있어, 상한에 걸렸는지를 같이

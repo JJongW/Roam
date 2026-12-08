@@ -11,7 +11,7 @@ import { eventsCsv } from "@/lib/admin/metrics-csv";
  * 계정 id는 내보내지 않는다. 기기는 anon_id(설치 단위 임의 값)만.
  */
 export async function GET(req: Request) {
-  const denied = await requireAdmin();
+  const denied = await requireAdmin("read");
   if (denied) return denied;
   const id = new URL(req.url).searchParams.get("exhibitionId");
   if (!id) return fail("VALIDATION", "exhibitionId가 필요해요");

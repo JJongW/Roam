@@ -246,11 +246,12 @@ describe("GitHub 읽기 이유", () => {
 
 describe("홈 경고 줄의 개발 항목", () => {
   it("승인자가 아니면 비운다", async () => {
-    const { MockRepository } = await import("@/lib/mock/repository");
     const { loadHomeDevWarnings } = await import("./dev-progress-load");
+    // 승인자가 아니면 저장소도 GitHub도 부르지 않는다(빈 저장소로 충분).
+    const repo = {} as import("@/lib/repositories/types").Repository;
     const fetchImpl = (async () => {
       throw new Error("불리면 안 돼요");
     }) as unknown as typeof fetch;
-    expect(await loadHomeDevWarnings(new MockRepository(), "member@example.com", { env: { NODE_ENV: "production" }, fetchImpl })).toEqual([]);
+    expect(await loadHomeDevWarnings(repo, false, { env: { NODE_ENV: "production" }, fetchImpl })).toEqual([]);
   });
 });

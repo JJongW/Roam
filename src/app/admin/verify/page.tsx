@@ -4,6 +4,7 @@ import { getAdminFairScope } from "@/lib/admin/fair-scope";
 import { AdminFairHeader } from "@/components/admin/admin-fair-header";
 import { verifyQueue } from "@/lib/admin/queues";
 import { VerifyQueue, type VerifyRow } from "@/components/admin/verify-queue";
+import { adminPageGate } from "@/components/admin/admin-page-gate";
 
 /**
  * 대조 검수 — 운영에 있는 글과 사람이 확인한 글을 나란히 놓고 고른다.
@@ -13,6 +14,8 @@ import { VerifyQueue, type VerifyRow } from "@/components/admin/verify-queue";
  * 완전히 틀렸다 — 한 건씩 봐야 갈린다.
  */
 export default async function AdminVerifyPage() {
+  const blocked = await adminPageGate();
+  if (blocked) return blocked;
   const repo = await getRepository();
   const { exhibitions, exhibition } = await getAdminFairScope();
 

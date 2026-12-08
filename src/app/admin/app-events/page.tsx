@@ -1,6 +1,7 @@
 import { getRepository } from "@/lib/repositories";
 import { AdminSection } from "@/components/admin/section";
 import { summarizeAppEvents } from "@/lib/analytics/app-events";
+import { adminPageGate } from "@/components/admin/admin-page-gate";
 
 export const metadata = { title: "앱 이벤트" };
 export const dynamic = "force-dynamic";
@@ -18,6 +19,8 @@ type Props = { searchParams: Promise<{ days?: string }> };
  * 속성(props)은 읽지 않는다 — 수와 시각만.
  */
 export default async function AdminAppEventsPage({ searchParams }: Props) {
+  const blocked = await adminPageGate();
+  if (blocked) return blocked;
   const { days: raw } = await searchParams;
   const days = [1, 7, 30].includes(Number(raw)) ? Number(raw) : 7;
   const since = sinceIso(days);

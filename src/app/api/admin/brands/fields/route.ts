@@ -25,7 +25,7 @@ import { AUDIT_SPECS } from "@/lib/audit/entities";
  */
 export async function PATCH(req: Request) {
   return withErrorBoundary(req, async () => {
-    const denied = await requireAdmin();
+    const denied = await requireAdmin("edit");
     if (denied) return denied;
     const parsed = await parseBody(req, profileFieldPatchSchema);
     if (!parsed.ok) return parsed.res;

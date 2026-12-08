@@ -13,7 +13,7 @@ const querySchema = z.object({ exhibitionId: z.string().trim().min(1).max(200).o
  */
 export async function GET(req: Request, { params }: Ctx) {
   return withErrorBoundary(req, async () => {
-    const denied = await requireAdmin();
+    const denied = await requireAdmin("read");
     if (denied) return denied;
     const parsed = parseQuery(req, querySchema);
     if (!parsed.ok) return parsed.res;

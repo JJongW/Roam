@@ -7,6 +7,7 @@ import { ContactBoard } from "@/components/admin/brands/contact-board";
 import { EmptyState } from "@/components/common/states";
 import { getPenguinStore } from "@/lib/penguin/store";
 import type { AsideFeed } from "@/lib/brands/aside-feed";
+import { adminPageGate } from "@/components/admin/admin-page-gate";
 
 export const metadata = { title: "브랜드 연락 현황" };
 
@@ -20,6 +21,8 @@ type Props = { searchParams: Promise<{ fair?: string }> };
  * 우편펭귄 표(penguin_draft, penguin_inbound)를 읽어 to-aside.md와 revisions.md를 대신한다.
  */
 export default async function BrandContactsPage({ searchParams }: Props) {
+  const blocked = await adminPageGate();
+  if (blocked) return blocked;
   const { fair } = await searchParams;
   const repo = await getRepository();
   const today = todayISO();

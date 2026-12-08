@@ -19,10 +19,13 @@ import { learningCurve } from "@/lib/memory/learning-curve";
 import { tasteDrift } from "@/lib/admin/taste-drift";
 import { TasteDriftCard } from "@/components/admin/taste-drift-card";
 import { LearningCurveCard } from "@/components/admin/learning-curve-card";
+import { adminPageGate } from "@/components/admin/admin-page-gate";
 
 export const metadata = { title: "분석" };
 
 export default async function AnalyticsPage() {
+  const blocked = await adminPageGate();
+  if (blocked) return blocked;
   const repo = await getRepository();
   const { exhibitions, exhibition } = await getAdminFairScope();
 

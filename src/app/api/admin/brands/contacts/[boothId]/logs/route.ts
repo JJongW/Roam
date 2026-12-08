@@ -14,7 +14,7 @@ type Ctx = { params: Promise<{ boothId: string }> };
 /** VOC 한 줄 추가. 고치거나 지우는 API는 두지 않는다 — 기록은 쌓기만 한다. */
 export async function POST(req: Request, { params }: Ctx) {
   return withErrorBoundary(req, async () => {
-    const denied = await requireAdmin();
+    const denied = await requireAdmin("edit");
     if (denied) return denied;
     const parsed = await parseBody(req, brandContactLogInputSchema);
     if (!parsed.ok) return parsed.res;
