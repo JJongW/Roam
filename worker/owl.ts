@@ -6,10 +6,17 @@
  *   npm run owl -- --dry-run --date 2026-12-01      그날 지표를 회차와 상관없이 찍어 본다
  *   npm run owl -- --dry-run --mock [--now <ISO>]   운영 DB 없이 mock 저장소와 지어낸 표본으로 모양만 본다
  *   npm run owl                                     SLACK_OWL_BOT_TOKEN으로 보낸다(launchd kr.roam.owl, 9시)
+ *   npm run owl -- --watch [--dry-run]              나빠짐 바로 알림(launchd kr.roam.owl-watch, 30분마다). 같은 경고는 하루 한 번
+ *   npm run owl -- --dry-run --with-claude          9시 회차의 분석 문장을 claude로 써서 찍어 본다(저장 안 함)
+ *
+ * 분석 문장(2026-12-08 Ted PRD 인터뷰 14): 9시 회차가 끝난 지 14일 안의 행사 가운데 분석이 없는 것을 한 번 쓴다.
+ * 숫자는 관리자 지표 화면과 같은 계산(loadFairMetrics), 문장은 맥의 claude -p(우편펭귄과 같은 안전 플래그, API 키 없음).
+ * 근거 숫자가 없는 문장은 저장 전에 거르고, 지도 연 사람이 최소 표본보다 적으면 claude를 부르지 않고 "판단 보류"만 남긴다.
+ * 이 둘(분석, 바로 알림 기록)만 운영 DB에 쓴다(0093 metric_analysis, metric_alert_sent). 나머지는 읽기만.
  *
  * 읽기만 한다: analytics_event(type app), app_user(id, provider, created_at), exhibition, booth 이름,
  * 인스타 성과(0088 ig_account_daily, ig_media_snapshot)와 카드뉴스 편(0084, 게시물 이름).
- * 운영 DB에 쓰지 않는다. 문장은 lib/owl/format.ts의 틀에 숫자만 채운다(LLM 없음).
+ * 하루 지표와 회차 요약 문장은 lib/owl/format.ts의 틀에 숫자만 채운다(LLM 없음).
  *
  * 상태 파일(OWL_STATE_FILE, 기본 ~/Library/Application Support/Roam/owl-state.json): 끝낸 회차, 요약을 보낸 박람회.
  * 보내기가 성공한 뒤에만 고친다 — 실패하면 다음에 깼을 때 다시.
@@ -23,6 +30,8 @@ import { runWithHeartbeat } from "./heartbeat";
 const args = process.argv.slice(2);
 const DRY = args.includes("--dry-run");
 const MOCK = args.includes("--mock");
+const WATCH = args.includes("--watch");
+const WITH_CLAUDE = args.includes("--with-claude");
 const argOf = (k: string) => (args.includes(k) ? args[args.indexOf(k) + 1] : null);
 const dateArg = argOf("--date");
 const nowArg = argOf("--now");
@@ -33,6 +42,7 @@ if (!MOCK) loadEnv({ quiet: true });
 process.env.ROAM_WORKER = "1";
 
 const NOW_MS = nowArg ? Date.parse(nowArg) : Date.now();
+const APP_URL = process.env.SLACK_LINK_BASE_URL ?? "https://roam.ai.kr";
 const STATE_FILE = process.env.OWL_STATE_FILE || join(homedir(), "Library", "Application Support", "Roam", "owl-state.json");
 
 function log(msg: string, extra?: Record<string, unknown>) {
@@ -127,7 +137,74 @@ async function main() {
     state = { ...state, summarized: owlState.rememberSummarized(state.summarized, [fair.id]) };
     writeState(state);
   }
+  if (!dateArg) await writeAnalyses(repo, exhibitions, kstToday(NOW_MS));
   if (DRY) log("dry-run — 슬랙과 상태 파일을 고치지 않음");
+}
+
+/** 끝난 행사 분석 문장(하루 한 번 회차). 0093 적용 전이면 건너뛴다. */
+async function writeAnalyses(repo: import("@/lib/repositories/types").Repository, exhibitions: import("@/lib/types").Exhibition[], today: string) {
+  const { getMetricAlertStore, loadThresholds } = await import("@/lib/admin/metric-alert-server");
+  const { loadFairMetrics } = await import("@/lib/admin/metrics-load");
+  const { writeAnalysis, ANALYSIS_SYSTEM } = await import("@/lib/admin/metric-analysis");
+  const { writeFairAnalyses } = await import("@/lib/owl/alerts");
+  const { createClaudeCliWriter } = await import("@/lib/penguin/claude");
+  const store = getMetricAlertStore();
+  const t = await loadThresholds(store);
+  if (t.source === "missing") {
+    log("0093 적용 전이라 분석 문장을 쓰지 않아요");
+    return;
+  }
+  // dry-run은 claude를 부르지 않는다(--with-claude면 불러서 찍기만). 표본이 적은 행사는 어느 쪽이든 부르지 않는다.
+  const claude = createClaudeCliWriter({ systemPrompt: ANALYSIS_SYSTEM });
+  const write = DRY && !WITH_CLAUDE ? async () => '{"sentences":[]}' : claude;
+  const r = await writeFairAnalyses({
+    fairs: exhibitions,
+    today,
+    store,
+    dryRun: DRY,
+    log,
+    build: async (fair) => {
+      const v = await loadFairMetrics(repo, fair, exhibitions, today, { thresholds: t, skipAnalysis: true });
+      if (v.eventsError) return null;
+      return { fair, during: v.during, comparison: v.comparison, series: v.series, boothsByOpen: v.boothsByOpen, boothsByHeart: v.boothsByHeart };
+    },
+    make: (input) => writeAnalysis(input, t.thresholds, write, new Date(NOW_MS).toISOString()),
+  });
+  for (const a of r.written) {
+    if (DRY && !WITH_CLAUDE && a.status !== "hold") {
+      log("분석 근거만 찍음(dry-run, claude를 부르지 않았어요. --with-claude면 문장까지)", { fairId: a.fairId, facts: a.facts.map((f) => f.text) });
+      continue;
+    }
+    log(DRY ? "분석 찍음(dry-run, 저장 안 함)" : "분석 저장", { fairId: a.fairId, status: a.status, sentences: a.sentences, reason: a.reason, facts: DRY ? a.facts.map((f) => f.text) : a.facts.length, dropped: a.dropped });
+  }
+  log("분석 문장 회차", { written: r.written.length, existing: r.existing, failed: r.failed, claude: !DRY || WITH_CLAUDE });
+}
+
+/**
+ * 나빠짐 바로 알림(--watch). 홈 경고 줄과 같은 판정을 #지표로 보낸다. 같은 경고는 하루 한 번(0093 metric_alert_sent).
+ * 0093 적용 전이면 하루 한 번을 지킬 수 없어 보내지 않는다(dry-run은 찍는다).
+ */
+async function watch() {
+  if (MOCK && !DRY) throw new Error("--mock은 --dry-run과 같이만 돌아요(지어낸 숫자를 슬랙에 보내지 않게)");
+  if (Number.isNaN(NOW_MS)) throw new Error(`--now를 읽지 못했어요: ${nowArg}`);
+  const { kstToday } = await import("@/lib/tokki/dates");
+  const { createSlackClient } = await import("@/lib/slack/client");
+  const { getMetricAlertStore, loadThresholds } = await import("@/lib/admin/metric-alert-server");
+  const { loadHomeMetricWarnings } = await import("@/lib/admin/metrics-load");
+  const { sendMetricAlerts } = await import("@/lib/owl/alerts");
+  const repo = MOCK ? await mockRepo() : await (await import("@/lib/repositories")).getRepository();
+  const store = getMetricAlertStore();
+  const t = await loadThresholds(store);
+  if (t.source === "missing" && !DRY) {
+    log("0093 적용 전이라 바로 알림을 보내지 않아요(같은 경고 하루 한 번을 지킬 수 없어요)");
+    return;
+  }
+  const today = kstToday(NOW_MS);
+  const { data: exhibitions } = await repo.listExhibitions({ limit: 200 });
+  const warnings = await loadHomeMetricWarnings(repo, exhibitions, today, { thresholds: t.thresholds, nowMs: NOW_MS });
+  const slack = createSlackClient({ bot: "owl", dryRun: DRY });
+  const r = await sendMetricAlerts({ warnings, day: today, store, appUrl: APP_URL, dryRun: DRY, log, post: (text) => slack.postMessage({ text }) });
+  log(DRY ? "바로 알림 찍음(dry-run)" : "바로 알림 회차", { warnings: warnings.length, ...r, thresholds: t.source });
 }
 
 /**
@@ -176,7 +253,8 @@ async function mockRepo() {
 }
 
 // 돌았다는 기록(0085, 관리자 자동화 화면). dry-run과 손으로 돌려 보는 옵션은 남기지 않는다.
-void runWithHeartbeat("owl", main, { skip: DRY || !!dateArg }).catch((e) => {
+// 바로 알림은 따로 "owl-watch"로 남긴다(30분마다라 9시 회차와 늦음 기준이 다르다, lib/ops/bots.ts).
+void (WATCH ? runWithHeartbeat("owl-watch", watch, { skip: DRY }) : runWithHeartbeat("owl", main, { skip: DRY || !!dateArg })).catch((e) => {
   console.error(e);
   process.exit(1);
 });

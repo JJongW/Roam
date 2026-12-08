@@ -1,54 +1,34 @@
-"use client";
-
-import { CartesianGrid, Line, LineChart, ReferenceArea, ReferenceDot, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { MARKER_COLOR, PHASE_LABEL, type FairPhaseKind, type SeriesPoint } from "@/lib/admin/fair-metrics";
+import { AdminLineChart } from "@/components/admin/line-chart";
+import { MARKER_COLOR, PHASE_LABEL, type SeriesPoint } from "@/lib/admin/fair-metrics";
 
 /**
- * 지도 연 사람, 날짜별(시안 A). 구간은 개막 전, 기간 중, 끝난 뒤. 점은 우리가 한 일(카드뉴스 게시)과 바깥 변화(개막)를 색으로 나눈다.
- * 색은 토큰만 쓴다: 선 primary, 우리가 한 일 primary, 바깥 변화 warning, 기간 중 바탕 secondary.
+ * 지도 연 사람, 날짜별(시안 A, 2026-12-08 Ted PRD 인터뷰 15). 공용 선 그래프(components/admin/line-chart.tsx)를 쓴다.
+ * - 이 행사 선(primary)과 직전 행사 선(점선, 개막 후 같은 날수로 맞춘 값)
+ * - 점: 우리가 한 일(카드뉴스 게시, iOS 새 버전 처음 보임)은 primary, 바깥 변화(개막, 폐막)는 warning
+ * - 바탕: 개막부터 폐막까지 기간 중
+ * 색은 토큰만 쓴다.
  */
 const md = (d: string) => `${d.slice(5, 7)}-${d.slice(8, 10)}`;
 
-export function MapOpenChart({ series }: { series: SeriesPoint[] }) {
-  const data = series.map((p) => ({ ...p, label: md(p.day) }));
-  const span = (phase: FairPhaseKind) => {
-    const xs = data.filter((p) => p.phase === phase);
-    return xs.length ? { x1: xs[0].label, x2: xs[xs.length - 1].label } : null;
-  };
-  const during = span("during");
+export function MapOpenChart({ series, prevName }: { series: SeriesPoint[]; prevName: string | null }) {
+  const hasPrev = !!prevName && series.some((p) => p.prevMapOpen !== null);
+  const during = series.filter((p) => p.phase === "during");
   return (
-    <div className="h-64 w-full">
-      <ResponsiveContainer width="100%" height="100%">
-        <LineChart data={data} margin={{ left: 0, right: 12, top: 20, bottom: 0 }}>
-          <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="3 3" />
-          {during && (
-            <ReferenceArea
-              x1={during.x1}
-              x2={during.x2}
-              fill="var(--secondary)"
-              fillOpacity={0.9}
-              label={{ value: PHASE_LABEL.during, position: "insideTop", fontSize: 11, fill: "var(--primary)" }}
-            />
-          )}
-          <XAxis dataKey="label" tick={{ fontSize: 11, fill: "var(--muted-foreground)" }} tickLine={false} axisLine={false} interval="preserveStartEnd" />
-          <YAxis allowDecimals={false} width={32} tick={{ fontSize: 11, fill: "var(--muted-foreground)" }} tickLine={false} axisLine={false} />
-          <Tooltip
-            formatter={(v) => [`${v}명`, "지도 연 사람"]}
-            labelFormatter={(l, payload) => {
-              const p = payload?.[0]?.payload as (SeriesPoint & { label: string }) | undefined;
-              const marks = p?.markers.map((m) => m.label).join(", ");
-              return `${l}, ${p ? PHASE_LABEL[p.phase] : ""}${marks ? `. ${marks}` : ""}`;
-            }}
-            contentStyle={{ borderRadius: 12, border: "1px solid var(--border)", background: "var(--card)", fontSize: 12 }}
-          />
-          <Line type="monotone" dataKey="mapOpen" stroke="var(--primary)" strokeWidth={2} dot={false} isAnimationActive={false} />
-          {data.flatMap((p) =>
-            p.markers.map((m, i) => (
-              <ReferenceDot key={`${p.day}-${i}`} x={p.label} y={p.mapOpen} r={5} fill={MARKER_COLOR[m.kind]} stroke="var(--card)" strokeWidth={2} />
-            )),
-          )}
-        </LineChart>
-      </ResponsiveContainer>
-    </div>
+    <AdminLineChart
+      ariaLabel="지도 연 사람, 날짜별"
+      unit="명"
+      points={series.map((p) => ({ x: p.day, label: md(p.day), values: { cur: p.mapOpen, ...(hasPrev ? { prev: p.prevMapOpen } : {}) } }))}
+      series={[
+        { key: "cur", name: "이 행사", color: "var(--primary)" },
+        ...(hasPrev ? [{ key: "prev", name: `직전 행사 ${prevName}(개막 후 같은 날수)`, color: "var(--muted-foreground)", dashed: true }] : []),
+      ]}
+      markers={series.flatMap((p) => p.markers.map((m) => ({ x: p.day, seriesKey: "cur", color: MARKER_COLOR[m.kind], label: m.label })))}
+      bands={during.length ? [{ from: during[0].day, to: during[during.length - 1].day, label: PHASE_LABEL.during }] : []}
+      legend={[
+        { label: "우리가 한 일(카드뉴스 게시, iOS 새 버전)", color: MARKER_COLOR.ours, shape: "dot" },
+        { label: "바깥 변화(개막, 폐막)", color: MARKER_COLOR.outside, shape: "dot" },
+        { label: "기간 중", color: "var(--secondary)", shape: "band" },
+      ]}
+    />
   );
 }
