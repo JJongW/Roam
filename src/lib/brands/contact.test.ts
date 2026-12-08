@@ -38,6 +38,15 @@ describe("summarizeContacts", () => {
     expect(s).toMatchObject({ total: 6, sent: 5, replied: 4, granted: 2 });
     expect(s.byStatus["not-sent"]).toBe(1);
   });
+  it("늦은 답은 보냄과 답장으로 세고 허락으로는 세지 않는다", () => {
+    const m = new Map<string, Pick<BrandContact, "status">>([
+      ["a", { status: "late" }],
+      ["b", { status: "declined" }],
+    ]);
+    const s = summarizeContacts(["a", "b"], m);
+    expect(s).toMatchObject({ total: 2, sent: 2, replied: 2, granted: 0 });
+    expect(s.byStatus).toMatchObject({ late: 1, declined: 1 });
+  });
 });
 
 describe("parseAllowedUse", () => {

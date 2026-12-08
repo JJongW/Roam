@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import { ApiClientError } from "@/lib/api/client";
 import { cn } from "@/lib/utils";
 import { OUTREACH_SENDER } from "@/lib/constants";
-import { ALLOWED_USE_LABEL, CONTACT_STATUS_VIEW_LABEL, LOG_KIND_LABEL } from "@/lib/brands/contact";
+import { ALLOWED_USE_LABEL, ANSWERED_STATUSES, CONTACT_STATUS_VIEW_LABEL, LOG_KIND_LABEL } from "@/lib/brands/contact";
 import {
   ACTION_FLAG_LABEL,
   applyContactResult,
@@ -24,6 +24,8 @@ import {
   SORT_LABEL,
   sortRows,
   STATUS_ORDER,
+  statusKey,
+  statusOfKey,
   type ActionFlag,
   type BoardRow,
   type BoardStatus,
@@ -267,7 +269,7 @@ export function ContactBoard({
   const allOnPage = selectable.length > 0 && selectable.every((r) => selected.has(r.key));
   const selectedRows = rows.filter((r) => selected.has(r.key));
 
-  // 키보드: / 찾기, j k 줄 이동, x 고르기, c 문구 복사, s 보냄 후 다음 줄, o 프로필, Enter 자세히, 1~9 상태, Esc 선택 풀기.
+  // 키보드: / 찾기, j k 줄 이동, x 고르기, c 문구 복사, s 보냄 후 다음 줄, o 프로필, Enter 자세히, 1~9와 0 상태, Esc 선택 풀기.
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       const t = e.target as HTMLElement | null;
@@ -294,7 +296,7 @@ export function ContactBoard({
       else if (k === "s") markSentAndNext(row, focus);
       else if (k === "o" && row.handle) window.open(instagramProfileUrl(row.handle), "_blank", "noopener");
       else if (k === "Enter") openSheet(row);
-      else if (/^[1-9]$/.test(k)) setStatus(row, STATUS_ORDER[Number(k) - 1]);
+      else if (statusOfKey(k)) setStatus(row, statusOfKey(k)!);
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -305,7 +307,8 @@ export function ContactBoard({
   }, [focus]);
 
   const sentTotal = stats.total - stats.byStatus["not-sent"];
-  const answered = stats.byStatus.replied + stats.byStatus.granted + stats.byStatus.partial + stats.byStatus.declined + stats.byStatus.withdrawn;
+  // 답이 옴: 늦은 답(2026-12-08)도 든다. 셈은 lib/brands/contact.ts ANSWERED_STATUSES 한 곳.
+  const answered = ANSWERED_STATUSES.reduce((n, s) => n + stats.byStatus[s], 0);
   const granted = stats.byStatus.granted + stats.byStatus.partial;
   // 2026-11-25 Ted: 보냄 합계를 상태별로 풀어 쓴다(보냄 131 = 답 기다림 69 + 허락 32 + ...).
   const sentBreakdown = STATUS_ORDER.filter((s) => s !== "not-sent" && stats.byStatus[s] > 0);
@@ -380,11 +383,11 @@ export function ContactBoard({
                 ) : null,
               )}
             </div>
-            <div className={cn("grid grid-cols-3 gap-1.5 sm:grid-cols-5", !(wide && sheet) && "lg:grid-cols-10")}>
+            <div className={cn("grid grid-cols-3 gap-1.5 sm:grid-cols-6", !(wide && sheet) && "lg:grid-cols-11")}>
               {BOARD_STATUS_ORDER.map((s) => {
                 const on = statuses.includes(s);
-                // 숫자 키는 저장 상태 아홉 개에만 붙는다. 연락 수단 없음은 저장값이 아니라 계산이다.
-                const key = s === "no-channel" ? 0 : STATUS_ORDER.indexOf(s) + 1;
+                // 숫자 키는 저장 상태에만 붙는다(1~9, 열 번째 늦은 답은 0). 연락 수단 없음은 저장값이 아니라 계산이다.
+                const key = statusKey(s);
                 return (
                   <button
                     key={s}
@@ -629,7 +632,7 @@ export function ContactBoard({
             </Button>
           )}
           <p className="text-xs text-muted-foreground">
-            단축키: / 찾기, j k 줄 이동, x 고르기, c DM 문구 복사, s 보냄으로 표시하고 다음 줄로, o 프로필 열기, Enter 자세히, 1~9 상태 바꾸기
+            단축키: / 찾기, j k 줄 이동, x 고르기, c DM 문구 복사, s 보냄으로 표시하고 다음 줄로, o 프로필 열기, Enter 자세히, 1~9와 0 상태 바꾸기
             (아직 안 보냄부터 철회까지 순서), Esc 선택 풀기
           </p>
 
@@ -753,11 +756,11 @@ function BoardTableRow({
               </button>
             </MenuTrigger>
             <MenuContent align="start">
-              {STATUS_ORDER.map((s, i) => (
+              {STATUS_ORDER.map((s) => (
                 <MenuItem key={s} disabled={s === row.status} onSelect={() => onStatus(s)}>
                   <span className={cn("size-2 rounded-full", STATUS_STYLE[s].dot)} aria-hidden />
                   <span className="flex-1">{CONTACT_STATUS_VIEW_LABEL[s]}</span>
-                  <kbd className="text-xs text-muted-foreground">{i + 1}</kbd>
+                  <kbd className="text-xs text-muted-foreground">{statusKey(s)}</kbd>
                 </MenuItem>
               ))}
             </MenuContent>

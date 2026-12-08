@@ -4,7 +4,7 @@
 // - 흔한 일은 타자 없이 끝난다. 보낸 날짜는 오늘, 채널은 계정 모양에서, 누가는 관리자 쿠키에서.
 // - 모든 변경은 brand_contact_log에 한 줄 남긴다. 기록 문장은 동작에서 만든다.
 // - 받은 말 요지만 선택으로 적는다.
-import { ALLOWED_USE_LABEL, CONTACT_CHECKLIST, CONTACT_STATUS_LABEL } from "@/lib/brands/contact";
+import { ALLOWED_USE_LABEL, ANSWERED_STATUSES, CONTACT_CHECKLIST, CONTACT_STATUS_LABEL } from "@/lib/brands/contact";
 import { isEmail, normalizeHandle } from "@/lib/brands/outreach";
 import type { BrandContactLogInput, BrandContactPatch, BrandOutreachPatch, ContactAction, ParticipantPermissionPatch } from "@/lib/schemas";
 import type {
@@ -59,9 +59,9 @@ export function splitPatch(p: ContactPatch): { outreach: BrandOutreachPatch; per
 
 /** 보냄을 다시 누르면 안 되는 상태(이미 답이 오갔거나 결론이 남). */
 const PAST_SENT: ReadonlySet<BrandContactStatus> = new Set([
-  "sent", "read", "replied", "granted", "partial", "declined", "withdrawn",
+  "sent", "read", "replied", "granted", "partial", "declined", "withdrawn", "late",
 ]);
-const ANSWERED: ReadonlySet<BrandContactStatus> = new Set(["replied", "granted", "partial", "declined", "withdrawn"]);
+const ANSWERED: ReadonlySet<BrandContactStatus> = new Set(ANSWERED_STATUSES);
 
 const STATUS_LOG: Record<BrandContactStatus, { direction: BrandContactLogDirection; kind: BrandContactLogKind }> = {
   "not-sent": { direction: "internal", kind: "other" },
@@ -73,6 +73,7 @@ const STATUS_LOG: Record<BrandContactStatus, { direction: BrandContactLogDirecti
   declined: { direction: "inbound", kind: "permission" },
   "no-reply": { direction: "internal", kind: "other" },
   withdrawn: { direction: "inbound", kind: "permission" },
+  late: { direction: "inbound", kind: "message" },
 };
 
 const RECEIVED_SUMMARY: Record<"message" | "permission" | "edit-request" | "takedown-request", string> = {

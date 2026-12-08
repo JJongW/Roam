@@ -19,6 +19,8 @@ describe("우편펭귄 명령 읽기", () => {
     expect(parseCommand("3 일부 허락")).toEqual({ kind: "status", no: 3, status: "partial", word: "일부 허락" });
     expect(parseCommand("3 일부허락")).toMatchObject({ status: "partial", word: "일부 허락" });
     expect(parseCommand("3 거절")).toMatchObject({ status: "declined" });
+    expect(parseCommand("3 늦은 답")).toEqual({ kind: "status", no: 3, status: "late", word: "늦은 답" });
+    expect(parseCommand("3번 늦은답")).toMatchObject({ status: "late", word: "늦은 답" });
     expect(parseCommand("4 끝")).toEqual({ kind: "done", no: 4 });
   });
 

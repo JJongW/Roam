@@ -52,6 +52,14 @@ describe("상태 바꾸기", () => {
     expect(ok(planContactAction(view(), { type: "set-status", status: "read" }, { today: T })).patch).toMatchObject({ sentAt: T });
     expect(ok(planContactAction(view({ sentAt: "2026-11-02" }), { type: "set-status", status: "read" }, { today: T })).patch.sentAt).toBeUndefined();
   });
+  it("늦은 답: 받은 답으로 기록하고 연락 받음을 체크한다, 보냄을 다시 누를 수 없다", () => {
+    const p = ok(planContactAction(view({ status: "replied", sentAt: "2026-11-01" }), { type: "set-status", status: "late" }, { today: T }));
+    expect(p.patch).toEqual({ status: "late", checklist: { "reply-received": true } });
+    expect(p.log).toMatchObject({ direction: "inbound", kind: "message", summary: "상태 바꿈: 답장 → 늦은 답" });
+    expect(planContactAction(view({ status: "late" }), { type: "mark-sent" }, { today: T }).ok).toBe(false);
+    // 늦은 답 뒤에 또 답이 와도 답장(처리 전)으로 되돌리지 않는다
+    expect(ok(planContactAction(view({ status: "late" }), { type: "received", kind: "message" }, { today: T })).patch.status).toBeUndefined();
+  });
   it("답 없음, 아직 안 보냄은 내부 기록", () => {
     expect(ok(planContactAction(view({ status: "sent" }), { type: "set-status", status: "no-reply" }, { today: T })).log.direction).toBe("internal");
   });

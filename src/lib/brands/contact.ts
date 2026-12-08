@@ -25,6 +25,8 @@ export const CONTACT_STATUS_LABEL: Record<BrandContactStatus, string> = {
   declined: "거절",
   "no-reply": "답 없음",
   withdrawn: "철회",
+  // 2026-12-08 Ted: 카드 마감이나 행사 뒤에 온 답. 거절과 할 일 숫자를 부풀리지 않게 따로 둔다.
+  late: "늦은 답",
 };
 
 /**
@@ -88,12 +90,16 @@ export const ALLOWED_USE_LABEL: Record<string, string> = {
 
 /** 진행 현황 요약에서 "보냄"으로 셀 상태(연락을 한 번이라도 한 것). */
 const SENT: ReadonlySet<BrandContactStatus> = new Set([
-  "sent", "read", "replied", "granted", "partial", "declined", "no-reply", "withdrawn",
+  "sent", "read", "replied", "granted", "partial", "declined", "no-reply", "withdrawn", "late",
 ]);
-/** "답장"으로 셀 상태(상대가 답한 것). */
-const REPLIED: ReadonlySet<BrandContactStatus> = new Set([
-  "replied", "granted", "partial", "declined", "withdrawn",
-]);
+/**
+ * "답이 옴"으로 셀 상태(상대가 답한 것). 연락 보드 머리, 지표, 관리자 홈, 상태 바꾸기가 모두 이 한 벌을 쓴다.
+ * 늦은 답(late)은 답이 온 것이라 여기 들고, 거절(declined)과는 따로 센다(2026-12-08 Ted).
+ */
+export const ANSWERED_STATUSES: readonly BrandContactStatus[] = [
+  "replied", "granted", "partial", "declined", "withdrawn", "late",
+];
+const REPLIED: ReadonlySet<BrandContactStatus> = new Set(ANSWERED_STATUSES);
 /** "허락"으로 셀 상태(지금 쓸 수 있는 것). 철회는 뺀다. */
 const GRANTED: ReadonlySet<BrandContactStatus> = new Set(["granted", "partial"]);
 

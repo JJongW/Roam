@@ -5,6 +5,7 @@ import { Card } from "@/components/ui/card";
 import { PHASE_LABEL, pct, phaseOn, ratio, stageText, type FairPhaseKind, type MetricWarning } from "@/lib/admin/fair-metrics";
 import type { AppUsageDay, FairMetricsView } from "@/lib/admin/metrics-load";
 import type { Funnel } from "@/lib/brands/board";
+import { ANSWERED_STATUSES } from "@/lib/brands/contact";
 import type { SurveySummary } from "@/lib/survey/aggregate";
 import type { Exhibition } from "@/lib/types";
 import { MapOpenChart } from "./map-open-chart";
@@ -341,8 +342,6 @@ export function UsageTab({ days }: { days: AppUsageDay[] | null }) {
   );
 }
 
-const ANSWERED = ["replied", "granted", "partial", "declined", "withdrawn"] as const;
-
 export function ContactTab({ fair, numbers }: { fair: Exhibition | undefined; numbers: Funnel | null }) {
   if (!fair || !numbers || numbers.total === 0) {
     return (
@@ -353,11 +352,11 @@ export function ContactTab({ fair, numbers }: { fair: Exhibition | undefined; nu
   }
   const s = numbers.byStatus;
   const sent = numbers.total - s["not-sent"];
-  const answered = ANSWERED.reduce((n, k) => n + s[k], 0);
+  const answered = ANSWERED_STATUSES.reduce((n, k) => n + s[k], 0);
   const granted = s.granted + s.partial;
   const rows = [
     { title: "보낸 곳", value: sent, formula: `보낸 곳 / 보낼 대상 ${numbers.total} = ${pct(ratio(sent, numbers.total))}` },
-    { title: "답 온 곳", value: answered, formula: `답장, 허락, 일부 허락, 거절, 철회 / 보낸 곳 ${sent} = ${pct(ratio(answered, sent))}` },
+    { title: "답 온 곳", value: answered, formula: `답장, 허락, 일부 허락, 거절, 철회, 늦은 답 / 보낸 곳 ${sent} = ${pct(ratio(answered, sent))}` },
     { title: "허락한 곳", value: granted, formula: `허락 ${s.granted} + 일부 허락 ${s.partial} / 보낸 곳 ${sent} = ${pct(ratio(granted, sent))}` },
   ];
   return (

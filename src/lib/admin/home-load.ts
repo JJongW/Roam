@@ -3,6 +3,7 @@ import { isPostedEpisode } from "@/lib/card-news/approval";
 import type { Repository } from "@/lib/repositories/types";
 import type { BoothListItem, Exhibition } from "@/lib/types";
 import type { BoardRow } from "@/lib/brands/board";
+import { ANSWERED_STATUSES } from "@/lib/brands/contact";
 import { loadContactBoard } from "@/lib/brands/board-load";
 import { loadAdminToday } from "@/lib/admin/today-load";
 import { needsAction, type QueueCount, type TodayItem } from "@/lib/admin/today";
@@ -46,7 +47,7 @@ export interface AdminHome {
 }
 
 /** 답과 허락은 연락 보드 머리 숫자와 같은 셈(contact-board.tsx). */
-const ANSWERED = new Set(["replied", "granted", "partial", "declined", "withdrawn"]);
+const ANSWERED = new Set<string>(ANSWERED_STATUSES);
 const GRANTED = new Set(["granted", "partial"]);
 /** 보드 줄 sentAt 가운데 가장 이른 날(KST). 시각이 붙은 값은 한국 날짜로 바꾼다. */
 function firstSentOn(rows: BoardRow[]): string | null {
