@@ -19,8 +19,8 @@
   </array>
   <key>EnvironmentVariables</key>
   <dict>
-    <!-- launchd의 PATH는 비어 있다. nvm 경로라 node 버전을 바꾸면 다시 설치한다. -->
-    <key>PATH</key><string>__NODE_BIN__:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+    <!-- launchd의 PATH는 비어 있다. node(nvm)와 claude(/opt/homebrew/bin 또는 ~/.local/bin, 9시 회차 분석 문장)를 찾아야 한다. nvm 경로라 node 버전을 바꾸면 다시 설치한다. -->
+    <key>PATH</key><string>__NODE_BIN__:__HOME__/.local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
   </dict>
   <key>StartInterval</key><integer>1800</integer>
   <key>RunAtLoad</key><true/>

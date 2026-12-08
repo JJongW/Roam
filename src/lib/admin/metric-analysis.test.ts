@@ -78,6 +78,63 @@ describe("문장 거르기(filterSentences)", () => {
     expect(r.sentences).toEqual([{ text: "서울일러스트레이션페어V.22는 12월 5일에 25명, 가장 많았어요.", facts: ["peak_day"] }]);
   });
 
+  it("숫자와 단위를 짝으로 본다(검증 #296 줄 댓글): 단위 바꿈, 부호, 반올림, %p는 버린다", () => {
+    const bad = [
+      { text: "하트 남긴 사람은 25명이에요.", facts: ["heart"] }, // 25.0%를 25명으로
+      { text: "지도 열기 실패는 50%예요.", facts: ["map_fail"] }, // 50번을 50%로
+      { text: "지도 연 사람은 -48명이에요.", facts: ["map_open"] }, // 부호
+      { text: "하트 남긴 비율은 25%보다 +2%p 높아요.", facts: ["heart"] },
+      { text: "하트 남긴 비율은 지도 연 사람 중 25.1%예요.", facts: ["heart"] }, // 소수 바꿈
+      { text: "지도 열기 실패 비율은 4%예요, 시도는 50번이에요.", facts: ["map_fail"] }, // 4.0% → 4%는 같은 값이라 받는다(아래 good)
+    ];
+    const r = run(bad.slice(0, 5));
+    expect(r.sentences).toEqual([]);
+    expect(r.dropped).toBe(5);
+    expect(run([{ text: "하트 남긴 사람은 12명, 지도 연 사람 중 25%예요.", facts: ["heart"] }]).sentences).toHaveLength(1);
+    expect(run([bad[5]]).sentences).toHaveLength(1);
+    // 단위 없는 숫자는 못 읽어 버린다.
+    expect(run([{ text: "지도 연 사람은 48이에요.", facts: ["map_open"] }]).sentences).toEqual([]);
+  });
+
+  it("한글 수, 배수, 어림말은 근거 숫자가 맞아도 버린다(검증 #296 줄 댓글)", () => {
+    const cases = [
+      "지도 연 사람 48명으로 두 배 늘었어요.",
+      "하트 비율이 직전 행사의 절반이에요. 지도 연 사람 48명이에요.",
+      "지도 연 사람 48명 가운데 세 명이 다시 왔어요.",
+      "기간 중 지도 연 사람 48명, 열 곳을 넘게 봤어요.",
+      "지도 연 사람 48명이 이틀 동안 왔어요.",
+      "지도 연 사람 48명 대부분이 하트를 남겼어요.",
+      "지도 연 사람이 48명으로 2배예요.",
+      "지도 연 사람 48명, 몇 명은 다녀왔어요.",
+    ];
+    const r = run(cases.map((text) => ({ text, facts: ["map_open"] })));
+    expect(r.sentences).toEqual([]);
+    expect(r.dropped).toBe(cases.length);
+  });
+
+  it("비교 낱말은 직전 행사 근거의 방향과 맞아야 한다", () => {
+    // 이번 48명, 직전 30명: 늘었다는 맞고 줄었다는 틀림. 비교 근거 없이 비교하면 버림.
+    expect(run([{ text: "개막 후 3일 기준 지도 연 사람이 이번 48명으로 직전 행사 30명보다 많아요.", facts: ["prev_map_open"] }]).sentences).toHaveLength(1);
+    expect(run([{ text: "개막 후 3일 기준 지도 연 사람이 이번 48명으로 직전 행사 30명보다 줄었어요.", facts: ["prev_map_open"] }]).sentences).toEqual([]);
+    expect(run([{ text: "지도 연 사람 48명으로 늘었어요.", facts: ["map_open"] }]).sentences).toEqual([]);
+    expect(run([{ text: "지도 연 사람 48명으로 직전보다 높아요.", facts: ["map_open"] }]).sentences).toEqual([]);
+    // 하트 비율은 이번 25.0%, 직전 50.0%: 낮다는 맞음.
+    expect(run([{ text: "하트 남긴 비율은 이번 25.0%로 직전 행사 50.0%보다 낮아요.", facts: ["prev_heart_rate"] }]).sentences).toHaveLength(1);
+    // 늘고 줄었다가 섞이면 방향을 못 읽어 버림.
+    expect(run([{ text: "이번 48명, 직전 행사 30명으로 늘었다가 줄었어요.", facts: ["prev_map_open"] }]).sentences).toEqual([]);
+  });
+
+  it("가장 많다는 순위나 가장 많은 날 근거로만. 부스와 직전 행사 이름 속 숫자는 주장이 아니다", () => {
+    expect(run([{ text: "12월 5일에 25명으로 가장 많았어요.", facts: ["peak_day"] }]).sentences).toHaveLength(1);
+    expect(run([{ text: "지도 연 사람 48명으로 가장 많았어요.", facts: ["map_open"] }]).sentences).toEqual([]);
+    const named = filterSentences(
+      JSON.stringify({ sentences: [{ text: "쉐리925가 9명으로 1위였어요.", facts: ["booth_open_1"] }] }),
+      buildFacts({ ...input(48), boothsByOpen: [{ name: "쉐리925", count: 9 }] }),
+      "x",
+    );
+    expect(named.sentences).toHaveLength(1);
+  });
+
   it("모델 답이 JSON이 아니면 남는 문장이 없다", () => {
     expect(filterSentences("모르겠어요", facts, "x")).toEqual({ sentences: [], dropped: 0 });
   });

@@ -25,6 +25,22 @@ describe("바로 알림(sendMetricAlerts)", () => {
     expect(await sendMetricAlerts({ ...base, post: async () => ({}) })).toMatchObject({ sent: 1 });
   });
 
+  it("잡기 실패는 보내지 않고, 풀기 실패는 로그를 남긴다", async () => {
+    const store = createMemoryMetricAlertStore();
+    const log = vi.fn();
+    const base = { appUrl: "x", dryRun: false, warnings: [W], day: "2026-12-05", log };
+    const post = vi.fn(async () => ({}));
+    expect(await sendMetricAlerts({ ...base, post, store: { ...store, claimAlert: async () => Promise.reject(new Error("db")) } })).toMatchObject({ failed: 1, sent: 0 });
+    expect(post).not.toHaveBeenCalled();
+    const r = await sendMetricAlerts({
+      ...base,
+      post: async () => Promise.reject(new Error("slack")),
+      store: { ...store, releaseAlert: async () => Promise.reject(new Error("db")) },
+    });
+    expect(r).toMatchObject({ failed: 1 });
+    expect(log.mock.calls.map((c) => c[0])).toEqual(expect.arrayContaining([expect.stringContaining("풀지 못했어요")]));
+  });
+
   it("dry-run은 잡지 않는다", async () => {
     const store = createMemoryMetricAlertStore();
     await sendMetricAlerts({ store, post: async () => ({}), appUrl: "x", dryRun: true, warnings: [W], day: "2026-12-05" });
@@ -68,6 +84,20 @@ describe("분석 문장 회차(writeFairAnalyses)", () => {
     const r2 = await writeFairAnalyses({ fairs, today: "2026-12-08", store, build, make, dryRun: false });
     expect(r2).toMatchObject({ existing: 1, failed: 1 });
     expect(r2.written.map((a) => a.fairId)).toEqual(["c"]);
+  });
+
+  it("분석 읽기 오류는 그 행사만 실패로 세고 던지지 않는다", async () => {
+    const store = createMemoryMetricAlertStore();
+    const r = await writeFairAnalyses({
+      fairs: [fair("a", "2026-12-07"), fair("b", "2026-12-07")],
+      today: "2026-12-08",
+      store: { ...store, getAnalysis: async (id: string) => (id === "a" ? Promise.reject(new Error("db")) : null) },
+      build: async (f) => ({ fair: f }) as never,
+      make: async (i) => made(i.fair.id),
+      dryRun: false,
+    });
+    expect(r).toMatchObject({ failed: 1 });
+    expect(r.written.map((a) => a.fairId)).toEqual(["b"]);
   });
 
   it("dry-run은 저장하지 않는다", async () => {

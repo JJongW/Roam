@@ -22,6 +22,8 @@ export function formatAlert(w: MetricWarning, appUrl: string): string {
   return [`나빠짐: ${ALERT_LABEL[w.kind]}`, slackEscape(w.text), `<${link}|관리자 지표에서 보기>`].join("\n");
 }
 
+const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
 export interface AlertRunResult {
   sent: number;
   /** 오늘 이미 보낸 경고. */
@@ -48,7 +50,15 @@ export async function sendMetricAlerts(input: {
       out.sent += 1;
       continue;
     }
-    if (!(await input.store.claimAlert(key, w.text))) {
+    let claimed: boolean;
+    try {
+      claimed = await input.store.claimAlert(key, w.text);
+    } catch (e) {
+      out.failed += 1;
+      input.log?.("바로 알림 기록을 잡지 못해 보내지 않았어요. 다음 회차에 다시 봐요", { fairId: w.fairId, kind: w.kind, error: errText(e) });
+      continue;
+    }
+    if (!claimed) {
       out.skipped += 1;
       continue;
     }
@@ -57,8 +67,18 @@ export async function sendMetricAlerts(input: {
       out.sent += 1;
     } catch (e) {
       out.failed += 1;
-      input.log?.("바로 알림을 보내지 못했어요. 다음 회차에 다시 보내요", { fairId: w.fairId, kind: w.kind, error: e instanceof Error ? e.message : String(e) });
-      await input.store.releaseAlert(key).catch(() => {});
+      input.log?.("바로 알림을 보내지 못했어요. 잡은 줄을 풀고 다음 회차에 다시 보내요", { fairId: w.fairId, kind: w.kind, error: errText(e) });
+      try {
+        await input.store.releaseAlert(key);
+      } catch (re) {
+        // 풀지 못하면 그날 그 경고는 다시 가지 않는다. 사람이 metric_alert_sent 그 줄을 지우면 다음 회차에 간다.
+        input.log?.("잡은 줄을 풀지 못했어요. 오늘 이 경고는 다시 가지 않아요(metric_alert_sent 그 줄을 지우면 다시 가요)", {
+          fairId: w.fairId,
+          kind: w.kind,
+          day: input.day,
+          error: errText(re),
+        });
+      }
     }
   }
   return out;
@@ -98,11 +118,12 @@ export async function writeFairAnalyses<T extends { id: string; name: string; en
 }): Promise<AnalysisRunResult> {
   const out: AnalysisRunResult = { written: [], existing: 0, failed: 0 };
   for (const fair of fairsToAnalyze(input.fairs, input.today)) {
-    if (await input.store.getAnalysis(fair.id)) {
-      out.existing += 1;
-      continue;
-    }
     try {
+      // 읽기 오류도 이 행사만 실패로 세고 넘어간다(9시 회차 지표는 이미 보낸 뒤라 회차 전체를 실패로 끝내지 않는다).
+      if (await input.store.getAnalysis(fair.id)) {
+        out.existing += 1;
+        continue;
+      }
       const numbers = await input.build(fair);
       if (!numbers) {
         out.failed += 1;
@@ -117,7 +138,7 @@ export async function writeFairAnalyses<T extends { id: string; name: string; en
       out.written.push(a);
     } catch (e) {
       out.failed += 1;
-      input.log?.("분석을 쓰지 못했어요. 다음 회차에 다시 써요", { fair: fair.name, error: e instanceof Error ? e.message : String(e) });
+      input.log?.("분석을 쓰지 못했어요. 다음 회차에 다시 써요", { fair: fair.name, error: errText(e) });
     }
   }
   return out;
