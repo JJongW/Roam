@@ -174,7 +174,8 @@ export async function runPublishCli(argv: string[], deps: CliDeps): Promise<numb
   }
   if (errors.length) {
     for (const e of errors) out(`✗ ${e}`);
-    await record(args.preview ? "preview" : "dry_run", "fail", problemsSummary(errors), { problems: errors });
+    // 단계는 돌린 모드대로: --preview는 미리보기, --publish는 게시, --check는 드라이런(게시 걸림이 드라이런 칸을 덮지 않게).
+    await record(args.preview ? "preview" : args.publish ? "publish" : "dry_run", "fail", problemsSummary(errors), { problems: errors });
     return 1;
   }
 
@@ -194,6 +195,7 @@ export async function runPublishCli(argv: string[], deps: CliDeps): Promise<numb
     for (const e of gateProblems) out(`  ✗ ${e}`);
     if (args.check) await record("dry_run", "fail", "허락 문에서 멈췄어요", { problems: gateProblems });
     if (args.preview) await record("preview", "fail", "허락 문에서 멈췄어요", { problems: gateProblems });
+    if (args.publish) await record("publish", "fail", "허락 문에서 멈췄어요", { problems: gateProblems });
     return 1;
   }
   // 카드뉴스 편 — 게시 전에 편이 있는지 본다(읽기만). 게시한 뒤에 못 찾으면 늦다.
@@ -245,11 +247,13 @@ export async function runPublishCli(argv: string[], deps: CliDeps): Promise<numb
             ? "✗ 게시는 관리자에서 승인한 편만 해요. --episode <박람회 slug>:<번호>를 붙여 주세요"
             : "✗ 이 편은 미리보기와 승인이 없어요. --preview로 만들고 관리자에서 승인해 주세요",
         );
+        await record("publish", "fail", "미리보기와 승인이 없어요", null);
         return 1;
       }
       out(`! ${NO_APPROVAL_WARNING}`);
     } else if (!found.ok) {
       out(`✗ ${found.reason}`);
+      await record("publish", "fail", found.reason, null);
       return 1;
     } else {
       const diff = compareWithApproved({ slideSha256: files.map((f) => sha256Hex(f.bytes)), captionSha256: sha256Hex(caption) }, found);
@@ -257,6 +261,7 @@ export async function runPublishCli(argv: string[], deps: CliDeps): Promise<numb
         out("✗ 승인한 장과 캡션이 지금 폴더와 달라 게시하지 않았어요");
         for (const d of diff) out(`  ✗ ${d}`);
         out("  고친 게 맞으면 --preview로 미리보기를 다시 만들고 관리자에서 다시 승인해 주세요");
+        await record("publish", "fail", `승인한 것과 달라요: ${problemsSummary(diff)}`, { problems: diff });
         return 1;
       }
       approval = "matched";
@@ -290,12 +295,19 @@ export async function runPublishCli(argv: string[], deps: CliDeps): Promise<numb
       return 0;
     }
   } catch (e) {
-    // --check가 업로드나 캐러셀 준비에서 멈춘 것도 걸림으로 남긴다. 예외는 그대로 호출자에게.
-    if (args.check) await record("dry_run", "fail", e instanceof Error ? e.message : String(e), { mode: "check" });
+    // 업로드나 캐러셀 준비에서 멈춘 것도 걸림으로 남긴다(--check는 드라이런, --publish는 게시). 예외는 그대로 호출자에게.
+    await record(args.check ? "dry_run" : "publish", "fail", e instanceof Error ? e.message : String(e), args.check ? { mode: "check" } : null);
     throw e;
   }
 
-  const res = await deps.publish({ imageUrls, caption, locationId: args.locationId });
+  let res: Awaited<ReturnType<CliDeps["publish"]>>;
+  try {
+    res = await deps.publish({ imageUrls, caption, locationId: args.locationId });
+  } catch (e) {
+    await record("publish", "fail", e instanceof Error ? e.message : String(e), null);
+    throw e;
+  }
+  await record("publish", "pass", `게시했어요(${files.length}장)`, { mediaId: res.mediaId, approval });
   out(`게시했어요: ${res.permalink ?? `media ${res.mediaId}`}`);
   // 게시 결과 기록(한 줄 JSON). 승인 없이 올렸는지 나중에 찾을 수 있게 남긴다.
   out(`게시 기록: ${JSON.stringify({ mediaId: res.mediaId, episode: args.episode ?? null, approval })}`);

@@ -1,30 +1,38 @@
 import { describe, expect, it } from "vitest";
-import { chartGeometry, niceTicks } from "./line-chart";
+import { chartGeometry, niceRangeTicks, niceTicks } from "./line-chart";
 import { reachTrend } from "./ig-load";
 import type { IgMediaSnapshot } from "@/lib/instagram/insights";
 
-const BOX = { width: 100, height: 100, pad: { top: 0, right: 0, bottom: 0, left: 0 } };
-
-describe("선 그래프 좌표", () => {
+describe("선 그래프 좌표(백분율)", () => {
   it("y 눈금은 0부터 1, 2, 5 간격으로 위 끝을 덮는다", () => {
     expect(niceTicks(140)).toEqual([0, 50, 100, 150]);
     expect(niceTicks(7)).toEqual([0, 2, 4, 6, 8]);
     expect(niceTicks(0)).toEqual([0, 1]);
   });
+  it("범위 축은 값 범위만 덮고, 값이 하나면 위아래로 한 칸, 간격은 1 이상", () => {
+    expect(niceRangeTicks(1203, 1218)).toEqual([1200, 1205, 1210, 1215, 1220]);
+    expect(niceRangeTicks(50, 50)).toEqual([49, 50, 51]);
+    expect(niceRangeTicks(10, 11)).toEqual([10, 11]);
+  });
   it("점이 없으면 empty, 점 하나는 가운데", () => {
-    expect(chartGeometry([], BOX).empty).toBe(true);
-    expect(chartGeometry([{ id: "a", label: "a", points: [] }], BOX).empty).toBe(true);
-    const g = chartGeometry([{ id: "a", label: "a", points: [{ x: 5, y: 1 }] }], BOX);
-    expect(g.lines[0].dots[0]).toMatchObject({ cx: 50, cy: 0 });
-    expect(g.xTicks).toEqual([{ value: 5, px: 50 }]);
+    expect(chartGeometry([]).empty).toBe(true);
+    expect(chartGeometry([{ id: "a", label: "a", points: [] }]).empty).toBe(true);
+    const g = chartGeometry([{ id: "a", label: "a", points: [{ x: 5, y: 1 }] }]);
+    expect(g.lines[0].dots[0]).toMatchObject({ left: 50, top: 0 });
+    expect(g.xTicks).toEqual([{ value: 5, left: 50 }]);
   });
   it("x는 최소와 최대 사이, y는 아래가 0. 순서가 섞여 와도 x순으로 잇는다", () => {
-    const g = chartGeometry([{ id: "a", label: "a", points: [{ x: 10, y: 10 }, { x: 0, y: 0 }] }], BOX, [0, 24, 5]);
+    const g = chartGeometry([{ id: "a", label: "a", points: [{ x: 10, y: 10 }, { x: 0, y: 0 }] }], { xTicks: [0, 24, 5] });
     expect(g.lines[0].d).toBe("M0 100 L100 0");
-    // 범위(0~10) 밖 눈금 24는 뺀다.
     expect(g.xTicks.map((t) => t.value)).toEqual([0, 5]);
-    // 범위 안 눈금이 하나도 없으면 양 끝과 가운데.
-    expect(chartGeometry([{ id: "a", label: "a", points: [{ x: 1, y: 1 }, { x: 3, y: 2 }] }], BOX, [24]).xTicks.map((t) => t.value)).toEqual([1, 2, 3]);
+    expect(chartGeometry([{ id: "a", label: "a", points: [{ x: 1, y: 1 }, { x: 3, y: 2 }] }], { xTicks: [24] }).xTicks.map((t) => t.value)).toEqual([1, 2, 3]);
+  });
+  it("팔로워처럼 큰 값의 작은 변화는 범위 축에서 높이 차이가 보인다", () => {
+    const pts = [{ x: 0, y: 1203 }, { x: 1, y: 1218 }];
+    const zero = chartGeometry([{ id: "f", label: "f", points: pts }]).lines[0].dots;
+    const range = chartGeometry([{ id: "f", label: "f", points: pts }], { yFrom: "range" }).lines[0].dots;
+    expect(zero[0].top - zero[1].top).toBeLessThan(2);
+    expect(range[0].top - range[1].top).toBe(75);
   });
 });
 

@@ -168,7 +168,7 @@ function Trends({ view }: { view: IgView }) {
           <h2 className="text-base font-extrabold">팔로워 추이</h2>
           <span className="text-xs text-muted-foreground">최근 30일, 날짜별</span>
         </div>
-        <LineChartSvg series={followers} ariaLabel="날짜별 팔로워 선 그래프" formatX={dayLabel} formatY={(v) => `${v}명`} empty="팔로워 기록이 아직 없어요" />
+        <LineChartSvg series={followers} ariaLabel="날짜별 팔로워 선 그래프" formatX={dayLabel} formatY={(v) => `${v}명`} yFrom="range" empty="팔로워 기록이 아직 없어요" />
       </Card>
       <Card className="grid content-start gap-3 p-5">
         <div className="flex flex-wrap items-baseline justify-between gap-2">

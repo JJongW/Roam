@@ -73,6 +73,17 @@ describe("회차 단계 칸(0092)", () => {
   });
 });
 
+describe("게시 단계 칸", () => {
+  it("올리기 전 게시 걸림은 마지막 칸에 걸림으로, 통과만 있으면 게시 뒤 그대로", () => {
+    const ep = { status: "ready" as const, postedAt: null, exportDir: null };
+    expect(episodeSteps(ep, false, null, [row({ step: "publish", result: "fail", summary: "승인한 것과 달라요" })]).at(-1)).toMatchObject({
+      state: "fail",
+      note: "승인한 것과 달라요",
+    });
+    expect(episodeSteps(ep, false, null, [row({ step: "publish", result: "pass" })]).at(-1)).toMatchObject({ state: "todo", status: "게시 뒤" });
+  });
+});
+
 describe("메모리 저장소", () => {
   it("덧붙이고 편별로 최근 것 먼저 읽는다", async () => {
     const store = createMemoryCheckStore();

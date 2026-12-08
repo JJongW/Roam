@@ -109,8 +109,9 @@ framer-motion · zustand · Zod · Supabase(Postgres) · Google Gemini(@google/g
   스레드 답장 문법은 `lib/tokki/reply.ts`(결정적, LLM 금지), 어드민 `/admin/tasks`(달력). `docs/decisions/2026-12-02_달력토끼-일정과-할-일.md`.
   카드뉴스 편(0084)은 `/admin/tasks/card-news`. 원천은 `data/card-news/<slug>.json`(card-news.v1, 헤더가 고침)이고 `npm run card-news -- --file <파일>`(드라이런 기본, `--apply`는 Ted만)로 맞춘다.
   파일에 적은 칸만 맞추고 편을 지우지 않는다. `ig:publish --episode <slug>:<번호>`는 실제 게시 뒤에만 올림으로 표시한다. `docs/decisions/2026-12-03_카드뉴스-편-관리.md`.
-  편의 검사 기록 `card_news_check`(0092): `ig:publish --episode`가 `--check`, `--preview`, `--publish`일 때 허락 문, 드라이런, 미리보기를 남기고(기본 드라이런은 안 씀),
+  편의 검사 기록 `card_news_check`(0092): `ig:publish --episode`가 `--check`, `--preview`, `--publish`일 때 허락 문, 드라이런, 미리보기, 게시를 남기고(기본 드라이런은 안 씀),
   윤문, 문구 검사, 브랜드 검토는 `npm run card-news:check -- --episode <slug>:<번호> --step <단계> --exit-code $?`로 넣는다. `docs/decisions/2026-12-08_회차-검사-기록과-인스타-선-그래프.md`.
+  `card-news:check`는 덧붙이기 기록만이라 `--apply` 규칙의 예외로 바로 쓴다(찍기만은 `--dry-run`). 근거는 같은 결정 문서.
   소식참새 `npm run chamsae -- --dry-run [--since 2026-12-01]`: 하루 한 번(21시) 세 레포 머지 PR, 새 결정 문서, 인계 현황, TestFlight를 #소식에.
   **허용한 출처만 읽는다**(`lib/chamsae/github.ts`의 `allowedContentPath`, DB와 `docs/outreach/` 금지). `docs/decisions/2026-12-02_소식참새-하루-소식.md`.
   지표부엉이 `npm run owl -- --dry-run [--date 2026-12-01] [--mock]`: 매일 9시 어제 지표(웹, iOS 나눠서, 기기=anon_id)와 끝난 박람회 회차 요약을 #지표에.

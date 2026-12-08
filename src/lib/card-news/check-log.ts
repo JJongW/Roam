@@ -1,10 +1,10 @@
 // 카드뉴스 편의 검사 기록(0092, 2026-12-07 PRD 인터뷰 10). 순수, I/O 없음.
 //
 // 윤문, 문구 검사, 브랜드 검토, 드라이런(ig:publish --check), 허락 문, 미리보기 결과를 편마다 한 줄씩 덧붙인다.
-// ig:publish가 셋(드라이런, 허락 문, 미리보기)을 스스로 남기고, Roam 밖(Roam-design)에서 도는 셋은
+// ig:publish가 넷(드라이런, 허락 문, 미리보기, 게시 --publish)을 스스로 남기고, Roam 밖(Roam-design)에서 도는 셋은
 // npm run card-news:check가 넣는다. 사람이 입력하는 칸은 없다. 화면은 단계마다 가장 최근 줄을 보여 준다.
 
-export const CHECK_STEPS = ["humanize", "copy_lint", "brand_review", "dry_run", "permission_gate", "preview"] as const;
+export const CHECK_STEPS = ["humanize", "copy_lint", "brand_review", "dry_run", "permission_gate", "preview", "publish"] as const;
 export type CheckStep = (typeof CHECK_STEPS)[number];
 export type CheckResult = "pass" | "fail";
 
@@ -15,6 +15,7 @@ export const CHECK_STEP_LABEL: Record<CheckStep, string> = {
   dry_run: "드라이런",
   permission_gate: "허락 문",
   preview: "미리보기",
+  publish: "게시",
 };
 
 /** Roam 밖에서 돌아 기록 명령으로만 들어오는 단계. */
@@ -97,7 +98,7 @@ export function parseRecordArgs(argv: string[]): { ok: true; args: RecordArgs } 
   const exitCode = one("--exit-code");
   if (!episode || !step) return { ok: false, reason: RECORD_USAGE };
   if (!isCheckStep(step) || !EXTERNAL_STEPS.includes(step))
-    return { ok: false, reason: `--step은 ${EXTERNAL_STEPS.join(", ")} 가운데 하나예요. 드라이런, 허락 문, 미리보기는 ig:publish가 남겨요. 받은 값: ${step}` };
+    return { ok: false, reason: `--step은 ${EXTERNAL_STEPS.join(", ")} 가운데 하나예요. 드라이런, 허락 문, 미리보기, 게시는 ig:publish가 남겨요. 받은 값: ${step}` };
   if ((resultArg === undefined) === (exitCode === undefined)) return { ok: false, reason: "--result와 --exit-code 가운데 하나만 붙여요" };
   let result: CheckResult;
   if (resultArg !== undefined) {

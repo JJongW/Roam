@@ -354,6 +354,8 @@ export function episodeSteps(
         : { label: "게시 승인", state: "now", status: "여기서 기록" },
     posted
       ? { label: "게시와 24시간, 7일 성과", state: "done", status: ep.postedAt ? `올림 ${mmdd(kstDay(ep.postedAt))} ${kstTime(ep.postedAt)}` : "올림, 시각 기록 없음" }
-      : { label: "게시와 24시간, 7일 성과", state: "todo", status: "게시 뒤" },
+      : // 게시를 해 봤는데 걸렸으면(--publish 기록) 그 결과를 보여 준다. 통과 기록만 있고 아직 올림이 아니면 상태 표시를 기다린다.
+        (latest.get("publish")?.latest.result === "fail" ? checkRow("게시와 24시간, 7일 성과", "publish", latest) : null) ??
+        { label: "게시와 24시간, 7일 성과", state: "todo", status: "게시 뒤" },
   ];
 }

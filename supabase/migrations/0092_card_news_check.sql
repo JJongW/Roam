@@ -9,7 +9,7 @@
 --
 -- card_news_check
 --   step       : humanize(윤문) | copy_lint(문구 검사) | brand_review(브랜드 검토) | dry_run(ig:publish --check)
---                | permission_gate(허락 문) | preview(ig:publish --preview)
+--                | permission_gate(허락 문) | preview(ig:publish --preview) | publish(ig:publish --publish, 게시 걸림이 드라이런 칸을 덮지 않게 따로)
 --   result     : pass(통과) | fail(걸림)
 --   checked_at : 돌린 시각
 --   source     : 남긴 곳. 'ig:publish'(자동) 또는 'card-news:check'(Roam 밖에서 돈 단계를 넣는 기록 명령)
@@ -25,7 +25,7 @@ create table if not exists card_news_check (
   id          text primary key default gen_random_uuid()::text,
   episode_id  text not null references card_news_episode(id) on delete cascade,
   step        text not null
-              check (step in ('humanize', 'copy_lint', 'brand_review', 'dry_run', 'permission_gate', 'preview')),
+              check (step in ('humanize', 'copy_lint', 'brand_review', 'dry_run', 'permission_gate', 'preview', 'publish')),
   result      text not null check (result in ('pass', 'fail')),
   checked_at  timestamptz not null default now(),
   source      text not null check (length(source) between 1 and 40),
