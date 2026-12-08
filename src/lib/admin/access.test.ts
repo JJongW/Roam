@@ -258,8 +258,8 @@ describe("슬랙 0명 + 역할 표 읽기 실패", () => {
       expect(judgeAccess(a, "approve", { slackApprover: true }).ok).toBe(false);
       expect(judgeAccess(a, "manage-roles").ok).toBe(false);
       expect(judgeAccess(a, "read").ok && judgeAccess(a, "edit").ok).toBe(true);
-      expect(accessNotices(a)).toContain(APPROVAL_PAUSED_NOTICE);
-      expect(accessNotices(a)).not.toContain(NO_SLACK_APPROVER_NOTICE);
+      // 멈춤 줄 하나만, 읽기는 열려 있다고 같은 줄에(ADMIN_EMAILS로 열었다는 줄과 엇갈리지 않게).
+      expect(accessNotices(a)).toEqual([`${APPROVAL_PAUSED_NOTICE}. 읽기 화면은 그대로 열려 있어요`]);
     }
   });
   it("표가 아직 없으면(missing) 예전대로 관리자 누구나 승인돼요", () => {
@@ -270,6 +270,7 @@ describe("슬랙 0명 + 역할 표 읽기 실패", () => {
   it("슬랙 연결자는 표를 못 읽어도 그대로 승인돼요", () => {
     const ted = resolve("ted@roam.kr", err);
     expect(ted.slackApprover && ted.perms.approve && ted.perms["manage-roles"]).toBe(true);
-    expect(accessNotices(ted)).not.toContain(APPROVAL_PAUSED_NOTICE);
+    expect(accessNotices(ted).some((l) => l.startsWith(APPROVAL_PAUSED_NOTICE))).toBe(false);
+    expect(accessNotices(ted)[0]).toContain("ADMIN_EMAILS 기준으로 열어 두었어요");
   });
 });
