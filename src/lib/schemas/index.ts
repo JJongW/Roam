@@ -682,3 +682,15 @@ export const automationApprovalSchema = z.object({
   id: z.string().min(1).max(200),
   decision: z.enum(["approve", "reject"]),
 });
+
+/** `GET /api/brands/next-fairs?ids=a,b,c&exclude=<slug>`(iOS UI 12-05). 브랜드 id는 쉼표로 1~30개, 같은 id는 한 번만. */
+export const nextFairsQuerySchema = z
+  .object({
+    ids: z
+      .string()
+      .max(30 * 101)
+      .transform((s) => [...new Set(s.split(",").map((x) => x.trim()).filter(Boolean))])
+      .pipe(z.array(z.string().regex(/^[A-Za-z0-9_-]{1,100}$/)).min(1).max(30)),
+    exclude: z.string().regex(/^[a-z0-9-]{1,100}$/).optional(),
+  })
+  .strict();

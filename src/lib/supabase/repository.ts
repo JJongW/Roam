@@ -4563,7 +4563,7 @@ export class SupabaseRepository implements Repository {
       (slice) =>
         db
           .from("booth_participant")
-          .select("participant_id, booth:booth_id(id, code, name)")
+          .select("participant_id, booth:booth_id(id, code, name, images)")
           .eq("role", "primary")
           .in("participant_id", slice),
     );
@@ -4584,7 +4584,14 @@ export class SupabaseRepository implements Repository {
             startDate: str(e.start_date),
             endDate: str(e.end_date),
           },
-          booth: b ? { id: str(b.id), code: optStr(b.code), name: str(b.name) } : undefined,
+          booth: b
+            ? {
+                id: str(b.id),
+                code: optStr(b.code),
+                name: str(b.name),
+                images: strArr(b.images),
+              }
+            : undefined,
         };
       })
       .sort((a, b) => a.exhibition.startDate.localeCompare(b.exhibition.startDate));
