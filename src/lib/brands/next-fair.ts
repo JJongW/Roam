@@ -7,7 +7,7 @@
 // - 철회한 참가(withdrawn)는 저장소가 이미 뺀다.
 // - 연락 금지(brand_outreach.do_not_contact)와 내려 달라는 요청(takedown-request)으로 거르지 않는다. Ted 기준(12-08):
 //   서비스(앱과 웹)의 브랜드 사진과 소개는 허락과 상관없이 들어가고, 허락과 연락 기록은 인스타 카드뉴스에만 걸린다.
-// - 썸네일은 부스 화면과 같은 순서: 그 회차에 사진 허락을 받은 브랜드 사진 먼저(lib/brands/booth-photos.ts), 없으면 주최 측 부스 사진.
+// - 썸네일은 부스 화면과 같은 순서: 사람이 확인한 브랜드 사진 먼저(허락과 상관없이, lib/brands/booth-photos.ts), 없으면 주최 측 부스 사진.
 // 사용자 정보는 받지도 주지도 않는다.
 import type { Repository } from "@/lib/repositories/types";
 import type { UpcomingParticipation } from "@/lib/types";
@@ -67,7 +67,7 @@ export async function nextFairView(
   for (const p of picks) {
     const name = p.displayName.trim() || names[p.exhibitorId]?.trim() || "";
     if (!name) continue;
-    const brandPhoto = brandPhotoPaths(photoSources.photos[p.exhibitorId], photoSources.permissions[p.participantId])[0];
+    const brandPhoto = brandPhotoPaths(photoSources.photos[p.exhibitorId])[0];
     brands.push({
       brandId: p.exhibitorId,
       name,

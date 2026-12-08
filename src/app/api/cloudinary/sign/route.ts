@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { fail, isAdminAuthed, ok, withErrorBoundary } from "@/lib/api/http";
+import { fail, getAdminActor, isAdminAuthed, ok, withErrorBoundary } from "@/lib/api/http";
 import { getCurrentUser } from "@/lib/api/session";
 import { cloudinarySignLimiter } from "@/lib/cloudinary-limiter";
 import {
@@ -17,7 +17,7 @@ import {
  * 로그인한 분(쿠키나 iOS Bearer, `getCurrentUser`)이나 운영자 콘솔(관리자 쿠키, 편집 권한)만 받는다(Ted 12-08).
  * 예전엔 아무나 서명을 받아 우리 Cloudinary 계정에 올릴 수 있었다(비용, 한도 소진, 남의 글 호스팅).
  * - `booth` 폴더(부스 사진)는 운영자만. 방문객은 `notes`, `community`.
- * - 한 사람이 10분에 60번까지(`cloudinary-limiter.ts`). 넘으면 429 `RATE_LIMITED`.
+ * - 한 사람(방문객은 계정, 운영자는 메일)이 10분에 60번까지(`cloudinary-limiter.ts`). 넘으면 429 `RATE_LIMITED`.
  */
 export async function POST(req: Request) {
   return withErrorBoundary(req, async () => {
@@ -37,7 +37,8 @@ export async function POST(req: Request) {
     if (folder === BOOTH_FOLDER && !admin)
       return fail("FORBIDDEN", "부스 사진은 운영자만 올릴 수 있어요");
 
-    const key = user ? `user:${user.id}` : "admin";
+    // 운영자는 메일마다 따로 센다(공용 열쇠 하나면 한 사람이 다른 운영자 업로드까지 막는다). 게이트가 꺼진 로컬은 메일이 없다.
+    const key = user ? `user:${user.id}` : `admin:${(await getAdminActor()) ?? "local"}`;
     if (!cloudinarySignLimiter.take([key]))
       return NextResponse.json(
         { error: { code: "RATE_LIMITED", message: "잠시 뒤에 다시 올려 주세요" } },

@@ -97,7 +97,7 @@ describe("nextFairView", () => {
     expect(b).toMatchObject({ name: "대표 이름", booth: null, thumbnailUrl: null });
   });
 
-  it("그 회차 사진 허락이 있는 브랜드 사진이 주최 측 사진보다 먼저", async () => {
+  it("브랜드 사진이 주최 측 사진보다 먼저", async () => {
     const { repo } = repoWith({
       upcoming: [up("a", fair("open", "2027-01-10"), { id: "b1", name: "A", images: ["https://img/org.jpg"] })],
       open: ["open"],
@@ -109,11 +109,20 @@ describe("nextFairView", () => {
     expect(b.booth).toEqual({ id: "b1", code: null });
   });
 
-  it("허락이 없으면 브랜드 사진을 쓰지 않는다", async () => {
+  it("허락이 없어도 사람이 확인한 브랜드 사진이 먼저(Ted 12-08 기준)", async () => {
     const { repo } = repoWith({
       upcoming: [up("a", fair("open", "2027-01-10"), { id: "b1", name: "A", images: ["https://img/org.jpg"] })],
       open: ["open"],
       photoFields: { a: photos("a", ["https://img/brand.jpg"]) },
+    });
+    expect((await nextFairView(repo, ["a"], { today })).brands[0].thumbnailUrl).toBe("https://img/brand.jpg");
+  });
+
+  it("주최 측에서 모은 사진 칸(collected)은 브랜드 사진이 아니라 주최 측 부스 사진", async () => {
+    const { repo } = repoWith({
+      upcoming: [up("a", fair("open", "2027-01-10"), { id: "b1", name: "A", images: ["https://img/org.jpg"] })],
+      open: ["open"],
+      photoFields: { a: { ...photos("a", ["https://img/brand.jpg"]), status: "collected" } },
     });
     expect((await nextFairView(repo, ["a"], { today })).brands[0].thumbnailUrl).toBe("https://img/org.jpg");
   });

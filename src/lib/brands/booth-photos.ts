@@ -17,13 +17,8 @@ import type { ProfileField } from "@/lib/types";
 
 const HUMAN_CONFIRMED = new Set<ProfileField["status"]>(["reviewed", "artist_confirmed"]);
 
-/** 부스 화면에 낼 수 있는 브랜드 사진 주소. 사람이 확인한 사진 칸이 아니면 빈 목록. 순수.
- *  허락은 보지 않는다(Ted 12-08). 두 번째 인자는 옛 호출부와 맞추려고 남겨 둔 것이고 쓰지 않는다. */
-export function brandPhotoPaths(
-  field: Pick<ProfileField, "field" | "status" | "value"> | null | undefined,
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  _ignoredPermission?: unknown,
-): string[] {
+/** 부스 화면에 낼 수 있는 브랜드 사진 주소. 사람이 확인한 사진 칸이 아니면 빈 목록. 순수. 허락은 보지 않는다(Ted 12-08). */
+export function brandPhotoPaths(field: Pick<ProfileField, "field" | "status" | "value"> | null | undefined): string[] {
   if (!field || field.field !== "photos" || !HUMAN_CONFIRMED.has(field.status)) return [];
   if (!Array.isArray(field.value)) return [];
   return field.value

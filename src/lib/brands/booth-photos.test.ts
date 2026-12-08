@@ -28,10 +28,9 @@ describe("brandPhotoPaths — 사람이 확인한 브랜드 사진, 허락과 �
     expect(brandPhotoPaths(photos({ status: "artist_confirmed" }))).toHaveLength(2);
   });
 
-  it("회차 허락이 없거나 거절, 다른 범위여도 낸다(허락은 인스타 카드뉴스에만)", () => {
-    expect(brandPhotoPaths(photos(), null)).toHaveLength(2);
-    expect(brandPhotoPaths(photos(), { status: "declined", allowedUse: ["sent-photo"] })).toHaveLength(2);
-    expect(brandPhotoPaths(photos(), { status: "granted", allowedUse: ["text"] })).toHaveLength(2);
+  it("허락을 보지 않는다(허락은 인스타 카드뉴스에만)", () => {
+    // 허락 표(permissions)에 아무것도 없어도 withBrandPhotos가 사진을 붙인다(아래 withBrandPhotos 테스트의 x2).
+    expect(brandPhotoPaths(photos())).toHaveLength(2);
   });
 
   it("주최 측 사이트에서 모은 사진 칸(collected)은 브랜드 사진이 아니다 — booth.images로 이미 나간다", () => {
