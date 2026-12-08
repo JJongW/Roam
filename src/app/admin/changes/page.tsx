@@ -5,6 +5,7 @@ import { SettingsNav } from "@/components/admin/settings/settings-nav";
 import { UndoButton } from "@/components/admin/sales/sales-actions";
 import { canUndo } from "@/lib/admin/undo";
 import { maskEmail } from "@/lib/admin/settings";
+import { adminPageGate } from "@/components/admin/admin-page-gate";
 
 const SOURCE_LABEL: Record<string, string> = {
   intake: "인입",
@@ -35,6 +36,8 @@ function preview(v: unknown): string {
 
 /** 변경 이력. 무엇이 무엇으로 바뀌었는지까지 보여준다 — 되돌릴 근거가 여기 있다. */
 export default async function AdminChangesPage() {
+  const blocked = await adminPageGate();
+  if (blocked) return blocked;
   const repo = await getRepository();
   const changes = await repo.listChanges({ limit: 200 });
 

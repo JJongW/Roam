@@ -5,6 +5,7 @@ import { periodLabel } from "@/lib/tokki/dates";
 import { nextAction, summarizeEpisodes } from "@/lib/card-news/model";
 import { CardNewsBoard, type CardNewsFairRow } from "@/components/admin/tasks/card-news-board";
 import type { CardNewsEpisode } from "@/lib/types";
+import { adminPageGate } from "@/components/admin/admin-page-gate";
 
 export const dynamic = "force-dynamic";
 
@@ -17,6 +18,8 @@ const RECENT_DAYS = 30;
  * Ted는 앱으로 직접 올린 편과 브랜드 답만 여기서 누른다.
  */
 export default async function AdminCardNewsPage() {
+  const blocked = await adminPageGate();
+  if (blocked) return blocked;
   const repo = await getRepository();
   const today = todayISO();
   const since = new Date(Date.parse(today) - RECENT_DAYS * 86_400_000).toISOString().slice(0, 10);

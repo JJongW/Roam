@@ -4,6 +4,7 @@ import { getPenguinStore } from "@/lib/penguin/store";
 import { buildBotCards, recentFailures } from "@/lib/ops/bots";
 import { adminApproverSlackId, loadApprovals } from "@/lib/ops/approvals";
 import { AutomationView } from "@/components/admin/automation/automation-view";
+import { adminPageGate } from "@/components/admin/admin-page-gate";
 
 export const metadata = { title: "봇과 워커" };
 export const dynamic = "force-dynamic";
@@ -35,6 +36,8 @@ async function load() {
 }
 
 export default async function AutomationPage() {
+  const blocked = await adminPageGate();
+  if (blocked) return blocked;
   const { runs, approvals, actor, nowMs } = await load();
   return (
     <AutomationView

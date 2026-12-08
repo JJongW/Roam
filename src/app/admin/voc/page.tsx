@@ -4,6 +4,7 @@ import { SURVEY_ID } from "@/lib/survey/questions";
 import { VocInbox, type VocInboxItem } from "@/components/admin/voc/voc-inbox";
 import { VOC_INBOX_LIMIT, vocTags } from "@/lib/voc/view";
 import type { VocFeedback } from "@/lib/types";
+import { adminPageGate } from "@/components/admin/admin-page-gate";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "VOC" };
@@ -14,6 +15,8 @@ export const metadata = { title: "VOC" };
  * 30건이 넘으면 주제 묶음(시안 B)이 먼저인데, 주제 붙이기가 아직 없어 지금은 받은함만 있다.
  */
 export default async function AdminVocPage() {
+  const blocked = await adminPageGate();
+  if (blocked) return blocked;
   const repo = await getRepository();
 
   let feedback: VocFeedback[] | "not-ready" = [];

@@ -19,8 +19,9 @@ export interface AdminAccess {
   email: string | null;
   /** 표에서 읽었나(table), 예전 규칙으로 돌아갔나(fallback). */
   source: "table" | "fallback";
-  /** fallback일 때 이유. 표 없음(missing), 읽기 실패(error), 게이트 꺼짐(no-gate, 로컬 개발). */
-  fallbackReason: "missing" | "error" | "no-gate" | null;
+  /** fallback일 때 이유. 표 없음(missing), 읽기 실패(error), 게이트 꺼짐(no-gate, 로컬 개발),
+   *  게이트가 켜졌는데 누구인지 모름(no-email: 전부 닫는다). */
+  fallbackReason: "missing" | "error" | "no-gate" | "no-email" | null;
   /** 표에서 읽은 역할. fallback이면 승인자 연결로 읽은 역할. */
   role: AdminRoleKey;
   perms: Record<AdminPermissionKey, boolean>;
@@ -52,7 +53,9 @@ export function resolveAdminAccess(input: {
     role: approver ? "approver" : "member",
     perms: fallbackPerms(approver),
   });
-  if (!input.gateActive || !email) return fallback("no-gate");
+  if (!input.gateActive) return fallback("no-gate");
+  // 게이트가 켜졌는데 메일이 없으면 누구인지 모른다. 예전 규칙으로도 열지 않고 전부 닫는다.
+  if (!email) return { email: null, source: "fallback", fallbackReason: "no-email", role: "member", perms: all(false) };
   if (input.load.state !== "ok") return fallback(input.load.state);
 
   const a = effectiveAccess({ email, approver }, input.load.tables);
@@ -67,6 +70,29 @@ export function resolveAdminAccess(input: {
 export function hasAccess(access: AdminAccess, need: AdminNeed): boolean {
   if (typeof need === "string") return access.perms[need];
   return access.role === "approver" && access.perms.read;
+}
+
+export interface AdminCheckOptions {
+  /** 누른 사람의 슬랙 id를 남기는 승인: 권한에 더해 슬랙 승인자와 이어진 관리자여야 한다(ADMIN_SLACK_USER_IDS). */
+  slackApprover?: boolean;
+  /** 표를 못 읽어 예전 규칙으로 돌아갔을 때는 관리자 누구나(그 라우트의 지금 운영과 같게). */
+  fallbackAnyAdmin?: boolean;
+}
+
+export const SLACK_APPROVER_MESSAGE = "슬랙 승인자와 이어진 관리자만 할 수 있어요(ADMIN_SLACK_USER_IDS)";
+
+/** 권한 하나와 선택 조건을 같이 본다. 페이지와 API가 같은 판정을 쓴다. */
+export function judgeAccess(
+  access: AdminAccess,
+  need: AdminNeed,
+  opts: AdminCheckOptions = {},
+  env: Env = process.env,
+): { ok: true } | { ok: false; message: string } {
+  const anyAdmin = access.fallbackReason === "missing" || access.fallbackReason === "error" || access.fallbackReason === "no-gate";
+  if (opts.fallbackAnyAdmin && anyAdmin) return { ok: true };
+  if (!hasAccess(access, need)) return { ok: false, message: deniedMessage(need) };
+  if (opts.slackApprover && !adminApproverSlackId(access.email, env)) return { ok: false, message: SLACK_APPROVER_MESSAGE };
+  return { ok: true };
 }
 
 /** 막혔을 때 보여 줄 말(해요체). 페이지와 API 403이 같은 말을 쓴다. */

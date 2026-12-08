@@ -22,6 +22,7 @@ import { UpcomingFairs } from "@/components/admin/upcoming-fairs";
 import { buildGlobalOverview } from "@/lib/admin/global-overview";
 import { loadFairBundles } from "@/lib/admin/fair-bundles";
 import { loadAdminToday } from "@/lib/admin/today-load";
+import { adminPageGate } from "@/components/admin/admin-page-gate";
 
 const STATUS_LABEL = {
   upcoming: "예정",
@@ -43,6 +44,8 @@ export const metadata = { title: "전체 개요" };
  * 로미 학습 곡선, 취향 지형, 취향 이동은 옛 추천 방향을 재던 지표라 /admin/analytics 참고 지표로 옮겼다.
  */
 export default async function AdminOverviewPage() {
+  const blocked = await adminPageGate();
+  if (blocked) return blocked;
   const repo = await getRepository();
   const today = todayISO();
   const [{ data: exhibitions }, users] = await Promise.all([listExhibitionsCached(), repo.listUsers()]);

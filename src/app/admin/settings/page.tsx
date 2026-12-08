@@ -13,6 +13,7 @@ import { canUndo } from "@/lib/admin/undo";
 import type { ChangeRecord } from "@/lib/types";
 import { PermissionSwitch, ResetOverrides, RoleSegment } from "@/components/admin/settings/role-controls";
 import { UndoButton } from "@/components/admin/sales/sales-actions";
+import { adminPageGate } from "@/components/admin/admin-page-gate";
 
 export const metadata = { title: "관리자와 권한" };
 export const dynamic = "force-dynamic";
@@ -29,6 +30,8 @@ const ALLOW: Record<Allow, { label: string; cls: string }> = {
  * 메일과 슬랙 id는 가린 값만, 토큰은 설정됨까지만 보여요.
  */
 export default async function AdminSettingsPage({ searchParams }: { searchParams: Promise<{ p?: string }> }) {
+  const blocked = await adminPageGate();
+  if (blocked) return blocked;
   const people = buildPeople(adminEmailAllowlist, process.env);
   const { p } = await searchParams;
   const selected = people.find((x) => x.key === p) ?? people[0] ?? null;

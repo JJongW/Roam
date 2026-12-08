@@ -2,6 +2,7 @@ import Link from "next/link";
 import { getRepository } from "@/lib/repositories";
 import { TemplateEditor } from "@/components/admin/tasks/template-editor";
 import type { OpsTemplate } from "@/lib/types";
+import { adminPageGate } from "@/components/admin/admin-page-gate";
 
 export const dynamic = "force-dynamic";
 
@@ -10,6 +11,8 @@ export const dynamic = "force-dynamic";
  * 고친 틀은 다음에 그 틀을 고를 때부터 쓰인다. 이미 만든 제안과 할 일은 바뀌지 않는다.
  */
 export default async function AdminTaskTemplatesPage() {
+  const blocked = await adminPageGate();
+  if (blocked) return blocked;
   const repo = await getRepository();
   let templates: OpsTemplate[] = [];
   let loadError = "";

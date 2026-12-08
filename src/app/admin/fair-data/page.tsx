@@ -6,6 +6,7 @@ import { d7Pending } from "@/lib/admin/fair-data";
 import { loadFairData } from "@/lib/admin/fair-data-load";
 import { AdminFairHeader } from "@/components/admin/admin-fair-header";
 import { D7Summary, FairDataTable, FairStrip } from "@/components/admin/fair-data/fair-data-view";
+import { adminPageGate } from "@/components/admin/admin-page-gate";
 
 export const metadata = { title: "행사 데이터" };
 export const dynamic = "force-dynamic";
@@ -16,6 +17,8 @@ export const dynamic = "force-dynamic";
  * 버린 시안 B(할 일 한 곳)의 단점: 행사 전체가 얼마나 준비됐는지는 위 한 줄에서만 보이고, 큰 덩어리가 한 줄로 접혀 무게가 가려진다.
  */
 export default async function AdminFairDataPage() {
+  const blocked = await adminPageGate();
+  if (blocked) return blocked;
   const { exhibitions, exhibition } = await getAdminFairScope();
   const today = todayISO();
   const rows = await loadFairData(await getRepository(), { exhibitions, today, floorplanSlugs: new Set(Object.keys(FLOORPLANS)) });

@@ -11,6 +11,7 @@ import { BrandProfile, type Participation, type Suggestion } from "@/components/
 import { getOutreachStore, subjectsFromGraph } from "@/lib/brands/outreach-store";
 import { rowsFromStates } from "@/lib/brands/board-load";
 import { todayISO } from "@/lib/exhibition/current";
+import { adminPageGate } from "@/components/admin/admin-page-gate";
 
 export const metadata = { title: "브랜드 프로필" };
 
@@ -18,6 +19,8 @@ type Props = { params: Promise<{ id: string }> };
 
 /** 브랜드 하나 — 기준 문서 3장 브랜드 칸, 4장 출전 칸, 그리고 연락 탭. */
 export default async function BrandProfilePage({ params }: Props) {
+  const blocked = await adminPageGate();
+  if (blocked) return blocked;
   const { id } = await params;
   const exhibitorId = decodeURIComponent(id);
   const repo = await getRepository();

@@ -5,6 +5,7 @@ import { FLOORPLANS } from "@/lib/floorplans";
 import { loadAdminHome } from "@/lib/admin/home-load";
 import { loadHomeMetricWarnings } from "@/lib/admin/metrics-load";
 import { ApprovalQueue, HomeHeader, UpcomingFairCards, WarningLine } from "@/components/admin/home/admin-home";
+import { adminPageGate } from "@/components/admin/admin-page-gate";
 
 export const metadata = { title: "홈" };
 
@@ -17,6 +18,8 @@ export const metadata = { title: "홈" };
  * 옛 홈(지표, 처리할 것, 다가오는 박람회 준비, 행사 포트폴리오)은 지표 > 전체 개요(/admin/overview)로 옮겼다.
  */
 export default async function AdminHomePage() {
+  const blocked = await adminPageGate();
+  if (blocked) return blocked;
   const repo = await getRepository();
   const today = todayISO();
   const { data: exhibitions } = await listExhibitionsCached();

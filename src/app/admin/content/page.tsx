@@ -1,3 +1,4 @@
+import { adminPageGate } from "@/components/admin/admin-page-gate";
 import Link from "next/link";
 import { Card } from "@/components/ui/card";
 import { getRepository } from "@/lib/repositories";
@@ -113,6 +114,8 @@ async function loadChecks(episodeId: string | null): Promise<{ checks: CardNewsC
  * 승인은 기록만 남긴다. 실제 게시는 지금처럼 npm run ig:publish가 한다.
  */
 export default async function AdminContentPage({ searchParams }: { searchParams: SP }) {
+  const blocked = await adminPageGate();
+  if (blocked) return blocked;
   const sp = await searchParams;
   const d = await load(todayISO());
   const month = parseMonth(sp.month, d.today);

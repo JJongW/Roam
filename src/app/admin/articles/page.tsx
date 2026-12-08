@@ -5,11 +5,14 @@ import { STATUS_LABEL } from "@/lib/articles/decision";
 import { KIND_LABEL } from "@/lib/articles/slack";
 import { GenerateArticleButton } from "@/components/admin/articles/generate-button";
 import type { Article } from "@/lib/types";
+import { adminPageGate } from "@/components/admin/admin-page-gate";
 
 export const dynamic = "force-dynamic";
 
 /** 아티클 초안과 결정 목록. 승인 대기가 위. */
 export default async function AdminArticlesPage() {
+  const blocked = await adminPageGate();
+  if (blocked) return blocked;
   const repo = await getRepository();
   let rows: Article[] = [];
   let drafts = 0;

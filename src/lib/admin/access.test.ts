@@ -1,7 +1,7 @@
 // 역할 표로 실제로 막기(2026-12-08 PRD 인터뷰 13): 승인자, 팀원, 대행, 덮어쓰기, 표 없음, 읽기 실패, 잠김 막기.
 import { describe, expect, it } from "vitest";
 import type { AdminPermissionKey } from "@/lib/types";
-import { deniedMessage, fallbackNotice, hasAccess, resolveAdminAccess } from "./access";
+import { deniedMessage, fallbackNotice, hasAccess, judgeAccess, resolveAdminAccess, SLACK_APPROVER_MESSAGE } from "./access";
 import type { RoleTables } from "./roles";
 
 const env = { SLACK_APPROVER_USER_IDS: "UTED", ADMIN_SLACK_USER_IDS: "ted@roam.kr:UTED" };
@@ -101,5 +101,29 @@ describe("deniedMessage", () => {
     expect(deniedMessage({ role: "approver" })).toBe("이 화면은 승인자만 볼 수 있어요");
     expect(deniedMessage("destructive")).toContain("삭제, 합치기, 운영 등록");
     for (const k of ["read", "edit", "approve", "destructive", "manage-roles"] as const) expect(deniedMessage(k)).toMatch(/요$/);
+  });
+});
+
+describe("게이트가 켜졌는데 메일이 비면", () => {
+  it("전부 닫아요(예전 규칙으로도 열지 않아요)", () => {
+    const a = resolve(null, { state: "missing" });
+    expect(a.fallbackReason).toBe("no-email");
+    expect(Object.values(a.perms).some(Boolean)).toBe(false);
+    expect(judgeAccess(a, "approve", { fallbackAnyAdmin: true }, env).ok).toBe(false);
+  });
+});
+
+describe("judgeAccess 조건", () => {
+  it("slackApprover: 표에서 승인을 켜도 슬랙 승인자 연결이 없으면 막혀요", () => {
+    const kim = resolve("kim@roam.kr", ok(tables({ roles: [role("kim@roam.kr", "member")], overrides: [over("kim@roam.kr", "approve", true)] })));
+    expect(judgeAccess(kim, "approve", {}, env).ok).toBe(true);
+    expect(judgeAccess(kim, "approve", { slackApprover: true }, env)).toEqual({ ok: false, message: SLACK_APPROVER_MESSAGE });
+    expect(judgeAccess(resolve("ted@roam.kr", ok(tables())), "approve", { slackApprover: true }, env).ok).toBe(true);
+  });
+
+  it("fallbackAnyAdmin: 표가 없으면 관리자 누구나, 표가 있으면 표와 슬랙 연결대로", () => {
+    expect(judgeAccess(resolve("kim@roam.kr", { state: "missing" }), "approve", { slackApprover: true, fallbackAnyAdmin: true }, env).ok).toBe(true);
+    expect(judgeAccess(resolve("kim@roam.kr", { state: "error", message: "x" }), "approve", { slackApprover: true, fallbackAnyAdmin: true }, env).ok).toBe(true);
+    expect(judgeAccess(resolve("kim@roam.kr", ok(tables())), "approve", { slackApprover: true, fallbackAnyAdmin: true }, env).ok).toBe(false);
   });
 });

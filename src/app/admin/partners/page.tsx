@@ -6,6 +6,7 @@ import { loadPartners } from "@/lib/brands/partners-load";
 import { filterCounts, matchesFilter, matchesQuery, PARTNER_FILTERS, sortPartners, type PartnerFilter } from "@/lib/brands/partners";
 import { loadSales } from "@/lib/admin/sales-service";
 import { PartnerDetail, PartnerFilters, PartnerLinks, PartnerList } from "@/components/admin/partners/partners-view";
+import { adminPageGate } from "@/components/admin/admin-page-gate";
 
 export const metadata = { title: "브랜드 파트너" };
 export const dynamic = "force-dynamic";
@@ -21,6 +22,8 @@ type Props = { searchParams: Promise<{ f?: string; q?: string; brand?: string }>
  * 버린 시안 B의 단점은 결정 문서(docs/decisions/2026-12-07_관리자-개편-4단계-브랜드파트너.md)에 적었어요.
  */
 export default async function AdminPartnersPage({ searchParams }: Props) {
+  const blocked = await adminPageGate();
+  if (blocked) return blocked;
   const sp = await searchParams;
   const f: PartnerFilter = PARTNER_FILTERS.some((x) => x.key === sp.f) ? (sp.f as PartnerFilter) : "all";
   const q = (sp.q ?? "").trim().slice(0, 100);

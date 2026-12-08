@@ -3,6 +3,7 @@ import { AdminSection } from "@/components/admin/section";
 import { AutoRefresh } from "@/components/admin/auto-refresh";
 import { SURVEY_ID } from "@/lib/survey/questions";
 import { formatDuration, summarizeSurvey } from "@/lib/survey/aggregate";
+import { adminPageGate } from "@/components/admin/admin-page-gate";
 
 export const metadata = { title: "설문" };
 // 응답이 들어올 때마다 새로 센다 — 캐시하면 방금 들어온 응답이 안 보인다.
@@ -19,6 +20,8 @@ const fmt = (iso: string) =>
 
 /** 공개 설문(`/survey`) 결과. 관리자 게이트(레이아웃) 뒤에서만 열린다. */
 export default async function SurveyResultsPage() {
+  const blocked = await adminPageGate();
+  if (blocked) return blocked;
   const repo = await getRepository();
   let rows;
   try {

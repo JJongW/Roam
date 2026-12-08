@@ -13,6 +13,7 @@ import {
 } from "@/lib/admin/decisions";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
+import { adminPageGate } from "@/components/admin/admin-page-gate";
 
 export const metadata = { title: "기획과 결정" };
 export const dynamic = "force-dynamic";
@@ -26,6 +27,8 @@ type Props = { searchParams: Promise<{ f?: string; q?: string; doc?: string }> }
  * 위 "결정으로 넘어온 것" 칸은 담을 표가 아직 없어 비어 있어요. 표 설계는 결정 문서에 제안만 적었어요.
  */
 export default async function AdminDecisionsPage({ searchParams }: Props) {
+  const blocked = await adminPageGate();
+  if (blocked) return blocked;
   const sp = await searchParams;
   const f: DocFilter = DOC_FILTERS.some((x) => x.key === sp.f) ? (sp.f as DocFilter) : "all";
   const q = (sp.q ?? "").trim().slice(0, 100);

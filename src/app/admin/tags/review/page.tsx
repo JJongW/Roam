@@ -3,12 +3,15 @@ import { getAdminFairScope } from "@/lib/admin/fair-scope";
 import { AdminFairHeader } from "@/components/admin/admin-fair-header";
 import { TagReviewB, TagReviewStats } from "@/components/admin/tags/tag-review-b";
 import type { TagReviewQueue } from "@/lib/types";
+import { adminPageGate } from "@/components/admin/admin-page-gate";
 
 /**
  * 태그 검토(0083). 자동 태깅이 단 태그를 Ted와 동업자가 맞음, 아님, 바꾸기로 확인한다.
  * 화면은 B안 "한 곳씩 넘기기"(2026-12-02 Ted). 확신 낮은 태그와 후보가 있는 곳이 먼저다.
  */
 export default async function AdminTagReviewPage() {
+  const blocked = await adminPageGate();
+  if (blocked) return blocked;
   const { exhibitions, exhibition } = await getAdminFairScope();
   let queue: TagReviewQueue | null = null;
   let failure: string | null = null;

@@ -8,7 +8,7 @@ import { getAdminActor } from "@/lib/api/http";
 import { adminEmailGateActive } from "@/lib/env";
 import { getRepository } from "@/lib/repositories";
 import { loadRoleTables, type RoleTablesLoad } from "./roles-service";
-import { deniedMessage, hasAccess, resolveAdminAccess, type AdminAccess, type AdminNeed } from "./access";
+import { judgeAccess, resolveAdminAccess, type AdminAccess, type AdminCheckOptions, type AdminNeed } from "./access";
 
 async function loadTables(): Promise<RoleTablesLoad> {
   try {
@@ -34,8 +34,9 @@ export const getAdminAccess = cache(async (): Promise<AdminAccess> => {
 
 export type AdminCheck = { ok: true; access: AdminAccess } | { ok: false; access: AdminAccess; message: string };
 
-/** 권한 하나(또는 승인자 역할)를 묻는다. 페이지와 API가 같은 함수를 쓴다. */
-export async function checkAdminAccess(need: AdminNeed): Promise<AdminCheck> {
+/** 권한 하나(또는 승인자 역할)를 묻는다. 페이지와 API가 같은 함수를 쓴다. 조건은 access.ts judgeAccess. */
+export async function checkAdminAccess(need: AdminNeed, opts: AdminCheckOptions = {}): Promise<AdminCheck> {
   const access = await getAdminAccess();
-  return hasAccess(access, need) ? { ok: true, access } : { ok: false, access, message: deniedMessage(need) };
+  const r = judgeAccess(access, need, opts);
+  return r.ok ? { ok: true, access } : { ok: false, access, message: r.message };
 }

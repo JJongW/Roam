@@ -1,3 +1,4 @@
+import { adminPageGate } from "@/components/admin/admin-page-gate";
 import { getRepository } from "@/lib/repositories";
 import { getAdminFairScope } from "@/lib/admin/fair-scope";
 import { AdminFairHeader } from "@/components/admin/admin-fair-header";
@@ -34,6 +35,8 @@ type Props = { searchParams: Promise<{ tab?: string; fair?: string }> };
  * 결정 기록: docs/decisions/2026-12-07_관리자-개편-3단계-지표.md
  */
 export default async function MetricsPage({ searchParams }: Props) {
+  const blocked = await adminPageGate();
+  if (blocked) return blocked;
   const { tab: raw, fair: fairParam } = await searchParams;
   const tab: MetricTab = METRIC_TABS.some((t) => t.key === raw) ? (raw as MetricTab) : "fair";
   const repo = await getRepository();

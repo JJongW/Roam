@@ -1,6 +1,7 @@
 import { getRepository } from "@/lib/repositories";
 import { brandLinkRows } from "@/lib/admin/queues";
 import { LinkQueue } from "@/components/admin/brands/link-queue";
+import { adminPageGate } from "@/components/admin/admin-page-gate";
 
 export const metadata = { title: "연결 확인" };
 
@@ -12,6 +13,8 @@ export const metadata = { title: "연결 확인" };
  * 관리자 홈 "브랜드 확인 대기"와 같은 함수(lib/admin/queues.ts)를 부른다.
  */
 export default async function BrandLinksPage() {
+  const blocked = await adminPageGate();
+  if (blocked) return blocked;
   const repo = await getRepository();
   const [rows, rejected] = await Promise.all([brandLinkRows(repo), repo.listExhibitorLinkCandidates("rejected")]);
   return <LinkQueue rows={rows} rejectedCount={rejected.length} />;

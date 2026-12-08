@@ -7,9 +7,12 @@ import { calibration } from "@/lib/enrichment/calibration";
 import { exhibitionTrust, MAX_DRAFT_ROUNDS } from "@/lib/enrichment/review-policy";
 import { enrichmentQueue, enrichmentQueueByFair } from "@/lib/admin/queues";
 import { DraftFairList } from "@/components/admin/draft-fair-list";
+import { adminPageGate } from "@/components/admin/admin-page-gate";
 
 /** 검수 큐. 초안은 여기서 승인해야 booth_enrichment로 간다. */
 export default async function AdminEnrichmentPage() {
+  const blocked = await adminPageGate();
+  if (blocked) return blocked;
   const repo = await getRepository();
   const { exhibitions, exhibition } = await getAdminFairScope();
 

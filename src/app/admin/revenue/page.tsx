@@ -8,6 +8,7 @@ import type { ChangeRecord } from "@/lib/types";
 import { ClosedDeals, DealDetail, SalesBoard } from "@/components/admin/sales/sales-board";
 import { DealForm } from "@/components/admin/sales/sales-actions";
 import { cn } from "@/lib/utils";
+import { adminPageGate } from "@/components/admin/admin-page-gate";
 
 export const metadata = { title: "수익과 B2B" };
 export const dynamic = "force-dynamic";
@@ -33,6 +34,8 @@ async function loadChoices(repo: Awaited<ReturnType<typeof getRepository>>) {
  * 0087이 운영에 없으면 "기록 없음"과 적용 안내만 보이고 화면은 그대로 열린다(lib/admin/sales-service.ts loadSales).
  */
 export default async function AdminRevenuePage({ searchParams }: Props) {
+  const blocked = await adminPageGate();
+  if (blocked) return blocked;
   const sp = await searchParams;
   const repo = await getRepository();
   const [sales, choices] = await Promise.all([loadSales(repo), loadChoices(repo)]);
