@@ -11,7 +11,7 @@
 // 서버 쪽 입구는 http.ts requireAdmin(permission)(API)과 access-server.ts checkAdminAccess(페이지)다.
 import type { AdminPermissionKey, AdminRoleKey } from "@/lib/types";
 import { PERMISSIONS, PERMISSION_KEYS, ROLE_LABEL, effectiveAccess, firstSetup } from "./roles";
-import { NO_SLACK_APPROVER_NOTICE, isApproverAdmin, isSlackLinked, passesApproverCheck, slackApproversConfigured } from "./approver";
+import { NO_SLACK_APPROVER_NOTICE, isApproverAdmin, isSlackLinked, passesApproverCheck, slackApproversConfigured, APPROVAL_PAUSED_NOTICE, TABLE_UNREADABLE } from "./approver";
 import type { RoleTablesLoad } from "./roles-service";
 
 type Env = Record<string, string | undefined>;
@@ -58,16 +58,25 @@ export function resolveAdminAccess(input: {
   const allowlist = input.allowlist.map((e) => e.trim().toLowerCase());
   const noSlack = !slackApproversConfigured(allowlist, input.env);
   const approver = isApproverAdmin(email, allowlist, input.env);
-  const fallback = (reason: AdminAccess["fallbackReason"]): AdminAccess => ({
-    email,
-    source: "fallback",
-    fallbackReason: reason,
-    role: approver ? "approver" : "member",
-    perms: fallbackPerms(approver),
-    slackApprover: passesApproverCheck(email, allowlist, input.env, null),
-    noSlack,
-    bootstrap: false,
-  });
+  const fallback = (reason: AdminAccess["fallbackReason"]): AdminAccess => {
+    // 승인 확인: 표를 못 읽었으면(error) 슬랙 0명일 때 아무도 못 지나간다(승인 멈춤). 읽기 화면은 그대로 연다.
+    const passes = passesApproverCheck(email, allowlist, input.env, reason === "error" ? TABLE_UNREADABLE : null);
+    const perms = fallbackPerms(approver);
+    if (!passes) {
+      perms.approve = false;
+      perms["manage-roles"] = false;
+    }
+    return {
+      email,
+      source: "fallback",
+      fallbackReason: reason,
+      role: approver ? "approver" : "member",
+      perms,
+      slackApprover: passes,
+      noSlack,
+      bootstrap: false,
+    };
+  };
   if (!input.gateActive) return { ...fallback("no-gate"), noSlack: false };
   // 게이트가 켜졌는데 메일이 없으면 누구인지 모른다. 예전 규칙으로도 열지 않고 전부 닫는다.
   if (!email)
@@ -142,7 +151,8 @@ export function accessNotices(access: AdminAccess): string[] {
   if (access.fallbackReason === "missing")
     out.push("역할 표(0089)가 아직 운영에 없어서 지금은 ADMIN_EMAILS 기준으로 열어 두었어요. 승인과 권한 바꾸기는 슬랙 승인자만 돼요");
   if (access.fallbackReason === "error") out.push("역할 표를 읽지 못해서 지금은 ADMIN_EMAILS 기준으로 열어 두었어요. 잠시 뒤 새로 고쳐 주세요");
-  if (access.noSlack) out.push(NO_SLACK_APPROVER_NOTICE);
+  if (access.fallbackReason === "error" && access.noSlack) out.push(APPROVAL_PAUSED_NOTICE);
+  else if (access.noSlack) out.push(NO_SLACK_APPROVER_NOTICE);
   if (access.bootstrap)
     out.push("역할 표에 승인자가 아직 없고 슬랙 승인자도 없어서, 표에 줄이 없는 관리자를 승인자로 보고 있어요. 설정에서 승인자를 한 명 이상 정하면 이 규칙은 꺼져요");
   return out;

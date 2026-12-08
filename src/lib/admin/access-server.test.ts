@@ -25,7 +25,7 @@ vi.mock("@/lib/repositories", () => ({
   }),
 }));
 
-import { checkAdminAccess } from "./access-server";
+import { checkAdminAccess, isApproverActor } from "./access-server";
 
 const row = (email: string, role: AdminRoleRow["role"]): AdminRoleRow => ({ email, role, updatedBy: null, updatedAt: "" });
 
@@ -75,5 +75,30 @@ describe("checkAdminAccess", () => {
     const r = await checkAdminAccess("manage-roles");
     expect(r.ok).toBe(true);
     expect(r.access.fallbackReason).toBe("error");
+  });
+});
+
+// Ted 12-08: 슬랙 0명 + 표 못 읽음이면 승인 버튼과 승인 API(isApproverActor)가 아무도 못 지나간다.
+describe("isApproverActor", () => {
+  it("슬랙 0명 + 읽기 실패면 아무도 못 지나가요. 읽기는 열려 있어요", async () => {
+    vi.stubEnv("SLACK_APPROVER_USER_IDS", "");
+    vi.stubEnv("ADMIN_SLACK_USER_IDS", "");
+    h.roles = new Error("fetch failed");
+    for (const actor of ["ted@roam.kr", "kim@roam.kr"]) {
+      h.actor = actor;
+      expect(await isApproverActor(actor)).toBe(false);
+      expect((await checkAdminAccess("read")).ok).toBe(true);
+    }
+  });
+  it("슬랙 0명 + 표 없음(missing)이면 예전대로 관리자 누구나", async () => {
+    vi.stubEnv("SLACK_APPROVER_USER_IDS", "");
+    vi.stubEnv("ADMIN_SLACK_USER_IDS", "");
+    h.roles = Object.assign(new Error("relation \"admin_role\" does not exist"), { code: "42P01" });
+    expect(await isApproverActor("kim@roam.kr")).toBe(true);
+  });
+  it("슬랙 연결자는 읽기 실패여도 그대로", async () => {
+    h.roles = new Error("fetch failed");
+    expect(await isApproverActor("ted@roam.kr")).toBe(true);
+    expect(await isApproverActor("kim@roam.kr")).toBe(false);
   });
 });

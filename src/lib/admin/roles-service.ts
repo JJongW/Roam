@@ -2,7 +2,7 @@
 // 규칙은 lib/admin/roles.ts(순수). 쓸 때마다 change_log(entity admin_role, 열쇠는 메일)에 한 줄 남긴다.
 import type { Repository } from "@/lib/repositories/types";
 import { isMissingTableError } from "@/lib/repositories/errors";
-import { isApproverAdmin, mayPassApproverCheck, passesApproverCheck } from "@/lib/admin/approver";
+import { APPROVAL_PAUSED_NOTICE, TABLE_UNREADABLE, isApproverAdmin, mayPassApproverCheck, passesApproverCheck } from "@/lib/admin/approver";
 import { buildPeople, type Person } from "@/lib/admin/settings";
 import { PERMISSION_KEYS, personState, planRoleChange, type PersonRoleState, type RoleChange, type RoleTables, effectiveAccess } from "./roles";
 
@@ -65,7 +65,11 @@ export async function changeRole(
   if (!actor || !mayPassApproverCheck(actor, allowlist, env)) return { ok: false, status: 403, reason: "권한은 승인자만 바꿀 수 있어요(슬랙 승인자가 설정돼 있으면 슬랙 승인자와 이어진 관리자만)" };
   const load = await loadRoleTables(repo);
   if (load.state === "missing") return { ok: false, status: 503, reason: MISSING_0089 };
-  if (load.state === "error") throw new Error(load.message);
+  if (load.state === "error") {
+    // 슬랙 0명 + 표 못 읽음이면 승인자를 알 수 없어 멈춘다(403, Ted 12-08). 슬랙 연결자는 예전처럼 오류.
+    if (!passesApproverCheck(actor, allowlist, env, TABLE_UNREADABLE)) return { ok: false, status: 403, reason: APPROVAL_PAUSED_NOTICE };
+    throw new Error(load.message);
+  }
   const people = buildPeople(allowlist, env);
   const target = personOf(input.email, people, allowlist, env);
   // 표를 읽은 뒤 다시 본다(#297 검증): 슬랙 0명이면 표의 실효 역할이 승인자인 관리자만. 팀원과 대행은 자기를 올리지 못한다.
