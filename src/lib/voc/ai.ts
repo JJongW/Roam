@@ -183,3 +183,45 @@ export function parseMailAnswer(text: string, asked: number[]): Map<number, Mail
   }
   return out;
 }
+
+// ---------------------------------------------------------------------------
+// AI 주제 붙이기(PRD 인터뷰 9: "AI 주제 붙이기는 빈칸 채우기라 자동"). 30건이 넘으면 주제 묶음(시안 B)이 먼저다.
+// 같은 얘기가 한 묶음에 모이도록 이미 쓰는 주제를 먼저 고르게 한다. 주제는 짧은 명사구(해요체 아님, 라벨 예외 §5).
+// ---------------------------------------------------------------------------
+
+export const TOPIC_MAX = 20;
+
+export function topicPrompt(items: { n: number; source: string; text: string }[], known: string[]): string {
+  return [
+    "아래는 Roam 운영팀이 받은 사용자 의견입니다. 의견마다 무엇에 대한 얘기인지 짧은 주제 하나를 붙입니다.",
+    "주제는 2~20자 한국어 명사구입니다. 예: 지도 로딩, 지도에서 위치 찾기, 부스 검색, 로그인, 가격 정보, 행사 정보 문의, 좋았던 점.",
+    known.length ? `이미 쓰는 주제: ${known.map(safe).join(", ")}` : "이미 쓰는 주제: (없음)",
+    "뜻이 같으면 이미 쓰는 주제를 그대로 씁니다. 맞는 것이 없을 때만 새 주제를 만듭니다.",
+    '"전시"라는 말과 가운뎃점은 쓰지 않습니다. 행사는 "박람회"나 "행사"라고 씁니다.',
+    "",
+    ...items.map((i) => `<item n="${i.n}" source="${i.source}">${safe(i.text)}</item>`),
+    "",
+    '답 모양: {"items":[{"n":1,"topic":"지도 로딩"}]} 모든 n에 대해 한 줄씩.',
+  ].join("\n");
+}
+
+const topicAnswer = z.object({ items: z.array(z.object({ n: z.number().int(), topic: z.string() })) });
+
+/** 주제 다듬기: 가운뎃점은 쉼표로, 앞뒤 공백과 끝 마침표를 자른다. "전시"가 들었거나 길이가 맞지 않으면 null(다음에 사람이 본다). */
+export function cleanTopic(raw: string): string | null {
+  const t = raw.replace(/\s*[·ㆍ]\s*/g, ", ").replace(/\s+/g, " ").trim().replace(/[.。]+$/, "").trim();
+  const len = [...t].length;
+  if (len < 2 || len > TOPIC_MAX || t.includes("전시")) return null;
+  return t;
+}
+
+export function parseTopicAnswer(text: string, asked: number[]): Map<number, string | null> {
+  const parsed = topicAnswer.parse(extractJsonObject(text));
+  const allowed = new Set(asked);
+  const out = new Map<number, string | null>();
+  for (const it of parsed.items) {
+    if (!allowed.has(it.n) || out.has(it.n)) continue;
+    out.set(it.n, cleanTopic(it.topic));
+  }
+  return out;
+}

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getRepository } from "@/lib/repositories";
 import type { Repository } from "@/lib/repositories/types";
 import { createMemoryPenguinStore } from "@/lib/penguin/store";
-import { classifyComments, copyBrandReplies, mailVocText, sortVisitorMail } from "./run";
+import { classifyComments, copyBrandReplies, labelTopics, mailVocText, sortVisitorMail } from "./run";
 import { runVocPass, vocPassFailed, vocPassSummary } from "./pass";
 
 let repo: Repository;
@@ -47,7 +47,7 @@ describe("인스타 댓글 고르기", () => {
     expect(r.failedBatches).toBe(1);
     expect(await repo.listIgComments({ filter: "unchecked", limit: 10 })).toHaveLength(3);
     const ok = { notReady: false, checked: 0, toVoc: 0, failedBatches: 0 };
-    expect(vocPassFailed({ comments: r, replies: ok, mail: ok })).toBe(true);
+    expect(vocPassFailed({ comments: r, replies: ok, mail: ok, topics: ok })).toBe(true);
   });
 
   it("사람이 먼저 올린 댓글은 다시 옮기지 않는다", async () => {
@@ -70,8 +70,11 @@ describe("인스타 댓글 고르기", () => {
   });
 
   it("한 회차 요약", async () => {
-    const r = await runVocPass({ repo, ask: answer(["question", "none", "complaint"]), apply: true, log });
-    expect(vocPassSummary(r)).toBe("댓글 3개 읽고 2개 VOC로, 브랜드 답장 표 없음, 메일 0개 읽고 0개 VOC로");
+    const comments = answer(["question", "none", "complaint"]);
+    const ask = async (p: string) =>
+      p.includes("주제 하나를 붙입니다") ? JSON.stringify({ items: [{ n: 1, topic: "운영 시간" }, { n: 2, topic: "운영 시간" }] }) : comments();
+    const r = await runVocPass({ repo, ask, apply: true, log });
+    expect(vocPassSummary(r)).toBe("댓글 3개 읽고 2개 VOC로, 브랜드 답장 표 없음, 메일 0개 읽고 0개 VOC로, 주제 2개 읽고 2개 붙임");
     expect(vocPassFailed(r)).toBe(false);
   });
 });
@@ -127,5 +130,36 @@ describe("방문객 메일", () => {
     expect(mailVocText(null, "가".repeat(20_000)).endsWith("(뒷부분은 메일에 있어요)")).toBe(true);
     expect([...mailVocText(null, "가".repeat(20_000))].length).toBeLessThanOrEqual(10_000);
     expect(mailVocText("  ", "본문")).toBe("본문");
+  });
+});
+
+describe("AI 주제 붙이기", () => {
+  it("빈 주제에만 붙이고, 사람이 붙인 주제는 덮지 않고, 못 다듬은 주제는 비워 두되 다시 묻지 않는다", async () => {
+    await repo.insertVocFeedback({ entry: "romi", platform: "ios", text: "지도가 느려요" });
+    await repo.insertVocFeedback({ entry: "settings", platform: "web", text: "전시 정보가 틀려요" });
+    const human = await repo.addVocItem({ source: "instagram_dm", text: "로그인이 안 돼요", sourceRef: "paste:1", addedBy: "ted@roam.kr" });
+    if (human === "not-ready") throw new Error("not-ready");
+    const list0 = await repo.listVocFeedback({ limit: 10 });
+    if (list0 === "not-ready") throw new Error("not-ready");
+    list0.find((f) => f.id === human.feedback.id);
+    const store = (globalThis as unknown as { __roamStore: { vocFeedback: { id: string; tags: string[] }[] } }).__roamStore;
+    store.vocFeedback.find((f) => f.id === human.feedback.id)!.tags = ["계정"];
+    const prompts: string[] = [];
+    const ask = async (p: string) => {
+      prompts.push(p);
+      const order = [...p.matchAll(/<item n="(\d+)" source="[^"]+">([^<]*)<\/item>/g)].map((m) => ({ n: Number(m[1]), text: m[2] }));
+      const topicOf = (t: string) => (t.includes("느려") ? "지도 로딩" : t.includes("전시") ? "전시 정보" : "로그인");
+      return JSON.stringify({ items: order.map((o) => ({ n: o.n, topic: topicOf(o.text) })) });
+    };
+    const r = await labelTopics({ repo, ask, apply: true, log });
+    expect(r).toMatchObject({ checked: 3, toVoc: 1 });
+    expect(prompts[0]).toContain("이미 쓰는 주제: 계정");
+    const list = await repo.listVocFeedback({ limit: 10 });
+    if (list === "not-ready") throw new Error("not-ready");
+    const tagOf = (t: string) => list.find((f) => f.text === t)!.tags;
+    expect(tagOf("지도가 느려요")).toEqual(["지도 로딩"]);
+    expect(tagOf("전시 정보가 틀려요")).toEqual([]);
+    expect(tagOf("로그인이 안 돼요")).toEqual(["계정"]);
+    expect(await repo.listVocForTopic(10)).toEqual([]);
   });
 });

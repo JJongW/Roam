@@ -144,6 +144,7 @@ framer-motion · zustand · Zod · Supabase(Postgres) · Google Gemini(@google/g
   같은 워커가 펭귄 받은 글(`penguin_inbound`)의 서비스 칭찬과 불편 문장만(원문에서 찾은 것만) `brand_reply`로, 현황판에 없는 메일(`voc_mail`, Aside `[새 연락]`에서
   브랜드 칸 없이 온 것)은 방문객 메일만 `mail`로 옮긴다(0098). 인스타 DM은 `/admin/voc`에 붙여 넣는다. 잘못 옮긴 줄은 "VOC에서 빼기"(removed_at, 앱 밖 출처는 뺀 지 90일 뒤 정리 크론이 지움). 답장은 최근 30일 것만 읽는다.
   `docs/decisions/2026-12-09_VOC-브랜드-답장-메일-DM.md`.
+  마지막 단계는 AI 주제 붙이기: 주제(tags 첫 칸)가 빈 줄에만 넣고 `topic_checked_at`을 남긴다(사람이 붙인 주제는 덮지 않음). `/admin/voc`는 30건까지 받은함, 넘으면 주제 묶음(시안 B, `VocBoard`)이 먼저.
 - **인스타 카드뉴스 자동 게시**: `npm run ig:publish -- --dir <JPG 폴더> --caption <캡션.txt> (--brands <브랜드.json> | --no-brands) [--check | --publish]`
   — **허락 문**: 게시물에 나온 브랜드를 `publish-brands.v1` 파일(출전 id와 용도)로 밝히거나, 없으면 `--no-brands`.
   허락 기록(participant_permission granted/partial + 맞는 allowed_use), 연락 금지, 내려 달라는 요청을 읽어 걸리면

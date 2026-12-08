@@ -3132,6 +3132,7 @@ export class MockRepository implements Repository {
       author: null,
       removedAt: null,
       removedBy: null,
+      topicCheckedAt: null,
     });
     return "saved";
   }
@@ -3179,6 +3180,7 @@ export class MockRepository implements Repository {
       author: row.author ?? null,
       removedAt: null,
       removedBy: null,
+      topicCheckedAt: null,
     };
     list.push(created);
     return { feedback: structuredClone(created), created: true };
@@ -3187,6 +3189,21 @@ export class MockRepository implements Repository {
   async getVocFeedback(id: string): Promise<VocFeedback | null | "not-ready"> {
     const row = (store().vocFeedback ?? []).find((r) => r.id === id);
     return row ? structuredClone(row) : null;
+  }
+
+  async listVocForTopic(limit: number): Promise<VocFeedback[] | "not-ready"> {
+    return (store().vocFeedback ?? [])
+      .filter((r) => !r.removedAt && !r.topicCheckedAt)
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+      .slice(0, limit)
+      .map((r) => structuredClone(r));
+  }
+
+  async setVocTopic(id: string, topic: string | null): Promise<void> {
+    const row = (store().vocFeedback ?? []).find((r) => r.id === id);
+    if (!row) return;
+    if (topic && row.tags.length === 0) row.tags = [topic];
+    row.topicCheckedAt = now();
   }
 
   async removeVocItem(id: string, by: string): Promise<VocFeedback | null | "not-ready"> {

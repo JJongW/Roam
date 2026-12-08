@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { maskAuthor, maskPersonal, vocTags } from "./view";
+import { groupByTopic, maskAuthor, maskPersonal, vocTags } from "./view";
 import type { VocFeedback } from "@/lib/types";
 
 describe("개인 정보 가리기(목록)", () => {
@@ -38,6 +38,7 @@ describe("꼬리표", () => {
     author: "@visitor_kim",
     removedAt: null,
     removedBy: null,
+    topicCheckedAt: null,
   };
   it("앱 밖 출처는 보낸 분을 가려서, 옮긴 쪽을 보인다", () => {
     expect(vocTags(base, () => undefined)).toEqual([
@@ -52,5 +53,22 @@ describe("꼬리표", () => {
     expect(vocTags({ ...b, author: "일미터" }, () => undefined)).toContainEqual({ name: "브랜드", value: "일미터" });
     const masked = vocTags({ ...b, author: "hello@brand.kr" }, () => undefined).find((t) => t.name === "브랜드");
     expect(masked?.value).not.toContain("hello@brand.kr");
+  });
+});
+
+describe("주제 묶음(시안 B)", () => {
+  const mk = (id: string, tag: string | null, source: VocFeedback["source"], slug: string | null): VocFeedback => ({
+    id, createdAt: "2026-12-08T00:00:00Z", source, entry: null, platform: null, appVersion: null, exhibitionSlug: slug, screen: null,
+    userId: null, deviceId: null, text: id, status: "new", tags: tag ? [tag] : [], sourceRef: null, addedBy: null, author: null,
+    removedAt: null, removedBy: null, topicCheckedAt: null,
+  });
+  it("건수 많은 주제부터, 한 건짜리는 기타, 주제 없음은 맨 뒤. 출처와 행사별로 센다", () => {
+    const g = groupByTopic(
+      [mk("1", "지도 로딩", "app", "a"), mk("2", "지도 로딩", "instagram", "a"), mk("3", "지도 로딩", "app", null), mk("4", "가격", "survey", null), mk("5", null, "app", null), mk("6", "로그인", "app", null), mk("7", "로그인", "app", null)],
+      (s) => (s === "a" ? "새해 준비상점" : undefined),
+    );
+    expect(g.map((x) => [x.topic, x.ids.length])).toEqual([["지도 로딩", 3], ["로그인", 2], ["기타", 1], ["주제 아직 없음", 1]]);
+    expect(g[0].sources).toEqual([{ name: "앱 안 의견", count: 2 }, { name: "인스타 댓글", count: 1 }]);
+    expect(g[0].fairs).toEqual([{ name: "새해 준비상점", count: 2 }, { name: "행사 없음", count: 1 }]);
   });
 });

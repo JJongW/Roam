@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { brandReplyPrompt, commentPrompt, extractJsonObject, findQuote, mailPrompt, parseBrandReplyAnswer, parseCommentAnswer, parseMailAnswer, VOC_SYSTEM } from "./ai";
+import { brandReplyPrompt, commentPrompt, extractJsonObject, findQuote, mailPrompt, parseBrandReplyAnswer, parseCommentAnswer, parseMailAnswer, VOC_SYSTEM, cleanTopic, parseTopicAnswer, topicPrompt } from "./ai";
 
 describe("VOC 댓글 고르기 프롬프트", () => {
   it("댓글 id와 계정은 넣지 않고 번호와 글만 넣는다. 꺾쇠는 바꿔 묶음을 깨지 못한다", () => {
@@ -61,5 +61,19 @@ describe("메일 가르기", () => {
     expect(p).toContain("보낸 곳 도메인: gmail.com");
     expect(p).not.toContain("v@gmail.com");
     expect([...parseMailAnswer('{"items":[{"n":1,"kind":"visitor"}]}', [1]).entries()]).toEqual([[1, "visitor"]]);
+  });
+});
+
+describe("주제 붙이기", () => {
+  it("가운뎃점은 쉼표로, 끝 마침표는 자르고, 전시가 들었거나 길이가 안 맞으면 버린다", () => {
+    expect(cleanTopic(" 가격·혼잡. ")).toBe("가격, 혼잡");
+    expect(cleanTopic("전시 정보")).toBeNull();
+    expect(cleanTopic("가")).toBeNull();
+    expect(cleanTopic("가".repeat(21))).toBeNull();
+  });
+  it("이미 쓰는 주제를 프롬프트에 넣고, 답을 읽는다", () => {
+    const p = topicPrompt([{ n: 1, source: "app", text: "지도가 느려요" }], ["지도 로딩"]);
+    expect(p).toContain("이미 쓰는 주제: 지도 로딩");
+    expect([...parseTopicAnswer('{"items":[{"n":1,"topic":"지도 로딩"},{"n":2,"topic":"x"}]}', [1]).entries()]).toEqual([[1, "지도 로딩"]]);
   });
 });

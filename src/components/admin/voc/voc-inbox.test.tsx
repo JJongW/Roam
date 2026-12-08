@@ -26,6 +26,7 @@ const f: VocFeedback = {
   author: null,
   removedAt: null,
   removedBy: null,
+  topicCheckedAt: null,
 };
 
 afterEach(() => vi.unstubAllGlobals());
