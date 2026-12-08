@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import type { AdminPermissionKey } from "@/lib/types";
 import { accessNotices, deniedMessage, hasAccess, judgeAccess, resolveAdminAccess, SLACK_APPROVER_MESSAGE } from "./access";
-import { NO_SLACK_APPROVER_NOTICE } from "./approver";
+import { APPROVAL_PAUSED_NOTICE, NO_SLACK_APPROVER_NOTICE } from "./approver";
 import type { RoleTables } from "./roles";
 
 const ALLOW = ["ted@roam.kr", "kim@roam.kr", "aside@roam.kr"];
@@ -244,5 +244,32 @@ describe("deniedMessage", () => {
     expect(deniedMessage({ role: "approver" })).toBe("이 화면은 승인자만 볼 수 있어요");
     expect(deniedMessage("destructive")).toContain("삭제, 합치기, 운영 등록");
     for (const k of ["read", "edit", "approve", "destructive", "manage-roles"] as const) expect(deniedMessage(k)).toMatch(/요$/);
+  });
+});
+
+// Ted 12-08: 슬랙 승인자 0명 + 역할 표 못 읽음(error)이면 승인을 멈춘다. 읽기 화면은 막지 않는다.
+describe("슬랙 0명 + 역할 표 읽기 실패", () => {
+  const err = { state: "error" as const, message: "fetch failed" };
+  it("아무도 승인과 권한 바꾸기를 못 지나가고, 맨 위에 한 줄", () => {
+    for (const email of ["ted@roam.kr", "kim@roam.kr"]) {
+      const a = resolve(email, err, true, {});
+      expect(a.slackApprover).toBe(false);
+      expect(a.perms.approve || a.perms["manage-roles"]).toBe(false);
+      expect(judgeAccess(a, "approve", { slackApprover: true }).ok).toBe(false);
+      expect(judgeAccess(a, "manage-roles").ok).toBe(false);
+      expect(judgeAccess(a, "read").ok && judgeAccess(a, "edit").ok).toBe(true);
+      expect(accessNotices(a)).toContain(APPROVAL_PAUSED_NOTICE);
+      expect(accessNotices(a)).not.toContain(NO_SLACK_APPROVER_NOTICE);
+    }
+  });
+  it("표가 아직 없으면(missing) 예전대로 관리자 누구나 승인돼요", () => {
+    const a = resolve("kim@roam.kr", { state: "missing" }, true, {});
+    expect(a.slackApprover && a.perms.approve && a.perms["manage-roles"]).toBe(true);
+    expect(accessNotices(a)).not.toContain(APPROVAL_PAUSED_NOTICE);
+  });
+  it("슬랙 연결자는 표를 못 읽어도 그대로 승인돼요", () => {
+    const ted = resolve("ted@roam.kr", err);
+    expect(ted.slackApprover && ted.perms.approve && ted.perms["manage-roles"]).toBe(true);
+    expect(accessNotices(ted)).not.toContain(APPROVAL_PAUSED_NOTICE);
   });
 });

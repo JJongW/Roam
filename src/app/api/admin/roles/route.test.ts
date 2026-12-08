@@ -121,3 +121,21 @@ describe("POST /api/admin/roles: 슬랙 승인자가 0명", () => {
     expect((await post("ted@roam.kr", { type: "role", role: "approver" })).status).toBe(200);
   });
 });
+
+describe("POST /api/admin/roles: 슬랙 0명 + 역할 표 읽기 실패", () => {
+  it("승인을 멈춰서 403, 바꾸지 않는다(Ted 12-08)", async () => {
+    vi.stubEnv("SLACK_APPROVER_USER_IDS", "");
+    vi.stubEnv("ADMIN_SLACK_USER_IDS", "");
+    const repo = await getRepository();
+    const spy = vi.spyOn(repo, "listAdminRoles").mockRejectedValue(new Error("fetch failed"));
+    try {
+      h.actor = "ted@roam.kr";
+      const res = await post("pal@roam.kr", { type: "role", role: "member" });
+      expect(res.status).toBe(403);
+      expect(JSON.stringify(await res.json())).toContain("승인을 잠시 멈췄어요");
+    } finally {
+      spy.mockRestore();
+    }
+    expect(await repo.listAdminRoles()).toEqual([]);
+  });
+});

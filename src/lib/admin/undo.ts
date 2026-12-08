@@ -8,7 +8,7 @@ import { planDealUndo } from "./sales";
 import { applyPlan, MISSING_0087, SOURCE } from "./sales-service";
 import { changeRole, loadRoleTables, MISSING_0089 } from "./roles-service";
 import { personState, undoState } from "./roles";
-import { mayPassApproverCheck } from "@/lib/admin/approver";
+import { APPROVAL_PAUSED_NOTICE, TABLE_UNREADABLE, mayPassApproverCheck, passesApproverCheck } from "@/lib/admin/approver";
 
 /** 되돌리기 버튼을 보여 줄 이력 줄. */
 export const UNDOABLE_ENTITIES = new Set(["sales_deal", "sales_deal_payment", "admin_role"]);
@@ -37,7 +37,11 @@ export async function undoChange(
     if (!ctx.actor || !mayPassApproverCheck(ctx.actor, ctx.allowlist, ctx.env)) return { ok: false, status: 403, reason: "권한은 승인자만 바꿀 수 있어요(슬랙 승인자가 설정돼 있으면 슬랙 승인자와 이어진 관리자만)" };
     const load = await loadRoleTables(repo);
     if (load.state === "missing") return { ok: false, status: 503, reason: MISSING_0089 };
-    if (load.state === "error") throw new Error(load.message);
+    if (load.state === "error") {
+      // 슬랙 0명 + 표 못 읽음이면 승인 멈춤(changeRole과 같은 403).
+      if (!passesApproverCheck(ctx.actor, ctx.allowlist, ctx.env, TABLE_UNREADABLE)) return { ok: false, status: 403, reason: APPROVAL_PAUSED_NOTICE };
+      throw new Error(load.message);
+    }
     const next = undoState(personState(c.entityId, load.tables), c.fieldDiffs);
     const r = await changeRole(repo, {
       actor: ctx.actor,
