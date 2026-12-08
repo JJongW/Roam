@@ -75,17 +75,50 @@ function folderOf(o: Pick<StoredObject, "bucket" | "path">): string | null {
 }
 
 /**
+ * slide_urls의 http 주소에서 버킷과 버킷 안 경로를 뽑는다(공개 주소, 서명 주소). 정리 대상 버킷이 아니거나 모양이 다르면 null.
+ * 예: https://x.supabase.co/storage/v1/object/public/ig-publish/2026-12-01-sdw-08/01.jpg
+ */
+export function storagePathFromUrl(url: string): { bucket: CleanupBucket; path: string } | null {
+  let pathname: string;
+  try {
+    pathname = decodeURIComponent(new URL(url).pathname);
+  } catch {
+    return null;
+  }
+  const m = /\/storage\/v1\/object\/(?:public|sign|authenticated)\/([^/]+)\/(.+)$/.exec(pathname);
+  if (!m) return null;
+  const bucket = CLEANUP_BUCKETS.find((b) => b === m[1]);
+  return bucket ? { bucket, path: m[2] } : null;
+}
+
+const dirOf = (path: string) => (path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "");
+
+/** 뽑을 수 없는 http 주소의 마지막 폴더 이름(지우지 않게 막을 때만 쓴다). 없으면 null. */
+function lastFolderOfUrl(url: string): string | null {
+  let pathname: string;
+  try {
+    pathname = decodeURIComponent(new URL(url).pathname);
+  } catch {
+    pathname = url.split(/[?#]/)[0];
+  }
+  const parts = pathname.split("/").filter(Boolean);
+  return parts.length >= 2 ? parts[parts.length - 2] : null;
+}
+
+/**
  * 지울 사진을 고른다.
  * - 편과 이어진 사진: 그 편이 posted이고 게시한 지 7일이 지났을 때만. 게시 전, 예약, 보류 편은 절대 고르지 않는다.
- *   잇는 길은 둘이다. card_news_preview.slide_urls에 적힌 경로(가장 확실), 그리고 편 폴더 이름(--preview와 --episode 게시).
- *   한 폴더가 여러 편에 걸리면(이름이 겹침) 모두 지울 수 있을 때만 고른다.
+ *   잇는 길은 셋이다. card_news_preview.slide_urls에 적힌 경로나 http 주소에서 뽑은 버킷 경로(가장 확실),
+ *   그리고 편 폴더 이름(--preview와 --episode 게시). 한 폴더가 여러 편에 걸리면 모두 지울 수 있을 때만 고른다.
+ * - slide_urls의 http 주소에서 경로를 뽑지 못하면, 그 편이 지울 수 있는 편이 아닌 한 그 주소의 마지막 폴더 이름과 같은
+ *   폴더의 사진(두 버킷 모두)을 지우지 않는다.
  * - 편을 모르는 사진: 만든 지 30일이 지났을 때만.
  * 오래된 것부터 늘어놓는다(상한에 걸려도 오래된 것부터 지운다).
  */
 export function planCleanup(input: {
   objects: StoredObject[];
   episodes: CleanupEpisode[];
-  /** 편마다 card_news_preview에 적힌 장 경로(비공개 버킷 안). */
+  /** 편마다 card_news_preview에 적힌 장 경로(비공개 버킷 안 경로나 예전 http 주소). */
   previewPaths: { episodeId: string; paths: string[] }[];
   now: Date;
 }): CleanupPlan {
@@ -96,28 +129,45 @@ export function planCleanup(input: {
     const k = episodeFolder(e.slug, e.no);
     byFolder.set(k, [...(byFolder.get(k) ?? []), e]);
   }
-  // 미리보기 줄이 가리키는 폴더(장과 caption.txt가 같이 있다).
-  const previewFolder = new Map<string, CleanupEpisode[]>();
+  // 미리보기 줄이 가리키는 폴더(버킷마다). 장과 caption.txt가 같이 있다.
+  const rowFolder = new Map<string, CleanupEpisode[]>();
+  const key = (bucket: string, dir: string) => `${bucket}\0${dir}`;
+  const link = (bucket: CleanupBucket, path: string, ep: CleanupEpisode) => {
+    if (!path.includes("/")) return;
+    const k = key(bucket, dirOf(path));
+    rowFolder.set(k, [...(rowFolder.get(k) ?? []), ep]);
+  };
+  // 경로를 뽑지 못한 주소의 폴더 이름. 지울 수 없는 편이 걸려 있으면 그 이름의 폴더는 남긴다.
+  const guarded = new Set<string>();
   for (const p of input.previewPaths) {
     const ep = byId.get(p.episodeId);
-    if (!ep) continue;
     for (const path of p.paths) {
-      if (/^https?:/.test(path) || !path.includes("/")) continue;
-      const dir = path.slice(0, path.lastIndexOf("/"));
-      previewFolder.set(dir, [...(previewFolder.get(dir) ?? []), ep]);
+      if (/^https?:/i.test(path)) {
+        const parsed = storagePathFromUrl(path);
+        if (parsed && ep) link(parsed.bucket, parsed.path, ep);
+        else if (!parsed && !(ep && postedLongAgo(ep, now))) {
+          const name = lastFolderOfUrl(path);
+          if (name) guarded.add(name);
+        }
+        continue;
+      }
+      if (ep) link(PREVIEW_BUCKET, path, ep);
     }
   }
+  const isGuarded = (dir: string) => dir.split("/").some((seg) => guarded.has(seg));
   const label = (e: CleanupEpisode) => `${e.slug}:${e.no}`;
 
   const candidates: CleanupCandidate[] = [];
   let keptLinked = 0;
   let keptUnlinked = 0;
   for (const o of input.objects) {
-    const dir = o.path.includes("/") ? o.path.slice(0, o.path.lastIndexOf("/")) : "";
-    const linked = new Set<CleanupEpisode>([
-      ...(o.bucket === PREVIEW_BUCKET ? (previewFolder.get(dir) ?? []) : []),
-      ...(byFolder.get(folderOf(o) ?? "\0") ?? []),
-    ]);
+    const dir = dirOf(o.path);
+    const linked = new Set<CleanupEpisode>([...(rowFolder.get(key(o.bucket, dir)) ?? []), ...(byFolder.get(folderOf(o) ?? "\0") ?? [])]);
+    if (isGuarded(dir)) {
+      if (linked.size > 0) keptLinked++;
+      else keptUnlinked++;
+      continue;
+    }
     if (linked.size > 0) {
       const eps = [...linked];
       if (eps.every((e) => postedLongAgo(e, now))) candidates.push({ ...o, reason: "posted", episode: eps.map(label).join(", ") });

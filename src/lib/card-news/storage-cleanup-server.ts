@@ -20,7 +20,8 @@ export function supabaseCleanupStorage(db: SupabaseClient): CleanupStorage {
       const out: StoredObject[] = [];
       // list()는 한 폴더만 보여 준다. 폴더(id가 null)는 따라 내려간다.
       const walk = async (prefix: string): Promise<void> => {
-        for (let offset = 0; ; offset += PAGE) {
+        // 서버가 한 번에 주는 개수를 PAGE보다 적게 막아 둘 수 있어, 받은 만큼 넘기고 빈 쪽이 올 때까지 읽는다.
+        for (let offset = 0; ; ) {
           const { data, error } = await db.storage.from(bucket).list(prefix, { limit: PAGE, offset, sortBy: { column: "name", order: "asc" } });
           if (error) throw new Error(`[storage-cleanup] ${bucket}/${prefix} 목록 실패: ${error.message}`);
           for (const f of data ?? []) {
@@ -31,7 +32,8 @@ export function supabaseCleanupStorage(db: SupabaseClient): CleanupStorage {
               out.push({ bucket, path, createdAt: f.created_at, size: typeof size === "number" ? size : null });
             }
           }
-          if (!data || data.length < PAGE) break;
+          if (!data || data.length === 0) break;
+          offset += data.length;
         }
       };
       await walk("");
@@ -46,25 +48,38 @@ export function supabaseCleanupStorage(db: SupabaseClient): CleanupStorage {
   };
 }
 
+/**
+ * 끊어 읽은 줄 수가 전체 개수와 같은지 본다. 서버 max_rows가 한 번에 주는 줄을 PAGE보다 적게 막아 두면 "덜 받은 쪽"이 조용히
+ * 끝난 것처럼 보인다. 그러면 편과 잇지 못한 사진이 "편을 모르는 사진"이 되어 더 지우게 되니, 지우기 전에 멈춘다.
+ */
+function assertComplete(what: string, got: number, total: number | null) {
+  if (total === null) throw new Error(`[storage-cleanup] ${what} 전체 개수를 받지 못해 멈췄어요`);
+  if (got !== total) throw new Error(`[storage-cleanup] ${what}를 ${total}줄 중 ${got}줄만 읽어 멈췄어요`);
+}
+
 type EpisodeRow = { id: string; no: number; status: CardNewsStatus; posted_at: string | null; exhibition: { slug: string } | { slug: string }[] | null };
 
 export function supabaseCleanupData(db: SupabaseClient): CleanupData {
   return {
     async episodes() {
       const rows: EpisodeRow[] = [];
-      for (let from = 0; ; from += PAGE) {
-        const { data, error } = await db
+      let total: number | null = null;
+      for (let from = 0; ; ) {
+        const { data, error, count } = await db
           .from("card_news_episode")
-          .select("id, no, status, posted_at, exhibition:exhibition_id(slug)")
+          .select("id, no, status, posted_at, exhibition:exhibition_id(slug)", { count: "exact" })
           .order("id", { ascending: true })
           .range(from, from + PAGE - 1);
         if (error) {
           if (isMissingTableError(error)) throw new MissingTableError("card_news_episode", error.code);
           throw new Error(`[storage-cleanup] 카드뉴스 편 읽기 실패: ${error.message}`);
         }
+        total ??= count;
         rows.push(...((data ?? []) as unknown as EpisodeRow[]));
-        if (!data || data.length < PAGE) break;
+        from += data?.length ?? 0;
+        if (!data || data.length === 0 || rows.length >= (total ?? Infinity)) break;
       }
+      assertComplete("카드뉴스 편", rows.length, total);
       return rows.map((r): CleanupEpisode => {
         const ex = Array.isArray(r.exhibition) ? r.exhibition[0] : r.exhibition;
         // 박람회 slug를 모르면 그 편 사진을 "편을 모르는 사진"으로 잘못 볼 수 있다. 멈춘다.
@@ -74,10 +89,11 @@ export function supabaseCleanupData(db: SupabaseClient): CleanupData {
     },
     async previewPaths() {
       const out: { episodeId: string; paths: string[] }[] = [];
-      for (let from = 0; ; from += PAGE) {
-        const { data, error } = await db
+      let total: number | null = null;
+      for (let from = 0; ; ) {
+        const { data, error, count } = await db
           .from("card_news_preview")
-          .select("episode_id, slide_urls")
+          .select("episode_id, slide_urls", { count: "exact" })
           .order("episode_id", { ascending: true })
           .range(from, from + PAGE - 1);
         if (error) {
@@ -85,9 +101,12 @@ export function supabaseCleanupData(db: SupabaseClient): CleanupData {
           if (isMissingTableError(error)) return [];
           throw new Error(`[storage-cleanup] 미리보기 읽기 실패: ${error.message}`);
         }
+        total ??= count;
         for (const r of (data ?? []) as { episode_id: string; slide_urls: string[] | null }[]) out.push({ episodeId: r.episode_id, paths: r.slide_urls ?? [] });
-        if (!data || data.length < PAGE) break;
+        from += data?.length ?? 0;
+        if (!data || data.length === 0 || out.length >= (total ?? Infinity)) break;
       }
+      assertComplete("미리보기", out.length, total);
       return out;
     },
   };

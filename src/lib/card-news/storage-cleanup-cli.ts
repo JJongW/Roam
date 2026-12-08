@@ -29,6 +29,8 @@ export function parseCleanupArgs(argv: string[]): CleanupCliArgs | { error: stri
       args.now = v;
     } else return { error: `모르는 옵션이에요: ${a}` };
   }
+  // 다른 시각으로 규칙을 맞춰 보는 것은 확인용이다. 그 시각으로 실제로 지우면 아직 남겨야 할 사진이 지워질 수 있다.
+  if (args.now && args.apply) return { error: "--now는 드라이런에서만 쓸 수 있어요. --apply와 같이 쓰지 말아 주세요" };
   return args;
 }
 

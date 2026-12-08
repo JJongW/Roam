@@ -6,6 +6,7 @@ import {
   planCleanup,
   postedLongAgo,
   reportSummary,
+  storagePathFromUrl,
   runStorageCleanup,
   type CleanupBucket,
   type CleanupData,
@@ -131,6 +132,37 @@ describe("planCleanup", () => {
     expect(p.keptLinked).toBe(2);
   });
 
+  it("slide_urls의 http 주소에서 버킷 경로를 뽑아 편과 잇는다(예약, 보류 편의 예전 키 사진을 30일 규칙으로 지우지 않음)", () => {
+    const url = "https://abc.supabase.co/storage/v1/object/public/ig-publish/2026-10-01-sdw-08/01.jpg";
+    const old = obj("ig-publish", "2026-10-01-sdw-08/02.jpg", daysAgo(60));
+    for (const status of ["scheduled", "held"] as const) {
+      const p = plan([old], [ep({ status, postedAt: null })], [{ episodeId: "e6", paths: [url] }]);
+      expect(p.candidates).toEqual([]);
+      expect(p.keptLinked).toBe(1);
+    }
+    const gone = plan([old], [ep()], [{ episodeId: "e6", paths: [url] }]);
+    expect(gone.candidates.map((c) => [c.reason, c.episode])).toEqual([["posted", "newyear-store-2026:6"]]);
+  });
+
+  it("서명 주소와 card-preview 주소도 뽑는다", () => {
+    expect(storagePathFromUrl("https://abc.supabase.co/storage/v1/object/sign/card-preview/a-1/20261201T050000Z/01.jpg?token=x")).toEqual({
+      bucket: "card-preview",
+      path: "a-1/20261201T050000Z/01.jpg",
+    });
+    expect(storagePathFromUrl("https://cdn.example.com/2026-10-01-sdw-08/01.jpg")).toBeNull();
+    expect(storagePathFromUrl("https://abc.supabase.co/storage/v1/object/public/other/x/01.jpg")).toBeNull();
+  });
+
+  it("뽑을 수 없는 주소는 지울 수 없는 편이면 그 폴더 이름의 사진을 남기고, 게시 7일 지난 편이면 막지 않는다", () => {
+    const url = "https://cdn.example.com/files/2026-10-01-sdw-08/01.jpg";
+    const old = obj("ig-publish", "2026-10-01-sdw-08/01.jpg", daysAgo(60));
+    const kept = plan([old], [ep({ status: "held", postedAt: null })], [{ episodeId: "e6", paths: [url] }]);
+    expect(kept.candidates).toEqual([]);
+    expect(kept.keptUnlinked).toBe(1);
+    const free = plan([old], [ep()], [{ episodeId: "e6", paths: [url] }]);
+    expect(free.candidates.map((c) => c.reason)).toEqual(["unlinked"]);
+  });
+
   it("한 폴더가 두 편에 걸리면 둘 다 지울 수 있을 때만 고른다", () => {
     const path = "shared/20261101T050000Z/01.jpg";
     const p = plan(
@@ -220,6 +252,19 @@ describe("runCleanupCli", () => {
     expect(code).toBe(0);
     expect(remove).toHaveBeenCalledOnce();
     expect(lines.at(-1)).toContain("1개를 지웠어요");
+  });
+
+  it("--now와 --apply를 같이 주면 아무것도 하지 않고 멈춘다", async () => {
+    const { code, lines, remove } = await cli(["--apply", "--now", "2027-01-01T00:00:00Z"]);
+    expect(code).toBe(1);
+    expect(remove).not.toHaveBeenCalled();
+    expect(lines[0]).toContain("--now는 드라이런에서만 쓸 수 있어요");
+  });
+
+  it("--now만 주면 그 시각으로 드라이런한다", async () => {
+    const { code, remove } = await cli(["--now", "2027-01-01T00:00:00Z"]);
+    expect(code).toBe(0);
+    expect(remove).not.toHaveBeenCalled();
   });
 
   it("모르는 옵션이면 아무것도 하지 않고 멈춘다", async () => {

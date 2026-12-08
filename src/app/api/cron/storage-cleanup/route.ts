@@ -17,6 +17,8 @@ import { supabaseCleanupData, supabaseCleanupStorage } from "@/lib/card-news/sto
  *
  * 지우는 잡이라 다른 cron과 달리 CRON_SECRET이 없으면 돌지 않는다(401). 카드뉴스 편 표(0084)가 없으면 503.
  */
+// 다른 cron(brand-appear, penguin-morning)과 같은 60초. 이 프로젝트에서 쓰는 가장 긴 값이고, 더 길게 주면 플랜에 따라 배포가 막힐 수 있다.
+// 목록(편, 미리보기, 두 버킷)을 다 읽은 뒤에야 지우기 시작하므로, 읽다가 시간이 다 되면 하나도 지우지 않고 끝난다.
 export const maxDuration = 60;
 
 export async function GET(req: Request) {
