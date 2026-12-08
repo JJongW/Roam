@@ -69,8 +69,8 @@ export function vocTags(f: VocFeedback, fairName: (slug: string) => string | und
     f.source === "app"
       ? { name: "보낸 분", value: f.userId ? "로그인함" : "로그인 안 함" }
       : f.source === "brand_reply"
-        ? // 브랜드 이름은 개인 정보가 아니라 가리지 않는다.
-          { name: "브랜드", value: f.author ?? "모름" }
+        ? // 브랜드 이름은 개인 정보가 아니라 가리지 않는다. 현황판 이름이 없어 보낸 주소가 들어온 경우만 가린다.
+          { name: "브랜드", value: (f.author?.includes("@") ? maskAuthor(f.author) : f.author) ?? "모름" }
         : { name: "보낸 분", value: maskAuthor(f.author) ?? "모름" },
     f.addedBy ? { name: "옮긴 쪽", value: f.addedBy === "ai" ? "AI가 골라 옮김" : "사람이 골라 옮김" } : null,
   ];

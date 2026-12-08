@@ -60,3 +60,16 @@ describe("POST /api/admin/voc/[id]/remove", () => {
     expect((await post("11111111-1111-4111-8111-111111111111")).status).toBe(404);
   });
 });
+
+describe("메일 빼기", () => {
+  it("메일을 빼면 메일 후보 잇기도 풀린다", async () => {
+    const repo = await getRepository();
+    await repo.saveVocMail({ sender: "v@gmail.com", subject: null, body: "지도가 안 열려요", channel: "C", ts: "1" });
+    const mail = (globalThis as unknown as { __roamStore: { vocMail: { id: string; vocFeedbackId: string | null }[] } }).__roamStore.vocMail[0];
+    const added = await repo.addVocItem({ source: "mail", text: "지도가 안 열려요", sourceRef: mail.id, addedBy: "ai" });
+    if (added === "not-ready") throw new Error("not-ready");
+    await repo.linkVocMailToVoc(mail.id, added.feedback.id);
+    expect((await post(added.feedback.id)).status).toBe(200);
+    expect(mail.vocFeedbackId).toBeNull();
+  });
+});

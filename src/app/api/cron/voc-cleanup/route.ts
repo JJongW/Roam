@@ -26,7 +26,7 @@ export async function GET(req: Request) {
     const summary = vocCleanupSummary(report);
     console.log(`[voc-cleanup] ${summary}`);
     await cronBeat("voc-cleanup", startedAt, { ok: true, summary });
-    return ok({ cutoff: report.cutoff, comments: report.comments, mail: report.mail });
+    return ok({ cutoff: report.cutoff, comments: report.comments, mail: report.mail, removed: report.removed });
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
     console.error(`[voc-cleanup] ${message}`);

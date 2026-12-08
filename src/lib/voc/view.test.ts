@@ -47,4 +47,10 @@ describe("꼬리표", () => {
     ]);
     expect(vocTags({ ...base, addedBy: "ted@roam.kr", author: null }, () => undefined).slice(1).map((t) => t.value)).toEqual(["모름", "사람이 골라 옮김"]);
   });
+  it("브랜드 답장은 브랜드 이름을 그대로, 보낸 주소가 들어오면 가린다", () => {
+    const b = { ...base, source: "brand_reply" as const };
+    expect(vocTags({ ...b, author: "일미터" }, () => undefined)).toContainEqual({ name: "브랜드", value: "일미터" });
+    const masked = vocTags({ ...b, author: "hello@brand.kr" }, () => undefined).find((t) => t.name === "브랜드");
+    expect(masked?.value).not.toContain("hello@brand.kr");
+  });
 });

@@ -5433,6 +5433,43 @@ export class SupabaseRepository implements Repository {
     return { matched: ids.length, deleted };
   }
 
+  async unlinkVocMail(mailId: string): Promise<void> {
+    if (!isUuid(mailId)) return;
+    const db = await this.db(true);
+    const res = await db.from("voc_mail").update({ voc_feedback_id: null }).eq("id", mailId).select("id");
+    if (isMissingTable(res.error)) return;
+    maybeWrote(res, "방문객 메일 VOC 잇기 풀기");
+  }
+
+  async deleteStaleRemovedVoc(beforeIso: string, opts: { limit: number; apply: boolean }): Promise<{ matched: number; deleted: number } | "not-ready"> {
+    const db = await this.db(true);
+    const { data, error } = await db
+      .from("voc_feedback")
+      .select("id")
+      .neq("source", "app")
+      .not("removed_at", "is", null)
+      .lt("removed_at", beforeIso)
+      .order("removed_at", { ascending: true })
+      .limit(opts.limit);
+    if (isMissingTable(error) || isMissingColumn(error)) return "not-ready";
+    if (error) throw new Error(`지울 뺀 VOC 읽기 실패: ${error.message}`);
+    const ids = (data ?? []).map((r) => String((r as Row).id));
+    if (!opts.apply || ids.length === 0) return { matched: ids.length, deleted: 0 };
+    let deleted = 0;
+    for (let i = 0; i < ids.length; i += 200) {
+      // 조건을 다시 건다: 그 사이 되살린 줄(removed_at이 비워짐)은 지우지 않는다.
+      const res = await db
+        .from("voc_feedback")
+        .delete()
+        .in("id", ids.slice(i, i + 200))
+        .neq("source", "app")
+        .lt("removed_at", beforeIso)
+        .select("id");
+      deleted += (wrote(res, "뺀 VOC 지우기") as unknown[]).length;
+    }
+    return { matched: ids.length, deleted };
+  }
+
   async unlinkIgComment(commentId: string): Promise<void> {
     const db = await this.db(true);
     const res = await db.from("ig_comment").update({ voc_feedback_id: null, picked_by: null }).eq("comment_id", commentId).select("comment_id");

@@ -907,6 +907,13 @@ export interface Repository {
   linkIgCommentToVoc(commentId: string, vocFeedbackId: string, pickedBy: string): Promise<void>;
   /** VOC에서 뺀 댓글을 "VOC로 안 간 댓글"로 되돌린다(90일 지우기 대상). */
   unlinkIgComment(commentId: string): Promise<void>;
+  /** VOC에서 뺀 메일의 잇기를 푼다. 메일 후보로 돌아가 90일 지우기 대상이 된다. */
+  unlinkVocMail(mailId: string): Promise<void>;
+  /**
+   * 뺀 지 오래된 앱 밖 출처 VOC 줄을 지운다(인스타 댓글, DM, 메일, 브랜드 답장. 앱 안 의견은 뺄 수 없어 대상 아님).
+   * 칸이 없으면 "not-ready".
+   */
+  deleteStaleRemovedVoc(beforeIso: string, opts: { limit: number; apply: boolean }): Promise<{ matched: number; deleted: number } | "not-ready">;
   /**
    * VOC로 안 간 댓글 가운데 before보다 먼저 받은 것을 limit개까지 센다. apply면 지운다(lib/voc/cleanup.ts).
    */

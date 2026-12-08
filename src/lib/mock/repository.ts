@@ -3234,6 +3234,24 @@ export class MockRepository implements Repository {
     return { matched: stale.length, deleted: opts.apply ? stale.length : 0 };
   }
 
+  async unlinkVocMail(mailId: string): Promise<void> {
+    const row = (store().vocMail ?? []).find((x) => x.id === mailId);
+    if (row) row.vocFeedbackId = null;
+  }
+
+  async deleteStaleRemovedVoc(beforeIso: string, opts: { limit: number; apply: boolean }): Promise<{ matched: number; deleted: number } | "not-ready"> {
+    const s = store();
+    const stale = (s.vocFeedback ?? []).filter((x) => x.source !== "app" && x.removedAt && x.removedAt < beforeIso).slice(0, opts.limit);
+    if (opts.apply && stale.length) {
+      const ids = new Set(stale.map((x) => x.id));
+      s.vocFeedback = (s.vocFeedback ?? []).filter((x) => !ids.has(x.id));
+      // 외래 키 on delete set null과 같게.
+      for (const c of s.igComments ?? []) if (c.vocFeedbackId && ids.has(c.vocFeedbackId)) c.vocFeedbackId = null;
+      for (const m of s.vocMail ?? []) if (m.vocFeedbackId && ids.has(m.vocFeedbackId)) m.vocFeedbackId = null;
+    }
+    return { matched: stale.length, deleted: opts.apply ? stale.length : 0 };
+  }
+
   async unlinkIgComment(commentId: string): Promise<void> {
     const row = (store().igComments ?? []).find((x) => x.commentId === commentId);
     if (!row) return;

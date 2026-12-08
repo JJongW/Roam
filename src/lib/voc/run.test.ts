@@ -83,14 +83,24 @@ describe("브랜드 답장의 서비스 얘기", () => {
     const a = await inbound.saveInbound({ participantId: "pt1", exhibitionId: "ex1", kind: "email", sender: "hi@brand.kr", subject: null, body: "사진은 써도 돼요.\n앱 지도가 보기 편했어요.", channel: "C", ts: "1" });
     const b = await inbound.saveInbound({ participantId: "pt2", exhibitionId: "ex1", kind: "instagram", sender: "brand2", subject: null, body: "사진 보내 드려요.", channel: "C", ts: "2" });
     const ask = async () => JSON.stringify({ items: [{ n: 1, quotes: ["앱 지도가 보기 편했어요.", "지어낸 칭찬이에요"] }, { n: 2, quotes: [] }] });
-    const r = await copyBrandReplies({ repo, ask, apply: true, log, inbound, brandName: (id) => (id === "pt1" ? "일미터" : null), fairSlug: () => "magok-2026" });
+    const r = await copyBrandReplies({ repo, ask, apply: true, log, inbound, brandName: (id) => (id === "pt1" ? "일미터" : null), fairSlug: () => "magok-2026", now: new Date("2026-01-15T00:00:00Z") });
     expect(r).toEqual({ notReady: false, checked: 2, toVoc: 1, failedBatches: 0 });
     const voc = await repo.listVocFeedback({ limit: 10 });
     if (voc === "not-ready") throw new Error("not-ready");
     expect(voc).toHaveLength(1);
     expect(voc[0]).toMatchObject({ source: "brand_reply", text: "앱 지도가 보기 편했어요.", sourceRef: a.id, author: "일미터", exhibitionSlug: "magok-2026", addedBy: "ai" });
-    expect(await inbound.listInboundForVoc(10)).toEqual([]);
+    expect(await inbound.listInboundForVoc(10, "2025-01-01T00:00:00Z")).toEqual([]);
     expect(b.id).toBeTruthy();
+  });
+
+  it("최근 30일 안에 받은 답장만 읽는다", async () => {
+    const inbound = createMemoryPenguinStore();
+    await inbound.saveInbound({ participantId: "pt1", exhibitionId: "ex1", kind: "email", sender: "hi@brand.kr", subject: null, body: "앱 지도가 보기 편했어요.", channel: "C", ts: "1" });
+    const asked: string[] = [];
+    const ask = async (p: string) => (asked.push(p), "{\"items\":[]}");
+    const r = await copyBrandReplies({ repo, ask, apply: true, log, inbound, brandName: () => null, fairSlug: () => null, now: new Date("2026-03-01T00:00:00Z") });
+    expect(r.checked).toBe(0);
+    expect(asked).toEqual([]);
   });
 });
 

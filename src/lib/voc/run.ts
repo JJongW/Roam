@@ -97,7 +97,7 @@ export async function classifyComments(deps: VocRunDeps): Promise<StepReport> {
 // ---------------------------------------------------------------------------
 
 export interface InboundSource {
-  listInboundForVoc(limit: number): Promise<PenguinInbound[] | "not-ready">;
+  listInboundForVoc(limit: number, sinceIso: string): Promise<PenguinInbound[] | "not-ready">;
   markInboundVoc(id: string, verdict: "service" | "other"): Promise<void>;
 }
 
@@ -108,15 +108,20 @@ export interface ReplyRunDeps extends Omit<VocRunDeps, "repo"> {
   brandName: (participantId: string) => string | null;
   /** 행사 id → slug. 모르면 null("행사 없음"). */
   fairSlug: (exhibitionId: string) => string | null;
+  /** 시험용. 없으면 지금. */
+  now?: Date;
 }
 
 export const REPLIES_PER_RUN = 40;
+/** 이보다 오래된 답장은 VOC로 읽지 않는다(0098 적용 뒤 지난 답장이 한꺼번에 들어오지 않게). */
+export const REPLY_LOOKBACK_DAYS = 30;
 /** 답장은 길어 한 번에 적게 묻는다. */
 export const REPLY_BATCH = 8;
 
 export async function copyBrandReplies(deps: ReplyRunDeps): Promise<StepReport> {
   const report: StepReport = { notReady: false, checked: 0, toVoc: 0, failedBatches: 0 };
-  const rows = await deps.inbound.listInboundForVoc(deps.limit ?? REPLIES_PER_RUN);
+  const since = new Date((deps.now ?? new Date()).getTime() - REPLY_LOOKBACK_DAYS * 86_400_000).toISOString();
+  const rows = await deps.inbound.listInboundForVoc(deps.limit ?? REPLIES_PER_RUN, since);
   if (rows === "not-ready") {
     deps.log("받은 글 VOC 칸이 없어요(0098 적용 전). 건너뛰어요");
     return { ...report, notReady: true };

@@ -28,6 +28,12 @@ const STATUS_TONE: Record<VocStatus, string> = {
  */
 export function VocInbox({ items }: { items: VocInboxItem[] }) {
   const [rows, setRows] = useState(items);
+  // 붙여 넣기 뒤 router.refresh()로 새 목록이 오면 받아 쓴다(렌더 중 상태 맞추기, React 문서의 "prop이 바뀔 때 상태 조정").
+  const [seen, setSeen] = useState(items);
+  if (items !== seen) {
+    setSeen(items);
+    setRows(items);
+  }
   const [selectedId, setSelectedId] = useState<string | null>(items[0]?.feedback.id ?? null);
   const [busy, setBusy] = useState<string | null>(null);
   const selected = rows.find((r) => r.feedback.id === selectedId) ?? null;
