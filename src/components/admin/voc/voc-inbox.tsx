@@ -8,6 +8,8 @@ import { cn } from "@/lib/utils";
 import { nextVocStatus } from "@/lib/voc/schema";
 import { VOC_STATUS_LABEL, vocTime, type VocTag } from "@/lib/voc/view";
 import type { VocFeedback, VocStatus } from "@/lib/types";
+import { SendToDecisionButton } from "@/components/admin/decisions/send-to-decision";
+import { titleFromText } from "@/lib/admin/decision-inbox";
 
 export interface VocInboxItem {
   feedback: VocFeedback;
@@ -96,6 +98,10 @@ export function VocInbox({ items }: { items: VocInboxItem[] }) {
             <p className="text-xs text-muted-foreground">원문(고치지 않음)</p>
             <p className="whitespace-pre-wrap break-words rounded-lg bg-secondary p-3 text-sm">{selected.feedback.text}</p>
           </div>
+          <SendToDecisionButton
+            key={selected.feedback.id}
+            input={{ sourceKind: "voc", sourceRef: selected.feedback.id, title: titleFromText(selected.feedback.text), body: selected.feedback.text }}
+          />
           <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm">
             {selected.tags.map((t) => (
               <Tag key={t.name} name={t.name} value={t.value} />

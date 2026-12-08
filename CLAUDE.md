@@ -119,6 +119,7 @@ framer-motion · zustand · Zod · Supabase(Postgres) · Google Gemini(@google/g
   나빠짐 바로 알림 기록(`metric_alert_sent`, `--watch` 30분마다, 같은 경고 하루 한 번). 나빠짐 기준은 `lib/admin/metric-thresholds.ts` 한 곳(관리자에서 바꿈),
   `docs/decisions/2026-12-08_지표-분석-문장과-나빠짐-알림.md`. 웹과 iOS가 실제로 보내는 이벤트 이름은 `lib/owl/events.ts`에 고정하고
   **웹에 `track()`을 더하면 `WEB_EVENTS`도 같이 고친다**(`owl.test.ts`가 `src/`를 훑어 대조). `docs/decisions/2026-12-02_지표부엉이-하루-지표.md`.
+  결정으로 넘어온 것(`decision_inbox`, 0096): VOC와 지표 경고의 "결정으로 넘기기"는 `SendToDecisionButton` 하나로, 닫기(정함, 안 함)는 승인자만(`isApproverActor`). 문서로 옮기기는 헤더가 손으로 하고 표시만 남긴다. `docs/decisions/2026-12-09_결정으로-넘어온-것.md`.
 - **취향 태그(0083)**: 태그 데이터베이스 원천은 Roam-design `taxonomy/`(what.json, form/*.json만, manifest는 버전만)이고 `taxonomy_tag`는 사본이다(`npm run taxonomy:load`, 기본 드라이런, `--apply`는 Ted만).
   뿌리 깊이 1, `selectable=false`는 붙일 수 없다. 근거는 인용 구절, 사진, 주최 측 분류(브랜드 태그에만, 확신 0.5 이하).
   `brand_tag`/`asset_tag`의 source는 처음 낸 쪽, 사람 판단은 verdict와 reviewed_by에 둔다. 아님은 지우지 않고 `tag_review_log`에 덧붙인다.

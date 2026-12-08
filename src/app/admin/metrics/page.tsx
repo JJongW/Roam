@@ -61,7 +61,7 @@ export default async function MetricsPage({ searchParams }: Props) {
         </AdminFairHeader>
         <PhaseBar fair={fair} today={today} />
       </div>
-      <MetricWarningRows warnings={view?.warnings ?? []} />
+      <MetricWarningRows warnings={view?.warnings ?? []} day={today} />
       {fromUrl && fromUrl.id !== scope.exhibition?.id && <FairScopeSync exhibitionId={fromUrl.id} />}
       <MetricTabs active={tab} fair={fromUrl?.id} />
       {tab === "fair" &&
