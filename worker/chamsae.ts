@@ -27,6 +27,7 @@ import {
   parseChamsaeState,
   readSince,
   rememberSent,
+  rememberBuilds,
   newsDateLabel,
   wasAcknowledged,
   EMPTY_CHAMSAE_STATE,
@@ -163,6 +164,8 @@ async function main() {
     lastSlot: slot ?? state.lastSlot,
     since: complete ? nowIso : since,
     sent: rememberSent(state.sent, keys),
+    // 관리자 개발 진행의 TestFlight 칸(0093). 상시 워커가 이 칸을 읽어 DB에 대신 넣는다.
+    builds: rememberBuilds(state.builds, builds?.ok ? builds.items : []),
   };
 
   if (text) {

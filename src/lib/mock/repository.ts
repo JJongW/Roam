@@ -109,6 +109,8 @@ import type {
   CardNewsEpisodePatch,
   BotHeartbeat,
   NewBotHeartbeat,
+  DevItemDeferral,
+  TestflightBuildRow,
   CardNewsBrandPatch,
   VisitorSession,
   WelcomeKit,
@@ -347,6 +349,8 @@ function paginate<T extends { id: string }>(
 
 /** 봇 실행 기록(0085). 메모리라 프로세스마다 따로다(로컬 개발과 테스트 전용). */
 const mockHeartbeats: BotHeartbeat[] = [];
+const mockDeferrals: DevItemDeferral[] = [];
+const mockTestflight: TestflightBuildRow[] = [];
 
 export class MockRepository implements Repository {
   readonly mode = "mock" as const;
@@ -1928,6 +1932,35 @@ export class MockRepository implements Repository {
       .sort((a, b) => b.finishedAt.localeCompare(a.finishedAt))
       .slice(0, opts.limit ?? 2000)
       .map((h) => ({ ...h }));
+  }
+
+  async listDevItemDeferrals(): Promise<DevItemDeferral[]> {
+    return mockDeferrals.map((d) => ({ ...d }));
+  }
+
+  async setDevItemDeferral(itemKey: string, deferred: boolean, input: { label: string | null; actor: string | null }): Promise<void> {
+    const i = mockDeferrals.findIndex((d) => d.itemKey === itemKey);
+    if (i >= 0) mockDeferrals.splice(i, 1);
+    if (deferred) mockDeferrals.push({ itemKey, label: input.label, deferredBy: input.actor, deferredAt: new Date().toISOString() });
+  }
+
+  async recordTestflightBuilds(rows: (Omit<TestflightBuildRow, "recordedAt"> & { host: string | null })[]): Promise<number> {
+    let n = 0;
+    for (const r of rows) {
+      if (mockTestflight.some((b) => b.id === r.id)) continue;
+      mockTestflight.push({ id: r.id, build: r.build, version: r.version, uploadedAt: r.uploadedAt, recordedAt: new Date().toISOString() });
+      n++;
+    }
+    return n;
+  }
+
+  async latestTestflightBuild(): Promise<TestflightBuildRow | null> {
+    const b = [...mockTestflight].sort((x, y) => y.uploadedAt.localeCompare(x.uploadedAt))[0];
+    return b ? { ...b } : null;
+  }
+
+  async tableExists(): Promise<boolean> {
+    return true;
   }
 
   async listCardNewsEpisodes(opts?: { exhibitionId?: string }): Promise<CardNewsEpisode[]> {

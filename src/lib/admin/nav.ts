@@ -14,6 +14,7 @@ import {
   FileText,
   GalleryHorizontal,
   GitCompare,
+  GitPullRequest,
   Handshake,
   History,
   Home,
@@ -133,7 +134,11 @@ export const ADMIN_NAV: AdminNavGroup[] = [
     key: "decisions",
     label: "기획과 결정",
     icon: FileText,
-    items: [{ href: "/admin/decisions", label: "기획과 결정", icon: FileText }],
+    items: [
+      { href: "/admin/decisions", label: "기획과 결정", icon: FileText },
+      // PRD 항목이 PR, 머지, 배포까지 어디 왔나(2026-12-08 PRD 인터뷰 15, 시안 B). 승인자 역할만 본다.
+      { href: "/admin/dev-progress", label: "개발 진행", icon: GitPullRequest },
+    ],
   },
   {
     key: "revenue",
