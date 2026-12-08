@@ -15,6 +15,8 @@ import {
   parseBrandReplyAnswer,
   parseCommentAnswer,
   parseMailAnswer,
+  parseTopicAnswer,
+  topicPrompt,
   type CommentKind,
   type MailKind,
 } from "./ai";
@@ -228,6 +230,55 @@ export async function sortVisitorMail(deps: MailRunDeps): Promise<StepReport> {
         await deps.repo.linkVocMailToVoc(m.id, added.feedback.id);
       }
       await deps.repo.setVocMailVerdict(m.id, kind);
+    }
+  }
+  return report;
+}
+
+// ---------------------------------------------------------------------------
+// AI 주제 붙이기(PRD 인터뷰 9). 주제가 빈 VOC 줄에만 넣는다. 주제를 못 다듬으면(전시, 길이) 읽음 표시만 하고 비워 둔다.
+// ---------------------------------------------------------------------------
+
+export interface TopicRunDeps extends Omit<VocRunDeps, "repo"> {
+  repo: Pick<Repository, "listVocForTopic" | "setVocTopic" | "listVocFeedback">;
+}
+
+export const TOPICS_PER_RUN = 100;
+/** 프롬프트에 넣는 이미 쓰는 주제 수(많이 쓴 것부터). */
+export const KNOWN_TOPICS = 40;
+
+export async function labelTopics(deps: TopicRunDeps): Promise<StepReport> {
+  const report: StepReport = { notReady: false, checked: 0, toVoc: 0, failedBatches: 0 };
+  const rows = await deps.repo.listVocForTopic(deps.limit ?? TOPICS_PER_RUN);
+  if (rows === "not-ready") {
+    deps.log("주제 칸이 없어요(0098 적용 전). 건너뛰어요");
+    return { ...report, notReady: true };
+  }
+  if (rows.length === 0) return report;
+  const recent = await deps.repo.listVocFeedback({ limit: 500 });
+  const counts = new Map<string, number>();
+  for (const f of recent === "not-ready" ? [] : recent) if (f.tags[0]) counts.set(f.tags[0], (counts.get(f.tags[0]) ?? 0) + 1);
+  const known = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, KNOWN_TOPICS).map(([t]) => t);
+  for (const batch of chunks(rows, VOC_BATCH)) {
+    const asked = batch.map((_, i) => i + 1);
+    let topics: Map<number, string | null>;
+    try {
+      topics = parseTopicAnswer(await deps.ask(topicPrompt(batch.map((f, i) => ({ n: i + 1, source: f.source, text: f.text })), known)), asked);
+    } catch (e) {
+      report.failedBatches++;
+      deps.log("주제 묶음을 붙이지 못했어요(다음 회차에 다시)", { size: batch.length, error: firstLine(e) });
+      continue;
+    }
+    for (const [i, f] of batch.entries()) {
+      if (!topics.has(i + 1)) continue;
+      const topic = topics.get(i + 1) ?? null;
+      report.checked++;
+      // 주제를 붙인 수를 toVoc 칸에 센다(요약 줄에서 "붙임"으로 읽는다).
+      if (topic && f.tags.length === 0) report.toVoc++;
+      deps.log(deps.apply ? "주제 붙임" : "주제 붙임(드라이런, 저장 안 함)", { vocId: f.id, topic });
+      if (!deps.apply) continue;
+      await deps.repo.setVocTopic(f.id, f.tags.length === 0 ? topic : null);
+      if (topic && !known.includes(topic)) known.push(topic);
     }
   }
   return report;

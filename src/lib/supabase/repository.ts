@@ -304,6 +304,7 @@ function toVocFeedback(r: Row): VocFeedback {
     author: (r.author as string | null | undefined) ?? null,
     removedAt: (r.removed_at as string | null | undefined) ?? null,
     removedBy: (r.removed_by as string | null | undefined) ?? null,
+    topicCheckedAt: (r.topic_checked_at as string | null | undefined) ?? null,
   };
 }
 
@@ -5357,6 +5358,33 @@ export class SupabaseRepository implements Repository {
     if (isMissingTable(error)) return "not-ready";
     if (error) throw new Error(`VOC 의견 읽기 실패: ${error.message}`);
     return data ? toVocFeedback(data as Row) : null;
+  }
+
+  async listVocForTopic(limit: number): Promise<VocFeedback[] | "not-ready"> {
+    const db = await this.db(true);
+    const { data, error } = await db
+      .from("voc_feedback")
+      .select("*")
+      .is("topic_checked_at", null)
+      .is("removed_at", null)
+      .order("created_at", { ascending: true })
+      .limit(limit);
+    if (isMissingTable(error) || isMissingColumn(error)) return "not-ready";
+    if (error) throw new Error(`주제 붙일 VOC 읽기 실패: ${error.message}`);
+    return (data ?? []).map((r) => toVocFeedback(r as Row));
+  }
+
+  async setVocTopic(id: string, topic: string | null): Promise<void> {
+    const db = await this.db(true);
+    const at = new Date().toISOString();
+    if (topic) {
+      // 빈칸 채우기: tags가 비어 있을 때만 넣는다(조건은 DB가 본다). 사람이 붙인 주제는 덮지 않는다.
+      const res = await db.from("voc_feedback").update({ tags: [topic], topic_checked_at: at }).eq("id", id).eq("tags", "{}").select("id");
+      const rows = wrote(res, "VOC 주제 붙이기") as unknown[];
+      if (rows.length > 0) return;
+    }
+    const res = await db.from("voc_feedback").update({ topic_checked_at: at }).eq("id", id).select("id");
+    wrote(res, "VOC 주제 읽음 표시");
   }
 
   async removeVocItem(id: string, by: string): Promise<VocFeedback | null | "not-ready"> {

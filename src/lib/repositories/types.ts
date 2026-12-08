@@ -873,6 +873,12 @@ export interface Repository {
   listVocFeedback(opts: { limit: number }): Promise<VocFeedback[] | "not-ready">;
   /** 없는 id면 null. 뺀 줄도 준다. */
   getVocFeedback(id: string): Promise<VocFeedback | null | "not-ready">;
+  /** AI 주제 붙이기(0098)가 아직 안 읽은 줄(뺀 줄 빼고), 오래된 것 먼저. 칸이 없으면 "not-ready". */
+  listVocForTopic(limit: number): Promise<VocFeedback[] | "not-ready">;
+  /**
+   * 주제 붙이기 결과. tags가 비어 있을 때만 [topic]을 넣고(빈칸 채우기, 사람이 붙인 건 덮지 않음), topic_checked_at은 늘 남긴다.
+   */
+  setVocTopic(id: string, topic: string | null): Promise<void>;
   /** VOC에서 빼기(0098). 지우지 않고 removed_at, removed_by를 남긴다. 없는 id면 null. */
   removeVocItem(id: string, by: string): Promise<VocFeedback | null | "not-ready">;
   /** 없는 id면 null. */

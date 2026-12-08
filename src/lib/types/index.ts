@@ -417,6 +417,8 @@ export interface VocFeedback {
   /** 0098 — 사람이 VOC에서 뺀 때. 빼면 받은함에 안 보인다(지우지 않는다). */
   removedAt: string | null;
   removedBy: string | null;
+  /** 0098 — AI 주제 붙이기를 읽은 때. 주제는 tags 첫 칸이다(비어 있을 때만 AI가 채운다). */
+  topicCheckedAt: string | null;
 }
 
 /** 0098 현황판 연락처에 없는 메일(Aside의 [새 연락] 종류: 메일). AI가 방문객 메일이면 VOC로 옮긴다. */

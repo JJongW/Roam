@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { getRepository } from "@/lib/repositories";
 import { SURVEY_ID } from "@/lib/survey/questions";
-import { VocInbox, type VocInboxItem } from "@/components/admin/voc/voc-inbox";
+import type { VocInboxItem } from "@/components/admin/voc/voc-inbox";
+import { VocBoard } from "@/components/admin/voc/voc-board";
 import { VocComments } from "@/components/admin/voc/voc-comments";
 import { VocPaste } from "@/components/admin/voc/voc-paste";
-import { VOC_INBOX_LIMIT, vocTags } from "@/lib/voc/view";
+import { VOC_INBOX_LIMIT, VOC_READ_LIMIT, groupByTopic, vocTags } from "@/lib/voc/view";
 import type { IgComment, VocFeedback } from "@/lib/types";
 import type { Repository } from "@/lib/repositories/types";
 import { adminPageGate } from "@/components/admin/admin-page-gate";
@@ -20,7 +21,7 @@ const COMMENTS_SHOWN = 50;
  * 인스타 댓글(인터뷰 16): 다 저장하고 AI가 질문이나 불편만 옮긴다. 아래 "VOC로 안 간 댓글"에서 사람이 다시 골라 올린다.
  * 브랜드 답장의 서비스 얘기와 방문객 메일은 AI가 옮기고, 잘못 옮긴 건 상세의 "VOC에서 빼기"로 뺀다. 인스타 DM은 붙여 넣는다.
  * 원문은 고치지 않는다. 모으는 곳이 없는 출처는 "수집 필요"로만 두고 숫자를 지어내지 않는다.
- * 30건이 넘으면 주제 묶음(시안 B)이 먼저인데, 주제 붙이기가 아직 없어 지금은 받은함만 있다.
+ * 30건이 넘으면 주제 묶음(시안 B)이 먼저다(VocBoard). 주제는 맥 VOC 워커가 빈칸일 때 붙인다.
  */
 async function loadComments(repo: Repository): Promise<{ comments: IgComment[] | "not-ready"; commentsError: string; nowMs: number }> {
   const nowMs = Date.now();
@@ -39,7 +40,7 @@ export default async function AdminVocPage() {
   let feedback: VocFeedback[] | "not-ready" = [];
   let loadError = "";
   try {
-    feedback = await repo.listVocFeedback({ limit: VOC_INBOX_LIMIT });
+    feedback = await repo.listVocFeedback({ limit: VOC_READ_LIMIT });
   } catch (e) {
     loadError = e instanceof Error ? e.message : String(e);
   }
@@ -65,15 +66,15 @@ export default async function AdminVocPage() {
   const igCount = count("instagram", "instagram_dm");
   const mailCount = count("mail", "brand_reply");
   const commentsReady = comments !== "not-ready" && !commentsError;
-  // 받은함은 최근 30건만 읽는다. 다 찼으면 출처별 수는 "이상"이다.
-  const more = feedback !== "not-ready" && feedback.length >= VOC_INBOX_LIMIT ? "+" : "";
+  // 최근 VOC_READ_LIMIT건만 읽는다. 다 찼으면 출처별 수는 "이상"이다.
+  const more = feedback !== "not-ready" && feedback.length >= VOC_READ_LIMIT ? "+" : "";
 
   return (
     <div className="space-y-6">
       <header className="space-y-2">
         <h1 className="text-2xl font-extrabold">VOC</h1>
         <p className="text-sm text-muted-foreground">
-          방문객과 사용자가 남긴 말을 한 곳에서 읽어요. {VOC_INBOX_LIMIT}건까지는 받은함이에요. 원문은 고치지 않고 그대로 보여요.
+          방문객과 사용자가 남긴 말을 한 곳에서 읽어요. {VOC_INBOX_LIMIT}건까지는 받은함, 넘으면 주제 묶음이 먼저예요. 주제는 AI가 붙이고, 원문은 고치지 않고 그대로 보여요.
         </p>
       </header>
 
@@ -114,7 +115,7 @@ export default async function AdminVocPage() {
           </p>
         </div>
       ) : (
-        <VocInbox items={items} />
+        <VocBoard items={items} groups={groupByTopic(feedback, (slug) => nameBySlug.get(slug))} />
       )}
 
       <VocPaste />

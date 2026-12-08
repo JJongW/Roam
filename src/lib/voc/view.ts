@@ -2,6 +2,8 @@ import type { VocEntry, VocFeedback, VocSource, VocStatus } from "@/lib/types";
 
 /** 받은함 첫 화면 건수(PRD 인터뷰 9: 30건까지는 받은함 A, 넘으면 주제 묶음 B). */
 export const VOC_INBOX_LIMIT = 30;
+/** 주제 묶음을 세려고 읽는 최근 의견 수. */
+export const VOC_READ_LIMIT = 500;
 
 export const VOC_STATUS_LABEL: Record<VocStatus, string> = {
   new: "새 의견",
@@ -72,6 +74,7 @@ export function vocTags(f: VocFeedback, fairName: (slug: string) => string | und
         ? // 브랜드 이름은 개인 정보가 아니라 가리지 않는다. 현황판 이름이 없어 보낸 주소가 들어온 경우만 가린다.
           { name: "브랜드", value: (f.author?.includes("@") ? maskAuthor(f.author) : f.author) ?? "모름" }
         : { name: "보낸 분", value: maskAuthor(f.author) ?? "모름" },
+    f.tags[0] ? { name: "주제", value: f.tags[0] } : null,
     f.addedBy ? { name: "옮긴 쪽", value: f.addedBy === "ai" ? "AI가 골라 옮김" : "사람이 골라 옮김" } : null,
   ];
   return tags.filter((t): t is VocTag => !!t);
@@ -82,4 +85,48 @@ export function vocTime(iso: string): string {
   const d = new Date(Date.parse(iso) + 9 * 3_600_000);
   const p = (n: number) => String(n).padStart(2, "0");
   return `${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`;
+}
+
+/** 주제가 한 건뿐이면 묶음으로 보기엔 이르다(시안 B "한 건씩이라 주제로 묶기엔 이르고, 기타로 둬요"). */
+export const TOPIC_OTHER = "기타";
+export const TOPIC_NONE = "주제 아직 없음";
+
+export interface TopicGroup {
+  topic: string;
+  ids: string[];
+  /** 출처별 건수, 많은 것부터. */
+  sources: { name: string; count: number }[];
+  /** 행사별 건수, 많은 것부터. 행사를 모르면 "행사 없음". */
+  fairs: { name: string; count: number }[];
+}
+
+const tally = (names: string[]) =>
+  [...names.reduce((m, n) => m.set(n, (m.get(n) ?? 0) + 1), new Map<string, number>()).entries()]
+    .map(([name, count]) => ({ name, count }))
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+
+/**
+ * 주제 묶음(시안 B). 주제는 tags 첫 칸(AI가 빈칸일 때 붙임). 한 건뿐인 주제는 "기타", 주제가 아직 없으면 "주제 아직 없음".
+ * 건수 많은 묶음부터, 기타와 주제 없음은 맨 뒤.
+ */
+export function groupByTopic(items: VocFeedback[], fairName: (slug: string) => string | undefined): TopicGroup[] {
+  const by = new Map<string, VocFeedback[]>();
+  for (const f of items) {
+    const t = f.tags[0]?.trim() || TOPIC_NONE;
+    by.set(t, [...(by.get(t) ?? []), f]);
+  }
+  const merged = new Map<string, VocFeedback[]>();
+  for (const [t, fs] of by) {
+    const key = t !== TOPIC_NONE && fs.length < 2 ? TOPIC_OTHER : t;
+    merged.set(key, [...(merged.get(key) ?? []), ...fs]);
+  }
+  const tail = (t: string) => (t === TOPIC_NONE ? 2 : t === TOPIC_OTHER ? 1 : 0);
+  return [...merged.entries()]
+    .map(([topic, fs]) => ({
+      topic,
+      ids: fs.map((f) => f.id),
+      sources: tally(fs.map((f) => VOC_SOURCE_LABEL[f.source])),
+      fairs: tally(fs.map((f) => (f.exhibitionSlug ? (fairName(f.exhibitionSlug) ?? f.exhibitionSlug) : "행사 없음"))),
+    }))
+    .sort((a, b) => tail(a.topic) - tail(b.topic) || b.ids.length - a.ids.length || a.topic.localeCompare(b.topic));
 }
