@@ -2823,7 +2823,7 @@ export class MockRepository implements Repository {
         participantId: p.id,
         displayName: p.displayName,
         exhibition: { id: e.id, slug: e.slug, name: e.name, venue: e.venue, startDate: e.startDate, endDate: e.endDate },
-        booth: b ? { id: b.id, code: b.code, name: b.name } : undefined,
+        booth: b ? { id: b.id, code: b.code, name: b.name, images: [...(b.images ?? [])] } : undefined,
       });
     }
     return out.sort((a, b) => a.exhibition.startDate.localeCompare(b.exhibition.startDate));

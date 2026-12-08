@@ -476,8 +476,8 @@ export interface UpcomingParticipation {
     startDate: string;
     endDate: string;
   };
-  /** 대표 부스. 부스 배정 전이면 없다. */
-  booth?: { id: string; code?: string; name: string };
+  /** 대표 부스. 부스 배정 전이면 없다. images는 주최 측 부스 사진(공개 부스 화면과 같은 값). */
+  booth?: { id: string; code?: string; name: string; images?: string[] };
 }
 
 /** 알림 종류(0071). 지금은 브랜드 알림 하나. iOS PushPref.brandAppear와 같은 이름. */
