@@ -576,6 +576,8 @@ export interface AppEventStat {
   undo: boolean;
   /** 지도 불러오기 결과(map_load_result의 props.ok). 다른 이름이거나 값이 없으면 null. 지표 화면의 지도 열기 실패 비율이 쓴다. */
   loadOk?: boolean | null;
+  /** 앱 버전(analytics_event.app_version). 지표 날짜별 선의 "iOS 새 버전 처음 보임" 점이 쓴다. */
+  appVersion?: string | null;
   createdAt: string;
 }
 

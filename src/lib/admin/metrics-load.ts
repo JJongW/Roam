@@ -7,12 +7,19 @@ import { funnel as contactFunnel, type Funnel } from "@/lib/brands/board";
 import { loadContactBoard } from "@/lib/brands/board-load";
 import { SURVEY_ID } from "@/lib/survey/questions";
 import { summarizeSurvey } from "@/lib/survey/aggregate";
+import { isMissingTableError } from "@/lib/repositories/errors";
+import { loadThresholds, getMetricAlertStore, type ThresholdsLoad } from "./metric-alert-server";
+import type { MetricAnalysis } from "./metric-analysis";
+import type { MetricThresholds } from "./metric-thresholds";
 import {
+  alignPrevious,
   compareWithPrevious,
   dailySeries,
   duringFair,
+  eventGapWarning,
   fairNumbers,
   fairWindow,
+  firstSeenVersions,
   metricWarnings,
   previousFair,
   type Comparison,
@@ -55,17 +62,65 @@ export interface FairMetricsView {
   boothsByOpen: BoothRankRow[];
   boothsByHeart: BoothRankRow[];
   warnings: MetricWarning[];
+  /** 판정에 쓴 기준과 그 출처(관리자에서 바꾼 값, 기본값, 0094 적용 전). */
+  thresholds: ThresholdsLoad;
+  /** 분석 문장(행사가 끝난 뒤 한 번, 지표부엉이가 씀). */
+  analysis: AnalysisLoad;
+}
+
+export type AnalysisLoad = { state: "ok"; analysis: MetricAnalysis } | { state: "none" } | { state: "missing" } | { state: "error" };
+
+/** 분석 문장 읽기. 던지지 않는다. */
+export async function loadAnalysis(fairId: string): Promise<AnalysisLoad> {
+  try {
+    const a = await getMetricAlertStore().getAnalysis(fairId);
+    return a ? { state: "ok", analysis: a } : { state: "none" };
+  } catch (e) {
+    if (isMissingTableError(e)) return { state: "missing" };
+    console.error("[metrics] 분석 문장 읽기 실패", e);
+    return { state: "error" };
+  }
 }
 
 export const BOOTH_RANK_LIMIT = 10;
 
-export async function loadFairMetrics(repo: Repository, fair: Exhibition, exhibitions: Exhibition[], today: string): Promise<FairMetricsView> {
+export interface FairMetricsOptions {
+  /** 판정 기준. 없으면 저장소에서 읽는다. */
+  thresholds?: ThresholdsLoad;
+  /** 지금 시각(이벤트 끊김 판정). 없으면 Date.now(). */
+  nowMs?: number;
+  /** 분석 문장을 읽지 않는다(지표부엉이가 분석을 쓰려고 숫자만 셀 때). */
+  skipAnalysis?: boolean;
+}
+
+/** 행사 하나의 지표와 나빠짐. 이벤트 끊김은 같은 줄(fairEvents)에서 지난 몇 시간을 본다. */
+function fairWarnings(
+  fair: Exhibition,
+  rows: AppEventStat[],
+  during: FairNumbers,
+  comparison: Comparison | null,
+  t: MetricThresholds,
+  nowMs: number,
+): MetricWarning[] {
+  const gap = eventGapWarning(fair, rows, during, nowMs, t);
+  return [...metricWarnings(fair, during, comparison, t), ...(gap ? [gap] : [])];
+}
+
+export async function loadFairMetrics(
+  repo: Repository,
+  fair: Exhibition,
+  exhibitions: Exhibition[],
+  today: string,
+  opts: FairMetricsOptions = {},
+): Promise<FairMetricsView> {
   const prev = previousFair(fair, exhibitions);
-  const [events, prevEvents, episodes, booths] = await Promise.all([
+  const [events, prevEvents, episodes, booths, thresholds, analysis] = await Promise.all([
     fairEvents(repo, fair, today),
     prev ? fairEvents(repo, prev, today) : Promise.resolve(null),
     orNull(repo.listCardNewsEpisodes({ exhibitionId: fair.id })),
     orNull(repo.listBoothsByExhibitionId(fair.id)),
+    opts.thresholds ? Promise.resolve(opts.thresholds) : loadThresholds(),
+    opts.skipAnalysis ? Promise.resolve<AnalysisLoad>({ state: "none" }) : loadAnalysis(fair.id),
   ]);
   const rows = events ?? [];
   const during = fairNumbers(duringFair(rows, fair, today));
@@ -74,6 +129,9 @@ export async function loadFairMetrics(repo: Repository, fair: Exhibition, exhibi
   const names = new Map((booths ?? []).map((b) => [b.id, b.name]));
   const named = (r: RankedBooth[]) => r.map((x) => ({ ...x, name: names.get(x.boothId) ?? "이름 없는 부스" }));
   const duringRows = duringFair(rows, fair, today);
+  let series = dailySeries(rows, fair, today, posts, firstSeenVersions(rows, fairWindow(fair, today).from));
+  // 직전 행사 선: 그 행사 범위를 다 읽었으니(끝난 행사) 개막 후 같은 날수로 맞춰 얹는다.
+  if (prev && prevEvents) series = alignPrevious(series, fair, dailySeries(prevEvents, prev, today, []), prev);
   return {
     fair,
     today,
@@ -81,23 +139,36 @@ export async function loadFairMetrics(repo: Repository, fair: Exhibition, exhibi
     during,
     comparison,
     prevName: prev?.name ?? null,
-    series: dailySeries(rows, fair, today, posts),
+    series,
     cardNewsError: episodes === null,
     boothsByOpen: named(topBoothsByOpen(duringRows, BOOTH_RANK_LIMIT)),
     boothsByHeart: named(topBoothsByHeartPeople(duringRows, BOOTH_RANK_LIMIT)),
-    warnings: events === null ? [] : metricWarnings(fair, during, comparison),
+    warnings: events === null ? [] : fairWarnings(fair, rows, during, comparison, thresholds.thresholds, opts.nowMs ?? Date.now()),
+    thresholds,
+    analysis,
   };
 }
 
-/** 홈 경고 줄: 기간 중이거나 끝난 지 3일 안의 행사만 본다(날짜별 추이와 같은 범위). 같은 판정 metricWarnings. */
-export async function loadHomeMetricWarnings(repo: Repository, exhibitions: Exhibition[], today: string): Promise<MetricWarning[]> {
+/**
+ * 홈 경고 줄과 지표부엉이 바로 알림: 기간 중이거나 끝난 지 3일 안의 행사만 본다(날짜별 추이와 같은 범위).
+ * 판정은 지표 화면과 같다(metricWarnings + eventGapWarning, 기준은 metric-thresholds).
+ */
+export async function loadHomeMetricWarnings(
+  repo: Repository,
+  exhibitions: Exhibition[],
+  today: string,
+  opts: { thresholds?: MetricThresholds; nowMs?: number } = {},
+): Promise<MetricWarning[]> {
+  const t = opts.thresholds ?? (await loadThresholds()).thresholds;
+  const nowMs = opts.nowMs ?? Date.now();
   const live = exhibitions.filter((f) => f.startDate.slice(0, 10) <= today && addDays((f.endDate || f.startDate).slice(0, 10), 3) >= today);
   const lists = await Promise.all(
     live.map(async (fair) => {
       const prev = previousFair(fair, exhibitions);
       const [events, prevEvents] = await Promise.all([fairEvents(repo, fair, today), prev ? fairEvents(repo, prev, today) : Promise.resolve(null)]);
       if (!events) return [];
-      return metricWarnings(fair, fairNumbers(duringFair(events, fair, today)), compareWithPrevious(fair, events, prev, prevEvents, today));
+      const during = fairNumbers(duringFair(events, fair, today));
+      return fairWarnings(fair, events, during, compareWithPrevious(fair, events, prev, prevEvents, today), t, nowMs);
     }),
   );
   return lists.flat();

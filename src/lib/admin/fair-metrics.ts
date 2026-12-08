@@ -1,7 +1,8 @@
 // 관리자 지표 화면(행사 하나를 깊게, 2026-12-07 Ted PRD 인터뷰 4, 8, 시안 A)의 계산. 순수 — 날짜는 KST 'YYYY-MM-DD'.
 // 숫자는 지표부엉이와 같은 함수(lib/owl/metrics.ts)로 센다. 같은 이름에 다른 숫자가 나오지 않게 여기서 새로 세지 않는다.
 // 결정 기록: docs/decisions/2026-12-07_관리자-개편-3단계-지표.md
-import { addDays, daysBetween } from "@/lib/tokki/dates";
+import { addDays, daysBetween, kstToday } from "@/lib/tokki/dates";
+import { DEFAULT_THRESHOLDS, type MetricThresholds } from "./metric-thresholds";
 import { countEvents, kstDayOf, mapLoadFailure, peopleFunnel, type PeopleFunnel, type Ratio } from "@/lib/owl/metrics";
 import type { AppEventStat } from "@/lib/types";
 
@@ -9,19 +10,7 @@ import type { AppEventStat } from "@/lib/types";
 export const SERIES_BEFORE_DAYS = 7;
 export const SERIES_AFTER_DAYS = 3;
 
-/**
- * 나빠짐 경고 기준(Ted 12-07). 지표 화면과 홈 경고 줄이 같은 판정(metricWarnings)을 쓴다.
- * - 지도 열기 실패 비율(iOS 실패 / iOS 지도 연 시도)이 5%를 넘으면.
- * - 하트 남긴 비율(하트 남긴 사람 / 지도 연 사람)이 직전 행사보다 30% 넘게 낮으면(같은 개막 후 날수로 맞춰서).
- */
-export const WARN_MAP_FAIL_RATE = 0.05;
-export const WARN_HEART_DROP = 0.3;
-/**
- * 최소 표본(헤더 결정 12-07): 지도 열기 시도가 30번 미만이면 실패 비율 경고를 띄우지 않는다.
- * 하트 비율 비교는 이번과 직전 행사 모두 지도 연 사람이 30명 이상일 때만 한다. 한두 건으로 경고가 뜨지 않게 한다.
- */
-export const WARN_MIN_MAP_ATTEMPTS = 30;
-export const WARN_MIN_MAP_PEOPLE = 30;
+// 나빠짐 기준 숫자는 metric-thresholds.ts 한 곳에 있다(2026-12-08 Ted PRD 인터뷰 14, 관리자에서 바꿈).
 
 export interface FairDates {
   id: string;
@@ -146,7 +135,7 @@ export function compareWithPrevious(
 }
 
 export interface SeriesMarker {
-  /** ours: 우리가 한 일(카드뉴스 게시), outside: 바깥 변화(개막). */
+  /** ours: 우리가 한 일(카드뉴스 게시, 앱 새 버전), outside: 바깥 변화(개막, 폐막). */
   kind: "ours" | "outside";
   label: string;
 }
@@ -159,15 +148,36 @@ export interface SeriesPoint {
   phase: FairPhaseKind;
   /** 그날 지도 연 사람(웹과 iOS 합, 지표부엉이 countEvents). */
   mapOpen: number;
+  /** 직전 행사의 같은 날(개막 후 같은 날수로 맞춘 날) 지도 연 사람. 직전 행사가 없거나 그날이 그 행사 범위 밖이면 null. */
+  prevMapOpen: number | null;
   markers: SeriesMarker[];
 }
 
-/** 날짜별 지도 연 사람과 점. posts는 이 행사 카드뉴스 편의 올린 시각. */
+/** 앱 새 버전 점: 그 버전 iOS 기록이 처음 보인 날. 읽은 기간 첫날에 이미 보인 버전은 그 전에 나온 것이라 점을 찍지 않는다. */
+export function firstSeenVersions(events: AppEventStat[], from: string): { day: string; label: string }[] {
+  const first = new Map<string, string>();
+  for (const e of events) {
+    if (e.platform !== "ios" || !e.appVersion) continue;
+    const d = kstDayOf(e.createdAt);
+    const seen = first.get(e.appVersion);
+    if (!seen || d < seen) first.set(e.appVersion, d);
+  }
+  return [...first]
+    .filter(([, d]) => d > from)
+    .sort((a, b) => a[1].localeCompare(b[1]) || a[0].localeCompare(b[0]))
+    .map(([v, d]) => ({ day: d, label: `iOS ${v} 처음 보임` }));
+}
+
+/**
+ * 날짜별 지도 연 사람과 점. posts는 이 행사 카드뉴스 편의 올린 시각.
+ * 점: 개막과 폐막(바깥 변화), 카드뉴스 게시와 앱 새 버전(우리가 한 일). prevMapOpen은 alignPrevious가 채운다.
+ */
 export function dailySeries(
   events: AppEventStat[],
   fair: FairDates,
   today: string,
   posts: { title: string; postedAt: string }[],
+  releases: { day: string; label: string }[] = [],
 ): SeriesPoint[] {
   const { from, to } = fairWindow(fair, today);
   const byDay = new Map<string, AppEventStat[]>();
@@ -180,42 +190,99 @@ export function dailySeries(
     const c = countEvents(byDay.get(d) ?? []);
     const markers: SeriesMarker[] = [];
     if (d === d10(fair.startDate)) markers.push({ kind: "outside", label: "개막" });
+    if (d === endOf(fair) && endOf(fair) !== d10(fair.startDate)) markers.push({ kind: "outside", label: "폐막" });
     for (const p of posts) if (kstDayOf(p.postedAt) === d) markers.push({ kind: "ours", label: `카드뉴스 게시: ${p.title}` });
-    out.push({ day: d, phase: phaseOn(fair, d), mapOpen: c.web.mapOpen + c.ios.mapOpen, markers });
+    for (const r of releases) if (r.day === d) markers.push({ kind: "ours", label: r.label });
+    out.push({ day: d, phase: phaseOn(fair, d), mapOpen: c.web.mapOpen + c.ios.mapOpen, prevMapOpen: null, markers });
   }
   return out;
+}
+
+/**
+ * 직전 행사 선(Ted 12-08 PRD 인터뷰 15): 이 행사 개막 후 n일째 날에 직전 행사 개막 후 n일째 날 값을 놓는다.
+ * 개막 전 날도 같은 날수만큼 앞으로 맞춘다. 직전 행사 범위(개막 7일 전부터 끝난 뒤 3일) 밖이면 null.
+ */
+export function alignPrevious(series: SeriesPoint[], fair: FairDates, prevSeries: SeriesPoint[], prev: FairDates): SeriesPoint[] {
+  const prevBy = new Map(prevSeries.map((p) => [p.day, p.mapOpen]));
+  const start = d10(fair.startDate);
+  return series.map((p) => {
+    const prevDay = addDays(d10(prev.startDate), daysBetween(start, p.day));
+    return { ...p, prevMapOpen: prevBy.get(prevDay) ?? null };
+  });
 }
 
 export interface MetricWarning {
   fairId: string;
-  kind: "map-fail" | "heart-drop";
+  /** 종류를 더할 때는 여기에 이름을 하나 더한다. 홈 경고 줄과 지표부엉이 바로 알림은 kind로 하루 한 번을 가른다. */
+  kind: "map-fail" | "heart-drop" | "event-gap";
   text: string;
 }
 
 /**
- * 나빠짐 판정. 지표 화면과 홈 경고 줄이 이 함수 하나를 쓴다.
- * 실패 비율은 기간 중 줄로, 하트 비율은 직전 행사와 개막 후 같은 날수로 맞춰 본다.
+ * 나빠짐 판정. 지표 화면, 홈 경고 줄, 지표부엉이 바로 알림이 이 함수 하나를 쓴다.
+ * 실패 비율은 기간 중 줄로, 하트 비율은 직전 행사와 개막 후 같은 날수로 맞춰 본다. 기준 숫자는 t(metric-thresholds.ts).
  */
-export function metricWarnings(fair: FairDates, during: FairNumbers, cmp: Comparison | null): MetricWarning[] {
+export function metricWarnings(fair: FairDates, during: FairNumbers, cmp: Comparison | null, t: MetricThresholds = DEFAULT_THRESHOLDS): MetricWarning[] {
   const out: MetricWarning[] = [];
   const fail = rate(during.mapFail);
-  if (fail !== null && during.mapFail.den >= WARN_MIN_MAP_ATTEMPTS && fail > WARN_MAP_FAIL_RATE) {
+  if (fail !== null && during.mapFail.den >= t.minSample && fail > t.mapFailRate) {
     out.push({
       fairId: fair.id,
       kind: "map-fail",
-      text: `${fair.name} 지도 열기 실패 비율이 ${pct(during.mapFail)}예요(실패 ${during.mapFail.num} / iOS 지도 연 시도 ${during.mapFail.den}, 기준 ${WARN_MAP_FAIL_RATE * 100}%, 실패는 iOS 기록만)`,
+      text: `${fair.name} 지도 열기 실패 비율이 ${pct(during.mapFail)}예요(실패 ${during.mapFail.num} / iOS 지도 연 시도 ${during.mapFail.den}, 기준 ${pctOf(t.mapFailRate)}, 실패는 iOS 기록만)`,
     });
   }
-  if (cmp && cmp.cur.funnel.mapOpen >= WARN_MIN_MAP_PEOPLE && cmp.prev.funnel.mapOpen >= WARN_MIN_MAP_PEOPLE) {
+  if (cmp && cmp.cur.funnel.mapOpen >= t.minSample && cmp.prev.funnel.mapOpen >= t.minSample) {
     const cur = rate(cmp.cur.heartRate);
     const prev = rate(cmp.prev.heartRate);
-    if (cur !== null && prev !== null && prev > 0 && cur < prev * (1 - WARN_HEART_DROP)) {
+    if (cur !== null && prev !== null && prev > 0 && cur < prev * (1 - t.heartDrop)) {
       out.push({
         fairId: fair.id,
         kind: "heart-drop",
-        text: `${fair.name} 하트 남긴 비율이 ${pct(cmp.cur.heartRate)}로 직전 행사 ${cmp.prevName} ${pct(cmp.prev.heartRate)}보다 ${WARN_HEART_DROP * 100}% 넘게 낮아요(개막 후 ${cmp.days}일 기준)`,
+        text: `${fair.name} 하트 남긴 비율이 ${pct(cmp.cur.heartRate)}로 직전 행사 ${cmp.prevName} ${pct(cmp.prev.heartRate)}보다 ${pctOf(t.heartDrop)} 넘게 낮아요(개막 후 ${cmp.days}일 기준)`,
       });
     }
   }
   return out;
+}
+
+const pctOf = (v: number) => `${Math.round(v * 1000) / 10}%`;
+
+/** KST 0시부터 지난 분. */
+function kstMinutes(ms: number): number {
+  const d = new Date(ms + 9 * 3600_000);
+  return d.getUTCHours() * 60 + d.getUTCMinutes();
+}
+
+const hhmm = (ms: number) => {
+  const m = kstMinutes(ms);
+  return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+};
+
+/**
+ * 이벤트 끊김(Ted 12-08 PRD 인터뷰 14): 행사 기간 중 운영 시간 안에서 지난 eventGapHours시간 동안 그 행사 앱 이벤트가 0건.
+ * 지난 시간이 통째로 운영 시간 안일 때만 본다(아침 첫 두 시간, 끝난 뒤에는 보지 않는다).
+ * 손님이 적은 행사에서 뜨지 않게, 기간 중 지도 연 사람이 최소 표본 이상인 행사만 본다.
+ * events는 그 행사 줄(fairEvents). 다른 행사 줄이 섞여 있으면 빼고 센다.
+ */
+export function eventGapWarning(fair: FairDates, events: AppEventStat[], during: FairNumbers, nowMs: number, t: MetricThresholds = DEFAULT_THRESHOLDS): MetricWarning | null {
+  if (phaseOn(fair, kstToday(nowMs)) !== "during") return null;
+  const nowMin = kstMinutes(nowMs);
+  if (nowMin - t.eventGapHours * 60 < t.openHour * 60 || nowMin > t.closeHour * 60) return null;
+  if (during.funnel.mapOpen < t.minSample) return null;
+  const since = nowMs - t.eventGapHours * 3600_000;
+  let last = -Infinity;
+  for (const e of events) {
+    if (e.exhibitionId && e.exhibitionId !== fair.id) continue;
+    const at = Date.parse(e.createdAt);
+    if (at > nowMs) continue;
+    if (at >= since) return null;
+    if (at > last) last = at;
+  }
+  const lastText = Number.isFinite(last) && kstToday(last) === kstToday(nowMs) ? `오늘 마지막 기록 ${hhmm(last)}` : "오늘 기록 없음";
+  return {
+    fairId: fair.id,
+    kind: "event-gap",
+    text: `${fair.name} 앱 이벤트가 ${t.eventGapHours}시간 동안 0건이에요(운영 시간 ${t.openHour}시~${t.closeHour}시 안, ${lastText}, 기간 중 지도 연 사람 ${during.funnel.mapOpen}명)`,
+  };
 }

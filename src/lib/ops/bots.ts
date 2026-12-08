@@ -68,11 +68,14 @@ export const BOTS: BotDef[] = [
     name: "지표부엉이",
     kind: "slack",
     where: "#지표",
-    schedule: "매일 9시 어제 숫자. 읽기만 해요",
-    keys: [{ key: "owl", label: "지표 보고", staleAfterMin: DAY + 60 }],
-    auto: ["지표 보고"],
+    schedule: "매일 9시 어제 숫자와 끝난 행사 분석 문장, 30분마다 나빠짐 바로 알림",
+    keys: [
+      { key: "owl", label: "지표 보고", staleAfterMin: DAY + 60 },
+      { key: "owl-watch", label: "나빠짐 알림", staleAfterMin: 90 },
+    ],
+    auto: ["지표 보고", "분석 문장 저장", "나빠짐 알림"],
     approval: [],
-    launchd: ["kr.roam.owl"],
+    launchd: ["kr.roam.owl", "kr.roam.owl-watch"],
   },
   {
     id: "beaver",

@@ -2,13 +2,15 @@ import Link from "next/link";
 import { Download } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Card } from "@/components/ui/card";
-import { MARKER_COLOR, PHASE_LABEL, pct, phaseOn, ratio, stageText, WARN_HEART_DROP, WARN_MAP_FAIL_RATE, WARN_MIN_MAP_ATTEMPTS, WARN_MIN_MAP_PEOPLE, type FairPhaseKind, type MetricWarning } from "@/lib/admin/fair-metrics";
+import { PHASE_LABEL, pct, phaseOn, ratio, stageText, type FairPhaseKind, type MetricWarning } from "@/lib/admin/fair-metrics";
 import type { AppUsageDay, FairMetricsView } from "@/lib/admin/metrics-load";
 import type { Funnel } from "@/lib/brands/board";
 import type { SurveySummary } from "@/lib/survey/aggregate";
 import type { Exhibition } from "@/lib/types";
 import { MapOpenChart } from "./map-open-chart";
 import { BoothRank } from "./booth-rank";
+import { AnalysisCard } from "./analysis-card";
+import { ThresholdSection } from "./threshold-form";
 
 /**
  * 지표(시안 A 행사 하나를 깊게, 2026-12-07 Ted PRD 인터뷰 4, 8).
@@ -103,7 +105,7 @@ function num(n: number, error: boolean) {
   return error || n === 0 ? null : n;
 }
 
-/** 행사별 탭(시안 A): 핵심 지표와 하위 지표 셋 → 날짜별 추이와 퍼널 → 분석(준비 중)과 부스 순위. */
+/** 행사별 탭(시안 A): 핵심 지표와 하위 지표 셋 → 날짜별 추이와 퍼널 → 분석과 부스 순위 → 나빠짐 기준. */
 export function FairTab({ view, ig }: { view: FairMetricsView; ig?: React.ReactNode }) {
   const { during, comparison: cmp, eventsError } = view;
   const f = during.funnel;
@@ -174,18 +176,8 @@ export function FairTab({ view, ig }: { view: FairMetricsView; ig?: React.ReactN
             <h2 className="text-base font-extrabold">지도 연 사람, 날짜별</h2>
             <p className="text-xs text-muted-foreground">개막 7일 전부터 끝난 뒤 3일까지</p>
           </div>
-          <div className="flex flex-wrap gap-3 text-xs text-muted-foreground">
-            <span className="flex items-center gap-1.5">
-              <span className="size-2 rounded-full" style={{ background: MARKER_COLOR.ours }} />
-              우리가 한 일(카드뉴스 게시)
-            </span>
-            <span className="flex items-center gap-1.5">
-              <span className="size-2 rounded-full" style={{ background: MARKER_COLOR.outside }} />
-              바깥 변화(개막)
-            </span>
-            {view.cardNewsError && <span>카드뉴스 기록을 읽지 못해 게시 점이 빠졌어요</span>}
-          </div>
-          {eventsError || view.series.every((p) => p.mapOpen === 0) ? <p className="text-sm text-muted-foreground">기록 없음</p> : <MapOpenChart series={view.series} />}
+          {view.cardNewsError && <p className="text-xs text-muted-foreground">카드뉴스 기록을 읽지 못해 게시 점이 빠졌어요</p>}
+          {eventsError || view.series.every((p) => p.mapOpen === 0) ? <p className="text-sm text-muted-foreground">기록 없음</p> : <MapOpenChart series={view.series} prevName={view.prevName} />}
           <details className="group text-sm">
             <summary className="cursor-pointer text-xs text-muted-foreground">
               요약 → <span className="font-semibold text-primary">날짜별 표</span> →{" "}
@@ -200,6 +192,7 @@ export function FairTab({ view, ig }: { view: FairMetricsView; ig?: React.ReactN
                   <th className="py-1.5 font-semibold">날짜</th>
                   <th className="py-1.5 font-semibold">구간</th>
                   <th className="py-1.5 text-right font-semibold">지도 연 사람</th>
+                  {view.prevName && <th className="py-1.5 text-right font-semibold">직전 행사</th>}
                   <th className="py-1.5 pl-4 font-semibold">점</th>
                 </tr>
               </thead>
@@ -209,6 +202,7 @@ export function FairTab({ view, ig }: { view: FairMetricsView; ig?: React.ReactN
                     <td className="py-1.5 tabular-nums">{md(p.day)}</td>
                     <td className="py-1.5 text-muted-foreground">{PHASE_LABEL[p.phase]}</td>
                     <td className="py-1.5 text-right tabular-nums">{p.mapOpen}</td>
+                    {view.prevName && <td className="py-1.5 text-right tabular-nums text-muted-foreground">{p.prevMapOpen ?? "기록 없음"}</td>}
                     <td className="py-1.5 pl-4 text-xs text-muted-foreground">{p.markers.map((m) => m.label).join(", ")}</td>
                   </tr>
                 ))}
@@ -242,24 +236,14 @@ export function FairTab({ view, ig }: { view: FairMetricsView; ig?: React.ReactN
       </div>
 
       <div className="grid gap-5 lg:grid-cols-[1.6fr_1fr] lg:items-start">
-        <Card className="grid content-start gap-2 p-5">
-          <div className="flex items-center gap-2">
-            <span className="rounded-md bg-primary/10 px-2 py-0.5 text-xs font-bold text-primary">AI</span>
-            <h2 className="text-base font-extrabold">분석</h2>
-          </div>
-          <p className="text-sm text-muted-foreground">준비 중이에요. 근거 숫자가 붙는 문장을 어떻게 만들지 정한 뒤에 열어요.</p>
-        </Card>
+        <AnalysisCard fair={view.fair} today={view.today} analysis={view.analysis} minSample={view.thresholds.thresholds.minSample} />
         <Card className="grid content-start gap-3 p-5">
           <h2 className="text-base font-extrabold">부스 순위</h2>
           {eventsError ? <p className="text-sm text-muted-foreground">기록 없음</p> : <BoothRank byOpen={view.boothsByOpen} byHeart={view.boothsByHeart} />}
         </Card>
       </div>
 
-      <p className="text-xs text-muted-foreground">
-        나빠짐 기준: 지도 열기 실패 비율 {WARN_MAP_FAIL_RATE * 100}% 넘음(iOS 지도 연 시도 {WARN_MIN_MAP_ATTEMPTS}번 이상일 때만, 분자와 분모 모두 iOS만. 웹은
-        성공만 보내요), 하트 남긴 비율이 직전 행사보다 {WARN_HEART_DROP * 100}% 넘게 낮음(개막 후 같은 날수, 두 행사 모두 지도 연 사람{" "}
-        {WARN_MIN_MAP_PEOPLE}명 이상일 때만).
-      </p>
+      <ThresholdSection load={view.thresholds} />
     </div>
   );
 }

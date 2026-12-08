@@ -3212,6 +3212,7 @@ export class MockRepository implements Repository {
         boothId: a.boothId ?? null,
         undo: (a.meta as Record<string, unknown> | undefined)?.undo === true,
         loadOk: typeof (a.meta as Record<string, unknown> | undefined)?.ok === "boolean" ? ((a.meta as Record<string, unknown>).ok as boolean) : null,
+        appVersion: a.appVersion ?? null,
         createdAt: a.createdAt,
       }));
   }
