@@ -408,7 +408,45 @@ export interface VocFeedback {
   text: string;
   status: VocStatus;
   tags: string[];
+  /** 0097 — 출처 안의 id(인스타 댓글 id 등). 앱 안 의견은 null. */
+  sourceRef: string | null;
+  /** 0097 — 옮긴 쪽. "ai"(자동으로 옮김) 또는 옮긴 관리자 메일. 앱 안 의견은 null. */
+  addedBy: string | null;
+  /** 0097 — 보낸 분 표기(인스타 계정 등). 목록에서는 가린다(lib/voc/view.ts maskAuthor). */
+  author: string | null;
 }
+
+/** 앱 밖 출처에서 VOC로 옮기는 한 줄. 같은 (source, sourceRef)는 한 번만 들어간다. */
+export interface NewVocItem {
+  source: Exclude<VocSource, "app">;
+  text: string;
+  sourceRef: string;
+  addedBy: string;
+  author?: string | null;
+  exhibitionSlug?: string | null;
+}
+
+/** 0097 인스타 댓글 원문. 우리 계정이 단 댓글은 없다. VOC로 안 간 줄은 90일 뒤 지운다. */
+export interface IgComment {
+  commentId: string;
+  mediaId: string | null;
+  parentId: string | null;
+  fromId: string | null;
+  fromUsername: string | null;
+  text: string;
+  receivedAt: string;
+  /** AI가 고른 결과. null이면 아직 안 읽음. */
+  aiVerdict: "voc" | "skip" | null;
+  aiReason: string | null;
+  aiCheckedAt: string | null;
+  /** VOC로 올라간 줄. null이면 VOC 아님. */
+  vocFeedbackId: string | null;
+  /** "ai" 또는 다시 고른 관리자 메일. */
+  pickedBy: string | null;
+}
+
+export type NewIgComment = Pick<IgComment, "commentId" | "text"> &
+  Partial<Pick<IgComment, "mediaId" | "parentId" | "fromId" | "fromUsername">>;
 
 export type NewVocFeedback = Pick<VocFeedback, "entry" | "platform" | "text"> &
   Partial<Pick<VocFeedback, "appVersion" | "exhibitionSlug" | "screen" | "userId" | "deviceId">>;

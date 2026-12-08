@@ -18,6 +18,9 @@ import type {
   NoteWithContext,
   SurveyResponse,
   NewVocFeedback,
+  NewVocItem,
+  IgComment,
+  NewIgComment,
   VocFeedback,
   VocStatus,
   Booth,
@@ -868,6 +871,29 @@ export interface Repository {
   listVocFeedback(opts: { limit: number }): Promise<VocFeedback[] | "not-ready">;
   /** 없는 id면 null. */
   setVocFeedbackStatus(id: string, status: VocStatus): Promise<VocFeedback | null | "not-ready">;
+  /**
+   * 앱 밖 출처(인스타 댓글 등)를 VOC로 옮긴다(0097). 같은 (source, sourceRef)가 이미 있으면 그 줄을 created=false로 돌려준다.
+   * 원문(text)은 그대로 넣는다. 0097 적용 전이면 "not-ready".
+   */
+  addVocItem(row: NewVocItem): Promise<{ feedback: VocFeedback; created: boolean } | "not-ready">;
+
+  // 인스타 댓글(0097) — 서비스 롤 전용. 웹훅이 넣고, 맥 워커(worker/voc.ts)가 고르고, /admin/voc가 읽는다.
+  /** 원문을 그대로 넣는다. 같은 댓글 id가 이미 있으면 "duplicate"(웹훅 재전송). 표가 없으면 "not-ready". */
+  saveIgComment(c: NewIgComment): Promise<"saved" | "duplicate" | "not-ready">;
+  getIgComment(commentId: string): Promise<IgComment | null | "not-ready">;
+  /**
+   * unchecked: AI가 아직 안 읽은 댓글, 오래된 것 먼저.
+   * not-in-voc: VOC로 안 간 댓글, 최근 것 먼저(관리자 "VOC로 안 간 댓글").
+   */
+  listIgComments(opts: { filter: "unchecked" | "not-in-voc"; limit: number }): Promise<IgComment[] | "not-ready">;
+  /** AI가 고른 결과를 남긴다(ai_checked_at = 지금). */
+  setIgCommentVerdict(commentId: string, v: { verdict: "voc" | "skip"; reason: string | null }): Promise<void>;
+  /** VOC로 올라간 줄을 잇는다. pickedBy는 "ai" 또는 관리자 메일. */
+  linkIgCommentToVoc(commentId: string, vocFeedbackId: string, pickedBy: string): Promise<void>;
+  /**
+   * VOC로 안 간 댓글 가운데 before보다 먼저 받은 것을 limit개까지 센다. apply면 지운다(lib/voc/cleanup.ts).
+   */
+  deleteStaleIgComments(beforeIso: string, opts: { limit: number; apply: boolean }): Promise<{ matched: number; deleted: number } | "not-ready">;
 
   // analytics
   /** `userId`는 로그인 사용자 id. 취향 세그먼트 × 행동 교차 분석의 조인 키이므로

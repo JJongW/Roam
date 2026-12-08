@@ -4,6 +4,7 @@ import { verifyMetaSignature } from "@/lib/instagram/signature";
 import { fetchMediaCaption, replyToComment, sendPrivateReply } from "@/lib/instagram/graph";
 import { createCaptionCache } from "@/lib/instagram/caption";
 import { createDmStore } from "@/lib/instagram/store";
+import { getRepository } from "@/lib/repositories";
 
 // 서명 검증에 node:crypto가 필요하다.
 export const runtime = "nodejs";
@@ -50,9 +51,20 @@ export async function POST(req: Request) {
   }
 
   try {
+    const repo = await getRepository();
     const outcomes = await handleWebhook(payload, {
       igUserId: env.IG_USER_ID!,
       ...createDmStore(),
+      // 댓글 원문은 다 저장한다(VOC, 0097). 고르기는 맥 워커가 한다(worker/voc.ts).
+      saveComment: (c) =>
+        repo.saveIgComment({
+          commentId: c.commentId,
+          text: c.text,
+          mediaId: c.mediaId,
+          parentId: c.parentId,
+          fromId: c.fromId,
+          fromUsername: c.fromUsername,
+        }),
       sendPrivateReply,
       replyToComment,
       getCaption,

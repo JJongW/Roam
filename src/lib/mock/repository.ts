@@ -52,6 +52,9 @@ import type {
   NoteWithContext,
   SurveyResponse,
   NewVocFeedback,
+  NewVocItem,
+  IgComment,
+  NewIgComment,
   VocFeedback,
   VocStatus,
   Booth,
@@ -191,6 +194,8 @@ interface Store {
   surveyResponses: SurveyResponse[];
   /** 0091 — VOC 의견. */
   vocFeedback?: VocFeedback[];
+  /** 0097 — 인스타 댓글 원문. */
+  igComments?: IgComment[];
   aiQueries: AiQueryLog[];
   userSignals: UserSignal[];
   changes: ChangeRecord[];
@@ -3118,6 +3123,9 @@ export class MockRepository implements Repository {
       text: row.text,
       status: "new",
       tags: [],
+      sourceRef: null,
+      addedBy: null,
+      author: null,
     });
     return "saved";
   }
@@ -3134,6 +3142,93 @@ export class MockRepository implements Repository {
     if (!row) return null;
     row.status = status;
     return structuredClone(row);
+  }
+
+  async addVocItem(row: NewVocItem): Promise<{ feedback: VocFeedback; created: boolean } | "not-ready"> {
+    const list = (store().vocFeedback ??= []);
+    const found = list.find((r) => r.source === row.source && r.sourceRef === row.sourceRef);
+    if (found) return { feedback: structuredClone(found), created: false };
+    const created: VocFeedback = {
+      id: crypto.randomUUID(),
+      createdAt: now(),
+      source: row.source,
+      entry: null,
+      platform: null,
+      appVersion: null,
+      exhibitionSlug: row.exhibitionSlug ?? null,
+      screen: null,
+      userId: null,
+      deviceId: null,
+      text: row.text,
+      status: "new",
+      tags: [],
+      sourceRef: row.sourceRef,
+      addedBy: row.addedBy,
+      author: row.author ?? null,
+    };
+    list.push(created);
+    return { feedback: structuredClone(created), created: true };
+  }
+
+  async saveIgComment(c: NewIgComment): Promise<"saved" | "duplicate" | "not-ready"> {
+    const list = (store().igComments ??= []);
+    if (list.some((x) => x.commentId === c.commentId)) return "duplicate";
+    list.push({
+      commentId: c.commentId,
+      mediaId: c.mediaId ?? null,
+      parentId: c.parentId ?? null,
+      fromId: c.fromId ?? null,
+      fromUsername: c.fromUsername ?? null,
+      text: c.text,
+      receivedAt: now(),
+      aiVerdict: null,
+      aiReason: null,
+      aiCheckedAt: null,
+      vocFeedbackId: null,
+      pickedBy: null,
+    });
+    return "saved";
+  }
+
+  async getIgComment(commentId: string): Promise<IgComment | null | "not-ready"> {
+    const row = (store().igComments ?? []).find((x) => x.commentId === commentId);
+    return row ? structuredClone(row) : null;
+  }
+
+  async listIgComments(opts: { filter: "unchecked" | "not-in-voc"; limit: number }): Promise<IgComment[] | "not-ready"> {
+    const all = store().igComments ?? [];
+    const rows =
+      opts.filter === "unchecked"
+        ? all.filter((x) => !x.aiCheckedAt).sort((a, b) => a.receivedAt.localeCompare(b.receivedAt))
+        : all.filter((x) => !x.vocFeedbackId).sort((a, b) => b.receivedAt.localeCompare(a.receivedAt));
+    return rows.slice(0, opts.limit).map((x) => structuredClone(x));
+  }
+
+  async setIgCommentVerdict(commentId: string, v: { verdict: "voc" | "skip"; reason: string | null }): Promise<void> {
+    const row = (store().igComments ?? []).find((x) => x.commentId === commentId);
+    if (!row) return;
+    row.aiVerdict = v.verdict;
+    row.aiReason = v.reason;
+    row.aiCheckedAt = now();
+  }
+
+  async linkIgCommentToVoc(commentId: string, vocFeedbackId: string, pickedBy: string): Promise<void> {
+    const row = (store().igComments ?? []).find((x) => x.commentId === commentId);
+    if (!row) return;
+    row.vocFeedbackId = vocFeedbackId;
+    row.pickedBy = pickedBy;
+  }
+
+  async deleteStaleIgComments(beforeIso: string, opts: { limit: number; apply: boolean }): Promise<{ matched: number; deleted: number } | "not-ready"> {
+    const s = store();
+    const stale = (s.igComments ?? [])
+      .filter((x) => !x.vocFeedbackId && x.receivedAt < beforeIso)
+      .slice(0, opts.limit);
+    if (opts.apply) {
+      const ids = new Set(stale.map((x) => x.commentId));
+      s.igComments = (s.igComments ?? []).filter((x) => !ids.has(x.commentId));
+    }
+    return { matched: stale.length, deleted: opts.apply ? stale.length : 0 };
   }
 
   async recordAnalytics(

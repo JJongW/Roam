@@ -2,18 +2,33 @@ import Link from "next/link";
 import { getRepository } from "@/lib/repositories";
 import { SURVEY_ID } from "@/lib/survey/questions";
 import { VocInbox, type VocInboxItem } from "@/components/admin/voc/voc-inbox";
+import { VocComments } from "@/components/admin/voc/voc-comments";
 import { VOC_INBOX_LIMIT, vocTags } from "@/lib/voc/view";
-import type { VocFeedback } from "@/lib/types";
+import type { IgComment, VocFeedback } from "@/lib/types";
+import type { Repository } from "@/lib/repositories/types";
 import { adminPageGate } from "@/components/admin/admin-page-gate";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "VOC" };
 
+/** "VOC로 안 간 댓글"에 보이는 수. */
+const COMMENTS_SHOWN = 50;
+
 /**
- * VOC 받은함(PRD 인터뷰 9 시안 A, 2026-12-08). 앱 안 의견 최근 30건을 새 것부터 보인다.
+ * VOC 받은함(PRD 인터뷰 9 시안 A, 2026-12-08). 의견 최근 30건을 새 것부터 보인다.
+ * 인스타 댓글(인터뷰 16): 다 저장하고 AI가 질문이나 불편만 옮긴다. 아래 "VOC로 안 간 댓글"에서 사람이 다시 골라 올린다.
  * 원문은 고치지 않는다. 모으는 곳이 없는 출처는 "수집 필요"로만 두고 숫자를 지어내지 않는다.
  * 30건이 넘으면 주제 묶음(시안 B)이 먼저인데, 주제 붙이기가 아직 없어 지금은 받은함만 있다.
  */
+async function loadComments(repo: Repository): Promise<{ comments: IgComment[] | "not-ready"; commentsError: string; nowMs: number }> {
+  const nowMs = Date.now();
+  try {
+    return { comments: await repo.listIgComments({ filter: "not-in-voc", limit: COMMENTS_SHOWN }), commentsError: "", nowMs };
+  } catch (e) {
+    return { comments: "not-ready", commentsError: e instanceof Error ? e.message : String(e), nowMs };
+  }
+}
+
 export default async function AdminVocPage() {
   const blocked = await adminPageGate();
   if (blocked) return blocked;
@@ -26,6 +41,8 @@ export default async function AdminVocPage() {
   } catch (e) {
     loadError = e instanceof Error ? e.message : String(e);
   }
+
+  const { comments, commentsError, nowMs } = await loadComments(repo);
 
   // 설문 자유 응답은 이미 모으는 출처다. 수만 세고 원문은 설문 화면에서 본다.
   let surveyComments: number | null = null;
@@ -41,7 +58,11 @@ export default async function AdminVocPage() {
     feedback === "not-ready"
       ? []
       : feedback.map((f) => ({ feedback: f, tags: vocTags(f, (s) => nameBySlug.get(s)) }));
-  const appCount = feedback === "not-ready" ? null : feedback.length;
+  const appCount = feedback === "not-ready" ? null : feedback.filter((f) => f.source === "app").length;
+  const igCount = feedback === "not-ready" ? null : feedback.filter((f) => f.source === "instagram").length;
+  const commentsReady = comments !== "not-ready" && !commentsError;
+  // 받은함은 최근 30건만 읽는다. 다 찼으면 출처별 수는 "이상"이다.
+  const more = feedback !== "not-ready" && feedback.length >= VOC_INBOX_LIMIT ? "+" : "";
 
   return (
     <div className="space-y-6">
@@ -55,10 +76,15 @@ export default async function AdminVocPage() {
       <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
         <SourceCard
           name="앱 안 의견"
-          value={appCount == null || appCount === 0 ? "기록 없음" : `${appCount}${appCount >= VOC_INBOX_LIMIT ? "+" : ""}건`}
+          value={appCount == null || appCount === 0 ? "기록 없음" : `${appCount}${more}건`}
           note="설정, 로미 시트, 회고에서 받아요"
         />
-        <SourceCard name="인스타 댓글과 DM" value="기록 없음" note="댓글 글을 저장하지 않아요" pending />
+        <SourceCard
+          name="인스타 댓글과 DM"
+          value={!commentsReady || igCount == null || igCount === 0 ? "기록 없음" : `${igCount}${more}건`}
+          note={commentsReady ? "댓글은 다 저장하고 질문과 불편만 AI가 옮겨요. DM은 아직 모으는 곳이 없어요" : "댓글 글을 저장하지 않아요"}
+          pending={!commentsReady}
+        />
         <SourceCard
           name="현장 테스트와 설문"
           value={surveyComments == null ? "읽지 못했어요" : surveyComments === 0 ? "기록 없음" : `${surveyComments}건`}
@@ -83,6 +109,22 @@ export default async function AdminVocPage() {
       ) : (
         <VocInbox items={items} />
       )}
+
+      <section className="space-y-2">
+        <h2 className="text-lg font-bold">VOC로 안 간 인스타 댓글</h2>
+        <p className="text-sm text-muted-foreground">
+          AI가 질문이나 불편이 아니라고 본 댓글과 아직 안 읽은 댓글이에요. 놓친 게 있으면 골라 올려 주세요. 받은 지 90일이 지나면 지워져요.
+        </p>
+        {commentsError ? (
+          <p className="rounded-xl border border-destructive/40 p-3 text-sm text-destructive">인스타 댓글을 읽지 못했어요. ({commentsError})</p>
+        ) : comments === "not-ready" ? (
+          <p className="rounded-xl border border-dashed border-border p-4 text-sm text-muted-foreground">
+            댓글을 담을 표가 아직 없어요. 마이그레이션 0097(ig_comment)을 적용하면 새 댓글이 쌓여요.
+          </p>
+        ) : (
+          <VocComments comments={comments} nowMs={nowMs} />
+        )}
+      </section>
     </div>
   );
 }
