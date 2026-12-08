@@ -11,6 +11,8 @@ import { MapOpenChart } from "./map-open-chart";
 import { BoothRank } from "./booth-rank";
 import { AnalysisCard } from "./analysis-card";
 import { ThresholdSection } from "./threshold-form";
+import { SendToDecisionButton } from "@/components/admin/decisions/send-to-decision";
+import { metricAlertRef } from "@/lib/admin/decision-inbox";
 
 /**
  * 지표(시안 A 행사 하나를 깊게, 2026-12-07 Ted PRD 인터뷰 4, 8).
@@ -59,7 +61,8 @@ export function PhaseBar({ fair, today }: { fair: Exhibition | undefined; today:
   );
 }
 
-export function MetricWarningRows({ warnings }: { warnings: MetricWarning[] }) {
+/** 나빠짐 줄. day(KST 오늘)를 주면 줄마다 "결정으로 넘기기"(0096, 인터뷰 17)가 붙는다. */
+export function MetricWarningRows({ warnings, day }: { warnings: MetricWarning[]; day?: string }) {
   if (warnings.length === 0) return null;
   return (
     <section aria-label="나빠짐" className="grid gap-2">
@@ -67,6 +70,7 @@ export function MetricWarningRows({ warnings }: { warnings: MetricWarning[] }) {
         <div key={w.kind} className="flex items-center gap-3 rounded-xl border border-border bg-card px-4 py-3 text-sm">
           <span className="shrink-0 text-xs font-bold text-destructive">나빠짐</span>
           <p className="min-w-0 flex-1">{w.text}</p>
+          {day && <SendToDecisionButton input={{ sourceKind: "metric_alert", sourceRef: metricAlertRef(w, day), title: w.text.slice(0, 200) }} />}
         </div>
       ))}
     </section>

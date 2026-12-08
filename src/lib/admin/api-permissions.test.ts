@@ -42,6 +42,8 @@ const EXPECTED: Record<string, string[]> = {
   "admin/content/approvals POST": ["approve"],
   "admin/partners/do-not-contact POST": ["approve"],
   "admin/articles/[id]/decision POST": ["approve"],
+  // 결정으로 넘어온 것 닫기(정함, 안 함). 결정이라 승인자만(0096, 인터뷰 17)
+  "admin/decision-inbox/[id]/answer POST": ["approve"],
   "push/test POST": ["approve"],
   // 연락 보드: 보통은 빈칸 채우기, 연락 금지 켜고 끄기만 승인
   "admin/brands/contacts/actions POST": ["edit", "approve"],

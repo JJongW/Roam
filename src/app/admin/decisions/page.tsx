@@ -14,6 +14,10 @@ import {
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { adminPageGate } from "@/components/admin/admin-page-gate";
+import { DecisionInbox } from "@/components/admin/decisions/decision-inbox";
+import { isApproverActor } from "@/lib/admin/access-server";
+import { getAdminActor } from "@/lib/api/http";
+import { loadDecisions, MISSING_0096 } from "@/lib/admin/decision-inbox-server";
 
 export const metadata = { title: "기획과 결정" };
 export const dynamic = "force-dynamic";
@@ -24,7 +28,7 @@ type Props = { searchParams: Promise<{ f?: string; q?: string; doc?: string }> }
 /**
  * 관리자 > 기획과 결정(2026-12-07 PRD 인터뷰 12, 시안 A). 레포가 원본이고 여기는 읽기만 해요.
  * 세 레포의 docs/decisions, Roam-design docs/product(PRD와 Plan, 인계 현황판)를 머지된 기본 브랜치에서 읽어요(lib/admin/decisions.ts).
- * 위 "결정으로 넘어온 것" 칸은 담을 표가 아직 없어 비어 있어요. 표 설계는 결정 문서에 제안만 적었어요.
+ * 위 "결정으로 넘어온 것"(0096, 인터뷰 17)은 VOC 의견과 지표 경고에서 넘긴 것. 승인자가 답하면 닫히고 "닫힌 것"에 접혀 남아요.
  */
 export default async function AdminDecisionsPage({ searchParams }: Props) {
   const blocked = await adminPageGate();
@@ -40,6 +44,7 @@ export default async function AdminDecisionsPage({ searchParams }: Props) {
   const body = selected ? await readDoc(selected.repo, selected.path) : null;
   const preview = body ? previewOf(body) : null;
   const failed = sources.filter((s) => !s.ok);
+  const [decisions, canAnswer] = await Promise.all([loadDecisions(), getAdminActor().then(isApproverActor)]);
 
   const href = (p: { f?: DocFilter; q?: string; doc?: string }) => {
     const u = new URLSearchParams();
@@ -59,7 +64,15 @@ export default async function AdminDecisionsPage({ searchParams }: Props) {
 
       <section aria-label="결정으로 넘어온 것" className="rounded-2xl border border-border bg-card px-4 py-3">
         <b className="text-sm">결정으로 넘어온 것</b>
-        <p className="mt-1 text-xs text-muted-foreground">기록 없음. VOC와 지표에서 넘기는 기능과 담을 표가 아직 없어요.</p>
+        <div className="mt-2">
+          {decisions.state === "ok" ? (
+            <DecisionInbox items={decisions.items} canAnswer={canAnswer} />
+          ) : (
+            <p className="text-xs text-muted-foreground">
+              {decisions.state === "missing" ? `기록 없음. ${MISSING_0096}. 0096을 적용하면 쌓여요.` : "기록을 읽지 못했어요. 잠시 뒤 다시 열어 주세요."}
+            </p>
+          )}
+        </div>
       </section>
 
       {failed.length > 0 && (
