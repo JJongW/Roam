@@ -127,7 +127,8 @@ export function numbersIn(text: string): number[] {
 // ── 숫자 주장 읽기(인터뷰 4 "숫자에 없는 말은 못 하게") ──
 // 숫자는 바로 뒤 단위와 짝으로 읽는다. 문장의 짝(값, 단위)이 댄 근거 줄에 그대로 있어야 받는다.
 // 25.0%를 근거로 25명은 안 되고, 47.5%를 48%로 반올림한 것도 안 된다(값이 같아야 함, 25와 25.0은 같다).
-// 못 읽는 수 표현(부호, %p, 배수, 한글 수, 단위 없는 숫자)이 하나라도 있으면 버린다.
+// 못 읽는 수 표현(부호, %p와 %포인트, 배수, 한글 수, 단위 없는 숫자)이 하나라도 있으면 버린다.
+// 이름(행사, 부스, 직전 행사) 속 숫자는 이름이라 세지 않는다. 숫자만이거나 한 글자인 이름이 든 문장은 버린다.
 
 /** 단위. 긴 것을 먼저(시간이 시보다, %p가 %보다). */
 const UNITS = ["%p", "%", "시간", "명", "번", "편", "일", "월", "위", "시", "건", "곳", "개", "배", "분", "주", "년"];
@@ -141,6 +142,8 @@ const UNREADABLE = [
   /(?:^|[^가-힣])(?:한|두|세|네|다섯|여섯|일곱|여덟|아홉|열|스무|스물|서른|마흔|쉰|백|천|만|수십|수백|수천|몇)\s*(?:명|배|번|편|곳|개|건|날|시간|주|달|해|사람|부스|군데)/,
   /(?:^|[^가-힣])(?:하루|이틀|사흘|나흘|닷새|엿새|이레|열흘|보름)/,
   /대부분|거의 모든|모두가|전부가|과반/,
+  // %포인트, 퍼센트포인트, 포인트는 %p와 같은 차이 표현이다. 근거 줄에 차이 값이 없어 버린다.
+  /포인트|퍼센트/,
 ];
 
 /** 늘어남, 줄어듦 낱말. 둘 다 있으면 방향을 못 읽어 버린다. */
@@ -164,15 +167,23 @@ export function claimsIn(text: string): Claim[] | null {
 
 const pairKey = (c: Claim) => `${c.value}\u0000${c.unit}`;
 
+/** 숫자만이거나 한 글자인 이름. 문장 속 어디가 이름인지 가를 수 없어 이런 이름이 든 문장은 버린다. */
+const unsafeName = (n: string) => n.trim().length <= 1 || /^[\d\s.,]+$/.test(n.trim());
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** 이름을 지운다. 앞뒤가 숫자인 자리는 지우지 않는다(이름 "3"이 "37명"을 "7명"으로 쪼개지 않게). 짧은 이름은 건너뛴다. */
 function stripNames(text: string, names: string[]): string {
   let t = text;
-  for (const n of [...names].filter(Boolean).sort((a, b) => b.length - a.length)) t = t.split(n).join(" ");
+  for (const n of [...names].filter((x) => x && !unsafeName(x)).sort((a, b) => b.length - a.length)) {
+    t = t.replace(new RegExp(`(?<!\\d)${escapeRe(n)}(?!\\d)`, "g"), " ");
+  }
   return t;
 }
 
 /** 한 문장이 댄 근거로 설명되나. */
 export function sentenceGrounded(text: string, cited: AnalysisFact[], fairName: string): boolean {
   const names = [fairName, ...cited.flatMap((f) => f.names ?? [])];
+  if (names.some((n) => n && unsafeName(n) && text.includes(n.trim()))) return false;
   const body = stripNames(text, names);
   if (UNREADABLE.some((re) => re.test(body))) return false;
   const claims = claimsIn(body);

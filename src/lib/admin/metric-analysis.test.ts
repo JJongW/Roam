@@ -135,6 +135,30 @@ describe("문장 거르기(filterSentences)", () => {
     expect(named.sentences).toHaveLength(1);
   });
 
+  it("%포인트, 퍼센트포인트, 포인트는 %p처럼 버린다(재검증 #296)", () => {
+    const cases = [
+      "하트 남긴 비율은 이번 25.0%로 직전 행사 50.0%보다 25%포인트 낮아요.",
+      "하트 남긴 비율은 이번 25.0%로 직전 행사 50.0%보다 25퍼센트포인트 낮아요.",
+      "하트 남긴 비율은 이번 25.0%로 직전 행사 50.0%보다 25포인트 낮아요.",
+      "하트 남긴 비율은 이번 25.0%로 직전 행사 50.0%보다 25 %p 낮아요.",
+    ];
+    const r = run(cases.map((text) => ({ text, facts: ["prev_heart_rate"] })));
+    expect(r.sentences).toEqual([]);
+    expect(r.dropped).toBe(cases.length);
+  });
+
+  it("숫자만이거나 한 글자인 이름은 숫자를 쪼개지 않고, 그런 이름이 든 문장은 버린다(재검증 #296)", () => {
+    const withBooth = (name: string) => buildFacts({ ...input(48), boothsByOpen: [{ name, count: 37 }] });
+    const go = (name: string, text: string) =>
+      filterSentences(JSON.stringify({ sentences: [{ text, facts: ["booth_open_1"] }] }), withBooth(name), "x").sentences;
+    // 이름 "3": "37명"이 "7명"으로 쪼개지면 안 되고, 이름이 든 문장이라 버린다.
+    expect(go("3", "부스 카드 연 사람 1위는 3, 37명이에요.")).toEqual([]);
+    expect(go("미", "부스 카드 연 사람 1위는 미, 37명이에요.")).toEqual([]);
+    // 숫자가 붙은 보통 이름은 그대로 받는다. 이름 앞뒤가 숫자면 지우지 않는다.
+    expect(go("쉐리925", "부스 카드 연 사람 1위는 쉐리925, 37명이에요.")).toHaveLength(1);
+    expect(go("925", "부스 카드 연 사람 1위는 9257명이에요.")).toEqual([]);
+  });
+
   it("모델 답이 JSON이 아니면 남는 문장이 없다", () => {
     expect(filterSentences("모르겠어요", facts, "x")).toEqual({ sentences: [], dropped: 0 });
   });
