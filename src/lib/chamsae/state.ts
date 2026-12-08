@@ -3,6 +3,7 @@
 // 상태는 맥 파일 하나(CHAMSAE_STATE_FILE)에 둔다. 점검비버, 달력토끼와 같은 이유다(보내는 곳이 맥 하나, 운영 DB에 쓰지 않음).
 import { addDays, kstHour, kstToday } from "@/lib/tokki/dates";
 import type { SlackMessage } from "@/lib/slack/client";
+import type { TestflightBuild } from "./format";
 
 /** 보내는 시각(KST 시). 근거는 결정 문서 "시각". */
 export const CHAMSAE_HOUR = 21;
@@ -23,9 +24,36 @@ export interface ChamsaeState {
   last: { channel: string; ts: string; slot: string } | null;
   /** 이미 실은 것. "repo#번호", "repo:경로", "build:id", "handoff:줄". 구간을 못 넘긴 날 다시 싣지 않게. */
   sent: string[];
+  /**
+   * 최근에 읽은 TestFlight 빌드(올린 순, 최대 TESTFLIGHT_KEEP개). 참새는 DB를 쓰지 않으니 상시 워커가 이걸 읽어
+   * testflight_build(0093)에 대신 넣는다(lib/ops/chamsae-proxy.ts). 없으면 빈 배열.
+   */
+  builds?: TestflightBuild[];
 }
 
+export const TESTFLIGHT_KEEP = 5;
+
 export const EMPTY_CHAMSAE_STATE: ChamsaeState = { version: 1, lastSlot: null, since: null, last: null, sent: [] };
+
+/** 새로 읽은 빌드를 지난 것 뒤에 붙이고 최근 TESTFLIGHT_KEEP개만 둔다(같은 id는 하나). */
+export function rememberBuilds(prev: TestflightBuild[] | undefined, fresh: TestflightBuild[]): TestflightBuild[] {
+  const byId = new Map<string, TestflightBuild>();
+  for (const b of [...(prev ?? []), ...fresh]) byId.set(b.id, b);
+  return [...byId.values()].sort((a, b) => a.uploadedAt.localeCompare(b.uploadedAt)).slice(-TESTFLIGHT_KEEP);
+}
+
+/** 상태 파일의 builds 칸 읽기. 모양이 틀린 줄은 버린다. */
+export function parseStateBuilds(raw: unknown): TestflightBuild[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.filter(
+    (b): b is TestflightBuild =>
+      !!b &&
+      typeof b.id === "string" &&
+      typeof b.build === "string" &&
+      typeof b.uploadedAt === "string" &&
+      (b.version === null || typeof b.version === "string"),
+  );
+}
 
 export function parseChamsaeState(raw: unknown): ChamsaeState {
   const r = raw as Partial<ChamsaeState> | null;
@@ -40,6 +68,8 @@ export function parseChamsaeState(raw: unknown): ChamsaeState {
     since: typeof r.since === "string" ? r.since : null,
     last,
     sent: Array.isArray(r.sent) ? r.sent.filter((x): x is string => typeof x === "string") : [],
+    // 옛 상태 파일(칸 없음)은 칸 없이 둔다.
+    ...(Array.isArray(r.builds) ? { builds: parseStateBuilds(r.builds) } : {}),
   };
 }
 
