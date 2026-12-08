@@ -22,6 +22,7 @@
     "article:dry-run": "vite-node -c worker/vite.config.ts scripts/article-dry-run.ts --",
     "smoke:prod": "node scripts/smoke-prod.mjs",
     "ig:publish": "vite-node -c worker/vite.config.ts scripts/ig-publish.ts --",
+    "storage:cleanup": "vite-node -c worker/vite.config.ts scripts/storage-cleanup.ts --",
     "ig:insights-backfill": "vite-node -c worker/vite.config.ts scripts/ig-insights-backfill.ts --",
     "brands:sdf": "vite-node -c worker/vite.config.ts scripts/brands-from-sdf.ts --",
     "brands:comicw": "vite-node -c worker/vite.config.ts scripts/brands-from-comicw.ts --",

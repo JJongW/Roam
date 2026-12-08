@@ -138,6 +138,9 @@ framer-motion · zustand · Zod · Supabase(Postgres) · Google Gemini(@google/g
   드라이런부터 멈춘다(`src/lib/instagram/permission-gate.ts`, 읽기만). 기본 드라이런, `--check`는 게시 직전(캐러셀 FINISHED)까지만 실제 API 확인, `--publish`면 공개 버킷 `ig-publish`에
   올리고 캐러셀 게시(`src/lib/instagram/publish.ts`). `instagram_business_content_publish` 권한 필요.
   `docs/decisions/2026-10-14_instagram-auto-publish.md`.
+  `--episode`가 있으면 공개 버킷 키는 `episode/<slug>-<번호>/<날짜>/NN.jpg`다. 게시 뒤 사진 정리는 Vercel Cron `/api/cron/storage-cleanup`(한국 새벽 3시 30분, 500개 상한)과
+  `npm run storage:cleanup`(기본 드라이런, `--apply`)이고 규칙은 `lib/card-news/storage-cleanup.ts` 하나다: posted 7일 지난 편의 사진, 편을 모르는 사진은 30일.
+  편, 미리보기, 승인 줄은 지우지 않는다. `docs/decisions/2026-12-08_카드뉴스-사진-정리.md`.
   **승인 미리보기** `--preview --episode <slug>:<번호>`: 인스타 API 없이 20장까지, 비공개 버킷 `card-preview`에 올리고 `card_news_preview`에
   장 지문과 허락 문 결과를 남긴다(0090). `--publish`는 그 편에 미리보기가 있으면 관리자 승인과 지문이 맞아야 한다(다르면 멈춤). 미리보기나 `--episode`가 없으면
   `REQUIRE_APPROVAL = false`인 동안 경고와 `approval: "none"`을 남기고 예전처럼 올린다(운영 준비가 끝나면 Ted 결정으로 true).

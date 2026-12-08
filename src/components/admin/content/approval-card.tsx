@@ -50,6 +50,8 @@ export interface ApprovalCardProps {
   staleApproval: "preview" | "planned" | null;
   /** 이 관리자 계정이 승인자인가(자동화 화면과 같은 adminApproverSlackId 기준). */
   canApprove: boolean;
+  /** 게시하고 7일이 지나 장 사진을 정리한 편(storage-cleanup). 미리보기 줄과 승인 기록은 남아 있다. */
+  slidesCleaned?: boolean;
 }
 
 const when = (iso: string) => `${mmdd(kstDay(iso))} ${kstTime(iso)}`;
@@ -195,6 +197,10 @@ export function ApprovalCard(p: ApprovalCardProps) {
         <Tile label="장 수" value={slides.length ? String(slides.length) : p.slideCount ? String(p.slideCount) : "기록 없음"} />
         <Tile label="나오는 브랜드" value={p.brandCount ? String(p.brandCount) : "기록 없음"} />
       </div>
+
+      {p.slidesCleaned && (
+        <p className="rounded-xl bg-secondary px-3 py-2 text-xs text-muted-foreground">게시 뒤 정리한 장이에요. 캡션과 승인 기록은 그대로 남아 있어요.</p>
+      )}
 
       {p.state !== "posted" && (
         <div className="rounded-xl border border-border px-3 py-1">

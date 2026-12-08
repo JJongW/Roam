@@ -165,9 +165,11 @@ describe("runPublishCli", () => {
     const { deps } = cliDeps(two);
     expect(await runPublishCli(["--dir", "out/카드08", "--caption", "c", "--publish", "--yes", "--slug", "SDW 08", "--no-brands", "--episode", EP], deps)).toBe(0);
     expect(deps.confirm).not.toHaveBeenCalled();
-    expect(vi.mocked(deps.upload).mock.calls.map((c) => c[0])).toEqual(["2026-10-14-sdw-08/01.jpg", "2026-10-14-sdw-08/02.jpg"]);
+    // --episode가 있으면 --slug 대신 편 폴더 아래에 올린다(게시 뒤 정리가 편을 알아보게).
+    const keys = ["episode/newyear-store-2026-6/2026-10-14/01.jpg", "episode/newyear-store-2026-6/2026-10-14/02.jpg"];
+    expect(vi.mocked(deps.upload).mock.calls.map((c) => c[0])).toEqual(keys);
     expect(deps.publish).toHaveBeenCalledWith({
-      imageUrls: ["https://cdn/2026-10-14-sdw-08/01.jpg", "https://cdn/2026-10-14-sdw-08/02.jpg"],
+      imageUrls: keys.map((k) => `https://cdn/${k}`),
       caption: "캡션 #DDP",
       locationId: undefined,
     });
@@ -264,6 +266,11 @@ describe("runPublishCli --episode(카드뉴스 편, 0084)", () => {
     ).toBe(0);
     expect(episode.markPosted).toHaveBeenCalledWith("newyear-store-2026:6", { mediaId: "M", permalink: "https://www.instagram.com/p/x/" });
     expect(lines.at(-1)).toContain("올림으로 표시했어요");
+    // 게시 뒤 정리가 어느 편 사진인지 알 수 있게 편 폴더 아래에 올린다(storage-cleanup).
+    expect(vi.mocked(deps.upload).mock.calls.map((c) => c[0])).toEqual([
+      "episode/newyear-store-2026-6/2026-10-14/01.jpg",
+      "episode/newyear-store-2026-6/2026-10-14/02.jpg",
+    ]);
   });
 
   it("없는 편이면 게시 전에 멈춘다", async () => {

@@ -7,6 +7,7 @@ import { listExhibitionsCached } from "@/lib/repositories/cached";
 import { todayISO } from "@/lib/exhibition/current";
 import { approvalIsCurrent, staleReason, type CardNewsPreview } from "@/lib/card-news/approval";
 import { getCardNewsApprovalStore, type CardNewsApprovalStore } from "@/lib/card-news/approval-store";
+import { postedLongAgo } from "@/lib/card-news/storage-cleanup";
 import {
   CALENDAR_SHOWS,
   buildCalendar,
@@ -119,7 +120,9 @@ export default async function AdminContentPage({ searchParams }: { searchParams:
     .sort((a, b) => episodeWhen(a)!.localeCompare(episodeWhen(b)!))[0];
   const selected = (sp.ep && d.episodes.find((e) => e.id === sp.ep)) || waitingNext || null;
   const selectedPreview = selected ? (previewOf.get(selected.id) ?? null) : null;
-  const signed = await signedSlides(d.store, selectedPreview);
+  // 게시하고 7일 지난 편의 장 사진은 정리 잡이 지운다(storage-cleanup). 없는 사진에 서명 주소를 만들지 않고 빈 상태로 보여 준다.
+  const slidesCleaned = !!selected && !!selectedPreview && postedLongAgo(selected, new Date());
+  const signed = await signedSlides(d.store, slidesCleaned ? null : selectedPreview);
   const undated = d.episodes.filter((e) => !episodeWhen(e) && e.status !== "held");
   const noEpisodes = fairsWithoutEpisodes(d.fairs, d.episodes, month, d.today);
 
@@ -212,6 +215,7 @@ export default async function AdminContentPage({ searchParams }: { searchParams:
                     approval={isCurrent && latest ? { approvedBy: latest.approvedBy, approvedAt: latest.approvedAt, plannedAt: latest.plannedAt } : null}
                     staleApproval={stale}
                     canApprove={d.canApprove}
+                    slidesCleaned={slidesCleaned}
                   />
                   <IgLinkCard
                     key={`ig-${selected.id}`}
