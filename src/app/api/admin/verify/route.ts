@@ -18,7 +18,7 @@ const bodySchema = z.object({
  * 정확했다). 그래서 한 건씩 사람이 고른다.
  */
 export async function POST(req: Request) {
-  const denied = await requireAdmin();
+  const denied = await requireAdmin("edit");
   if (denied) return denied;
   const parsed = await parseBody(req, bodySchema);
   if (!parsed.ok) return parsed.res;

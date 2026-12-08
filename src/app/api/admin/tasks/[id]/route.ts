@@ -10,7 +10,7 @@ type Ctx = { params: Promise<{ id: string }> };
  */
 export async function PATCH(req: Request, { params }: Ctx) {
   return withErrorBoundary(req, async () => {
-    const denied = await requireAdmin();
+    const denied = await requireAdmin("edit");
     if (denied) return denied;
     const { id } = await params;
     const parsed = await parseBody(req, opsTaskPatchSchema);
@@ -29,7 +29,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
 
 export async function DELETE(req: Request, { params }: Ctx) {
   return withErrorBoundary(req, async () => {
-    const denied = await requireAdmin();
+    const denied = await requireAdmin("destructive");
     if (denied) return denied;
     const { id } = await params;
     const repo = await getRepository();

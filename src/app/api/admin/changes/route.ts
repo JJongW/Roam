@@ -9,7 +9,7 @@ import { getRepository } from "@/lib/repositories";
  * 만들면 그때마다 라우트가 늘어난다.
  */
 export async function GET(req: Request) {
-  const denied = await requireAdmin();
+  const denied = await requireAdmin("read");
   if (denied) return denied;
   const url = new URL(req.url);
   const num = Number(url.searchParams.get("limit"));

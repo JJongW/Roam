@@ -20,7 +20,7 @@ import { adminApproverSlackId } from "@/lib/ops/approvals";
  */
 export async function POST(req: Request) {
   return withErrorBoundary(req, async () => {
-    const denied = await requireAdmin();
+    const denied = await requireAdmin("approve");
     if (denied) return denied;
     const parsed = await parseBody(req, automationApprovalSchema);
     if (!parsed.ok) return parsed.res;

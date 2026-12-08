@@ -2,9 +2,9 @@
 //
 // 역할 셋(승인자, 팀원, 대행) 위에 사람마다 권한 한 칸씩 덮어쓴다. 권한 다섯 줄은 지금 설정 화면의 다섯 줄과 같다.
 // - 표에 줄이 없는 사람의 역할은 지금 규칙에서 읽는다: 슬랙 승인자와 이어진 관리자면 승인자, 아니면 팀원.
-// - 바꾸기는 슬랙 승인자와 이어진 관리자(adminApproverSlackId)만 한다. 이 표의 "권한 바꾸기"로 문을 열지 않는다(아직 보여 주기만).
+// - 바꾸기는 슬랙 승인자와 이어진 관리자(adminApproverSlackId)만 한다. 이 표의 "권한 바꾸기"만으로는 바꾸지 못한다.
 // - 마지막 승인자는 못 뺀다. 자기 자신의 "권한 바꾸기"는 끌 수 없다.
-// - 이 표로 아직 다른 관리자 화면을 막지 않는다. 다음 단계는 결정 문서의 TODO(2026-12-08_관리자-개편-영업과-역할.md).
+// - 관리자 화면과 API는 이 표로 막는다(lib/admin/access.ts, 2026-12-08_역할-표로-화면-막기.md).
 import type { FieldDiffs } from "@/lib/audit/diff";
 import type { AdminPermissionKey, AdminPermissionOverride, AdminRoleKey, AdminRoleRow } from "@/lib/types";
 import type { Person } from "@/lib/admin/settings";

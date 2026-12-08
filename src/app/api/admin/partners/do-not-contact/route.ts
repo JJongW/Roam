@@ -15,7 +15,7 @@ const schema = z.object({ exhibitorId: z.string().min(1).max(200), on: z.boolean
  */
 export async function POST(req: Request) {
   return withErrorBoundary(req, async () => {
-    const denied = await requireAdmin();
+    const denied = await requireAdmin("approve");
     if (denied) return denied;
     const parsed = await parseBody(req, schema);
     if (!parsed.ok) return parsed.res;

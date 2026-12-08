@@ -12,10 +12,15 @@ const bodySchema = z.object({ apply: z.boolean().default(false) });
  * 않는다(설계 2026-10-02 §7).
  */
 export async function POST(req: Request) {
-  const denied = await requireAdmin();
+  const denied = await requireAdmin("read");
   if (denied) return denied;
   const parsed = await parseBody(req, bodySchema);
   if (!parsed.ok) return parsed.res;
+  // 계획 숫자는 읽기, 적용(브랜드 잇기와 합치기)은 운영 등록(인터뷰 13 역할 표).
+  if (parsed.data.apply) {
+    const blocked = await requireAdmin("destructive");
+    if (blocked) return blocked;
+  }
 
   const repo = await getRepository();
   const { plan, booths } = await planFromRepository(repo);

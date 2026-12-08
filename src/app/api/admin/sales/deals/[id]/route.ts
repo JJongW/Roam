@@ -17,7 +17,7 @@ const schema = z.discriminatedUnion("type", [
 /** 영업 건 하나 바꾸기: 단계 옮기기, 상태(멈춤, 놓침, 다시 열기), 표시 문구 확인. 바꿀 때마다 변경 이력에 한 줄. */
 export async function POST(req: Request, { params }: Ctx) {
   return withErrorBoundary(req, async () => {
-    const denied = await requireAdmin();
+    const denied = await requireAdmin("edit");
     if (denied) return denied;
     const parsed = await parseBody(req, schema);
     if (!parsed.ok) return parsed.res;

@@ -13,7 +13,7 @@ const schema = z.object({ action: z.enum(["done", "tomorrow", "undo"]) }).strict
  */
 export async function POST(req: Request, { params }: Ctx) {
   return withErrorBoundary(req, async () => {
-    const denied = await requireAdmin();
+    const denied = await requireAdmin("edit");
     if (denied) return denied;
     const { id } = await params;
     const parsed = await parseBody(req, schema);

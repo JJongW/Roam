@@ -15,7 +15,7 @@ type Ctx = { params: Promise<{ boothId: string }> };
 /** 부스 하나의 컨택과 VOC 로그. 컨택 행이 없으면 저장하지 않은 빈 값을 준다. */
 export async function GET(req: Request, { params }: Ctx) {
   return withErrorBoundary(req, async () => {
-    const denied = await requireAdmin();
+    const denied = await requireAdmin("read");
     if (denied) return denied;
     const { boothId } = await params;
     const repo = await getRepository();
@@ -36,7 +36,7 @@ export async function GET(req: Request, { params }: Ctx) {
 /** 보낸 칸만 바꾼다. 체크리스트는 `{ key: true|false }` 토글. */
 export async function PATCH(req: Request, { params }: Ctx) {
   return withErrorBoundary(req, async () => {
-    const denied = await requireAdmin();
+    const denied = await requireAdmin("edit");
     if (denied) return denied;
     const parsed = await parseBody(req, brandContactPatchSchema);
     if (!parsed.ok) return parsed.res;

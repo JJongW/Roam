@@ -6,7 +6,7 @@ import { ok, requireAdmin } from "@/lib/api/http";
 import { ADMIN_EXHIBITION_COOKIE } from "@/lib/constants";
 
 export async function GET() {
-  const denied = await requireAdmin();
+  const denied = await requireAdmin("read");
   if (denied) return denied;
   const repo = await getRepository();
   const { data: exhibitions } = await listExhibitionsCached();

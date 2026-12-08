@@ -11,7 +11,7 @@ type Ctx = { params: Promise<{ id: string }> };
  */
 export async function PUT(req: Request, { params }: Ctx) {
   return withErrorBoundary(req, async () => {
-    const denied = await requireAdmin();
+    const denied = await requireAdmin("edit");
     if (denied) return denied;
     const { id } = await params;
     const parsed = await parseBody(req, opsTemplateSchema);
@@ -36,7 +36,7 @@ export async function PUT(req: Request, { params }: Ctx) {
 /** 틀 지우기. 기본 틀은 못 지운다. 이 틀을 고른 제안은 틀 없음이 되고, 이미 만든 할 일은 남는다. */
 export async function DELETE(req: Request, { params }: Ctx) {
   return withErrorBoundary(req, async () => {
-    const denied = await requireAdmin();
+    const denied = await requireAdmin("destructive");
     if (denied) return denied;
     const { id } = await params;
     const repo = await getRepository();

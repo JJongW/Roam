@@ -6,6 +6,9 @@ import { getAdminFairScope } from "@/lib/admin/fair-scope";
 import { AdminUnlock } from "@/components/admin/admin-unlock";
 import { getAdminActor, isAdminAuthed } from "@/lib/api/http";
 import { adminEmailGateActive } from "@/lib/env";
+import { getAdminAccess } from "@/lib/admin/access-server";
+import { deniedMessage, fallbackNotice } from "@/lib/admin/access";
+import { AdminAccessNotice, AdminBlocked } from "@/components/admin/admin-blocked";
 
 export const metadata = { title: "Admin" };
 
@@ -19,6 +22,18 @@ export default async function AdminLayout({
     return <AdminUnlock useGoogle={adminEmailGateActive} />;
   }
 
+  // 역할 표(0089)로 본 "읽기와 보고". 꺼져 있으면 메뉴와 화면 데이터를 읽지 않고 이 한 장만 그린다(인터뷰 13).
+  // 더 좁은 화면(승인자만)은 그 페이지가 checkAdminAccess로 다시 묻는다.
+  const access = await getAdminAccess();
+  if (!access.perms.read) {
+    return (
+      <main id="main" className="mx-auto w-full max-w-xl px-[var(--spacing-global-gutter)] py-16">
+        <AdminBlocked message={deniedMessage("read")} />
+      </main>
+    );
+  }
+  const notice = fallbackNotice(access);
+
   const [counts, scope, actor] = await Promise.all([navCounts(), getAdminFairScope(), getAdminActor()]);
   // 내 자리는 이메일만 보인다. 이메일이 아니면(로그인 사용자 id) 보이지 않는다.
   const me = actor && actor.includes("@") ? actor : null;
@@ -28,6 +43,7 @@ export default async function AdminLayout({
       <AdminSidebar counts={counts} me={me} />
       <div className="flex min-w-0 flex-1 flex-col">
         <AdminTopNav counts={counts} />
+        {notice && <AdminAccessNotice text={notice} />}
         {/* 위쪽 행사 고르기(2026-12-07 Ted, 메뉴 B). 고른 값은 쿠키 하나라 어느 화면에서나 같은 행사가 이어진다. */}
         <div className="border-b border-border px-[var(--spacing-global-gutter)] py-3 md:px-8">
           <Suspense>

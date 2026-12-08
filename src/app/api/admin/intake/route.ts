@@ -24,12 +24,17 @@ import type { AuditContext } from "@/lib/audit/diff";
  * docs/decisions/2026-11-22_행사-행-인입.md).
  */
 export async function POST(req: Request) {
-  const denied = await requireAdmin();
+  const denied = await requireAdmin("read");
   if (denied) return denied;
 
   const parsed = await parseBody(req, intakeAnyRequestSchema);
   if (!parsed.ok) return parsed.res;
   const { file: anyFile, apply, overwrite } = parsed.data;
+  // 미리보기는 읽기, 적용은 운영 등록(인터뷰 13 역할 표). 적용 권한이 없으면 아무것도 읽기 전에 멈춘다.
+  if (apply) {
+    const blocked = await requireAdmin("destructive");
+    if (blocked) return blocked;
+  }
 
   const repo = await getRepository();
   if ("slug" in anyFile) {

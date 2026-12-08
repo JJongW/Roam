@@ -5,7 +5,7 @@ import { opsTaskCreateSchema } from "@/lib/tokki/schema";
 /** 할 일 직접 더하기(어드민). 박람회와 관계없는 할 일도 된다. 달력토끼 알림에 다음 회차부터 실린다. */
 export async function POST(req: Request) {
   return withErrorBoundary(req, async () => {
-    const denied = await requireAdmin();
+    const denied = await requireAdmin("edit");
     if (denied) return denied;
     const parsed = await parseBody(req, opsTaskCreateSchema);
     if (!parsed.ok) return parsed.res;

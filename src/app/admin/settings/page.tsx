@@ -58,7 +58,7 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
         <h1 className="text-2xl font-bold">관리자와 권한</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           {tables
-            ? "들어오는 문은 지금처럼 ADMIN_EMAILS예요. 이 표는 들어온 사람이 무엇을 할 수 있는지만 정해요. 바꾸면 바로 저장되고 변경 이력에 남아요."
+            ? "들어오는 문은 지금처럼 ADMIN_EMAILS예요. 들어온 사람이 무엇을 할 수 있는지는 이 표가 정하고, 관리자 화면과 API가 이 표대로 막아요. 바꾸면 바로 저장되고 변경 이력에 남아요."
             : "지금 관리자 문은 ADMIN_EMAILS 메일 목록 하나라 역할이 없어요. 아래 권한은 지금 규칙으로 읽은 것이고, 여기서 바꾸지 않아요."}
         </p>
         {roleLoad.state === "missing" && (
@@ -185,13 +185,14 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
               </thead>
               <tbody>
                 {access.permissions.map((q) => {
-                  const rule = permissionsOf(selected).find((r) => r.what === q.what)?.rule;
+                  // 표대로 막는다(인터뷰 13). 승인과 권한 바꾸기는 누가 눌렀는지 슬랙 id로 남겨서 슬랙 승인자 연결도 있어야 눌린다.
+                  const rule = q.key === "approve" || q.key === "manage-roles" ? "표에서 켜도 슬랙 승인자와 이어진 관리자여야 눌려요(ADMIN_SLACK_USER_IDS)" : null;
                   const lock = q.key === "manage-roles" && q.effective && (isSelf || lastApprover);
                   return (
                     <tr key={q.key} className="border-t border-border align-top">
                       <td className="py-2 pr-3">
                         <b className="block">{q.what}</b>
-                        {rule && <small className="text-[11px] text-muted-foreground">지금 실제 규칙: {rule}</small>}
+                        {rule && <small className="text-[11px] text-muted-foreground">{rule}</small>}
                       </td>
                       <td className="py-2 pr-3 text-muted-foreground">{q.roleDefault ? "할 수 있어요" : "못 해요"}</td>
                       <td className="py-2">

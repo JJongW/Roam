@@ -11,7 +11,7 @@ export function handleTagVerdict<T>(
   run: (repo: Awaited<ReturnType<typeof getRepository>>, id: string, input: TagVerdictInput, actor: string | null) => Promise<TagVerdictResult<T>>,
 ) {
   return withErrorBoundary(req, async () => {
-    const denied = await requireAdmin();
+    const denied = await requireAdmin("edit");
     if (denied) return denied;
     const parsed = await parseBody(req, tagVerdictSchema);
     if (!parsed.ok) return parsed.res;
