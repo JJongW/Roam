@@ -70,6 +70,14 @@ describe("GET /api/admin/content/previews/[episodeId]/download", () => {
     expect(files.at(-1).name).toBe("caption.txt");
   });
 
+  it("게시하고 7일 지나 장을 정리한 편이면 서명 주소를 만들지 않고 거절", async () => {
+    await approve();
+    h.episode = { ...h.episode!, status: "posted", postedAt: "2026-11-01T10:00:00Z" };
+    const res = await get();
+    expect(res.status).toBe(409);
+    expect((await res.json()).error.message).toContain("게시 뒤 정리한 장이에요");
+  });
+
   it("승인 전이면 거절", async () => {
     const res = await get();
     expect(res.status).toBe(409);

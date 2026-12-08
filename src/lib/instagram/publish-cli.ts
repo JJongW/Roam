@@ -119,6 +119,18 @@ export function toSlug(s: string): string {
   return slug || "post";
 }
 
+/** 공개 버킷 ig-publish에서 편과 이어진 사진의 맨 앞 폴더(`episode/<slug>-<번호>/<날짜>/NN.jpg`). */
+export const PUBLISH_EPISODE_ROOT = "episode";
+
+/**
+ * 공개 버킷 ig-publish에 올릴 폴더. --episode가 있으면 편 폴더 아래에 둬서, 게시 뒤 정리(lib/card-news/storage-cleanup.ts)가
+ * 어느 편 사진인지 알 수 있게 한다(2026-12-08). 없으면 예전처럼 `<날짜>-<폴더 이름>`이다(어느 편 것인지 모른다).
+ */
+export function publishPrefix(opts: { today: string; episode?: string; fallbackName: string }): string {
+  if (opts.episode !== undefined) return `${PUBLISH_EPISODE_ROOT}/${toSlug(opts.episode.replace(":", "-"))}/${opts.today}`;
+  return `${opts.today}-${toSlug(opts.fallbackName)}`;
+}
+
 /** 성공하면 0, 멈추면 1(검사 실패·취소). 예외는 호출자가 받는다. */
 export async function runPublishCli(argv: string[], deps: CliDeps): Promise<number> {
   const args = parseArgs(argv);
@@ -229,7 +241,7 @@ export async function runPublishCli(argv: string[], deps: CliDeps): Promise<numb
     return 1;
   }
 
-  const prefix = `${deps.today()}-${toSlug(args.slug ?? args.dir.split("/").filter(Boolean).pop() ?? "")}`;
+  const prefix = publishPrefix({ today: deps.today(), episode: args.episode, fallbackName: args.slug ?? args.dir.split("/").filter(Boolean).pop() ?? "" });
   const imageUrls: string[] = [];
   for (const [i, f] of files.entries()) {
     imageUrls.push(await deps.upload(`${prefix}/${String(i + 1).padStart(2, "0")}.jpg`, f.bytes));

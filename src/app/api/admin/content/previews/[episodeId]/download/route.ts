@@ -2,6 +2,7 @@ import { fail, notFound, ok, requireAdmin, withErrorBoundary } from "@/lib/api/h
 import { getRepository } from "@/lib/repositories";
 import { approvalIsCurrent, publishRoute } from "@/lib/card-news/approval";
 import { getCardNewsApprovalStore } from "@/lib/card-news/approval-store";
+import { postedLongAgo } from "@/lib/card-news/storage-cleanup";
 
 type Ctx = { params: Promise<{ episodeId: string }> };
 
@@ -27,6 +28,7 @@ export async function GET(req: Request, { params }: Ctx) {
       return fail("CONFLICT", "승인 기록을 읽지 못했어요. 마이그레이션 0086을 적용했는지 확인해 주세요");
     }
     if (!preview) return fail("CONFLICT", "미리보기 기록이 없어요");
+    if (postedLongAgo(ep, new Date())) return fail("CONFLICT", "게시 뒤 정리한 장이에요. 내려받을 장이 남아 있지 않아요");
     if (publishRoute(preview.slideUrls.length) !== "aside") return fail("CONFLICT", "10장까지인 편은 ig:publish가 올려요. 내려받을 필요가 없어요");
     if (!approvalIsCurrent(latest, ep, preview)) return fail("CONFLICT", "지금 미리보기로 승인한 기록이 없어요. 승인한 뒤에 내려받아 주세요");
 
