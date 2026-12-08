@@ -199,6 +199,17 @@ export function IntakeUploader() {
             />
           </div>
 
+          {(plan.reusedCategories?.length ?? 0) > 0 && (
+            <Card className="flex flex-wrap items-center gap-2 p-4">
+              <span className="text-sm font-bold">붙일 기존 분야</span>
+              {plan.reusedCategories.map((c) => (
+                <Chip key={c.slug}>
+                  분야: {c.name} ({c.slug})
+                </Chip>
+              ))}
+            </Card>
+          )}
+
           {(plan.newHalls.length > 0 || plan.newCategories.length > 0) && (
             <Card className="flex flex-wrap items-center gap-2 p-4">
               <span className="text-sm font-bold">새로 만들 것</span>

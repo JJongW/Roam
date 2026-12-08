@@ -13,6 +13,8 @@ export interface PlannedCreate {
   company: string;
   hallName: string;
   categoryName: string;
+  /** 붙일 분류의 slug. 적용은 이 slug로만 찾는다(이름으로 찾지 않는다, 2026-12-08). */
+  categorySlug: string;
   kind: "exhibitor" | "facility";
   description: string;
   longDescription: string;
@@ -58,6 +60,8 @@ export interface IntakePlan {
   errors: PlanError[];
   newHalls: string[];
   newCategories: { slug: string; name: string; color?: string }[];
+  /** 이미 있는 분류 중 이번 새 부스가 쓰는 것. 미리보기에서 어느 분류에 붙는지 보이게. */
+  reusedCategories: { slug: string; name: string }[];
   warnings: string[];
   /** 파일에 있지만 바뀔 게 없는 부스 수. */
   unchanged: number;
@@ -129,8 +133,14 @@ export function planIntake(input: PlanInput): IntakePlan {
   );
   const geoByCode = new Map(floorplanBooths.map((f) => [f.code, f]));
   const hallNames = new Set(halls.map((h) => h.name));
-  const categoryNames = new Set(categories.map((c) => c.name));
-  const categorySlugs = new Set(categories.map((c) => c.slug));
+  // category 표는 모든 박람회가 같이 쓴다(박람회 칸이 없다). 이름이 같다고 다른 박람회 분류를 다시 쓰면
+  // 부스가 남의 분류에 붙는다(2026-12-08 카페쇼 "기타"가 sw-etc, sfs-etc로 갈린 버그). 그래서
+  // slug를 먼저 보고, 이름은 이 박람회 부스가 이미 쓰는 분류 안에서만 찾는다.
+  const fairCategoryIds = new Set(booths.map((b) => b.categoryId));
+  const cats: CategoryIndex = {
+    bySlug: new Map(categories.map((c) => [c.slug, c])),
+    fair: categories.filter((c) => fairCategoryIds.has(c.id)),
+  };
 
   const plan: IntakePlan = {
     creates: [],
@@ -139,6 +149,7 @@ export function planIntake(input: PlanInput): IntakePlan {
     errors: [],
     newHalls: [],
     newCategories: [],
+    reusedCategories: [],
     warnings: [],
     unchanged: 0,
   };
@@ -153,9 +164,80 @@ export function planIntake(input: PlanInput): IntakePlan {
 
     const existing = boothByCode.get(row.code);
     if (existing) planFill(plan, row, existing, overwrite);
-    else planCreate(plan, row, geoByCode, hallNames, categoryNames, categorySlugs);
+    else planCreate(plan, row, geoByCode, hallNames, cats);
   }
   return plan;
+}
+
+interface CategoryIndex {
+  /** 모든 분류(전역 unique slug). */
+  bySlug: Map<string, Category>;
+  /** 이 박람회 부스가 이미 쓰는 분류. 이름으로 찾는 건 여기서만. */
+  fair: Category[];
+}
+
+/**
+ * 새 부스가 붙을 분류의 slug. 못 정하면 plan.errors에 넣고 null.
+ * 1. categorySlug가 있으면 그 slug: 있으면 쓰고, 없으면 그 slug로 새로 만든다.
+ * 2. 없으면 이름으로 찾되 이 박람회가 이미 쓰는 분류(와 이 파일이 새로 만드는 분류) 안에서만.
+ * 다른 박람회의 같은 이름 분류는 절대 다시 쓰지 않는다.
+ */
+function resolveCategorySlug(plan: IntakePlan, row: IntakeBooth, cats: CategoryIndex): string | null {
+  const planned = (slug: string) => plan.newCategories.find((c) => c.slug === slug);
+  const noteReuse = (c: Category) => {
+    if (!plan.reusedCategories.some((r) => r.slug === c.slug)) plan.reusedCategories.push({ slug: c.slug, name: c.name });
+  };
+
+  if (row.categorySlug) {
+    const slug = row.categorySlug;
+    const existing = cats.bySlug.get(slug);
+    if (existing) {
+      if (row.category && row.category !== existing.name) {
+        plan.warnings.push(`${row.code}: categorySlug "${slug}"는 이미 "${existing.name}" 분류예요. 그 분류에 붙여요`);
+      }
+      noteReuse(existing);
+      return slug;
+    }
+    const p = planned(slug);
+    if (p) {
+      if (row.category && row.category !== p.name) {
+        plan.errors.push({ code: row.code, message: `categorySlug "${slug}"를 이 파일이 "${p.name}"와 "${row.category}" 두 이름으로 써요` });
+        return null;
+      }
+      return slug;
+    }
+    if (!row.category) {
+      plan.errors.push({ code: row.code, message: `새 분류 "${slug}"에 category(이름)가 없어요` });
+      return null;
+    }
+    plan.newCategories.push({ slug, name: row.category, ...(row.categoryColor ? { color: row.categoryColor } : {}) });
+    return slug;
+  }
+
+  // 분류를 안 적었으면 이 박람회 분류가 정확히 하나일 때만 그걸 쓴다. 임의로 고르거나 "기타"를 지어내지 않는다.
+  const name = row.category ?? (cats.fair.length === 1 ? cats.fair[0].name : undefined);
+  if (!name) {
+    plan.errors.push({ code: row.code, message: "category를 적어야 해요" });
+    return null;
+  }
+  const mine = cats.fair.filter((c) => c.name === name);
+  if (mine.length === 1) {
+    noteReuse(mine[0]);
+    return mine[0].slug;
+  }
+  if (mine.length > 1) {
+    plan.errors.push({ code: row.code, message: `이 박람회에 "${name}" 분류가 ${mine.length}개 있어요. categorySlug로 골라 주세요` });
+    return null;
+  }
+  const newOne = plan.newCategories.filter((c) => c.name === name);
+  if (newOne.length === 1) return newOne[0].slug;
+  // slug은 전역 unique이고 booth.tags에 그대로 들어가 스코어링이 읽는다 —
+  // 한글 이름에서 파생하면 쓰레기가 되므로 파일이 명시해야 한다.
+  plan.errors.push({
+    code: row.code,
+    message: `새 카테고리 "${name}"에 categorySlug가 없어요. 다른 박람회의 같은 이름 분류는 쓰지 않아요`,
+  });
+  return null;
 }
 
 function planCreate(
@@ -163,8 +245,7 @@ function planCreate(
   row: IntakeBooth,
   geoByCode: Map<string, FloorplanBooth>,
   hallNames: Set<string>,
-  categoryNames: Set<string>,
-  categorySlugs: Set<string>,
+  cats: CategoryIndex,
 ) {
   if (!row.name) {
     plan.errors.push({
@@ -173,48 +254,18 @@ function planCreate(
     });
     return;
   }
-  // 홀·카테고리를 안 적었으면 기존 것이 정확히 하나일 때만 그걸 쓴다. 둘 이상인데
-  // 임의로 고르면 부스가 엉뚱한 분야로 들어가고, "기타" 같은 걸 지어내면 없던
-  // 카테고리가 조용히 생긴다. 어느 쪽도 나중에 눈으로 못 잡는다.
+  // 홀을 안 적었으면 기존 것이 정확히 하나일 때만 그걸 쓴다. 둘 이상인데 임의로 고르면 부스가 엉뚱한 곳에 들어간다.
   const hallName = row.hall ?? (hallNames.size === 1 ? [...hallNames][0] : undefined);
-  const categoryName =
-    row.category ?? (categoryNames.size === 1 ? [...categoryNames][0] : undefined);
   if (!hallName) {
     plan.errors.push({ code: row.code, message: "hall을 적어야 해요" });
     return;
   }
-  if (!categoryName) {
-    plan.errors.push({ code: row.code, message: "category를 적어야 해요" });
-    return;
-  }
+  const categorySlug = resolveCategorySlug(plan, row, cats);
+  if (!categorySlug) return;
+  const categoryName =
+    cats.bySlug.get(categorySlug)?.name ?? plan.newCategories.find((c) => c.slug === categorySlug)!.name;
   if (!hallNames.has(hallName) && !plan.newHalls.includes(hallName)) {
     plan.newHalls.push(hallName);
-  }
-  if (
-    !categoryNames.has(categoryName) &&
-    !plan.newCategories.some((c) => c.name === categoryName)
-  ) {
-    // slug은 전역 unique이고 booth.tags에 그대로 들어가 스코어링이 읽는다 —
-    // 한글 이름에서 파생하면 쓰레기가 되므로 파일이 명시해야 한다.
-    if (!row.categorySlug) {
-      plan.errors.push({
-        code: row.code,
-        message: `새 카테고리 "${categoryName}"에 categorySlug가 없어요`,
-      });
-      return;
-    }
-    if (categorySlugs.has(row.categorySlug)) {
-      plan.errors.push({
-        code: row.code,
-        message: `categorySlug "${row.categorySlug}"는 다른 카테고리가 이미 써요`,
-      });
-      return;
-    }
-    plan.newCategories.push({
-      slug: row.categorySlug,
-      name: categoryName,
-      ...(row.categoryColor ? { color: row.categoryColor } : {}),
-    });
   }
 
   const geo = geoByCode.get(row.code);
@@ -230,6 +281,7 @@ function planCreate(
     company: row.company ?? row.name,
     hallName,
     categoryName,
+    categorySlug,
     kind: row.kind ?? "exhibitor",
     description: row.description ?? "",
     longDescription: row.longDescription ?? "",
