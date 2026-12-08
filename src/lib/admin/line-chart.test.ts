@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chartGeometry, niceRangeTicks, niceTicks } from "./line-chart";
+import { chartGeometry, dayX, niceRangeTicks, niceTicks, xDay } from "./line-chart";
 import { reachTrend } from "./ig-load";
 import type { IgMediaSnapshot } from "@/lib/instagram/insights";
 
@@ -33,6 +33,30 @@ describe("선 그래프 좌표(백분율)", () => {
     const range = chartGeometry([{ id: "f", label: "f", points: pts }], { yFrom: "range" }).lines[0].dots;
     expect(zero[0].top - zero[1].top).toBeLessThan(2);
     expect(range[0].top - range[1].top).toBe(75);
+  });
+});
+
+describe("합친 기능: 값 없는 날 끊기, 점 표시, 구간 바탕, 날짜 축", () => {
+  it("null인 날은 0으로 그리지 않고 선을 끊는다", () => {
+    const g = chartGeometry([{ id: "p", label: "p", points: [{ x: 0, y: 10 }, { x: 1, y: null }, { x: 2, y: 10 }, { x: 3, y: 0 }] }]);
+    expect(g.lines[0].d).toBe("M0 0 M66.67 0 L100 100");
+    expect(g.lines[0].dots).toHaveLength(3);
+  });
+  it("점 표시는 그 선 값 위에, 값이 없으면 안 찍는다. 구간 바탕은 범위 안으로 자른다", () => {
+    const series = [{ id: "cur", label: "c", points: [{ x: 0, y: 0 }, { x: 10, y: 10 }] }];
+    const g = chartGeometry(series, {
+      markers: [
+        { x: 10, seriesId: "cur", color: "var(--primary)", label: "게시" },
+        { x: 5, seriesId: "cur", color: "var(--primary)", label: "없는 날" },
+      ],
+      bands: [{ from: 5, to: 20, label: "기간 중" }],
+    });
+    expect(g.markers).toEqual([{ left: 100, top: 0, marker: expect.objectContaining({ label: "게시" }) }]);
+    expect(g.bands[0]).toMatchObject({ left: 50, width: 50 });
+  });
+  it("dayX와 xDay는 서로 돌아온다", () => {
+    expect(xDay(dayX("2026-12-08"))).toBe("2026-12-08");
+    expect(dayX("2026-12-09") - dayX("2026-12-08")).toBe(1);
   });
 });
 

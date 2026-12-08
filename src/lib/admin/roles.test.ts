@@ -1,6 +1,6 @@
 // 역할 표(0089) 규칙: 승인자만, 마지막 승인자, 자기 "권한 바꾸기", 덮어쓰기 정리, 되돌리기 상태.
 import { describe, expect, it } from "vitest";
-import { accessIn, approverCount, effectiveAccess, personState, planRoleChange, undoState, type RoleTables } from "./roles";
+import { approverCount, effectiveAccess, firstSetup, personState, planRoleChange, undoState, type RoleTables } from "./roles";
 
 const ted = { email: "ted@roam.kr", approver: true, admin: true };
 const kim = { email: "kim@roam.kr", approver: true, admin: true };
@@ -60,22 +60,21 @@ describe("undoState", () => {
   });
 });
 
-describe("첫 설정(승인자 0명)", () => {
-  const people = [ted, kim, pal];
-  const t: RoleTables = {
-    roles: [
-      { email: "ted@roam.kr", role: "member", updatedBy: null, updatedAt: "" },
-      { email: "kim@roam.kr", role: "member", updatedBy: null, updatedAt: "" },
-    ],
-    overrides: [],
-  };
-  it("관리자를 승인자로 보고, 나를 먼저 승인자로 정하는 건 돼요", () => {
-    expect(accessIn(pal, people, t)).toMatchObject({ role: "approver", roleFrom: "bootstrap" });
-    const r = planRoleChange({ actor: "ted@roam.kr", actorIsApprover: true, target: ted, people, tables: t, change: { type: "role", role: "approver" } });
-    expect(r.ok).toBe(true);
+describe("첫 설정(firstSetup)과 내 권한 바꾸기", () => {
+  const role = (email: string, r: "approver" | "member" | "proxy") => ({ email, role: r, updatedBy: null, updatedAt: "" });
+  it("승인자 줄 0개이고 슬랙 승인자도 0명일 때만이에요", () => {
+    expect(firstSetup({ roles: [role("kim@roam.kr", "member")], overrides: [] }, false)).toBe(true);
+    expect(firstSetup({ roles: [role("kim@roam.kr", "member")], overrides: [] }, true)).toBe(false);
+    expect(firstSetup({ roles: [role("kim@roam.kr", "approver")], overrides: [] }, false)).toBe(false);
   });
-  it("남을 먼저 승인자로 정해 내 권한 바꾸기가 꺼지면 409", () => {
-    const r = planRoleChange({ actor: "ted@roam.kr", actorIsApprover: true, target: pal, people, tables: t, change: { type: "role", role: "approver" } });
-    expect(r).toMatchObject({ ok: false, status: 409 });
+  it("줄 있는 관리자는 첫 설정에서도 그 줄을 따라요(대행이 승인자가 되지 않아요)", () => {
+    const t: RoleTables = { roles: [role("pal@roam.kr", "proxy")], overrides: [] };
+    expect(effectiveAccess({ ...pal, approver: true }, t).role).toBe("proxy");
+  });
+  it("다른 사람을 바꿔도 내 권한 바꾸기가 그대로면 돼요", () => {
+    const people = [ted, kim, pal];
+    const t: RoleTables = { roles: [role("kim@roam.kr", "approver")], overrides: [] };
+    // ted는 줄 없는 승인자. kim을 바꿔도 ted는 그대로라 막히지 않는다.
+    expect(planRoleChange({ actor: "ted@roam.kr", actorIsApprover: true, target: kim, people, tables: t, change: { type: "role", role: "member" } }).ok).toBe(true);
   });
 });

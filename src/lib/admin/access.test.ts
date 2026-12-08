@@ -70,18 +70,42 @@ describe("resolveAdminAccess: 표를 읽었을 때", () => {
   });
 });
 
-describe("승인자가 아무도 없을 때(첫 설정)", () => {
-  it("승인자 줄이 0개이고 줄 없는 슬랙 승인자도 없으면 ADMIN_EMAILS 관리자를 승인자로 봐요. 화면 맨 위에 한 줄", () => {
-    // Ted(슬랙 승인자)에게도 팀원 줄이 있어 보통 규칙으로는 승인자가 0명이다.
-    const t: RoleTables = { roles: [role("ted@roam.kr", "member"), role("kim@roam.kr", "member")], overrides: [] };
-    const kim = resolve("kim@roam.kr", ok(t));
-    expect(kim.role).toBe("approver");
-    expect(kim.bootstrap).toBe(true);
-    expect(kim.perms.destructive && kim.perms.approve).toBe(true);
-    expect(accessNotices(kim).some((n) => n.includes("승인자가 아직 없어서"))).toBe(true);
+describe("첫 설정(승인자 역할 줄 0개이고 슬랙에 이어진 관리자 0명)", () => {
+  const NO_SLACK = {};
+
+  it("줄 없는 관리자는 승인자, 줄 있는 관리자(팀원, 대행)는 그 줄을 따라요. 화면 맨 위에 한 줄", () => {
+    const t: RoleTables = { roles: [role("kim@roam.kr", "member"), role("aside@roam.kr", "proxy")], overrides: [] };
+    const ted = resolve("ted@roam.kr", ok(t), true, NO_SLACK);
+    expect(ted.bootstrap).toBe(true);
+    expect(ted.role).toBe("approver");
+    expect(ted.perms.destructive && ted.perms.approve).toBe(true);
+    expect(accessNotices(ted).some((n) => n.includes("승인자가 아직 없고"))).toBe(true);
+    const kim = resolve("kim@roam.kr", ok(t), true, NO_SLACK);
+    expect(kim.role).toBe("member");
+    expect(kim.perms.destructive).toBe(false);
+    const aside = resolve("aside@roam.kr", ok(t), true, NO_SLACK);
+    expect(aside.role).toBe("proxy");
+    expect(hasAccess(aside, { role: "approver" })).toBe(false);
   });
 
-  it("표가 비어도 줄 없는 슬랙 승인자(Ted)가 있으면 첫 설정이 아니에요", () => {
+  it("검증 댓글의 경우: 슬랙에 이어진 Ted가 팀원 줄을 가져도 첫 설정이 아니고, 대행과 팀원은 승인자가 되지 않아요", () => {
+    const t: RoleTables = { roles: [role("ted@roam.kr", "member"), role("kim@roam.kr", "member"), role("aside@roam.kr", "proxy")], overrides: [] };
+    const kim = resolve("kim@roam.kr", ok(t));
+    expect(kim.bootstrap).toBe(false);
+    expect(kim.role).toBe("member");
+    expect(kim.perms.destructive).toBe(false);
+    const aside = resolve("aside@roam.kr", ok(t));
+    expect(aside.role).toBe("proxy");
+    expect(hasAccess(aside, { role: "approver" })).toBe(false);
+    // Ted는 팀원 줄이지만 슬랙 승인자라 잠김 막기로 읽기와 권한 바꾸기는 남아요(되돌릴 수 있게).
+    const ted = resolve("ted@roam.kr", ok(t));
+    expect(ted.role).toBe("member");
+    expect(ted.perms["manage-roles"] && ted.perms.read).toBe(true);
+    expect(ted.perms.destructive).toBe(false);
+    expect(accessNotices(ted)).toEqual([]);
+  });
+
+  it("표가 비어도 슬랙에 이어진 관리자가 있으면 첫 설정이 아니에요", () => {
     const kim = resolve("kim@roam.kr", ok({ roles: [], overrides: [] }));
     expect(kim.bootstrap).toBe(false);
     expect(kim.role).toBe("member");
@@ -89,15 +113,14 @@ describe("승인자가 아무도 없을 때(첫 설정)", () => {
   });
 
   it("관리자 목록 밖 사람은 승인자로 보지 않아요", () => {
-    expect(resolve("stranger@roam.kr", ok({ roles: [role("ted@roam.kr", "member")], overrides: [] })).role).toBe("member");
+    expect(resolve("stranger@roam.kr", ok({ roles: [], overrides: [] }), true, NO_SLACK).role).toBe("member");
   });
 
-  it("승인자가 한 명 생기면 이 규칙은 꺼져요", () => {
-    const t: RoleTables = { roles: [role("ted@roam.kr", "member"), role("kim@roam.kr", "member"), role("aside@roam.kr", "approver")], overrides: [] };
-    const kim = resolve("kim@roam.kr", ok(t));
-    expect(kim.role).toBe("member");
+  it("승인자 줄이 한 줄 생기면 이 규칙은 꺼져요", () => {
+    const t: RoleTables = { roles: [role("aside@roam.kr", "approver")], overrides: [] };
+    const kim = resolve("kim@roam.kr", ok(t), true, NO_SLACK);
     expect(kim.bootstrap).toBe(false);
-    expect(accessNotices(kim)).toEqual([]);
+    expect(accessNotices(kim).some((n) => n.includes("승인자가 아직 없고"))).toBe(false);
   });
 });
 
@@ -126,6 +149,36 @@ describe("슬랙 승인자가 0명", () => {
 
   it("관리자 목록 밖 사람은 열지 않아요", () => {
     expect(resolve("stranger@roam.kr", { state: "missing" }, true, {}).slackApprover).toBe(false);
+  });
+  // #297 검증: 슬랙 0명이면 관리자 모두가 "슬랙 승인자"라 팀원과 대행도 권한 바꾸기가 켜졌다(권한 상승).
+  it("팀원이나 대행 줄이 있으면 승인과 권한 바꾸기가 꺼져요(잠김 막기는 실제 슬랙 연결자만)", () => {
+    const t = ok(tables({ roles: [role("kim@roam.kr", "member"), role("aside@roam.kr", "proxy")] }));
+    for (const email of ["kim@roam.kr", "aside@roam.kr"]) {
+      const a = resolve(email, t, true, {});
+      expect(a.slackApprover).toBe(false);
+      expect(a.perms["manage-roles"]).toBe(false);
+      expect(a.perms.approve).toBe(false);
+      expect(judgeAccess(a, "manage-roles").ok).toBe(false);
+      expect(judgeAccess(a, "approve", { slackApprover: true }).ok).toBe(false);
+    }
+  });
+
+  it("줄 없는 관리자와 승인자 줄은 그대로 승인자예요(잠김 없음)", () => {
+    const t = ok(tables({ roles: [role("kim@roam.kr", "member")] }));
+    const ted = resolve("ted@roam.kr", t, true, {});
+    const aside = resolve("aside@roam.kr", t, true, {});
+    for (const a of [ted, aside]) {
+      expect(a.slackApprover).toBe(true);
+      expect(a.perms["manage-roles"] && a.perms.approve && a.perms.read).toBe(true);
+    }
+  });
+
+  it("슬랙이 설정돼 있으면 잠김 막기는 슬랙 연결자에게만, 승인자 줄이어도 슬랙 없으면 승인 확인은 못 지나요", () => {
+    const t = ok(tables({ roles: [role("kim@roam.kr", "approver")], overrides: [over("ted@roam.kr", "manage-roles", false)] }));
+    expect(resolve("ted@roam.kr", t).perms["manage-roles"]).toBe(true);
+    const kim = resolve("kim@roam.kr", t);
+    expect(kim.perms["manage-roles"]).toBe(true);
+    expect(kim.slackApprover).toBe(false);
   });
 });
 

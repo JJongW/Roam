@@ -16,14 +16,40 @@ export function slackApproversConfigured(allowlist: string[], env: Env): boolean
 }
 
 /**
- * 이 관리자를 "슬랙 승인자"로 보나. 슬랙 승인자와 이어졌으면 그렇다.
+ * 표에 줄이 없을 때의 기본 역할이 승인자인가(Person.approver). 슬랙 승인자와 이어졌으면 그렇다.
  * 슬랙 승인자가 한 명도 설정되지 않았으면 ADMIN_EMAILS 관리자 누구나 그렇다.
+ * 누를 수 있는지(승인, 권한 바꾸기)는 이걸로 보지 않는다. passesApproverCheck를 쓴다.
  */
 export function isApproverAdmin(email: string | null, allowlist: string[], env: Env): boolean {
   if (!email) return false;
   const e = norm(email);
   if (adminApproverSlackId(e, env)) return true;
   return !slackApproversConfigured(allowlist, env) && allowlist.map(norm).includes(e);
+}
+
+/** 실제로 슬랙 승인자와 이어졌나(env 연결). 잠김 막기(늘 읽기와 권한 바꾸기)는 이 사람에게만 준다. */
+export function isSlackLinked(email: string | null, env: Env): boolean {
+  return !!email && !!adminApproverSlackId(norm(email), env);
+}
+
+/**
+ * 승인과 권한 바꾸기의 "승인자 확인"(#297 검증 반영). isApproverAdmin은 기본 역할(줄 없는 사람)에만 쓰고, 누를 수 있는지는 이걸로 본다.
+ * - 슬랙 승인자가 설정돼 있으면: 실제 슬랙 연결자만.
+ * - 슬랙 승인자가 0명이면: 관리자이고, 역할 표의 실효 역할이 승인자인 사람만(줄 없는 관리자는 기본 승인자라 된다).
+ *   역할 표가 아직 없으면(role 인자가 null) 예전 규칙대로 관리자 누구나.
+ * 그래서 슬랙 0명이어도 팀원이나 대행 줄을 가진 사람은 자기를 올리거나 승인을 누르지 못한다.
+ */
+export function passesApproverCheck(email: string | null, allowlist: string[], env: Env, role: "approver" | "member" | "proxy" | null): boolean {
+  if (!email) return false;
+  if (isSlackLinked(email, env)) return true;
+  if (slackApproversConfigured(allowlist, env)) return false;
+  if (!allowlist.map(norm).includes(norm(email))) return false;
+  return role === null || role === "approver";
+}
+
+/** 표를 읽기 전에 먼저 거르는 쪽(403을 먼저): 슬랙이 설정됐으면 슬랙 연결자, 아니면 관리자. 표를 읽은 뒤 passesApproverCheck로 다시 본다. */
+export function mayPassApproverCheck(email: string | null, allowlist: string[], env: Env): boolean {
+  return passesApproverCheck(email, allowlist, env, null);
 }
 
 export const NO_SLACK_APPROVER_NOTICE = "슬랙 승인자가 설정되지 않아 관리자 모두에게 승인 권한이 열려 있어요(ADMIN_SLACK_USER_IDS)";

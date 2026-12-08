@@ -8,7 +8,7 @@ import { planDealUndo } from "./sales";
 import { applyPlan, MISSING_0087, SOURCE } from "./sales-service";
 import { changeRole, loadRoleTables, MISSING_0089 } from "./roles-service";
 import { personState, undoState } from "./roles";
-import { isApproverAdmin } from "@/lib/admin/approver";
+import { mayPassApproverCheck } from "@/lib/admin/approver";
 
 /** 되돌리기 버튼을 보여 줄 이력 줄. */
 export const UNDOABLE_ENTITIES = new Set(["sales_deal", "sales_deal_payment", "admin_role"]);
@@ -33,8 +33,8 @@ export async function undoChange(
 
   if (c.entity === "admin_role") {
     // 승인자가 아니면 표를 읽기 전에 403(바꾸기와 같은 기준).
-    if (!ctx.actor || !isApproverAdmin(ctx.actor, ctx.allowlist, ctx.env))
-      return { ok: false, status: 403, reason: "권한은 슬랙 승인자와 이어진 관리자만 바꿀 수 있어요(ADMIN_SLACK_USER_IDS)" };
+    // 표를 읽은 뒤 실효 역할까지 보는 건 changeRole이 한다.
+    if (!ctx.actor || !mayPassApproverCheck(ctx.actor, ctx.allowlist, ctx.env)) return { ok: false, status: 403, reason: "권한은 승인자만 바꿀 수 있어요(슬랙 승인자가 설정돼 있으면 슬랙 승인자와 이어진 관리자만)" };
     const load = await loadRoleTables(repo);
     if (load.state === "missing") return { ok: false, status: 503, reason: MISSING_0089 };
     if (load.state === "error") throw new Error(load.message);

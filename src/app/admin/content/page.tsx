@@ -1,6 +1,5 @@
 import { adminPageGate } from "@/components/admin/admin-page-gate";
-import { isApproverAdmin } from "@/lib/admin/approver";
-import { adminEmailAllowlist } from "@/lib/env";
+import { isApproverActor } from "@/lib/admin/access-server";
 import Link from "next/link";
 import { Card } from "@/components/ui/card";
 import { getRepository } from "@/lib/repositories";
@@ -70,7 +69,7 @@ async function load(today: string) {
   });
   const fairs = exhibitions.map((e) => ({ id: e.id, slug: e.slug, name: e.name, startDate: e.startDate, endDate: e.endDate }));
   // 승인 버튼은 자동화 화면과 같은 승인자 기준(adminApproverSlackId)일 때만 켠다. API도 같은 기준으로 403을 돌려준다.
-  const canApprove = isApproverAdmin(await getAdminActor(), adminEmailAllowlist, process.env);
+  const canApprove = await isApproverActor(await getAdminActor());
   // 인스타 숫자(0088). 최근 90일 올린 게시물 + 편과 이은 게시물. 0088 적용 전이면 잇기와 성과 칸만 안내로 바뀐다.
   let igPosts: IgPostView[] = [];
   let igError: string | null = null;

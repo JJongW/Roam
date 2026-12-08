@@ -5,7 +5,8 @@ import { DOC_REPOS } from "@/lib/admin/decisions";
 import { devWarningsOf, loadDevProgress, type DevProgressView } from "@/lib/admin/dev-progress-load";
 import { LONG_OPEN_DAYS, RECENT_MERGED_DAYS, type GhPr, type ItemRow, type ItemState } from "@/lib/admin/dev-progress";
 import { Card } from "@/components/ui/card";
-import { LineChart } from "@/components/admin/line-chart";
+import { LineChartSvg } from "@/components/admin/line-chart-svg";
+import { dayX, xDay } from "@/lib/admin/line-chart";
 import { DeferButton } from "@/components/admin/dev-progress/defer-button";
 import { cn } from "@/lib/utils";
 
@@ -42,10 +43,10 @@ export default async function AdminDevProgressPage() {
 
       <section aria-label="개발 그래프" className="grid gap-4 md:grid-cols-2">
         <Card className="p-4">
-          <LineChart title="날짜별 머지 수(세 레포)" points={v.graph.merges} unit="개" />
+          <DevLineChart title="날짜별 머지 수(세 레포)" points={v.graph.merges} />
         </Card>
         <Card className="p-4">
-          <LineChart title="PRD 항목 끝남 누적" points={v.graph.done} unit="개" empty={v.planReason ?? "기록 없음"} />
+          <DevLineChart title="PRD 항목 끝남 누적" points={v.graph.done} empty={v.planReason ?? "기록 없음"} />
         </Card>
       </section>
 
@@ -406,5 +407,28 @@ function Notes({ v }: { v: DevProgressView }) {
         </ul>
       )}
     </footer>
+  );
+}
+
+const mdOf = (x: number) => {
+  const d = xDay(x);
+  return `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`;
+};
+
+/** 개발 그래프 한 장: 제목, 기간, 공용 선 그래프(마지막 값과 표로 보기). */
+function DevLineChart({ title, points, empty }: { title: string; points: { date: string; value: number }[]; empty?: string }) {
+  const series = [{ id: "v", label: title, color: "var(--primary)", points: points.map((p) => ({ x: dayX(p.date), y: p.value })) }];
+  return (
+    <section className="grid gap-2" aria-label={title}>
+      <div className="flex items-baseline justify-between gap-2">
+        <h3 className="text-sm font-bold">{title}</h3>
+        {points.length > 0 && (
+          <span className="text-xs text-muted-foreground">
+            {mdOf(dayX(points[0].date))} ~ {mdOf(dayX(points[points.length - 1].date))}
+          </span>
+        )}
+      </div>
+      <LineChartSvg series={series} ariaLabel={title} formatX={mdOf} formatY={(v) => `${v}개`} legend={false} showLast table empty={empty} />
+    </section>
   );
 }
