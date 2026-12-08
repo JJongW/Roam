@@ -45,6 +45,8 @@ import type {
   CardNewsEpisodeBrand,
   CardNewsEpisodePatch,
   BotHeartbeat,
+  DevItemDeferral,
+  TestflightBuildRow,
   NewBotHeartbeat,
   CardNewsBrandPatch,
   CommunityPost,
@@ -450,6 +452,17 @@ export interface Repository {
   recordBotHeartbeat(row: NewBotHeartbeat): Promise<void>;
   /** 최근 것 먼저. bot, kind로 좁힐 수 있다(살아 있음 줄이 실행 줄을 밀어내지 않게). */
   listBotHeartbeats(opts: { since: string; limit?: number; bot?: string; kind?: BotHeartbeat["kind"] }): Promise<BotHeartbeat[]>;
+
+  // 개발 진행(0093) — 서비스 롤 전용. 표가 없으면(0093 적용 전) 읽기와 미룸 쓰기는 MissingTableError.
+  listDevItemDeferrals(): Promise<DevItemDeferral[]>;
+  /** deferred가 false면 그 줄을 지운다(다시 빨간 줄). */
+  setDevItemDeferral(itemKey: string, deferred: boolean, input: { label: string | null; actor: string | null }): Promise<void>;
+  /** 이미 있는 빌드 id는 건너뛴다. 새로 넣은 수. */
+  recordTestflightBuilds(rows: (Omit<TestflightBuildRow, "recordedAt"> & { host: string | null })[]): Promise<number>;
+  /** 가장 최근에 올라간 빌드. 기록이 없으면 null. */
+  latestTestflightBuild(): Promise<TestflightBuildRow | null>;
+  /** 표가 운영에 있나(마이그레이션 적용 확인, select limit 1). 표 없음만 false, 다른 실패는 던진다. */
+  tableExists(table: string): Promise<boolean>;
 
   // 인스타 카드뉴스 편(0084) — 서비스 롤 전용. 어드민, npm run card-news, ig:publish --episode만 부른다.
   // 실패는 던진다(편 0개로 위장하지 않는다).

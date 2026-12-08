@@ -1424,6 +1424,25 @@ export interface BotHeartbeat {
   host: string | null;
   startedAt: string | null;
   finishedAt: string;
+  /** 돌 때의 자기 커밋(맥 워커만, 0093). 없거나 0093 적용 전이면 null. */
+  commitSha?: string | null;
+}
+
+/** 개발 진행 PRD 항목 표에서 Ted가 미룬 항목(0093). */
+export interface DevItemDeferral {
+  itemKey: string;
+  label: string | null;
+  deferredBy: string | null;
+  deferredAt: string;
+}
+
+/** 소식참새가 읽은 TestFlight 빌드(0093). */
+export interface TestflightBuildRow {
+  id: string;
+  build: string;
+  version: string | null;
+  uploadedAt: string;
+  recordedAt: string;
 }
 
 export type NewBotHeartbeat = Omit<BotHeartbeat, "id" | "finishedAt"> & { finishedAt?: string };

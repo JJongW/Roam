@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { MetricWarning } from "@/lib/admin/fair-metrics";
+import type { DevWarning } from "@/lib/admin/dev-progress-load";
 import { ArrowRight } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { md, type FairCardView, type ScheduleWarning, type StageState, type WeekDeadlines } from "@/lib/admin/fair-schedule";
@@ -54,18 +55,24 @@ export function WarningLine({
   warnings,
   approvals,
   metrics = [],
+  dev = [],
 }: {
   warnings: ScheduleWarning[];
   approvals: ApprovalRow[];
   /** 나빠짐(지표 화면과 같은 판정 metricWarnings, 2026-12-07 3단계). */
   metrics?: MetricWarning[];
+  /** 급한 개발 경고만: 운영 배포 실패, 실행본 뒤처짐(워커 코드 바뀜), 마이그레이션 미적용(2026-12-08 인터뷰 15). */
+  dev?: DevWarning[];
 }) {
   const waiting = approvals.filter((a) => a.count.state === "ok" && a.count.count > 0);
-  if (warnings.length === 0 && waiting.length === 0 && metrics.length === 0) {
+  if (warnings.length === 0 && waiting.length === 0 && metrics.length === 0 && dev.length === 0) {
     return <p className="text-sm text-muted-foreground">기록으로 판정할 수 있는 단계 중에 늦거나 미룬 곳은 없어요.</p>;
   }
   return (
     <section aria-label="경고" className="grid gap-2">
+      {dev.map((d) => (
+        <AlertRow key={d.key} level={d.key === "deploy" ? "배포 실패" : d.key === "worker" ? "실행본" : "적용 전"} tone={d.key === "deploy" ? "bad" : "warn"} text={d.text} href={d.href} link={d.link} />
+      ))}
       {warnings.map((w) => (
         <AlertRow
           key={`${w.fairId}:${w.stage}`}
