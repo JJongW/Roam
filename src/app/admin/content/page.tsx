@@ -7,6 +7,8 @@ import { listExhibitionsCached } from "@/lib/repositories/cached";
 import { todayISO } from "@/lib/exhibition/current";
 import { approvalIsCurrent, staleReason, type CardNewsPreview } from "@/lib/card-news/approval";
 import { getCardNewsApprovalStore, type CardNewsApprovalStore } from "@/lib/card-news/approval-store";
+import { getCardNewsCheckStore } from "@/lib/card-news/check-log-store";
+import type { CardNewsCheck } from "@/lib/card-news/check-log";
 import { postedLongAgo } from "@/lib/card-news/storage-cleanup";
 import {
   CALENDAR_SHOWS,
@@ -94,6 +96,16 @@ async function signedSlides(store: CardNewsApprovalStore, preview: CardNewsPrevi
   }
 }
 
+/** 고른 편의 검사 기록(0092). 0092 적용 전이면 이유를 돌려주고 단계 칸은 기록 없음으로 보인다. */
+async function loadChecks(episodeId: string | null): Promise<{ checks: CardNewsCheck[]; error: string | null }> {
+  if (!episodeId) return { checks: [], error: null };
+  try {
+    return { checks: await getCardNewsCheckStore().list([episodeId]), error: null };
+  } catch (e) {
+    return { checks: [], error: e instanceof Error ? e.message : String(e) };
+  }
+}
+
 /**
  * 관리자 > 콘텐츠(2026-12-07 PRD 인터뷰 10, 시안 A 게시 달력).
  * 행사 일정(D-14, D-7, 개막), 카드뉴스 편, 아티클을 한 달력에 놓고, 편을 고르면 오른쪽에 결정 카드(게시 승인)와 단계가 열린다.
@@ -123,6 +135,7 @@ export default async function AdminContentPage({ searchParams }: { searchParams:
   // 게시하고 7일 지난 편의 장 사진은 정리 잡이 지운다(storage-cleanup). 없는 사진에 서명 주소를 만들지 않고 빈 상태로 보여 준다.
   const slidesCleaned = !!selected && !!selectedPreview && postedLongAgo(selected, new Date());
   const signed = await signedSlides(d.store, slidesCleaned ? null : selectedPreview);
+  const checks = await loadChecks(selected?.id ?? null);
   const undated = d.episodes.filter((e) => !episodeWhen(e) && e.status !== "held");
   const noEpisodes = fairsWithoutEpisodes(d.fairs, d.episodes, month, d.today);
 
@@ -226,7 +239,8 @@ export default async function AdminContentPage({ searchParams }: { searchParams:
                   />
                   <EpisodeSteps
                     name={`${shortFairName(fairName)} ${selected.no}편`}
-                    steps={episodeSteps(selected, !!preview, isCurrent ? latest : null)}
+                    steps={episodeSteps(selected, !!preview, isCurrent ? latest : null, checks.checks)}
+                    checkError={checks.error}
                   />
                 </>
               );
