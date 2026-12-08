@@ -5,12 +5,12 @@
 // - 표가 없거나(0089 적용 전) 읽기에 실패하면 예전 규칙으로 돌아간다(fallback). 화면 위에 한 줄로 알린다.
 //   예전 규칙: 관리자면 읽기, 빈칸 채우기, 삭제와 운영 등록까지 돼요. 승인과 권한 바꾸기는 슬랙 승인자와 이어진 관리자만.
 // - 슬랙 승인자 기준은 approver.ts isApproverAdmin 한 곳: 슬랙 승인자가 0명이면 ADMIN_EMAILS 관리자 누구나.
-// - 첫 설정: 관리자 가운데 승인자가 한 명도 없으면(승인자 줄 0개, 줄 없는 슬랙 승인자도 없음) 관리자를 승인자로 본다(roles.ts noApprovers).
+// - 첫 설정: 승인자 역할 줄 0개이고 슬랙에 이어진 관리자 0명(roles.ts firstSetup). 줄 없는 관리자는 승인자, 줄 있는 관리자는 그 줄. 화면 맨 위에 알린다.
 // - 잠김 막기: 슬랙 승인자와 이어진 관리자(isApproverAdmin)는 표가 무엇을 말하든 "읽기와 보고"와 "권한 바꾸기"를 갖는다.
 //   표를 잘못 고쳐도 그 사람은 설정 화면에 들어가 되돌릴 수 있다. 역할 바꾸기 API도 같은 기준(roles-service.ts)이다.
 // 서버 쪽 입구는 http.ts requireAdmin(permission)(API)과 access-server.ts checkAdminAccess(페이지)다.
 import type { AdminPermissionKey, AdminRoleKey } from "@/lib/types";
-import { PERMISSIONS, PERMISSION_KEYS, ROLE_LABEL, effectiveAccess, noApprovers } from "./roles";
+import { PERMISSIONS, PERMISSION_KEYS, ROLE_LABEL, effectiveAccess, firstSetup } from "./roles";
 import { NO_SLACK_APPROVER_NOTICE, isApproverAdmin, slackApproversConfigured } from "./approver";
 import type { RoleTablesLoad } from "./roles-service";
 
@@ -31,7 +31,7 @@ export interface AdminAccess {
   slackApprover: boolean;
   /** 슬랙 승인자가 한 명도 설정되지 않아 예전 규칙(관리자 누구나)으로 연 상태. */
   noSlack: boolean;
-  /** 표에 승인자 역할 줄이 0개라 관리자를 승인자로 본 상태(첫 설정). */
+  /** 첫 설정: 승인자 역할 줄 0개이고 슬랙에 이어진 관리자 0명(roles.ts firstSetup). */
   bootstrap: boolean;
 }
 
@@ -74,10 +74,8 @@ export function resolveAdminAccess(input: {
     return { email: null, source: "fallback", fallbackReason: "no-email", role: "member", perms: all(false), slackApprover: false, noSlack: false, bootstrap: false };
   if (input.load.state !== "ok") return fallback(input.load.state);
 
-  const admin = allowlist.includes(email);
-  const people = allowlist.map((e) => ({ email: e, admin: true, approver: isApproverAdmin(e, allowlist, input.env) }));
-  const bootstrap = noApprovers(people, input.load.tables);
-  const a = effectiveAccess({ email, approver, admin }, input.load.tables, bootstrap);
+  const bootstrap = firstSetup(input.load.tables, !noSlack);
+  const a = effectiveAccess({ email, approver }, input.load.tables);
   const perms = Object.fromEntries(a.permissions.map((p) => [p.key, p.effective])) as Record<AdminPermissionKey, boolean>;
   if (approver) {
     perms.read = true;
@@ -145,6 +143,6 @@ export function accessNotices(access: AdminAccess): string[] {
   if (access.fallbackReason === "error") out.push("역할 표를 읽지 못해서 지금은 ADMIN_EMAILS 기준으로 열어 두었어요. 잠시 뒤 새로 고쳐 주세요");
   if (access.noSlack) out.push(NO_SLACK_APPROVER_NOTICE);
   if (access.bootstrap)
-    out.push("역할 표에 승인자가 아직 없어서 관리자 모두를 승인자로 보고 있어요. 설정에서 승인자를 한 명 이상 정하면 이 규칙은 꺼져요");
+    out.push("역할 표에 승인자가 아직 없고 슬랙 승인자도 없어서, 표에 줄이 없는 관리자를 승인자로 보고 있어요. 설정에서 승인자를 한 명 이상 정하면 이 규칙은 꺼져요");
   return out;
 }
