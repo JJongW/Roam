@@ -118,38 +118,52 @@ export function parsePlanItems(md: string): PlanItem[] | null {
   return items;
 }
 
-export interface PrdLine {
-  interviews: number[];
+/** PR 첫 줄의 조각 하나: 인터뷰 번호 하나와 항목 이름들(쉼표로 나눔). */
+export interface PrdChunk {
+  interview: number;
   parts: string[];
 }
 
-/** PR 본문 첫 줄 `PRD: 인터뷰 15 개발 진행 화면 B, 개발 그래프` → 인터뷰 [15], 항목 ["개발 진행 화면 B", "개발 그래프"]. 없으면 null. */
-export function parsePrdLine(body: string | null | undefined): PrdLine | null {
+/**
+ * PR 본문 첫 줄 `PRD: 인터뷰 10 회차 기록에 검사 결과 남기기 / 인터뷰 15 인스타 선 그래프` → 조각마다 인터뷰 하나와 항목.
+ * 형식은 헤더가 정했다(12-08): "/"로 나눈 조각마다 "인터뷰 N 항목". 한 조각에 인터뷰 번호 여럿(`인터뷰 14 …, 15 …`)은 받지 않는다.
+ * 첫 줄이 PRD가 아니면 null. 인터뷰 번호가 없는 조각은 버린다.
+ */
+export function parsePrdLine(body: string | null | undefined): PrdChunk[] | null {
   const first = (body ?? "").replace(/\r\n/g, "\n").split("\n").find((l) => l.trim()) ?? "";
   const m = /^\s*PRD\s*:\s*(.+)$/.exec(first);
   if (!m) return null;
-  const rest = m[1].trim();
-  const iv = /^인터뷰\s*((?:\d+\s*,?\s*)+)(.*)$/.exec(rest);
-  const interviews = iv ? (iv[1].match(/\d+/g) ?? []).map(Number) : [];
-  const text = (iv ? iv[2] : rest).replace(/항목/g, " ").trim();
-  const parts = text
-    .split(/[,，]/)
-    .map((p) => p.trim())
-    .filter(Boolean);
-  return { interviews, parts };
+  return m[1].split("/").flatMap((chunk) => {
+    const c = /^\s*인터뷰\s*(\d+)\s+(.+)$/.exec(chunk);
+    if (!c) return [];
+    const parts = c[2]
+      .replace(/항목/g, " ")
+      .split(/[,，]/)
+      .map((p) => p.trim())
+      .filter(Boolean);
+    return parts.length ? [{ interview: Number(c[1]), parts }] : [];
+  });
 }
 
+/** 조각이 항목에 이어지려면 맞아야 하는 낱말 수(두 글자 이상). 낱말 하나("화면")로는 잇지 않는다. */
+export const MIN_WORD_MATCH = 2;
+
 /**
- * PR 첫 줄이 이 항목을 가리키나. 인터뷰 번호가 겹치고, 항목 조각 하나의 낱말이 모두 항목 글에 들어 있으면 맞다.
- * 예: "개발 그래프" → "날짜별 지표는 선 그래프(지표, 인스타 성과, 개발 진행)"에 "개발"과 "그래프"가 다 있다.
+ * PR 첫 줄이 이 항목을 가리키나. 조각의 인터뷰 번호가 항목 근거에 있고, 항목 이름 하나의 낱말 가운데
+ * 두 글자 이상인 것이 MIN_WORD_MATCH개 넘게, 그리고 절반 넘게 항목 글에 들어 있으면 맞다.
+ * 예: "인스타 선 그래프" → "날짜별 지표는 선 그래프(지표, 인스타 성과, 개발 진행)"에 "인스타", "그래프"가 있다.
  */
-export function prdLineMatches(line: PrdLine, item: Pick<PlanItem, "interviews" | "label">): boolean {
-  if (!line.interviews.some((n) => item.interviews.includes(n))) return false;
+export function prdLineMatches(chunks: PrdChunk[], item: Pick<PlanItem, "interviews" | "label">): boolean {
   const target = norm(item.label);
-  return line.parts.some((part) => {
-    const words = part.split(/\s+/).map(norm).filter(Boolean);
-    return words.some((w) => w.length >= 2) && words.every((w) => target.includes(w));
-  });
+  return chunks.some(
+    (c) =>
+      item.interviews.includes(c.interview) &&
+      c.parts.some((part) => {
+        const words = part.split(/\s+/).map(norm).filter(Boolean);
+        const hits = words.filter((w) => target.includes(w));
+        return hits.filter((w) => w.length >= 2).length >= MIN_WORD_MATCH && hits.length * 2 > words.length;
+      }),
+  );
 }
 
 /** PR 본문의 "Ted 할 일" 칸(## Ted가 할 일, ## Ted 할 일). 체크한 줄([x])은 뺀다. */

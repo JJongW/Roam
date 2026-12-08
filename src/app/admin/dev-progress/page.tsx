@@ -251,7 +251,7 @@ function ItemTable({ v }: { v: DevProgressView }) {
       <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
         <h2 className="text-lg font-bold">PRD 항목</h2>
         <span className="text-xs text-muted-foreground">
-          모든 항목 {rows.length}, PR 없음 {count("none")}, 미룸 {count("deferred")}, PR 열림 {count("open")}, 머지 {count("merged")}
+          모든 항목 {rows.length}, PR 없음 {count("none")}, 미룸 {count("deferred")}, PR 못 읽음 {count("unread")}, PR 열림 {count("open")}, 머지 {count("merged")}
         </span>
       </div>
       <p className="text-xs text-muted-foreground">

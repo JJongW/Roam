@@ -18,16 +18,23 @@ export function githubClient(env: Env = process.env, fetchImpl: typeof fetch = f
   const token = env[TOKEN_ENV];
   return {
     async get<T>(repo: DocRepo, path: string, perm: GhPermission, opts: { raw?: boolean } = {}): Promise<Gh<T>> {
-      try {
-        const res = await fetchImpl(`https://api.github.com/repos/${DOC_REPOS[repo].slug}${path}`, {
+      const call = (p: string, raw = false) =>
+        fetchImpl(`https://api.github.com/repos/${DOC_REPOS[repo].slug}${p}`, {
           headers: {
-            accept: opts.raw ? "application/vnd.github.raw" : "application/vnd.github+json",
+            accept: raw ? "application/vnd.github.raw" : "application/vnd.github+json",
             "x-github-api-version": "2022-11-28",
             ...(token ? { authorization: `Bearer ${token}` } : {}),
           },
           next: { revalidate: 300 },
         } as RequestInit);
-        if (!res.ok) return { ok: false, reason: reasonOf(res.status, repo, perm, !!token, res.headers.get("x-ratelimit-remaining")) };
+      try {
+        const res = await call(path, opts.raw);
+        if (!res.ok) {
+          // 404는 "파일이 없음"과 "권한 없음"이 같은 모양이라 레포 자체가 읽히는지 한 번 더 본다(Metadata, 늘 켜져 있음).
+          let repoReadable: boolean | null = null;
+          if (res.status === 404 && token) repoReadable = await call("").then((r) => r.ok, () => null);
+          return { ok: false, reason: reasonOf(res.status, repo, perm, !!token, res.headers.get("x-ratelimit-remaining"), { path, repoReadable }) };
+        }
         return { ok: true, data: (opts.raw ? await res.text() : await res.json()) as T };
       } catch {
         return { ok: false, reason: "GitHub를 읽지 못했어요" };
@@ -37,11 +44,23 @@ export function githubClient(env: Env = process.env, fetchImpl: typeof fetch = f
 }
 
 /** 상태 코드 → 이유. 토큰 값은 담지 않는다. */
-export function reasonOf(status: number, repo: DocRepo, perm: GhPermission, hasToken: boolean, rateRemaining: string | null): string {
+export function reasonOf(
+  status: number,
+  repo: DocRepo,
+  perm: GhPermission,
+  hasToken: boolean,
+  rateRemaining: string | null,
+  notFound: { path: string; repoReadable: boolean | null } = { path: "", repoReadable: null },
+): string {
   if (status === 429 || (status === 403 && rateRemaining === "0")) return "GitHub 읽기 한도에 걸렸어요. 잠시 뒤 다시 열어 주세요";
   if (!hasToken && (status === 401 || status === 403 || status === 404) && DOC_REPOS[repo].private)
     return `비공개 레포라 읽기 전용 토큰이 있어야 읽혀요: ${TOKEN_ENV}`;
   if (status === 401) return `토큰이 맞지 않아요: ${TOKEN_ENV}`;
+  // 레포는 읽히는데 404면 권한이 아니라 정말 없는 것이다.
+  if (status === 404 && notFound.repoReadable) {
+    const file = /^\/contents\/([^?]+)/.exec(notFound.path);
+    return file ? `파일이 ${DOC_REPOS[repo].ref}에 없어요: ${decodeURIComponent(file[1])}` : "찾지 못했어요";
+  }
   // 세분화된 토큰에 권한이 없으면 403, 비공개 레포에서는 404로 오기도 한다.
   if (status === 403 || (status === 404 && DOC_REPOS[repo].private)) return `토큰에 권한이 없어요: ${perm}`;
   if (status === 404) return "찾지 못했어요";

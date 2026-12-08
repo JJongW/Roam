@@ -5,6 +5,7 @@ import { FLOORPLANS } from "@/lib/floorplans";
 import { loadAdminHome } from "@/lib/admin/home-load";
 import { loadHomeMetricWarnings } from "@/lib/admin/metrics-load";
 import { loadHomeDevWarnings } from "@/lib/admin/dev-progress-load";
+import { getAdminActor } from "@/lib/api/http";
 import { ApprovalQueue, HomeHeader, UpcomingFairCards, WarningLine } from "@/components/admin/home/admin-home";
 
 export const metadata = { title: "홈" };
@@ -26,7 +27,8 @@ export default async function AdminHomePage() {
     // 나빠짐: 지표 화면과 같은 판정(기간 중이거나 끝난 지 3일 안의 행사).
     loadHomeMetricWarnings(repo, exhibitions, today),
     // 급한 개발 경고(2026-12-08 인터뷰 15): 운영 배포 실패, 실행본 뒤처짐, 마이그레이션 미적용. 슬랙은 안 보낸다.
-    loadHomeDevWarnings(repo),
+    // 승인자에게만(0089 없으면 지금 관리자 기준).
+    getAdminActor().then((actor) => loadHomeDevWarnings(repo, actor)),
   ]);
 
   return (

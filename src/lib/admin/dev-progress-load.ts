@@ -70,15 +70,16 @@ export async function devProgressAccess(repo: Repository, actor: string | null, 
 // --- 마이그레이션 ------------------------------------------------------------
 
 /** 관리자 개편 뒤 손으로 적용하는 마이그레이션과 그게 없으면 막히는 화면. 표가 있는지(select limit 1)로 적용을 본다. */
-export const MIGRATION_PROBES: { no: string; table: string; screen: string; href: string }[] = [
-  { no: "0084", table: "card_news_episode", screen: "콘텐츠 카드뉴스", href: "/admin/tasks/card-news" },
-  { no: "0085", table: "bot_heartbeat", screen: "자동화 봇과 워커", href: "/admin/automation" },
-  { no: "0086", table: "card_news_approval", screen: "게시 승인", href: "/admin/content" },
-  { no: "0087", table: "sales_deal", screen: "수익과 B2B 영업", href: "/admin/revenue" },
-  { no: "0088", table: "ig_media_snapshot", screen: "인스타 성과", href: "/admin/content" },
-  { no: "0089", table: "admin_role", screen: "관리자와 권한 역할 표", href: "/admin/settings" },
-  { no: "0091", table: "voc_feedback", screen: "VOC", href: "/admin/voc" },
-  { no: "0093", table: "dev_item_deferral", screen: "개발 진행 미룸과 TestFlight", href: DEV_PROGRESS_HREF },
+export const MIGRATION_PROBES: { no: string; table: string; screen: string; effect: string; href: string }[] = [
+  // effect: 그 표가 없을 때 화면이 실제로 어떻게 되는지(각 화면의 적용 전 안내와 같은 사실).
+  { no: "0084", table: "card_news_episode", screen: "카드뉴스", effect: "카드뉴스 편과 게시 달력의 편이 안 읽혀요", href: "/admin/tasks/card-news" },
+  { no: "0085", table: "bot_heartbeat", screen: "자동화", effect: "봇과 워커 실행 기록이 비어요", href: "/admin/automation" },
+  { no: "0086", table: "card_news_approval", screen: "게시 승인", effect: "게시 달력의 승인 칸이 기록 없음으로 보이고 승인을 남기지 못해요", href: "/admin/content" },
+  { no: "0087", table: "sales_deal", screen: "수익과 B2B", effect: "영업 건이 기록 없음으로 보이고 넣지 못해요", href: "/admin/revenue" },
+  { no: "0088", table: "ig_media_snapshot", screen: "인스타 성과", effect: "인스타 성과 기록이 안 읽혀요", href: "/admin/content" },
+  { no: "0089", table: "admin_role", screen: "관리자와 권한", effect: "역할 표를 보기만 하고 바꾸지 못해요", href: "/admin/settings" },
+  { no: "0091", table: "voc_feedback", screen: "VOC", effect: "앱 안 의견이 저장되지 않고 VOC 받은함이 비어요", href: "/admin/voc" },
+  { no: "0093", table: "dev_item_deferral", screen: "개발 진행", effect: "개발 진행의 미룸, 실행본 커밋, TestFlight 기록이 비어요", href: DEV_PROGRESS_HREF },
 ];
 
 export type MigrationProbe = (typeof MIGRATION_PROBES)[number];
@@ -277,13 +278,19 @@ export function devWarningsOf(input: { deploy: Gh<Deploy | null>; worker: Worker
     });
   }
   for (const m of input.missing)
-    out.push({ key: `migration:${m.no}`, text: `${m.no}가 운영에 없어서 ${m.screen} 화면이 막혀 있어요`, href: m.href, link: "그 화면으로" });
+    out.push({ key: `migration:${m.no}`, text: `마이그레이션 ${m.no} 적용 전이라 ${m.effect}`, href: m.href, link: `${m.screen} 화면 보기` });
   return out;
 }
 
 /** 홈 경고 줄용. GitHub 응답은 5분 캐시라 홈을 자주 열어도 한도에 안 걸린다. 던지지 않는다. */
-export async function loadHomeDevWarnings(repo: Repository, opts: { env?: Env; fetchImpl?: typeof fetch; nowMs?: number } = {}): Promise<DevWarning[]> {
+export async function loadHomeDevWarnings(
+  repo: Repository,
+  actor: string | null,
+  opts: { env?: Env; fetchImpl?: typeof fetch; nowMs?: number } = {},
+): Promise<DevWarning[]> {
   try {
+    // 개발 항목은 승인자에게만 보인다(개발 진행 화면과 같은 문, 0089 없으면 지금 관리자 기준).
+    if (!(await devProgressAccess(repo, actor, opts.env ?? process.env)).ok) return [];
     const gh = githubClient(opts.env ?? process.env, opts.fetchImpl ?? fetch);
     const [deploy, worker, migrations] = await Promise.all([
       readProductionDeploy(gh),

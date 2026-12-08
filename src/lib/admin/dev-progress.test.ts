@@ -84,24 +84,49 @@ describe("Plan 표 읽기", () => {
 });
 
 describe("PR 첫 줄 잇기", () => {
-  it("인터뷰 번호와 낱말로 항목을 찾는다", () => {
-    const line = parsePrdLine("PRD: 인터뷰 15 개발 진행 화면 B, 개발 그래프\n\n본문")!;
-    expect(line).toEqual({ interviews: [15], parts: ["개발 진행 화면 B", "개발 그래프"] });
-    const items = parsePlanItems(PLAN)!;
-    expect(items.filter((i) => prdLineMatches(line, i)).map((i) => i.label)).toEqual([
-      "관리자 개발 진행 화면 B(PRD 항목 표)",
-      "날짜별 지표는 선 그래프(지표, 인스타 성과, 개발 진행)",
+  // Roam-design Plan "PRD 항목별 진행"의 지금 항목 글(12-08 저녁)
+  const PLAN_NOW = parsePlanItems(`## PRD 항목별 진행
+| PRD 근거 | 항목 | 상태 | PR | 남은 것 |
+|---|---|---|---|---|
+| 인터뷰 4, 8, 14 | 지표 AI 분석 문장(근거 숫자 필수, 숫자에 없는 말 막기, 행사 끝난 뒤 한 번, 표본 적으면 판단 보류) | 개발 중 | | |
+| 인터뷰 8, 14 | 나빠짐 기준(지도 열기 실패 5%, 하트 비율 직전 행사 대비 30% 낮음, 이벤트 2시간 끊김) → 홈 경고 줄, 지표부엉이 슬랙 바로 | 개발 중 | | |
+| 인터뷰 10 | 회차 기록에 윤문, 문구 검사, 브랜드 검토, 드라이런, 허락 문 결과 남기기 | 개발 중 | | |
+| 인터뷰 10 | 게시 승인 때 카드 장과 캡션 전문 보기 | 머지 | #289 | |
+| 인터뷰 13 | 역할 표로 실제 화면 막기 | 개발 중 | | |
+| 인터뷰 13 | 승인 필수(REQUIRE_APPROVAL), 티켓과 굿즈 상품, Aside 계정 나누기 | Ted 미정 | | |
+| 12-08 Ted, 인터뷰 15 | 관리자 개발 진행 화면 B(PRD 항목 표) | 개발 중 | | |
+| 인터뷰 15 | 날짜별 지표는 선 그래프(지표, 인스타 성과, 개발 진행) | 개발 중 | | |
+`)!;
+  const linked = (firstLine: string) => PLAN_NOW.filter((i) => prdLineMatches(parsePrdLine(firstLine)!, i)).map((i) => i.label.slice(0, 8));
+
+  it("\"/\"로 나눈 조각마다 인터뷰 하나와 항목", () => {
+    expect(parsePrdLine("PRD: 인터뷰 10 회차 기록에 검사 결과 남기기 / 인터뷰 15 인스타 선 그래프\n본문")).toEqual([
+      { interview: 10, parts: ["회차 기록에 검사 결과 남기기"] },
+      { interview: 15, parts: ["인스타 선 그래프"] },
     ]);
-  });
-
-  it("인터뷰 번호가 다르면 잇지 않는다", () => {
-    const line = parsePrdLine("PRD: 인터뷰 9 개발 그래프")!;
-    expect(parsePlanItems(PLAN)!.some((i) => prdLineMatches(line, i))).toBe(false);
-  });
-
-  it("첫 줄이 PRD가 아니면 null", () => {
-    expect(parsePrdLine("## 만든 것\nPRD: 인터뷰 15")).toBeNull();
+    expect(parsePrdLine("## 만든 것\nPRD: 인터뷰 15 x")).toBeNull();
     expect(parsePrdLine(null)).toBeNull();
+  });
+
+  it("#293: 회차 기록과 선 그래프", () => {
+    expect(linked("PRD: 인터뷰 10 회차 기록에 검사 결과 남기기 / 인터뷰 15 인스타 선 그래프")).toEqual(["회차 기록에 윤", "날짜별 지표는 "]);
+  });
+
+  it("#294: 역할 표로 화면 막기", () => {
+    expect(linked("PRD: 인터뷰 13 역할 표로 실제 화면 막기")).toEqual(["역할 표로 실제"]);
+  });
+
+  it("#296: 분석 문장과 선 그래프. \"나빠짐 알림\"은 항목 글에 맞는 낱말이 하나뿐이라 잇지 않는다", () => {
+    expect(linked("PRD: 인터뷰 14 지표 분석 문장, 나빠짐 알림 / 인터뷰 15 지표 선 그래프")).toEqual(["지표 AI 분석", "날짜별 지표는 "]);
+  });
+
+  it("이 PR(#295) 첫 줄", () => {
+    expect(linked("PRD: 인터뷰 15 개발 진행 화면 B, 개발 그래프")).toEqual(["관리자 개발 진", "날짜별 지표는 "]);
+  });
+
+  it("낱말 하나(\"화면\")나 다른 인터뷰 번호로는 잇지 않는다", () => {
+    expect(linked("PRD: 인터뷰 13 화면")).toEqual([]);
+    expect(linked("PRD: 인터뷰 9 역할 표로 실제 화면 막기")).toEqual([]);
   });
 });
 
@@ -188,6 +213,7 @@ describe("실행본 뒤처짐", () => {
     });
     expect(w.map((x) => x.key)).toEqual(["deploy", "worker", "migration:0093"]);
     expect(w[1].text).toContain("#291");
+    expect(w[2].text).toBe("마이그레이션 0093 적용 전이라 개발 진행의 미룸, 실행본 커밋, TestFlight 기록이 비어요");
     expect(devWarningsOf({ deploy: { ok: false, reason: "x" }, worker: { state: "behind-docs", commit: "a", aheadBy: 2 }, missing: [] })).toEqual([]);
   });
 });
@@ -198,6 +224,11 @@ describe("GitHub 읽기 이유", () => {
     expect(reasonOf(404, "ios", "Pull requests", true, null)).toBe("토큰에 권한이 없어요: Pull requests");
     expect(reasonOf(404, "ios", "Pull requests", false, null)).toContain("GITHUB_READ_TOKEN");
     expect(reasonOf(403, "roam", "Contents", true, "0")).toContain("한도");
+    // 레포는 읽히는데 404면 파일이 없는 것
+    expect(
+      reasonOf(404, "design", "Contents", true, null, { path: "/contents/docs/product/a%20b.md?ref=master", repoReadable: true }),
+    ).toBe("파일이 master에 없어요: docs/product/a b.md");
+    expect(reasonOf(404, "design", "Contents", true, null, { path: "/contents/x.md", repoReadable: false })).toBe("토큰에 권한이 없어요: Contents");
   });
 
   it("검사: 실패만 모으고 못 읽은 쪽은 이유로", async () => {
@@ -210,5 +241,16 @@ describe("GitHub 읽기 이유", () => {
     const r = await readBranchChecks(gh, "ios");
     expect(r.failures).toEqual([{ repo: "ios", name: "Vercel", url: "u" }]);
     expect(r.reasons).toEqual(["검사(check run): 토큰에 권한이 없어요: Checks"]);
+  });
+});
+
+describe("홈 경고 줄의 개발 항목", () => {
+  it("승인자가 아니면 비운다", async () => {
+    const { MockRepository } = await import("@/lib/mock/repository");
+    const { loadHomeDevWarnings } = await import("./dev-progress-load");
+    const fetchImpl = (async () => {
+      throw new Error("불리면 안 돼요");
+    }) as unknown as typeof fetch;
+    expect(await loadHomeDevWarnings(new MockRepository(), "member@example.com", { env: { NODE_ENV: "production" }, fetchImpl })).toEqual([]);
   });
 });
