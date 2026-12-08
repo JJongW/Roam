@@ -3,7 +3,8 @@ import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { kstDay, kstTime, mmdd } from "@/lib/card-news/calendar";
 import type { IgMediaSnapshot, IgMetric } from "@/lib/instagram/insights";
-import type { FairIgReach, IgPostRow, IgView } from "@/lib/admin/ig-load";
+import { REACH_TREND_POSTS, type FairIgReach, type IgPostRow, type IgView } from "@/lib/admin/ig-load";
+import { LineChartSvg } from "@/components/admin/line-chart-svg";
 
 /**
  * 지표 > 인스타(2026-12-07 PRD 인터뷰 8): 팔로워 추이와 게시물별 숫자(24시간, 7일, 마지막 읽기). 고른 행사의 게시물 먼저.
@@ -151,10 +152,47 @@ function Posts({ posts }: { posts: IgPostRow[] }) {
   );
 }
 
+const DAY_MS = 864e5;
+/** 게시 뒤 시간 눈금: 1일, 3일, 7일, 14일, 30일(범위 안의 것만). */
+const AGE_TICKS = [24, 72, 168, 336, 720];
+const ageLabel = (h: number) => (h < 48 ? `${Math.round(h)}시간` : `${Math.round(h / 24)}일`);
+const dayLabel = (x: number) => mmdd(new Date(Math.round(x) * DAY_MS).toISOString().slice(0, 10));
+
+/** PRD 인터뷰 15: 팔로워 날짜별, 게시물별 도달 추이(가로축 게시 뒤 시간)를 선 그래프로. 숫자는 아래 표와 같은 기록이다. */
+function Trends({ view }: { view: IgView }) {
+  const followers = [{ id: "followers", label: "팔로워", points: view.followers.map((d) => ({ x: Date.parse(`${d.day}T00:00:00Z`) / DAY_MS, y: d.followers })) }];
+  return (
+    <div className="grid items-start gap-5 lg:grid-cols-2">
+      <Card className="grid content-start gap-3 p-5">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="text-base font-extrabold">팔로워 추이</h2>
+          <span className="text-xs text-muted-foreground">최근 30일, 날짜별</span>
+        </div>
+        <LineChartSvg series={followers} ariaLabel="날짜별 팔로워 선 그래프" formatX={dayLabel} formatY={(v) => `${v}명`} empty="팔로워 기록이 아직 없어요" />
+      </Card>
+      <Card className="grid content-start gap-3 p-5">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="text-base font-extrabold">게시물별 도달 추이</h2>
+          <span className="text-xs text-muted-foreground">가로는 게시 뒤 시간, 최근 {REACH_TREND_POSTS}개</span>
+        </div>
+        <LineChartSvg
+          series={view.reachTrend}
+          ariaLabel="게시물별 게시 뒤 시간에 따른 도달 선 그래프"
+          formatX={ageLabel}
+          xTicks={AGE_TICKS}
+          legend
+          empty="도달을 읽은 게시물이 아직 없어요"
+        />
+      </Card>
+    </div>
+  );
+}
+
 export function InstagramTab({ view }: { view: IgView }) {
   return (
     <div className="grid gap-5">
       {view.error && <ReadError error={view.error} />}
+      {!view.error && <Trends view={view} />}
       <div className="grid items-start gap-5 lg:grid-cols-[280px_minmax(0,1fr)]">
         <Followers rows={view.followers} />
         <Posts posts={view.posts} />

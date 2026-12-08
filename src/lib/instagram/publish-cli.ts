@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { countHashtags, isJpeg, validateCarousel, IG_LIMITS } from "./publish";
 import { featuredBrandsSchema, type FeaturedBrand } from "./permission-gate";
 import { compareWithApproved, PREVIEW_MAX_SLIDES, type PreviewGateResult } from "@/lib/card-news/approval";
+import { clipSummary, problemsSummary, type CheckEntry } from "@/lib/card-news/check-log";
 
 /**
  * `npm run ig:publish`의 본체. 파일·네트워크·입력은 전부 deps로 받는다 — 기본이
@@ -94,6 +95,13 @@ export interface CliDeps {
       row: { slidePaths: string[]; caption: string; preparedAt: string; slideSha256: string[]; gateResult: PreviewGateResult },
     ): Promise<{ ok: true; line: string } | { ok: false; reason: string }>;
   };
+  /**
+   * 검사 기록(0092, PRD 인터뷰 10). --episode가 있고 --check, --preview, --publish일 때만 부른다. 기본 드라이런은 아무 데도
+   * 쓰지 않는다. 기록에 실패해도(0092 적용 전 등) 게시 흐름은 멈추지 않고 경고만 찍는다.
+   */
+  checkLog?: {
+    record(ref: string, entry: Omit<CheckEntry, "source">): Promise<{ ok: true } | { ok: false; reason: string }>;
+  };
 }
 
 /**
@@ -135,6 +143,7 @@ export function publishPrefix(opts: { today: string; episode?: string; fallbackN
 export async function runPublishCli(argv: string[], deps: CliDeps): Promise<number> {
   const args = parseArgs(argv);
   const { out } = deps;
+  const record = recorder(args, deps);
   if (!args.dir || !args.caption) {
     out("사용법: npm run ig:publish -- --dir <이미지 폴더> --caption <캡션.txt> (--brands <브랜드.json> | --no-brands) [--location-id <id>] [--slug <이름>] [--episode <박람회 slug>:<번호>] [--preview | --check | --publish] [--yes]");
     return 1;
@@ -165,6 +174,7 @@ export async function runPublishCli(argv: string[], deps: CliDeps): Promise<numb
   }
   if (errors.length) {
     for (const e of errors) out(`✗ ${e}`);
+    await record(args.preview ? "preview" : "dry_run", "fail", problemsSummary(errors), { problems: errors });
     return 1;
   }
 
@@ -172,9 +182,18 @@ export async function runPublishCli(argv: string[], deps: CliDeps): Promise<numb
   // 브랜드를 밝히는 방법이 틀리면(둘 다 없음, 파일 오류) 늘 멈춘다. 허락 기록에 걸린 곳은 --preview만 멈추지 않고 기록해
   // 관리자 승인 버튼을 막는다(인터뷰 13: 고칠 곳을 화면에서 보게).
   const gate = await permissionGate(args, deps);
+  const gateProblems = [...gate.usage, ...gate.problems];
+  await record(
+    "permission_gate",
+    gateProblems.length ? "fail" : "pass",
+    gateProblems.length ? problemsSummary(gateProblems) : gate.noBrands ? "브랜드 없음(--no-brands)" : `브랜드 ${gate.brands.length}곳 모두 허락 기록이 있어요`,
+    { problems: gateProblems, noBrands: gate.noBrands, brands: gate.brands.map((b) => b.participantId) },
+  );
   if (gate.usage.length || (gate.problems.length && !args.preview)) {
     out("✗ 허락 문에서 멈췄어요");
-    for (const e of [...gate.usage, ...gate.problems]) out(`  ✗ ${e}`);
+    for (const e of gateProblems) out(`  ✗ ${e}`);
+    if (args.check) await record("dry_run", "fail", "허락 문에서 멈췄어요", { problems: gateProblems });
+    if (args.preview) await record("preview", "fail", "허락 문에서 멈췄어요", { problems: gateProblems });
     return 1;
   }
   // 카드뉴스 편 — 게시 전에 편이 있는지 본다(읽기만). 게시한 뒤에 못 찾으면 늦다.
@@ -191,7 +210,21 @@ export async function runPublishCli(argv: string[], deps: CliDeps): Promise<numb
     out(`카드뉴스 편: ${found.label}${args.publish ? " — 게시하면 올림으로 표시해요" : " — 드라이런과 --check에선 표시하지 않아요"}`);
   }
 
-  if (args.preview) return makePreview(args, deps, files, caption, gate);
+  if (args.preview) {
+    try {
+      const code = await makePreview(args, deps, files, caption, gate);
+      await record(
+        "preview",
+        code === 0 ? "pass" : "fail",
+        code === 0 ? `${files.length}장과 캡션을 비공개 저장소에 올렸어요` : "미리보기를 남기지 못했어요",
+        { slideCount: files.length },
+      );
+      return code;
+    } catch (e) {
+      await record("preview", "fail", e instanceof Error ? e.message : String(e), { slideCount: files.length });
+      throw e;
+    }
+  }
 
   // 실제 게시. 그 편에 미리보기가 있으면 승인과 지문이 맞아야 한다(바뀐 장, 다시 만든 미리보기, 승인 없음은 멈춤).
   // 미리보기가 없거나 --episode가 없으면 REQUIRE_APPROVAL이 false인 동안 예전처럼 게시하고 경고와 approval: "none"을 남긴다.
@@ -233,6 +266,7 @@ export async function runPublishCli(argv: string[], deps: CliDeps): Promise<numb
 
   if (!args.publish && !args.check) {
     out("드라이런이라 아무것도 올리지 않았어요. 실제 API로 확인하려면 --check, 게시하려면 --publish를 붙여 주세요.");
+    if (args.episode !== undefined) out("회차 검사 기록은 --check, --preview, --publish부터 남아요.");
     return 0;
   }
   // --check는 공개되지 않으니 확인을 묻지 않는다(이미지는 Storage 공개 버킷에는 올라간다).
@@ -243,15 +277,22 @@ export async function runPublishCli(argv: string[], deps: CliDeps): Promise<numb
 
   const prefix = publishPrefix({ today: deps.today(), episode: args.episode, fallbackName: args.slug ?? args.dir.split("/").filter(Boolean).pop() ?? "" });
   const imageUrls: string[] = [];
-  for (const [i, f] of files.entries()) {
-    imageUrls.push(await deps.upload(`${prefix}/${String(i + 1).padStart(2, "0")}.jpg`, f.bytes));
-  }
-  out(`이미지 업로드 ${imageUrls.length}장 (${prefix}/)`);
+  try {
+    for (const [i, f] of files.entries()) {
+      imageUrls.push(await deps.upload(`${prefix}/${String(i + 1).padStart(2, "0")}.jpg`, f.bytes));
+    }
+    out(`이미지 업로드 ${imageUrls.length}장 (${prefix}/)`);
 
-  if (args.check) {
-    const prep = await deps.prepare({ imageUrls, caption, locationId: args.locationId });
-    out(`확인 끝. ${prep.itemCount}장 캐러셀을 게시할 수 있어요(컨테이너 ${prep.creationId}). 게시하지 않았고, 컨테이너는 24시간 뒤 사라져요.`);
-    return 0;
+    if (args.check) {
+      const prep = await deps.prepare({ imageUrls, caption, locationId: args.locationId });
+      out(`확인 끝. ${prep.itemCount}장 캐러셀을 게시할 수 있어요(컨테이너 ${prep.creationId}). 게시하지 않았고, 컨테이너는 24시간 뒤 사라져요.`);
+      await record("dry_run", "pass", `${prep.itemCount}장 캐러셀 준비 끝, 게시하지 않았어요`, { mode: "check", slideCount: prep.itemCount });
+      return 0;
+    }
+  } catch (e) {
+    // --check가 업로드나 캐러셀 준비에서 멈춘 것도 걸림으로 남긴다. 예외는 그대로 호출자에게.
+    if (args.check) await record("dry_run", "fail", e instanceof Error ? e.message : String(e), { mode: "check" });
+    throw e;
   }
 
   const res = await deps.publish({ imageUrls, caption, locationId: args.locationId });
@@ -267,6 +308,24 @@ export async function runPublishCli(argv: string[], deps: CliDeps): Promise<numb
     out("--episode 없이 올려서 카드뉴스 편과 잇지 않았어요. 다음 날 수집 뒤 관리자 > 콘텐츠에서 편을 골라 인스타 게시물 잇기로 이어 주세요");
   }
   return 0;
+}
+
+/**
+ * 검사 기록을 남기는 함수. --episode가 있고 --check, --preview, --publish일 때만 남긴다(기본 드라이런은 쓰지 않는다).
+ * 기록 실패는 경고 한 줄로 끝낸다. 게시 흐름이 기록 표(0092) 때문에 멈추면 안 된다.
+ */
+function recorder(args: CliArgs, deps: CliDeps) {
+  const on = args.episode !== undefined && (args.check || args.preview || args.publish) && !!deps.checkLog;
+  return async (step: CheckEntry["step"], result: CheckEntry["result"], summary: string | null, detail: Record<string, unknown> | null) => {
+    if (!on) return;
+    let r: { ok: true } | { ok: false; reason: string };
+    try {
+      r = await deps.checkLog!.record(args.episode!, { step, result, summary: clipSummary(summary), detail });
+    } catch (e) {
+      r = { ok: false, reason: e instanceof Error ? e.message : String(e) };
+    }
+    if (!r.ok) deps.out(`! 검사 기록을 남기지 못했어요(${step}): ${r.reason}`);
+  };
 }
 
 interface GateOutcome {

@@ -6,6 +6,7 @@ import type { Article, CardNewsEpisode, CardNewsStatus } from "@/lib/types";
 import { CARD_NEWS_STATUS_LABEL } from "./model";
 import { buildFairCards, buildWarnings, STAGE_OFFSET, type ScheduleWarning } from "@/lib/admin/fair-schedule";
 import { APPROVABLE_STATUSES, isPostedEpisode } from "./approval";
+import { CHECK_STEP_LABEL, latestByStep, type CardNewsCheck, type CheckStep } from "./check-log";
 
 export type EpisodeState = "posted" | "waiting" | "approved" | "proposed";
 
@@ -300,30 +301,52 @@ export function perfRows(episodes: CardNewsEpisode[], fairs: FairLite[], limit =
 
 export interface StepRow {
   label: string;
-  /** done: 기록 있음, now: 지금 여기서 할 일, gap: 기록이 없거나 여기서 못 읽음, todo: 아직 때가 아님. */
-  state: "done" | "now" | "gap" | "todo";
+  /** done: 기록 있음(통과), fail: 마지막 기록이 걸림, now: 지금 여기서 할 일, gap: 기록이 없거나 여기서 못 읽음, todo: 아직 때가 아님. */
+  state: "done" | "fail" | "now" | "gap" | "todo";
   status: string;
+  /** 걸린 이유 한 줄, 돌린 횟수 등. 없으면 비운다. */
+  note?: string;
 }
 
 const NOT_HERE = "Roam-design 파일, 여기선 못 읽어요";
 
+/** 검사 기록(0092) 한 단계의 칸. 기록이 없으면 null(부르는 쪽이 정한다). */
+function checkRow(label: string, step: CheckStep, latest: ReturnType<typeof latestByStep>): StepRow | null {
+  const hit = latest.get(step);
+  if (!hit) return null;
+  const c = hit.latest;
+  const at = `${mmdd(kstDay(c.checkedAt))} ${kstTime(c.checkedAt)}`;
+  const runs = hit.runs > 1 ? `${hit.runs}번 돌림` : null;
+  const note = [c.result === "fail" ? c.summary : null, runs].filter(Boolean).join(", ") || undefined;
+  return { label, state: c.result === "pass" ? "done" : "fail", status: `${c.result === "pass" ? "통과" : "걸림"} ${at}`, ...(note ? { note } : {}) };
+}
+
 /**
  * 회차 단계와 어디에 기록이 남나(시안 A 오른쪽 "단계"). 기획, 카피, 캡션 원본은 Roam-design 파일이라 서버가 못 읽는다.
- * 윤문, 문구 검사, 브랜드 검토, 드라이런, 허락 문 결과는 지금 어디에도 남지 않는다(결정 문서 "제안").
+ * 윤문, 문구 검사, 브랜드 검토, 드라이런, 허락 문, 미리보기는 검사 기록(0092)의 단계별 마지막 줄을 보여 준다.
+ * 기록이 없으면 "기록 없음"이다(통과로 메우지 않는다).
  */
 export function episodeSteps(
   ep: Pick<CardNewsEpisode, "status" | "postedAt" | "exportDir">,
   hasPreview: boolean,
   approval: { approvedAt: string } | null,
+  checks: CardNewsCheck[] = [],
 ): StepRow[] {
   const posted = isPostedEpisode(ep);
+  const latest = latestByStep(checks);
+  const noRecord = (label: string): StepRow => ({ label, state: "gap", status: "기록 없음" });
+  const check = (step: CheckStep, label = CHECK_STEP_LABEL[step]) => checkRow(label, step, latest) ?? noRecord(label);
   return [
     { label: "기획 brief.json", state: "gap", status: NOT_HERE },
     { label: "카피 copy.json, 자체 평가", state: "gap", status: NOT_HERE },
-    { label: "윤문, 문구 검사, 브랜드 검토", state: "gap", status: "기록 없음" },
+    check("humanize"),
+    check("copy_lint"),
+    check("brand_review"),
     { label: "Figma와 내보낸 JPG", state: ep.exportDir ? "done" : "gap", status: ep.exportDir ? "경로만 기록" : "기록 없음" },
-    { label: "카드 장 미리보기와 캡션", state: hasPreview ? "done" : "gap", status: hasPreview ? "있음" : "기록 없음" },
-    { label: "드라이런, 허락 문", state: "gap", status: "기록 없음" },
+    checkRow("카드 장 미리보기와 캡션", "preview", latest) ??
+      { label: "카드 장 미리보기와 캡션", state: hasPreview ? "done" : "gap", status: hasPreview ? "있음" : "기록 없음" },
+    check("dry_run", "드라이런(--check)"),
+    check("permission_gate"),
     approval
       ? { label: "게시 승인", state: "done", status: `승인함 ${mmdd(kstDay(approval.approvedAt))} ${kstTime(approval.approvedAt)}` }
       : posted
