@@ -79,6 +79,14 @@ export interface PenguinStore {
    * to-aside.md, revisions.md를 대신한다. 같은 표를 읽기만 하고 따로 옮겨 적지 않는다.
    */
   listByExhibition(exhibitionId: string, limit?: number): Promise<{ drafts: PenguinDraft[]; inbound: PenguinInbound[] }>;
+  /**
+   * VOC(0098): 서비스 얘기가 있는지 AI가 아직 안 읽은 받은 글, 오래된 것 먼저. 칸이 없으면(0098 적용 전) "not-ready".
+   * 맥 VOC 워커(worker/voc.ts)만 부른다.
+   */
+  /** since 이후에 받은 것만(0098 적용 뒤 지난 답장 전부를 VOC로 옮기지 않으려고 최근 30일로 자른다). */
+  listInboundForVoc(limit: number, sinceIso: string): Promise<PenguinInbound[] | "not-ready">;
+  /** 받은 글을 VOC로 읽었다고 남긴다(service: 서비스 얘기가 있어 VOC로 옮김, other: 없음). */
+  markInboundVoc(id: string, verdict: "service" | "other"): Promise<void>;
 }
 
 /** 관리자 화면이 한 번에 읽는 줄 수(초안, 받은 원문 각각). */
@@ -91,6 +99,7 @@ export function createMemoryPenguinStore(): PenguinStore {
   const lists: { channel: string; ts: string; items: PenguinListItem[]; at: number }[] = [];
   const drafts: PenguinDraft[] = [];
   const inbound: PenguinInbound[] = [];
+  const vocChecked = new Map<string, "service" | "other">();
   let clock = 0;
   const stamp = () => new Date(Date.UTC(2026, 0, 1) + ++clock).toISOString();
   return {
@@ -147,6 +156,16 @@ export function createMemoryPenguinStore(): PenguinStore {
     },
     async inboundAt(channel, ts) {
       return inbound.find((i) => i.channel === channel && i.ts === ts) ?? null;
+    },
+    async listInboundForVoc(limit, sinceIso) {
+      return inbound
+        .filter((i) => !vocChecked.has(i.id) && i.createdAt >= sinceIso)
+        .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+        .slice(0, limit)
+        .map((i) => ({ ...i }));
+    },
+    async markInboundVoc(id, verdict) {
+      vocChecked.set(id, verdict);
     },
     async latestInbound(participantId) {
       return [...inbound].reverse().find((i) => i.participantId === participantId) ?? null;
@@ -360,6 +379,26 @@ function supabaseStore(): PenguinStore {
         .limit(1);
       if (error) fail("받은 글 읽기", error);
       return data?.[0] ? fromInboundRow(data[0] as InboundRow) : null;
+    },
+    async listInboundForVoc(limit, sinceIso) {
+      const { data, error } = await db()
+        .from("penguin_inbound")
+        .select("*")
+        .is("voc_checked_at", null)
+        .gte("created_at", sinceIso)
+        .order("created_at", { ascending: true })
+        .limit(limit);
+      // 0098 적용 전이면 칸이 없다(Postgres 42703, PostgREST PGRST204). 건너뛴다.
+      if (error && (error.code === "42703" || error.code === "PGRST204")) return "not-ready";
+      if (error) fail("VOC 볼 받은 글 읽기", error);
+      return (data as InboundRow[]).map(fromInboundRow);
+    },
+    async markInboundVoc(id, verdict) {
+      const { error } = await db()
+        .from("penguin_inbound")
+        .update({ voc_checked_at: new Date().toISOString(), voc_verdict: verdict })
+        .eq("id", id);
+      if (error) fail("받은 글 VOC 표시", error);
     },
     async listByExhibition(exhibitionId, limit = EXHIBITION_FEED_LIMIT) {
       const [d, i] = await Promise.all([

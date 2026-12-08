@@ -21,6 +21,8 @@ import type {
   NewVocItem,
   IgComment,
   NewIgComment,
+  VocMail,
+  NewVocMail,
   VocFeedback,
   VocStatus,
   Booth,
@@ -867,8 +869,12 @@ export interface Repository {
   // 표가 아직 없으면(0091 적용 전) 던지지 않고 "not-ready"를 돌려준다. 그 밖의 실패는 던진다(0건으로 위장하지 않는다).
   /** 원문은 그대로 넣는다(앞뒤 공백 자르기는 API가 한다). source는 app, status는 new. */
   insertVocFeedback(row: NewVocFeedback): Promise<"saved" | "not-ready">;
-  /** 최근 것 먼저 limit건. */
+  /** 최근 것 먼저 limit건. 사람이 뺀 줄(0098 removed_at)은 빼고 준다. */
   listVocFeedback(opts: { limit: number }): Promise<VocFeedback[] | "not-ready">;
+  /** 없는 id면 null. 뺀 줄도 준다. */
+  getVocFeedback(id: string): Promise<VocFeedback | null | "not-ready">;
+  /** VOC에서 빼기(0098). 지우지 않고 removed_at, removed_by를 남긴다. 없는 id면 null. */
+  removeVocItem(id: string, by: string): Promise<VocFeedback | null | "not-ready">;
   /** 없는 id면 null. */
   setVocFeedbackStatus(id: string, status: VocStatus): Promise<VocFeedback | null | "not-ready">;
   /**
@@ -876,6 +882,15 @@ export interface Repository {
    * 원문(text)은 그대로 넣는다. 0097 적용 전이면 "not-ready".
    */
   addVocItem(row: NewVocItem): Promise<{ feedback: VocFeedback; created: boolean } | "not-ready">;
+  // 방문객 메일 후보(0098 voc_mail) — 우편펭귄이 현황판 연락처에 없는 메일을 넣고, 맥 워커가 가른다.
+  /** 같은 슬랙 글(channel, ts)이 이미 있으면 "duplicate". 표가 없으면 "not-ready". */
+  saveVocMail(m: NewVocMail): Promise<"saved" | "duplicate" | "not-ready">;
+  /** AI가 아직 안 가른 메일, 오래된 것 먼저. */
+  listUncheckedVocMail(limit: number): Promise<VocMail[] | "not-ready">;
+  setVocMailVerdict(id: string, verdict: "visitor" | "brand" | "other"): Promise<void>;
+  linkVocMailToVoc(id: string, vocFeedbackId: string): Promise<void>;
+  /** VOC로 안 간 메일 가운데 before보다 먼저 받은 것을 limit개까지 센다. apply면 지운다(lib/voc/cleanup.ts). */
+  deleteStaleVocMail(beforeIso: string, opts: { limit: number; apply: boolean }): Promise<{ matched: number; deleted: number } | "not-ready">;
 
   // 인스타 댓글(0097) — 서비스 롤 전용. 웹훅이 넣고, 맥 워커(worker/voc.ts)가 고르고, /admin/voc가 읽는다.
   /** 원문을 그대로 넣는다. 같은 댓글 id가 이미 있으면 "duplicate"(웹훅 재전송). 표가 없으면 "not-ready". */
@@ -890,6 +905,15 @@ export interface Repository {
   setIgCommentVerdict(commentId: string, v: { verdict: "voc" | "skip"; reason: string | null }): Promise<void>;
   /** VOC로 올라간 줄을 잇는다. pickedBy는 "ai" 또는 관리자 메일. */
   linkIgCommentToVoc(commentId: string, vocFeedbackId: string, pickedBy: string): Promise<void>;
+  /** VOC에서 뺀 댓글을 "VOC로 안 간 댓글"로 되돌린다(90일 지우기 대상). */
+  unlinkIgComment(commentId: string): Promise<void>;
+  /** VOC에서 뺀 메일의 잇기를 푼다. 메일 후보로 돌아가 90일 지우기 대상이 된다. */
+  unlinkVocMail(mailId: string): Promise<void>;
+  /**
+   * 뺀 지 오래된 앱 밖 출처 VOC 줄을 지운다(인스타 댓글, DM, 메일, 브랜드 답장. 앱 안 의견은 뺄 수 없어 대상 아님).
+   * 칸이 없으면 "not-ready".
+   */
+  deleteStaleRemovedVoc(beforeIso: string, opts: { limit: number; apply: boolean }): Promise<{ matched: number; deleted: number } | "not-ready">;
   /**
    * VOC로 안 간 댓글 가운데 before보다 먼저 받은 것을 limit개까지 센다. apply면 지운다(lib/voc/cleanup.ts).
    */

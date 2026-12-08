@@ -28,6 +28,12 @@ const STATUS_TONE: Record<VocStatus, string> = {
  */
 export function VocInbox({ items }: { items: VocInboxItem[] }) {
   const [rows, setRows] = useState(items);
+  // 붙여 넣기 뒤 router.refresh()로 새 목록이 오면 받아 쓴다(렌더 중 상태 맞추기, React 문서의 "prop이 바뀔 때 상태 조정").
+  const [seen, setSeen] = useState(items);
+  if (items !== seen) {
+    setSeen(items);
+    setRows(items);
+  }
   const [selectedId, setSelectedId] = useState<string | null>(items[0]?.feedback.id ?? null);
   const [busy, setBusy] = useState<string | null>(null);
   const selected = rows.find((r) => r.feedback.id === selectedId) ?? null;
@@ -40,6 +46,23 @@ export function VocInbox({ items }: { items: VocInboxItem[] }) {
       setRows((rs) => rs.map((r) => (r.feedback.id === id ? { ...r, feedback: { ...r.feedback, status } } : r)));
     } catch (e) {
       toast.error(e instanceof ApiClientError ? e.error.message : "상태를 바꾸지 못했어요");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const remove = async (id: string) => {
+    setBusy(id);
+    try {
+      await api.post(`/api/admin/voc/${id}/remove`, {});
+      setRows((rs) => {
+        const next = rs.filter((r) => r.feedback.id !== id);
+        setSelectedId(next[0]?.feedback.id ?? null);
+        return next;
+      });
+      toast.success("VOC에서 뺐어요");
+    } catch (e) {
+      toast.error(e instanceof ApiClientError ? e.error.message : "VOC에서 빼지 못했어요");
     } finally {
       setBusy(null);
     }
@@ -108,6 +131,20 @@ export function VocInbox({ items }: { items: VocInboxItem[] }) {
               <Tag key={t.name} name={t.name} value={t.value} />
             ))}
           </dl>
+          {selected.feedback.source !== "app" && (
+            <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3">
+              <p className="text-xs text-muted-foreground">VOC가 아닌데 잘못 옮겨졌으면 빼 주세요. 원문은 출처에 그대로 남아요.</p>
+              <Button
+                size="sm"
+                variant="outline"
+                className="ml-auto"
+                disabled={busy === selected.feedback.id}
+                onClick={() => remove(selected.feedback.id)}
+              >
+                VOC에서 빼기
+              </Button>
+            </div>
+          )}
         </section>
       )}
     </div>

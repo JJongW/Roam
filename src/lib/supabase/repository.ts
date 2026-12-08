@@ -42,6 +42,8 @@ import type {
   NewVocItem,
   IgComment,
   NewIgComment,
+  VocMail,
+  NewVocMail,
   VocFeedback,
   VocStatus,
   AnalyticsType,
@@ -300,6 +302,23 @@ function toVocFeedback(r: Row): VocFeedback {
     sourceRef: (r.source_ref as string | null | undefined) ?? null,
     addedBy: (r.added_by as string | null | undefined) ?? null,
     author: (r.author as string | null | undefined) ?? null,
+    removedAt: (r.removed_at as string | null | undefined) ?? null,
+    removedBy: (r.removed_by as string | null | undefined) ?? null,
+  };
+}
+
+function toVocMail(r: Row): VocMail {
+  return {
+    id: String(r.id),
+    receivedAt: String(r.received_at),
+    sender: String(r.sender ?? ""),
+    subject: (r.subject as string | null) ?? null,
+    body: String(r.body ?? ""),
+    channel: String(r.channel ?? ""),
+    ts: String(r.ts ?? ""),
+    aiVerdict: (r.ai_verdict as VocMail["aiVerdict"]) ?? null,
+    aiCheckedAt: (r.ai_checked_at as string | null) ?? null,
+    vocFeedbackId: (r.voc_feedback_id as string | null) ?? null,
   };
 }
 
@@ -5319,14 +5338,145 @@ export class SupabaseRepository implements Repository {
 
   async listVocFeedback(opts: { limit: number }): Promise<VocFeedback[] | "not-ready"> {
     const db = await this.db(true);
-    const { data, error } = await db
-      .from("voc_feedback")
-      .select("*")
-      .order("created_at", { ascending: false })
-      .limit(opts.limit);
+    const read = (skipRemoved: boolean) => {
+      const q = db.from("voc_feedback").select("*");
+      return (skipRemoved ? q.is("removed_at", null) : q).order("created_at", { ascending: false }).limit(opts.limit);
+    };
+    let { data, error } = await read(true);
+    // 0098 적용 전이면 removed_at 칸이 없다 — 뺀 줄도 없으니 거르지 않고 읽는다.
+    if (isMissingColumn(error)) ({ data, error } = await read(false));
     if (isMissingTable(error)) return "not-ready";
     if (error) throw new Error(`VOC 의견 조회 실패: ${error.message}`);
     return (data ?? []).map((r) => toVocFeedback(r as Row));
+  }
+
+  async getVocFeedback(id: string): Promise<VocFeedback | null | "not-ready"> {
+    if (!isUuid(id)) return null;
+    const db = await this.db(true);
+    const { data, error } = await db.from("voc_feedback").select("*").eq("id", id).maybeSingle();
+    if (isMissingTable(error)) return "not-ready";
+    if (error) throw new Error(`VOC 의견 읽기 실패: ${error.message}`);
+    return data ? toVocFeedback(data as Row) : null;
+  }
+
+  async removeVocItem(id: string, by: string): Promise<VocFeedback | null | "not-ready"> {
+    if (!isUuid(id)) return null;
+    const db = await this.db(true);
+    const res = await db
+      .from("voc_feedback")
+      .update({ removed_at: new Date().toISOString(), removed_by: by })
+      .eq("id", id)
+      .select()
+      .maybeSingle();
+    if (isMissingTable(res.error) || isMissingColumn(res.error)) return "not-ready";
+    const row = maybeWrote(res, "VOC에서 빼기");
+    return row ? toVocFeedback(row as Row) : null;
+  }
+
+  async saveVocMail(m: NewVocMail): Promise<"saved" | "duplicate" | "not-ready"> {
+    const db = await this.db(true);
+    const res = await db
+      .from("voc_mail")
+      .insert({ sender: m.sender, subject: m.subject, body: m.body, channel: m.channel, ts: m.ts })
+      .select("id")
+      .single();
+    if (isMissingTable(res.error)) return "not-ready";
+    if (res.error?.code === "23505") return "duplicate";
+    wrote(res, "방문객 메일 후보 저장");
+    return "saved";
+  }
+
+  async listUncheckedVocMail(limit: number): Promise<VocMail[] | "not-ready"> {
+    const db = await this.db(true);
+    const { data, error } = await db
+      .from("voc_mail")
+      .select("*")
+      .is("ai_checked_at", null)
+      .order("received_at", { ascending: true })
+      .limit(limit);
+    if (isMissingTable(error)) return "not-ready";
+    if (error) throw new Error(`방문객 메일 후보 읽기 실패: ${error.message}`);
+    return (data ?? []).map((r) => toVocMail(r as Row));
+  }
+
+  async setVocMailVerdict(id: string, verdict: "visitor" | "brand" | "other"): Promise<void> {
+    const db = await this.db(true);
+    const res = await db
+      .from("voc_mail")
+      .update({ ai_verdict: verdict, ai_checked_at: new Date().toISOString() })
+      .eq("id", id)
+      .select("id");
+    wrote(res, "방문객 메일 AI 결과 저장");
+  }
+
+  async linkVocMailToVoc(id: string, vocFeedbackId: string): Promise<void> {
+    const db = await this.db(true);
+    const res = await db.from("voc_mail").update({ voc_feedback_id: vocFeedbackId }).eq("id", id).select("id");
+    wrote(res, "방문객 메일 VOC 잇기");
+  }
+
+  async deleteStaleVocMail(beforeIso: string, opts: { limit: number; apply: boolean }): Promise<{ matched: number; deleted: number } | "not-ready"> {
+    const db = await this.db(true);
+    const { data, error } = await db
+      .from("voc_mail")
+      .select("id")
+      .is("voc_feedback_id", null)
+      .lt("received_at", beforeIso)
+      .order("received_at", { ascending: true })
+      .limit(opts.limit);
+    if (isMissingTable(error)) return "not-ready";
+    if (error) throw new Error(`지울 메일 후보 읽기 실패: ${error.message}`);
+    const ids = (data ?? []).map((r) => String((r as Row).id));
+    if (!opts.apply || ids.length === 0) return { matched: ids.length, deleted: 0 };
+    let deleted = 0;
+    for (let i = 0; i < ids.length; i += 200) {
+      const res = await db.from("voc_mail").delete().in("id", ids.slice(i, i + 200)).is("voc_feedback_id", null).select("id");
+      deleted += (wrote(res, "메일 후보 지우기") as unknown[]).length;
+    }
+    return { matched: ids.length, deleted };
+  }
+
+  async unlinkVocMail(mailId: string): Promise<void> {
+    if (!isUuid(mailId)) return;
+    const db = await this.db(true);
+    const res = await db.from("voc_mail").update({ voc_feedback_id: null }).eq("id", mailId).select("id");
+    if (isMissingTable(res.error)) return;
+    maybeWrote(res, "방문객 메일 VOC 잇기 풀기");
+  }
+
+  async deleteStaleRemovedVoc(beforeIso: string, opts: { limit: number; apply: boolean }): Promise<{ matched: number; deleted: number } | "not-ready"> {
+    const db = await this.db(true);
+    const { data, error } = await db
+      .from("voc_feedback")
+      .select("id")
+      .neq("source", "app")
+      .not("removed_at", "is", null)
+      .lt("removed_at", beforeIso)
+      .order("removed_at", { ascending: true })
+      .limit(opts.limit);
+    if (isMissingTable(error) || isMissingColumn(error)) return "not-ready";
+    if (error) throw new Error(`지울 뺀 VOC 읽기 실패: ${error.message}`);
+    const ids = (data ?? []).map((r) => String((r as Row).id));
+    if (!opts.apply || ids.length === 0) return { matched: ids.length, deleted: 0 };
+    let deleted = 0;
+    for (let i = 0; i < ids.length; i += 200) {
+      // 조건을 다시 건다: 그 사이 되살린 줄(removed_at이 비워짐)은 지우지 않는다.
+      const res = await db
+        .from("voc_feedback")
+        .delete()
+        .in("id", ids.slice(i, i + 200))
+        .neq("source", "app")
+        .lt("removed_at", beforeIso)
+        .select("id");
+      deleted += (wrote(res, "뺀 VOC 지우기") as unknown[]).length;
+    }
+    return { matched: ids.length, deleted };
+  }
+
+  async unlinkIgComment(commentId: string): Promise<void> {
+    const db = await this.db(true);
+    const res = await db.from("ig_comment").update({ voc_feedback_id: null, picked_by: null }).eq("comment_id", commentId).select("comment_id");
+    wrote(res, "인스타 댓글 VOC 잇기 풀기");
   }
 
   async setVocFeedbackStatus(id: string, status: VocStatus): Promise<VocFeedback | null | "not-ready"> {
@@ -5363,7 +5513,13 @@ export class SupabaseRepository implements Repository {
         .maybeSingle();
       if (error) throw new Error(`VOC 같은 줄 읽기 실패: ${error.message}`);
       if (!data) throw new Error("VOC 같은 줄이 있다는데 읽히지 않아요");
-      return { feedback: toVocFeedback(data as Row), created: false };
+      const existing = toVocFeedback(data as Row);
+      if (existing.removedAt) {
+        // 뺐던 줄을 사람이 다시 올리면 되살린다(AI는 이미 읽은 것을 다시 옮기지 않는다).
+        const back = await db.from("voc_feedback").update({ removed_at: null, removed_by: null }).eq("id", existing.id).select().single();
+        return { feedback: toVocFeedback(wrote(back, "VOC 되살리기") as Row), created: false };
+      }
+      return { feedback: existing, created: false };
     }
     // 실패 문구에 원문이 실리지 않게 PostgREST 메시지만 남긴다.
     const data = wrote(res, "VOC 옮기기");

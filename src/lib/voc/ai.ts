@@ -76,3 +76,110 @@ export function parseCommentAnswer(text: string, asked: number[]): Map<number, C
   }
   return out;
 }
+
+// ---------------------------------------------------------------------------
+// 브랜드 답장의 서비스 얘기(PRD 인터뷰 9, 16): 칭찬이나 불편만 VOC로. 허락과 사진 얘기는 브랜드 연락에만.
+// 모델은 원문에서 문장을 그대로 골라 오고, 서비스가 원문에 정말 있는지 확인한 것만 옮긴다(lib/voc/run.ts findQuote).
+// ---------------------------------------------------------------------------
+
+/** 답장과 메일은 줄바꿈을 살려 넣는다(골라 온 문장을 원문에서 찾기 쉽게). 길면 앞부분만. */
+export const LONG_TEXT_MAX = 4000;
+const keepLines = (s: string) => {
+  const t = s.replace(/\r\n/g, "\n").trim();
+  const cut = [...t].length > LONG_TEXT_MAX ? [...t].slice(0, LONG_TEXT_MAX).join("") + "…" : t;
+  return cut.replace(/</g, "‹").replace(/>/g, "›");
+};
+
+export interface ReplyForAi {
+  n: number;
+  body: string;
+}
+
+export function brandReplyPrompt(items: ReplyForAi[]): string {
+  return [
+    "아래는 박람회에 참가한 브랜드가 Roam 운영팀에 보낸 답장입니다.",
+    "답장마다 Roam 서비스(앱, 웹, 지도, 부스 소개, 카드뉴스, 인스타 게시물 등 Roam이 만든 것)를 칭찬하거나 불편하다고 말한 문장만 고릅니다.",
+    "고르지 않는 것: 사진이나 자료 사용 허락, 사진이나 파일 보내기, 일정, 인사, 감사 인사만 있는 문장, 연락처, 참가 정보.",
+    "고른 문장은 한 글자도 바꾸지 않고 답장에서 그대로 복사합니다. 없으면 빈 배열입니다.",
+    "",
+    ...items.map((i) => `<item n="${i.n}">\n${keepLines(i.body)}\n</item>`),
+    "",
+    '답 모양: {"items":[{"n":1,"quotes":["원문 그대로 문장"]}]} 모든 n에 대해 한 줄씩.',
+  ].join("\n");
+}
+
+const replyAnswer = z.object({
+  items: z.array(z.object({ n: z.number().int(), quotes: z.array(z.string()).max(10) })),
+});
+
+export function parseBrandReplyAnswer(text: string, asked: number[]): Map<number, string[]> {
+  const parsed = replyAnswer.parse(extractJsonObject(text));
+  const allowed = new Set(asked);
+  const out = new Map<number, string[]>();
+  for (const it of parsed.items) {
+    if (!allowed.has(it.n) || out.has(it.n)) continue;
+    out.set(it.n, it.quotes.map((q) => q.trim()).filter(Boolean));
+  }
+  return out;
+}
+
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/**
+ * 골라 온 문장을 원문에서 찾아 **원문 그대로의 조각**을 돌려준다. 띄어쓰기와 줄바꿈만 달라도 찾는다(모델이 공백을 바꿔 올 수 있다).
+ * 원문에 없으면 null — 모델이 지어낸 말은 VOC로 가지 않는다. 너무 짧은 조각(5자 미만)도 받지 않는다.
+ */
+export function findQuote(body: string, quote: string): string | null {
+  const q = quote.replace(/[‹›]/g, (c) => (c === "‹" ? "<" : ">")).trim();
+  const words = q.split(/\s+/).filter(Boolean);
+  if ([...words.join("")].length < 5) return null;
+  if (body.includes(q)) return q;
+  const m = new RegExp(words.map(escapeRe).join("\\s+")).exec(body);
+  return m ? m[0] : null;
+}
+
+// ---------------------------------------------------------------------------
+// 방문객 메일(PRD 인터뷰 16): 현황판 브랜드 연락처에 없는 메일만 온다. AI가 방문객, 브랜드, 그 밖으로 가른다.
+// ---------------------------------------------------------------------------
+
+export interface MailForAi {
+  n: number;
+  /** 보낸 주소의 도메인만(주소 전체는 보내지 않는다). */
+  senderDomain: string;
+  subject: string | null;
+  body: string;
+}
+
+export function mailPrompt(items: MailForAi[]): string {
+  return [
+    "아래는 Roam 운영 메일로 온 메일입니다. 보낸 주소가 Roam의 브랜드 연락처에는 없습니다. 메일마다 하나를 고릅니다.",
+    '- "visitor": 박람회 방문객이나 앱 사용자가 Roam(앱, 박람회 정보, 부스 찾기)에 대해 묻거나 의견, 불편, 칭찬을 보낸 메일',
+    '- "brand": 박람회 참가 브랜드, 주최 측, 업체가 보낸 메일(참가, 사진 허락, 제휴, 영업, 협찬)',
+    '- "other": 광고, 뉴스레터, 자동 알림, 스팸, 그 밖',
+    "확실하지 않으면 other를 고릅니다.",
+    "",
+    ...items.map(
+      (i) =>
+        `<item n="${i.n}">\n보낸 곳 도메인: ${keepLines(i.senderDomain)}\n제목: ${i.subject ? keepLines(i.subject) : "(없음)"}\n---\n${keepLines(i.body)}\n</item>`,
+    ),
+    "",
+    '답 모양: {"items":[{"n":1,"kind":"other"}]} 모든 n에 대해 한 줄씩.',
+  ].join("\n");
+}
+
+export type MailKind = "visitor" | "brand" | "other";
+
+const mailAnswer = z.object({
+  items: z.array(z.object({ n: z.number().int(), kind: z.enum(["visitor", "brand", "other"]) })),
+});
+
+export function parseMailAnswer(text: string, asked: number[]): Map<number, MailKind> {
+  const parsed = mailAnswer.parse(extractJsonObject(text));
+  const allowed = new Set(asked);
+  const out = new Map<number, MailKind>();
+  for (const it of parsed.items) {
+    if (!allowed.has(it.n) || out.has(it.n)) continue;
+    out.set(it.n, it.kind);
+  }
+  return out;
+}

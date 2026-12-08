@@ -5,7 +5,7 @@ import { VocInbox } from "./voc-inbox";
 import { vocTags } from "@/lib/voc/view";
 import type { VocFeedback } from "@/lib/types";
 
-vi.mock("sonner", () => ({ toast: { error: vi.fn() } }));
+vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 
 const f: VocFeedback = {
   id: "11111111-1111-4111-8111-111111111111",
@@ -24,6 +24,8 @@ const f: VocFeedback = {
   sourceRef: null,
   addedBy: null,
   author: null,
+  removedAt: null,
+  removedBy: null,
 };
 
 afterEach(() => vi.unstubAllGlobals());
@@ -68,5 +70,43 @@ describe("VOC 받은함", () => {
     render(<VocInbox items={[{ feedback: f, tags: [] }]} />);
     await userEvent.click(screen.getByRole("button", { name: /상태: 새 의견/ }));
     expect(await screen.findByRole("button", { name: /상태: 새 의견/ })).toBeEnabled();
+  });
+
+  it("앱 안 의견엔 빼기 단추가 없고, 옮겨 온 줄은 빼면 목록에서 사라진다", async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ data: {} }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const g: VocFeedback = { ...f, id: "22222222-2222-4222-8222-222222222222", source: "brand_reply", entry: null, platform: null, text: "지도가 편했어요", addedBy: "ai", author: "일미터" };
+    render(
+      <VocInbox
+        items={[
+          { feedback: g, tags: vocTags(g, () => undefined) },
+          { feedback: f, tags: vocTags(f, () => undefined) },
+        ]}
+      />,
+    );
+    expect(screen.getByText("브랜드")).toBeInTheDocument();
+    expect(screen.getAllByText("일미터").length).toBeGreaterThan(0);
+    await userEvent.click(screen.getByRole("button", { name: "VOC에서 빼기" }));
+    expect(fetchMock).toHaveBeenCalledWith(`/api/admin/voc/${g.id}/remove`, expect.objectContaining({ method: "POST" }));
+    expect(await screen.findByRole("button", { name: /상태: 새 의견/ })).toBeInTheDocument();
+    expect(screen.queryByText("지도가 편했어요")).toBeNull();
+    expect(screen.queryByRole("button", { name: "VOC에서 빼기" })).toBeNull();
+  });
+});
+
+describe("새 목록 받기", () => {
+  it("붙여 넣기 뒤 새로 받은 목록을 바로 보인다", () => {
+    const g: VocFeedback = { ...f, id: "33333333-3333-4333-8333-333333333333", source: "instagram_dm", entry: null, platform: null, text: "방금 붙여 넣은 DM" };
+    const { rerender } = render(<VocInbox items={[{ feedback: f, tags: vocTags(f, () => undefined) }]} />);
+    expect(screen.queryByText("방금 붙여 넣은 DM")).toBeNull();
+    rerender(
+      <VocInbox
+        items={[
+          { feedback: g, tags: vocTags(g, () => undefined) },
+          { feedback: f, tags: vocTags(f, () => undefined) },
+        ]}
+      />,
+    );
+    expect(screen.getAllByText("방금 붙여 넣은 DM").length).toBeGreaterThan(0);
   });
 });

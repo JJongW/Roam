@@ -19,9 +19,11 @@ export const VOC_ENTRY_LABEL: Record<VocEntry, string> = {
 export const VOC_SOURCE_LABEL: Record<VocSource, string> = {
   app: "앱 안 의견",
   instagram: "인스타 댓글",
+  instagram_dm: "인스타 DM",
   survey: "설문",
   appstore: "앱스토어 리뷰",
-  mail: "메일",
+  mail: "방문객 메일",
+  brand_reply: "브랜드 답장",
 };
 
 /**
@@ -66,7 +68,10 @@ export function vocTags(f: VocFeedback, fairName: (slug: string) => string | und
     { name: "행사와 화면", value: [fair, f.screen].filter(Boolean).join(", ") },
     f.source === "app"
       ? { name: "보낸 분", value: f.userId ? "로그인함" : "로그인 안 함" }
-      : { name: "보낸 분", value: maskAuthor(f.author) ?? "모름" },
+      : f.source === "brand_reply"
+        ? // 브랜드 이름은 개인 정보가 아니라 가리지 않는다. 현황판 이름이 없어 보낸 주소가 들어온 경우만 가린다.
+          { name: "브랜드", value: (f.author?.includes("@") ? maskAuthor(f.author) : f.author) ?? "모름" }
+        : { name: "보낸 분", value: maskAuthor(f.author) ?? "모름" },
     f.addedBy ? { name: "옮긴 쪽", value: f.addedBy === "ai" ? "AI가 골라 옮김" : "사람이 골라 옮김" } : null,
   ];
   return tags.filter((t): t is VocTag => !!t);

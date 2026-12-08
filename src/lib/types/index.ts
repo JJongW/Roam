@@ -386,7 +386,7 @@ export interface SurveyResponse {
 }
 
 /** 0091 VOC 의견. 출처는 지금 앱 안 의견(app)만 들어오고, 나머지는 나중에 같은 표로 모은다. */
-export type VocSource = "app" | "instagram" | "survey" | "appstore" | "mail";
+export type VocSource = "app" | "instagram" | "instagram_dm" | "survey" | "appstore" | "mail" | "brand_reply";
 /** 앱 안 의견의 입구: 설정 "의견 보내기", 로미 시트 "불편한 점 말하기", 회고 끝 한 줄. */
 export type VocEntry = "settings" | "romi" | "recap";
 export type VocPlatform = "ios" | "web";
@@ -414,7 +414,26 @@ export interface VocFeedback {
   addedBy: string | null;
   /** 0097 — 보낸 분 표기(인스타 계정 등). 목록에서는 가린다(lib/voc/view.ts maskAuthor). */
   author: string | null;
+  /** 0098 — 사람이 VOC에서 뺀 때. 빼면 받은함에 안 보인다(지우지 않는다). */
+  removedAt: string | null;
+  removedBy: string | null;
 }
+
+/** 0098 현황판 연락처에 없는 메일(Aside의 [새 연락] 종류: 메일). AI가 방문객 메일이면 VOC로 옮긴다. */
+export interface VocMail {
+  id: string;
+  receivedAt: string;
+  sender: string;
+  subject: string | null;
+  body: string;
+  channel: string;
+  ts: string;
+  aiVerdict: "visitor" | "brand" | "other" | null;
+  aiCheckedAt: string | null;
+  vocFeedbackId: string | null;
+}
+
+export type NewVocMail = Pick<VocMail, "sender" | "subject" | "body" | "channel" | "ts">;
 
 /** 앱 밖 출처에서 VOC로 옮기는 한 줄. 같은 (source, sourceRef)는 한 번만 들어간다. */
 export interface NewVocItem {

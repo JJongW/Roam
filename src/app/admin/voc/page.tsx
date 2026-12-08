@@ -3,6 +3,7 @@ import { getRepository } from "@/lib/repositories";
 import { SURVEY_ID } from "@/lib/survey/questions";
 import { VocInbox, type VocInboxItem } from "@/components/admin/voc/voc-inbox";
 import { VocComments } from "@/components/admin/voc/voc-comments";
+import { VocPaste } from "@/components/admin/voc/voc-paste";
 import { VOC_INBOX_LIMIT, vocTags } from "@/lib/voc/view";
 import type { IgComment, VocFeedback } from "@/lib/types";
 import type { Repository } from "@/lib/repositories/types";
@@ -17,6 +18,7 @@ const COMMENTS_SHOWN = 50;
 /**
  * VOC 받은함(PRD 인터뷰 9 시안 A, 2026-12-08). 의견 최근 30건을 새 것부터 보인다.
  * 인스타 댓글(인터뷰 16): 다 저장하고 AI가 질문이나 불편만 옮긴다. 아래 "VOC로 안 간 댓글"에서 사람이 다시 골라 올린다.
+ * 브랜드 답장의 서비스 얘기와 방문객 메일은 AI가 옮기고, 잘못 옮긴 건 상세의 "VOC에서 빼기"로 뺀다. 인스타 DM은 붙여 넣는다.
  * 원문은 고치지 않는다. 모으는 곳이 없는 출처는 "수집 필요"로만 두고 숫자를 지어내지 않는다.
  * 30건이 넘으면 주제 묶음(시안 B)이 먼저인데, 주제 붙이기가 아직 없어 지금은 받은함만 있다.
  */
@@ -59,7 +61,9 @@ export default async function AdminVocPage() {
       ? []
       : feedback.map((f) => ({ feedback: f, tags: vocTags(f, (s) => nameBySlug.get(s)) }));
   const appCount = feedback === "not-ready" ? null : feedback.filter((f) => f.source === "app").length;
-  const igCount = feedback === "not-ready" ? null : feedback.filter((f) => f.source === "instagram").length;
+  const count = (...sources: VocFeedback["source"][]) => (feedback === "not-ready" ? 0 : feedback.filter((f) => sources.includes(f.source)).length);
+  const igCount = count("instagram", "instagram_dm");
+  const mailCount = count("mail", "brand_reply");
   const commentsReady = comments !== "not-ready" && !commentsError;
   // 받은함은 최근 30건만 읽는다. 다 찼으면 출처별 수는 "이상"이다.
   const more = feedback !== "not-ready" && feedback.length >= VOC_INBOX_LIMIT ? "+" : "";
@@ -81,9 +85,8 @@ export default async function AdminVocPage() {
         />
         <SourceCard
           name="인스타 댓글과 DM"
-          value={!commentsReady || igCount == null || igCount === 0 ? "기록 없음" : `${igCount}${more}건`}
-          note={commentsReady ? "댓글은 다 저장하고 질문과 불편만 AI가 옮겨요. DM은 아직 모으는 곳이 없어요" : "댓글 글을 저장하지 않아요"}
-          pending={!commentsReady}
+          value={igCount === 0 ? "기록 없음" : `${igCount}${more}건`}
+          note={commentsReady ? "댓글은 질문과 불편만 AI가 옮기고, DM은 아래에 붙여 넣어요" : "댓글 표가 아직 없어요. DM은 아래에 붙여 넣어요"}
         />
         <SourceCard
           name="현장 테스트와 설문"
@@ -92,12 +95,16 @@ export default async function AdminVocPage() {
           href="/admin/survey"
         />
         <SourceCard name="앱스토어 리뷰" value="기록 없음" note="모으는 곳이 없어요" pending />
-        <SourceCard name="메일과 브랜드 답장" value="기록 없음" note="서비스 얘기만 옮겨요" pending />
+        <SourceCard
+          name="메일과 브랜드 답장"
+          value={mailCount === 0 ? "기록 없음" : `${mailCount}${more}건`}
+          note="방문객 메일과 브랜드 답장의 서비스 얘기만 AI가 옮겨요"
+        />
       </ul>
 
       {loadError ? (
         <p className="rounded-xl border border-destructive/40 p-3 text-sm text-destructive">
-          앱 안 의견을 읽지 못했어요. ({loadError})
+          의견을 읽지 못했어요. ({loadError})
         </p>
       ) : feedback === "not-ready" ? (
         <div className="space-y-1 rounded-xl border border-dashed border-border p-4 text-sm">
@@ -109,6 +116,8 @@ export default async function AdminVocPage() {
       ) : (
         <VocInbox items={items} />
       )}
+
+      <VocPaste />
 
       <section className="space-y-2">
         <h2 className="text-lg font-bold">VOC로 안 간 인스타 댓글</h2>

@@ -64,6 +64,7 @@ export type Outcome =
   | "ignored-speaker"
   | "aside-inbound"
   | "aside-inbound-rejected"
+  | "aside-inbound-voc"
   | "aside-sent"
   | "aside-failed"
   | "list"
@@ -76,6 +77,12 @@ export type Outcome =
   | "help"
   | "chat"
   | "error";
+
+/** voc_mail.body 상한(0098 check). */
+export const VOC_MAIL_BODY_MAX = 20_000;
+/** 현황판에 없는 메일을 VOC 메일 후보로 둘 때 스레드에 다는 한 줄. */
+export const VOC_MAIL_REPLY =
+  "현황판 브랜드 연락처에 없는 메일이라 방문객 메일인지 맥에서 읽어 볼게요. 방문객 메일이면 VOC로 옮겨요. 브랜드 메일이면 현황판에서 연락처를 잇거나 `브랜드:` 칸을 적어 다시 올려 주세요.";
 
 const STATUS_TO: Record<PenguinStatusWord, string> = { 허락: "허락으로", "일부 허락": "일부 허락으로", 거절: "거절로", "늦은 답": "늦은 답으로" };
 /** 사람이 슬랙에서 친 명령과 확인 [네]. */
@@ -385,6 +392,21 @@ async function asideInbound(
   }
   const inbound = parsed.inbound;
   const match = matchInbound(await loadBoardEntries(deps.repo, deps.today), inbound);
+  // 현황판 연락처에도 브랜드 칸에도 없는 메일은 방문객 메일일 수 있다(PRD 인터뷰 16). VOC 메일 후보로 두고
+  // 맥 VOC 워커(worker/voc.ts)가 방문객 메일인지 가른다. 브랜드 칸을 적은 메일은 브랜드라 예전처럼 되묻는다.
+  if (!match.ok && match.reason === "none" && inbound.kind === "email" && !inbound.brand) {
+    const saved = await deps.repo.saveVocMail({
+      sender: inbound.from,
+      subject: inbound.subject ? [...inbound.subject].slice(0, 500).join("") : null,
+      body: [...inbound.body].slice(0, VOC_MAIL_BODY_MAX).join(""),
+      channel: msg.channel,
+      ts: msg.ts,
+    });
+    if (saved !== "not-ready") {
+      await reply(VOC_MAIL_REPLY);
+      return "aside-inbound-voc";
+    }
+  }
   if (!match.ok) {
     await reply(
       match.reason === "ambiguous"

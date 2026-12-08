@@ -31,11 +31,11 @@ describe("/api/cron/voc-cleanup", () => {
   it("맞으면 지우고 자동화 기록에 한 줄을 남긴다", async () => {
     vi.stubEnv("CRON_SECRET", "s3cret");
     vi.spyOn(console, "log").mockImplementation(() => {});
-    h.run.mockResolvedValue({ notReady: false, cutoff: "2026-09-10T00:00:00.000Z", matched: 3, deleted: 3 });
+    h.run.mockResolvedValue({ cutoff: "2026-09-10T00:00:00.000Z", comments: { matched: 3, deleted: 3 }, mail: null, removed: { matched: 2, deleted: 2 } });
     const res = await GET(authed());
     expect(res.status).toBe(200);
     expect(h.run).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ apply: true }));
-    expect(h.beat).toHaveBeenCalledWith("voc-cleanup", expect.any(String), { ok: true, summary: "VOC로 안 간 댓글 3개 중 3개 지움(2026-09-10 전에 받은 것)" });
+    expect(h.beat).toHaveBeenCalledWith("voc-cleanup", expect.any(String), { ok: true, summary: "VOC로 안 간 댓글 3개 중 3개 지움, 메일 표가 없어요(0098 적용 전), VOC에서 뺀 줄 2개 중 2개 지움(2026-09-10 전 것)" });
   });
 
   it("실패하면 500과 실패 기록", async () => {

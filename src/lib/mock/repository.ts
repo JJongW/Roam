@@ -55,6 +55,8 @@ import type {
   NewVocItem,
   IgComment,
   NewIgComment,
+  VocMail,
+  NewVocMail,
   VocFeedback,
   VocStatus,
   Booth,
@@ -196,6 +198,8 @@ interface Store {
   vocFeedback?: VocFeedback[];
   /** 0097 — 인스타 댓글 원문. */
   igComments?: IgComment[];
+  /** 0098 — 방문객 메일 후보. */
+  vocMail?: VocMail[];
   aiQueries: AiQueryLog[];
   userSignals: UserSignal[];
   changes: ChangeRecord[];
@@ -3126,12 +3130,15 @@ export class MockRepository implements Repository {
       sourceRef: null,
       addedBy: null,
       author: null,
+      removedAt: null,
+      removedBy: null,
     });
     return "saved";
   }
 
   async listVocFeedback(opts: { limit: number }): Promise<VocFeedback[] | "not-ready"> {
     return [...(store().vocFeedback ?? [])]
+      .filter((r) => !r.removedAt)
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
       .slice(0, opts.limit)
       .map((r) => structuredClone(r));
@@ -3147,7 +3154,12 @@ export class MockRepository implements Repository {
   async addVocItem(row: NewVocItem): Promise<{ feedback: VocFeedback; created: boolean } | "not-ready"> {
     const list = (store().vocFeedback ??= []);
     const found = list.find((r) => r.source === row.source && r.sourceRef === row.sourceRef);
-    if (found) return { feedback: structuredClone(found), created: false };
+    if (found) {
+      // 뺐던 줄을 사람이 다시 올리면 되살린다(AI는 이미 읽은 것을 다시 옮기지 않는다).
+      found.removedAt = null;
+      found.removedBy = null;
+      return { feedback: structuredClone(found), created: false };
+    }
     const created: VocFeedback = {
       id: crypto.randomUUID(),
       createdAt: now(),
@@ -3165,9 +3177,86 @@ export class MockRepository implements Repository {
       sourceRef: row.sourceRef,
       addedBy: row.addedBy,
       author: row.author ?? null,
+      removedAt: null,
+      removedBy: null,
     };
     list.push(created);
     return { feedback: structuredClone(created), created: true };
+  }
+
+  async getVocFeedback(id: string): Promise<VocFeedback | null | "not-ready"> {
+    const row = (store().vocFeedback ?? []).find((r) => r.id === id);
+    return row ? structuredClone(row) : null;
+  }
+
+  async removeVocItem(id: string, by: string): Promise<VocFeedback | null | "not-ready"> {
+    const row = (store().vocFeedback ?? []).find((r) => r.id === id);
+    if (!row) return null;
+    row.removedAt = now();
+    row.removedBy = by;
+    return structuredClone(row);
+  }
+
+  async saveVocMail(m: NewVocMail): Promise<"saved" | "duplicate" | "not-ready"> {
+    const list = (store().vocMail ??= []);
+    if (list.some((x) => x.channel === m.channel && x.ts === m.ts)) return "duplicate";
+    list.push({ ...m, id: crypto.randomUUID(), receivedAt: now(), aiVerdict: null, aiCheckedAt: null, vocFeedbackId: null });
+    return "saved";
+  }
+
+  async listUncheckedVocMail(limit: number): Promise<VocMail[] | "not-ready"> {
+    return (store().vocMail ?? [])
+      .filter((x) => !x.aiCheckedAt)
+      .sort((a, b) => a.receivedAt.localeCompare(b.receivedAt))
+      .slice(0, limit)
+      .map((x) => structuredClone(x));
+  }
+
+  async setVocMailVerdict(id: string, verdict: "visitor" | "brand" | "other"): Promise<void> {
+    const row = (store().vocMail ?? []).find((x) => x.id === id);
+    if (!row) return;
+    row.aiVerdict = verdict;
+    row.aiCheckedAt = now();
+  }
+
+  async linkVocMailToVoc(id: string, vocFeedbackId: string): Promise<void> {
+    const row = (store().vocMail ?? []).find((x) => x.id === id);
+    if (row) row.vocFeedbackId = vocFeedbackId;
+  }
+
+  async deleteStaleVocMail(beforeIso: string, opts: { limit: number; apply: boolean }): Promise<{ matched: number; deleted: number } | "not-ready"> {
+    const s = store();
+    const stale = (s.vocMail ?? []).filter((x) => !x.vocFeedbackId && x.receivedAt < beforeIso).slice(0, opts.limit);
+    if (opts.apply) {
+      const ids = new Set(stale.map((x) => x.id));
+      s.vocMail = (s.vocMail ?? []).filter((x) => !ids.has(x.id));
+    }
+    return { matched: stale.length, deleted: opts.apply ? stale.length : 0 };
+  }
+
+  async unlinkVocMail(mailId: string): Promise<void> {
+    const row = (store().vocMail ?? []).find((x) => x.id === mailId);
+    if (row) row.vocFeedbackId = null;
+  }
+
+  async deleteStaleRemovedVoc(beforeIso: string, opts: { limit: number; apply: boolean }): Promise<{ matched: number; deleted: number } | "not-ready"> {
+    const s = store();
+    const stale = (s.vocFeedback ?? []).filter((x) => x.source !== "app" && x.removedAt && x.removedAt < beforeIso).slice(0, opts.limit);
+    if (opts.apply && stale.length) {
+      const ids = new Set(stale.map((x) => x.id));
+      s.vocFeedback = (s.vocFeedback ?? []).filter((x) => !ids.has(x.id));
+      // 외래 키 on delete set null과 같게.
+      for (const c of s.igComments ?? []) if (c.vocFeedbackId && ids.has(c.vocFeedbackId)) c.vocFeedbackId = null;
+      for (const m of s.vocMail ?? []) if (m.vocFeedbackId && ids.has(m.vocFeedbackId)) m.vocFeedbackId = null;
+    }
+    return { matched: stale.length, deleted: opts.apply ? stale.length : 0 };
+  }
+
+  async unlinkIgComment(commentId: string): Promise<void> {
+    const row = (store().igComments ?? []).find((x) => x.commentId === commentId);
+    if (!row) return;
+    row.vocFeedbackId = null;
+    row.pickedBy = null;
   }
 
   async saveIgComment(c: NewIgComment): Promise<"saved" | "duplicate" | "not-ready"> {

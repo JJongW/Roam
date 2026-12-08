@@ -142,6 +142,9 @@ framer-motion · zustand · Zod · Supabase(Postgres) · Google Gemini(@google/g
   **VOC**: 웹훅은 우리 계정 것이 아닌 댓글 원문을 규칙과 상관없이 `ig_comment`(0097)에 다 넣는다(실패해도 DM은 그대로). 맥 `npm run voc -- --apply`
   (launchd `kr.roam.voc`, 15분, 펭귄과 같은 `claude -p` 안전 플래그)가 질문과 불편만 원문 그대로 `voc_feedback`으로 옮기고, VOC 아닌 댓글은
   `/api/cron/voc-cleanup`이 90일 뒤 지운다(`lib/voc/cleanup.ts`). `docs/decisions/2026-12-09_VOC-인스타-댓글-저장과-고르기.md`.
+  같은 워커가 펭귄 받은 글(`penguin_inbound`)의 서비스 칭찬과 불편 문장만(원문에서 찾은 것만) `brand_reply`로, 현황판에 없는 메일(`voc_mail`, Aside `[새 연락]`에서
+  브랜드 칸 없이 온 것)은 방문객 메일만 `mail`로 옮긴다(0098). 인스타 DM은 `/admin/voc`에 붙여 넣는다. 잘못 옮긴 줄은 "VOC에서 빼기"(removed_at, 앱 밖 출처는 뺀 지 90일 뒤 정리 크론이 지움). 답장은 최근 30일 것만 읽는다.
+  `docs/decisions/2026-12-09_VOC-브랜드-답장-메일-DM.md`.
 - **인스타 카드뉴스 자동 게시**: `npm run ig:publish -- --dir <JPG 폴더> --caption <캡션.txt> (--brands <브랜드.json> | --no-brands) [--check | --publish]`
   — **허락 문**: 게시물에 나온 브랜드를 `publish-brands.v1` 파일(출전 id와 용도)로 밝히거나, 없으면 `--no-brands`.
   허락 기록(participant_permission granted/partial + 맞는 allowed_use), 연락 금지, 내려 달라는 요청을 읽어 걸리면

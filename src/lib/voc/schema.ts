@@ -44,3 +44,21 @@ export const vocStatusSchema = z.object({
 export function nextVocStatus(s: "new" | "read" | "done"): "new" | "read" | "done" {
   return s === "new" ? "read" : s === "read" ? "done" : "new";
 }
+
+/** VOC 원문 상한(0097 voc_feedback text check). 앱 밖 출처만. */
+export const VOC_ITEM_TEXT_MAX = 10_000;
+
+/**
+ * 관리자 "인스타 DM 붙여 넣기"(PRD 인터뷰 16). 원문은 앞뒤 공백만 자르고 그대로 넣는다.
+ * 보낸 계정은 선택(적으면 목록에서 가린다).
+ */
+export const vocPasteSchema = z.object({
+  text: z
+    .string()
+    .trim()
+    .refine((v) => charCount(v) >= 1 && charCount(v) <= VOC_ITEM_TEXT_MAX, "붙여 넣은 글이 비었거나 너무 길어요"),
+  author: optionalText(100),
+  exhibitionSlug: optionalText(120),
+});
+
+export type VocPasteInput = z.infer<typeof vocPasteSchema>;

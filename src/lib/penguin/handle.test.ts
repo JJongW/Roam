@@ -4,7 +4,8 @@ import { getOutreachStore, subjectsFromGraph } from "@/lib/brands/outreach-store
 import { planContactAction } from "@/lib/brands/contact-actions";
 import type { ContactAction } from "@/lib/schemas";
 import type { ExhibitorGraph } from "@/lib/types";
-import { runPenguinEvent, type PenguinDeps, type PenguinMessage, type PostInput } from "./handle";
+import { runPenguinEvent, VOC_MAIL_REPLY, type PenguinDeps, type PenguinMessage, type PostInput } from "./handle";
+import type { VocMail } from "@/lib/types";
 import { createMemoryPenguinStore } from "./store";
 import { decidePenguinDraft, handlePenguinButton } from "./button";
 import { PENGUIN_DISCARD, PENGUIN_SEND } from "./format";
@@ -374,6 +375,26 @@ describe("Aside 새 연락", () => {
     expect(posts.at(-1)!.text).toContain("찾지 못했어요");
     expect(await say(deps, { user: ASIDE, text: "[새 연락]\n종류: 인스타\n---\n글" })).toBe("aside-inbound-rejected");
     expect(posts.at(-1)!.text).toContain("@인스타계정");
+  });
+
+  it("현황판에 없는 메일(브랜드 칸 없음)은 VOC 메일 후보로 두고 현황판에는 남기지 않는다(PRD 인터뷰 16)", async () => {
+    const { deps, posts, repo } = await setup();
+    const MAIL = "[새 연락]\n종류: 메일\n보낸 곳: visitor@example.com\n제목: 앱 문의\n---\n지도가 안 열려요.";
+    expect(await say(deps, { user: ASIDE, text: MAIL, ts: "500.0" })).toBe("aside-inbound-voc");
+    expect(posts.at(-1)!.text).toBe(VOC_MAIL_REPLY);
+    const [m] = (await repo.listUncheckedVocMail(5)) as VocMail[];
+    expect(m).toMatchObject({ sender: "visitor@example.com", subject: "앱 문의", body: "지도가 안 열려요.", ts: "500.0" });
+    // 같은 글이 다시 와도 한 줄
+    expect(await say(deps, { user: ASIDE, text: MAIL, ts: "500.0" })).toBe("aside-inbound-voc");
+    expect(await repo.listUncheckedVocMail(5)).toHaveLength(1);
+  });
+
+  it("브랜드 칸을 적은 메일이 현황판에 없으면 예전처럼 되묻는다", async () => {
+    const { deps, posts, repo } = await setup();
+    const MAIL = "[새 연락]\n종류: 메일\n보낸 곳: new@brand.kr\n브랜드: 모르는브랜드\n---\n사진 보내 드려요.";
+    expect(await say(deps, { user: ASIDE, text: MAIL })).toBe("aside-inbound-rejected");
+    expect(posts.at(-1)!.text).toContain("찾지 못했어요");
+    expect(await repo.listUncheckedVocMail(5)).toEqual([]);
   });
 
   it("Aside가 형식 밖의 말을 하면(승인자가 아니면) 무시한다", async () => {
