@@ -110,13 +110,15 @@ export function gateSummary(g: PreviewGateResult | null | undefined): string {
  * 승인을 막는 이유(해요체). 막을 게 없으면 null. seen을 주면 다 봤는지도 본다(화면의 본 장 수와 캡션 끝까지 읽음).
  */
 export function approveBlock(
-  ep: Pick<CardNewsEpisode, "status" | "postedAt" | "plannedAt">,
+  ep: Pick<CardNewsEpisode, "status" | "postedAt" | "plannedAt" | "plannedTentative">,
   preview: CardNewsPreview | null | undefined,
   seen?: { slides: number; caption: boolean },
 ): string | null {
   if (isPostedEpisode(ep)) return "이미 올린 편이에요";
   if (!APPROVABLE_STATUSES.includes(ep.status)) return "아직 제안 단계라 승인할 게 없어요";
   if (!ep.plannedAt) return "올릴 시각 기록이 없어요";
+  // 달력 자리용 임시 시각(0100, 편성표 제안의 12:00)으로는 승인하지 않는다.
+  if (ep.plannedTentative) return "올릴 시각을 먼저 정해 주세요";
   if (!preview || preview.slideUrls.length === 0) return "카드 장 미리보기와 캡션 기록이 없어요";
   // 게시 직전 대조에 쓸 지문이 없으면 승인해도 게시를 지킬 수 없다(0090 적용 전이거나 --preview 밖에서 만든 줄).
   if (!preview.slideSha256 || preview.slideSha256.length !== preview.slideUrls.length)

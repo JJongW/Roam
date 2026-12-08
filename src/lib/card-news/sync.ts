@@ -50,7 +50,7 @@ export interface FairParticipant {
   aliases?: string[];
 }
 
-const EPISODE_FIELDS = ["title", "status", "slideCount", "plannedAt", "postedAt", "permalink", "mediaId", "exportDir", "note"] as const;
+const EPISODE_FIELDS = ["title", "status", "slideCount", "plannedAt", "plannedTentative", "postedAt", "permalink", "mediaId", "exportDir", "note"] as const;
 const TIME_FIELDS = new Set<string>(["plannedAt", "postedAt"]);
 
 /** 시각은 같은 순간이면 같다(DB는 +00:00, 파일은 +09:00으로 적는다). */
@@ -103,6 +103,8 @@ function planEpisode(fe: CardNewsFileEpisode, cur: CardNewsEpisode | undefined, 
     const v = fe[f];
     if (v !== undefined) (want as Record<string, unknown>)[f] = v;
   }
+  // 파일이 올릴 시각을 정했는데 임시 표시를 적지 않았으면, DB에 남은 "시각 미정"을 푼다(0100).
+  if (want.plannedAt !== undefined && want.plannedTentative === undefined && cur?.plannedTentative) want.plannedTentative = false;
   const diffs: FieldDiff[] = [];
   let patch: CardNewsEpisodePatch;
   if (!cur) {

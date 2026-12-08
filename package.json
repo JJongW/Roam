@@ -45,6 +45,7 @@
     "brand-fix": "vite-node -c worker/vite.config.ts scripts/brand-fix.ts --",
     "card-news": "vite-node -c worker/vite.config.ts scripts/card-news.ts --",
     "card-news:check": "vite-node -c worker/vite.config.ts scripts/card-news-check.ts --",
+    "card-news:runs": "vite-node -c worker/vite.config.ts scripts/card-news-runs.ts --",
     "brand-intro:retidy": "vite-node -c worker/vite.config.ts scripts/brand-intro-retidy.ts --",
     "taxonomy:load": "vite-node -c worker/vite.config.ts scripts/taxonomy-load.ts --",
     "tags:gold": "vite-node -c worker/vite.config.ts scripts/tag-gold.ts --",

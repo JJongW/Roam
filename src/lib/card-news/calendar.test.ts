@@ -108,6 +108,20 @@ describe("게시 달력", () => {
     expect(day("2026-12-19").items[0]).toMatchObject({ kind: "milestone", type: "open" });
   });
 
+  it("달력 자리용 임시 시각(0100)은 칩에 시각 대신 시각 미정", () => {
+    const days = buildCalendar({
+      month: "2026-12",
+      today: TODAY,
+      show: "card",
+      fairs: [FAIR],
+      episodes: [ep({ id: "t", no: 2, status: "planning", plannedAt: "2026-12-10T03:00:00Z", plannedTentative: true, note: "사람 메모" })],
+      articles: [],
+      approvedIds: new Set(),
+    });
+    const it = days.flat().find((x) => x.date === "2026-12-10")!.items[0];
+    expect(it).toMatchObject({ kind: "episode", time: "시각 미정" });
+  });
+
   it("행사 일정만 보기는 편과 아티클을 뺀다", () => {
     const days = buildCalendar({
       month: "2026-12",
@@ -187,6 +201,9 @@ describe("게시 승인", () => {
     expect(approveBlock(ready, preview, { slides: 2, caption: true })).toContain("2/3장");
     expect(approveBlock(ready, preview, { slides: 3, caption: false })).toContain("캡션을 끝까지");
     expect(approveBlock(ready, preview, { slides: 3, caption: true })).toBeNull();
+  });
+  it("시각 미정(0100) 편은 미리보기가 있어도 승인하지 않는다", () => {
+    expect(approveBlock({ ...ready, plannedTentative: true }, preview, { slides: 3, caption: true })).toBe("올릴 시각을 먼저 정해 주세요");
   });
   it("제안, 올린 편, 시각 없는 편은 승인하지 않는다", () => {
     expect(approveBlock(ep({ status: "making", plannedAt: "2026-12-08T10:00:00Z" }), preview)).toContain("제안 단계");

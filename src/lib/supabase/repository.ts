@@ -713,6 +713,8 @@ function mapCardNewsEpisode(r: Row, brands: CardNewsEpisodeBrand[]): CardNewsEpi
     status: str(r.status) as CardNewsEpisode["status"],
     slideCount: numOrNull(r.slide_count),
     plannedAt: (r.planned_at as string | null) ?? null,
+    // 0100 적용 전엔 칸이 없어 false로 읽는다.
+    plannedTentative: r.planned_tentative === true,
     postedAt: (r.posted_at as string | null) ?? null,
     permalink: (r.permalink as string | null) ?? null,
     mediaId: (r.media_id as string | null) ?? null,
@@ -745,6 +747,7 @@ function cardNewsEpisodeRow(patch: CardNewsEpisodePatch): Row {
   if (patch.status !== undefined) row.status = patch.status;
   if (patch.slideCount !== undefined) row.slide_count = patch.slideCount;
   if (patch.plannedAt !== undefined) row.planned_at = patch.plannedAt;
+  if (patch.plannedTentative !== undefined) row.planned_tentative = patch.plannedTentative;
   if (patch.postedAt !== undefined) row.posted_at = patch.postedAt;
   if (patch.permalink !== undefined) row.permalink = patch.permalink;
   if (patch.mediaId !== undefined) row.media_id = patch.mediaId;

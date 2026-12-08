@@ -3553,6 +3553,7 @@ function applyCardNewsPatch(e: Omit<CardNewsEpisode, "brands">, patch: CardNewsE
   if (patch.status !== undefined) e.status = patch.status;
   if (patch.slideCount !== undefined) e.slideCount = patch.slideCount;
   if (patch.plannedAt !== undefined) e.plannedAt = patch.plannedAt;
+  if (patch.plannedTentative !== undefined) e.plannedTentative = patch.plannedTentative;
   if (patch.postedAt !== undefined) e.postedAt = patch.postedAt;
   if (patch.permalink !== undefined) e.permalink = patch.permalink;
   if (patch.mediaId !== undefined) e.mediaId = patch.mediaId;
