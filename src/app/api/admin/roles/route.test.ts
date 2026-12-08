@@ -81,3 +81,43 @@ describe("POST /api/admin/roles", () => {
     }
   });
 });
+
+// #297 검증: 슬랙 승인자가 0명이면 표의 실효 역할이 승인자인 관리자만 바꾼다. 팀원과 대행은 자기를 올리지 못한다.
+describe("POST /api/admin/roles: 슬랙 승인자가 0명", () => {
+  beforeEach(() => {
+    vi.stubEnv("SLACK_APPROVER_USER_IDS", "");
+    vi.stubEnv("ADMIN_SLACK_USER_IDS", "");
+  });
+
+  it("대행이 자기를 승인자로 올리면 403, 줄은 그대로", async () => {
+    const repo = await getRepository();
+    await repo.setAdminRole("ted@roam.kr", "approver", "ted@roam.kr");
+    await repo.setAdminRole("pal@roam.kr", "proxy", "ted@roam.kr");
+    h.actor = "pal@roam.kr";
+    expect((await post("pal@roam.kr", { type: "role", role: "approver" })).status).toBe(403);
+    expect((await post("pal@roam.kr", { type: "permission", permission: "manage-roles", allow: true })).status).toBe(403);
+    expect((await repo.listAdminRoles()).find((r) => r.email === "pal@roam.kr")?.role).toBe("proxy");
+    expect(await repo.listAdminPermissionOverrides()).toEqual([]);
+  });
+
+  it("팀원이 남의 역할을 바꾸면 403", async () => {
+    const repo = await getRepository();
+    await repo.setAdminRole("kim@roam.kr", "member", "ted@roam.kr");
+    h.actor = "kim@roam.kr";
+    expect((await post("pal@roam.kr", { type: "role", role: "member" })).status).toBe(403);
+    expect((await repo.listAdminRoles()).find((r) => r.email === "pal@roam.kr")).toBeUndefined();
+  });
+
+  it("줄 없는 관리자는 바꿀 수 있어요(잠김 없음)", async () => {
+    const repo = await getRepository();
+    await repo.setAdminRole("kim@roam.kr", "member", "ted@roam.kr");
+    h.actor = "ted@roam.kr";
+    expect((await post("pal@roam.kr", { type: "role", role: "member" })).status).toBe(200);
+    expect((await repo.listAdminRoles()).find((r) => r.email === "pal@roam.kr")?.role).toBe("member");
+  });
+
+  it("표가 비어도 처음 관리자는 자기를 승인자로 정할 수 있어요(첫 설정)", async () => {
+    h.actor = "ted@roam.kr";
+    expect((await post("ted@roam.kr", { type: "role", role: "approver" })).status).toBe(200);
+  });
+});

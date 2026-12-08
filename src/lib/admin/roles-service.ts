@@ -2,9 +2,9 @@
 // 규칙은 lib/admin/roles.ts(순수). 쓸 때마다 change_log(entity admin_role, 열쇠는 메일)에 한 줄 남긴다.
 import type { Repository } from "@/lib/repositories/types";
 import { isMissingTableError } from "@/lib/repositories/errors";
-import { isApproverAdmin } from "@/lib/admin/approver";
+import { isApproverAdmin, mayPassApproverCheck, passesApproverCheck } from "@/lib/admin/approver";
 import { buildPeople, type Person } from "@/lib/admin/settings";
-import { PERMISSION_KEYS, personState, planRoleChange, type PersonRoleState, type RoleChange, type RoleTables } from "./roles";
+import { PERMISSION_KEYS, personState, planRoleChange, type PersonRoleState, type RoleChange, type RoleTables, effectiveAccess } from "./roles";
 
 type Env = Record<string, string | undefined>;
 
@@ -62,14 +62,16 @@ export async function changeRole(
 ): Promise<RoleWrite> {
   const { actor, env, allowlist } = input;
   // 승인자 확인은 표를 읽기 전에 한다(표가 없어도 403이 먼저).
-  if (!actor || !isApproverAdmin(actor, allowlist, env))
-    return { ok: false, status: 403, reason: "권한은 슬랙 승인자와 이어진 관리자만 바꿀 수 있어요(ADMIN_SLACK_USER_IDS)" };
+  if (!actor || !mayPassApproverCheck(actor, allowlist, env)) return { ok: false, status: 403, reason: "권한은 승인자만 바꿀 수 있어요(슬랙 승인자가 설정돼 있으면 슬랙 승인자와 이어진 관리자만)" };
   const load = await loadRoleTables(repo);
   if (load.state === "missing") return { ok: false, status: 503, reason: MISSING_0089 };
   if (load.state === "error") throw new Error(load.message);
   const people = buildPeople(allowlist, env);
   const target = personOf(input.email, people, allowlist, env);
-  const plan = planRoleChange({ actor, actorIsApprover: true, target, people, tables: load.tables, change: input.change, next: input.next });
+  // 표를 읽은 뒤 다시 본다(#297 검증): 슬랙 0명이면 표의 실효 역할이 승인자인 관리자만. 팀원과 대행은 자기를 올리지 못한다.
+  const actorRole = effectiveAccess(personOf(actor, people, allowlist, env), load.tables).role;
+  const actorIsApprover = passesApproverCheck(actor, allowlist, env, actorRole);
+  const plan = planRoleChange({ actor, actorIsApprover, target, people, tables: load.tables, change: input.change, next: input.next });
   if (!plan.ok) return { ok: false, status: plan.status, reason: plan.reason };
   const before = personState(target.email, load.tables);
   try {

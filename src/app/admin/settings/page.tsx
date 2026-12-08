@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { isApproverAdmin } from "@/lib/admin/approver";
+import { isApproverActor } from "@/lib/admin/access-server";
 import { adminEmailAllowlist } from "@/lib/env";
 import { approverSetup, botTokens, buildPeople, maskEmail, permissionsOf, type Allow } from "@/lib/admin/settings";
 import { SettingsNav } from "@/components/admin/settings/settings-nav";
@@ -40,7 +40,7 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
   const repo = await getRepository();
   const [roleLoad, actor] = await Promise.all([loadRoleTables(repo), getAdminActor()]);
   const tables = roleLoad.state === "ok" ? roleLoad.tables : null;
-  const canEdit = isApproverAdmin(actor, adminEmailAllowlist, process.env);
+  const canEdit = await isApproverActor(actor);
   const isSelf = !!selected && !!actor && selected.email === actor.trim().toLowerCase();
   const access = tables && selected ? effectiveAccess(selected, tables) : null;
   const lastApprover = !!(tables && access?.role === "approver" && approverCount(people, tables) <= 1);

@@ -140,8 +140,8 @@ export function planRoleChange(input: {
   change?: RoleChange;
 }): RolePlan {
   const { actor, actorIsApprover, target, people, tables } = input;
-  if (!actor || !actorIsApprover)
-    return { ok: false, status: 403, reason: "권한은 슬랙 승인자와 이어진 관리자만 바꿀 수 있어요(ADMIN_SLACK_USER_IDS)" };
+  // 승인자가 아니면 어떤 역할 줄도 못 바꾼다(자기 올리기 포함). actorIsApprover는 approver.ts passesApproverCheck로 정한다.
+  if (!actor || !actorIsApprover) return { ok: false, status: 403, reason: "권한은 승인자만 바꿀 수 있어요(슬랙 승인자가 설정돼 있으면 슬랙 승인자와 이어진 관리자만)" };
   const before = personState(target.email, tables);
   let next: PersonRoleState;
   if (input.next) next = input.next;

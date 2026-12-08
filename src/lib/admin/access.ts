@@ -4,14 +4,14 @@
 // - 역할 표(0089)를 읽었으면 표대로: 역할 기본값 위에 사람마다 덮어쓴 값(lib/admin/roles.ts effectiveAccess).
 // - 표가 없거나(0089 적용 전) 읽기에 실패하면 예전 규칙으로 돌아간다(fallback). 화면 위에 한 줄로 알린다.
 //   예전 규칙: 관리자면 읽기, 빈칸 채우기, 삭제와 운영 등록까지 돼요. 승인과 권한 바꾸기는 슬랙 승인자와 이어진 관리자만.
-// - 슬랙 승인자 기준은 approver.ts isApproverAdmin 한 곳: 슬랙 승인자가 0명이면 ADMIN_EMAILS 관리자 누구나.
+// - 슬랙 승인자 기준은 approver.ts 한 곳: 기본 역할은 isApproverAdmin, 누를 수 있는지는 passesApproverCheck(슬랙 0명이면 표의 실효 역할이 승인자인 관리자).
 // - 첫 설정: 승인자 역할 줄 0개이고 슬랙에 이어진 관리자 0명(roles.ts firstSetup). 줄 없는 관리자는 승인자, 줄 있는 관리자는 그 줄. 화면 맨 위에 알린다.
-// - 잠김 막기: 슬랙 승인자와 이어진 관리자(isApproverAdmin)는 표가 무엇을 말하든 "읽기와 보고"와 "권한 바꾸기"를 갖는다.
+// - 잠김 막기: 실제로 슬랙 승인자와 이어진 관리자(isSlackLinked)는 표가 무엇을 말하든 "읽기와 보고"와 "권한 바꾸기"를 갖는다.
 //   표를 잘못 고쳐도 그 사람은 설정 화면에 들어가 되돌릴 수 있다. 역할 바꾸기 API도 같은 기준(roles-service.ts)이다.
 // 서버 쪽 입구는 http.ts requireAdmin(permission)(API)과 access-server.ts checkAdminAccess(페이지)다.
 import type { AdminPermissionKey, AdminRoleKey } from "@/lib/types";
 import { PERMISSIONS, PERMISSION_KEYS, ROLE_LABEL, effectiveAccess, firstSetup } from "./roles";
-import { NO_SLACK_APPROVER_NOTICE, isApproverAdmin, slackApproversConfigured } from "./approver";
+import { NO_SLACK_APPROVER_NOTICE, isApproverAdmin, isSlackLinked, passesApproverCheck, slackApproversConfigured } from "./approver";
 import type { RoleTablesLoad } from "./roles-service";
 
 type Env = Record<string, string | undefined>;
@@ -27,7 +27,7 @@ export interface AdminAccess {
   /** 표에서 읽은 역할. fallback이면 승인자 연결로 읽은 역할. */
   role: AdminRoleKey;
   perms: Record<AdminPermissionKey, boolean>;
-  /** "슬랙 승인자"인가(approver.ts isApproverAdmin: 슬랙 연결, 슬랙 승인자가 0명이면 관리자 누구나). */
+  /** 승인자 확인을 지나나(approver.ts passesApproverCheck: 슬랙 연결자, 슬랙 0명이면 표의 실효 역할이 승인자인 관리자). */
   slackApprover: boolean;
   /** 슬랙 승인자가 한 명도 설정되지 않아 예전 규칙(관리자 누구나)으로 연 상태. */
   noSlack: boolean;
@@ -64,7 +64,7 @@ export function resolveAdminAccess(input: {
     fallbackReason: reason,
     role: approver ? "approver" : "member",
     perms: fallbackPerms(approver),
-    slackApprover: approver,
+    slackApprover: passesApproverCheck(email, allowlist, input.env, null),
     noSlack,
     bootstrap: false,
   });
@@ -77,7 +77,8 @@ export function resolveAdminAccess(input: {
   const bootstrap = firstSetup(input.load.tables, !noSlack);
   const a = effectiveAccess({ email, approver }, input.load.tables);
   const perms = Object.fromEntries(a.permissions.map((p) => [p.key, p.effective])) as Record<AdminPermissionKey, boolean>;
-  if (approver) {
+  // 잠김 막기는 실제 슬랙 연결자에게만(#297 검증: 슬랙 0명일 때 팀원과 대행까지 권한 바꾸기가 켜졌다).
+  if (isSlackLinked(email, input.env)) {
     perms.read = true;
     perms["manage-roles"] = true;
   }
@@ -87,7 +88,7 @@ export function resolveAdminAccess(input: {
     fallbackReason: null,
     role: a.role,
     perms,
-    slackApprover: approver,
+    slackApprover: passesApproverCheck(email, allowlist, input.env, a.role),
     noSlack,
     bootstrap,
   };

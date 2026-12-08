@@ -23,6 +23,7 @@ export function MapOpenChart({ series, prevName }: { series: SeriesPoint[]; prev
       formatX={md}
       formatY={(v) => `${v}명`}
       legend
+      table
       series={[
         { id: "cur", label: "이 행사", color: "var(--primary)", points: series.map((p) => ({ x: dayX(p.day), y: p.mapOpen })) },
         ...(hasPrev

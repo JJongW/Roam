@@ -8,6 +8,8 @@ import { getAdminActor } from "@/lib/api/http";
 import { adminEmailAllowlist, adminEmailGateActive } from "@/lib/env";
 import { getRepository } from "@/lib/repositories";
 import { loadRoleTables, type RoleTablesLoad } from "./roles-service";
+import { effectiveAccess } from "./roles";
+import { isApproverAdmin, isSlackLinked, mayPassApproverCheck, passesApproverCheck, slackApproversConfigured } from "./approver";
 import { judgeAccess, resolveAdminAccess, type AdminAccess, type AdminCheckOptions, type AdminNeed } from "./access";
 
 async function loadTables(): Promise<RoleTablesLoad> {
@@ -40,4 +42,19 @@ export async function checkAdminAccess(need: AdminNeed, opts: AdminCheckOptions 
   const access = await getAdminAccess();
   const r = judgeAccess(access, need, opts);
   return r.ok ? { ok: true, access } : { ok: false, access, message: r.message };
+}
+
+/**
+ * 이 메일이 승인자 확인을 지나나(승인 버튼, 승인 API, 권한 바꾸기 화면). approver.ts passesApproverCheck와 같은 기준:
+ * 슬랙이 설정돼 있으면 슬랙 연결자. 슬랙 0명이면 역할 표의 실효 역할이 승인자인 관리자(표가 없거나 못 읽으면 예전 규칙대로 관리자 누구나).
+ * 요청 밖(테스트)에서도 부를 수 있게 메일을 인자로 받는다.
+ */
+export async function isApproverActor(actor: string | null): Promise<boolean> {
+  if (!mayPassApproverCheck(actor, adminEmailAllowlist, process.env)) return false;
+  if (isSlackLinked(actor, process.env) || slackApproversConfigured(adminEmailAllowlist, process.env)) return true;
+  const load = await loadTables();
+  // 표가 없거나 못 읽으면 resolveAdminAccess의 예전 규칙과 같이 관리자 누구나(잠김 막기). 역할을 바꾸는 쪽은 changeRole이 503이나 오류로 막는다.
+  if (load.state !== "ok") return true;
+  const role = effectiveAccess({ email: actor!, approver: isApproverAdmin(actor, adminEmailAllowlist, process.env) }, load.tables).role;
+  return passesApproverCheck(actor, adminEmailAllowlist, process.env, role);
 }

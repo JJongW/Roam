@@ -37,6 +37,7 @@ export function LineChartSvg({
   legendExtra = [],
   showLast = false,
   table = false,
+  xName = "날짜",
 }: {
   series: LineSeries[];
   ariaLabel: string;
@@ -56,6 +57,8 @@ export function LineChartSvg({
   showLast?: boolean;
   /** "표로 보기"(접힘). 그래프를 못 읽는 사람과 정확한 숫자가 필요한 때. */
   table?: boolean;
+  /** 표 첫 칸 이름(가로축). */
+  xName?: string;
 }) {
   const shown = series.slice(0, LINE_CHART_MAX_SERIES);
   const g = chartGeometry(shown, { xTicks, yFrom, markers, bands });
@@ -66,7 +69,7 @@ export function LineChartSvg({
   const xs = [...new Set(g.lines.flatMap((l) => l.dots.map((d) => d.x)))].sort((a, b) => a - b);
   const plotPad = showLast ? "mr-10 ml-1.5" : "mx-1.5";
   return (
-    <figure className="grid gap-2" role="img" aria-label={last ? `${ariaLabel}. 마지막 ${formatX(last.x)} ${formatY(last.y)}` : ariaLabel}>
+    <figure className="grid gap-2">
       {(legend || legendExtra.length > 0) && (
         <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
           {legend &&
@@ -86,7 +89,12 @@ export function LineChartSvg({
           ))}
         </div>
       )}
-      <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-2">
+      {/* role="img"는 그림 칸에만. 범례, 표식 목록, "표로 보기"는 바깥이라 스크린 리더가 읽는다(#297 검증). */}
+      <div
+        className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-2"
+        role="img"
+        aria-label={last ? `${ariaLabel}. 마지막 ${formatX(last.x)} ${formatY(last.y)}` : ariaLabel}
+      >
         {/* 세로 눈금 글자 */}
         <div className="relative h-44 min-w-8">
           {g.yTicks.map((t) => (
@@ -167,6 +175,27 @@ export function LineChartSvg({
           ))}
         </div>
       </div>
+      {(g.markers.length > 0 || g.bands.length > 0) && (
+        // 점 표시와 구간 이름을 글로도 적는다. title은 마우스에서만 떠서 터치와 키보드에선 볼 길이 없었다(#297 검증).
+        <ul className="grid gap-0.5 text-[11px] text-muted-foreground" aria-label="그래프 표시">
+          {g.bands.map((b) => (
+            <li key={`lb${b.band.from}-${b.band.to}`} className="flex items-center gap-1.5">
+              <span className="h-2 w-3 shrink-0 rounded-sm bg-secondary" aria-hidden />
+              <span>
+                {formatX(b.band.from)}~{formatX(b.band.to)} {b.band.label}
+              </span>
+            </li>
+          ))}
+          {g.markers.map((m, i) => (
+            <li key={`lm${i}`} className="flex items-center gap-1.5">
+              <span className="size-2 shrink-0 rounded-full" style={{ background: m.marker.color }} aria-hidden />
+              <span>
+                {formatX(m.marker.x)} {m.marker.label}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
       {table && (
         <details className="text-xs text-muted-foreground">
           <summary className="cursor-pointer">표로 보기</summary>
@@ -174,7 +203,7 @@ export function LineChartSvg({
             <thead>
               <tr>
                 <th scope="col" className="py-0.5 text-left font-normal">
-                  날짜
+                  {xName}
                 </th>
                 {g.lines.map((l) => (
                   <th key={l.id} scope="col" className="py-0.5 text-right font-normal">

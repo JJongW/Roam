@@ -1,6 +1,5 @@
 import { z } from "zod";
-import { isApproverAdmin } from "@/lib/admin/approver";
-import { adminEmailAllowlist } from "@/lib/env";
+import { isApproverActor } from "@/lib/admin/access-server";
 import { fail, getAdminActor, notFound, ok, parseBody, requireAdmin, withErrorBoundary } from "@/lib/api/http";
 import { getRepository } from "@/lib/repositories";
 import { planContactAction } from "@/lib/brands/contact-actions";
@@ -23,7 +22,7 @@ export async function POST(req: Request) {
     const { exhibitorId, on } = parsed.data;
     const actor = await getAdminActor();
     if (!actor) return fail("FORBIDDEN", "누가 승인하는지 알 수 없어요. 관리자 계정으로 다시 들어와 주세요");
-    if (!isApproverAdmin(actor, adminEmailAllowlist, process.env)) return fail("FORBIDDEN", "연락 금지는 슬랙 승인자와 이어진 관리자만 바꿀 수 있어요(ADMIN_SLACK_USER_IDS)");
+    if (!(await isApproverActor(actor))) return fail("FORBIDDEN", "연락 금지는 승인자만 바꿀 수 있어요(슬랙 승인자가 설정돼 있으면 슬랙 승인자와 이어진 관리자만)");
 
     const repo = await getRepository();
     const [graph, store] = await Promise.all([repo.loadExhibitorGraph(), getOutreachStore(repo)]);
