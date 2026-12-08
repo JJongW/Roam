@@ -45,6 +45,23 @@ export function VocInbox({ items }: { items: VocInboxItem[] }) {
     }
   };
 
+  const remove = async (id: string) => {
+    setBusy(id);
+    try {
+      await api.post(`/api/admin/voc/${id}/remove`, {});
+      setRows((rs) => {
+        const next = rs.filter((r) => r.feedback.id !== id);
+        setSelectedId(next[0]?.feedback.id ?? null);
+        return next;
+      });
+      toast.success("VOC에서 뺐어요");
+    } catch (e) {
+      toast.error(e instanceof ApiClientError ? e.error.message : "VOC에서 빼지 못했어요");
+    } finally {
+      setBusy(null);
+    }
+  };
+
   if (rows.length === 0) return <p className="text-sm text-muted-foreground">기록 없음. 의견이 들어오면 여기 쌓여요.</p>;
 
   return (
@@ -108,6 +125,20 @@ export function VocInbox({ items }: { items: VocInboxItem[] }) {
               <Tag key={t.name} name={t.name} value={t.value} />
             ))}
           </dl>
+          {selected.feedback.source !== "app" && (
+            <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3">
+              <p className="text-xs text-muted-foreground">VOC가 아닌데 잘못 옮겨졌으면 빼 주세요. 원문은 출처에 그대로 남아요.</p>
+              <Button
+                size="sm"
+                variant="outline"
+                className="ml-auto"
+                disabled={busy === selected.feedback.id}
+                onClick={() => remove(selected.feedback.id)}
+              >
+                VOC에서 빼기
+              </Button>
+            </div>
+          )}
         </section>
       )}
     </div>

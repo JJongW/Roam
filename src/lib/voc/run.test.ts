@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getRepository } from "@/lib/repositories";
 import type { Repository } from "@/lib/repositories/types";
-import { classifyComments } from "./run";
+import { createMemoryPenguinStore } from "@/lib/penguin/store";
+import { classifyComments, copyBrandReplies, mailVocText, sortVisitorMail } from "./run";
 import { runVocPass, vocPassFailed, vocPassSummary } from "./pass";
 
 let repo: Repository;
@@ -45,7 +46,8 @@ describe("인스타 댓글 고르기", () => {
     const r = await classifyComments({ repo, ask: async () => "모르겠어요", apply: true, log });
     expect(r.failedBatches).toBe(1);
     expect(await repo.listIgComments({ filter: "unchecked", limit: 10 })).toHaveLength(3);
-    expect(vocPassFailed({ comments: r })).toBe(true);
+    const ok = { notReady: false, checked: 0, toVoc: 0, failedBatches: 0 };
+    expect(vocPassFailed({ comments: r, replies: ok, mail: ok })).toBe(true);
   });
 
   it("사람이 먼저 올린 댓글은 다시 옮기지 않는다", async () => {
@@ -69,7 +71,51 @@ describe("인스타 댓글 고르기", () => {
 
   it("한 회차 요약", async () => {
     const r = await runVocPass({ repo, ask: answer(["question", "none", "complaint"]), apply: true, log });
-    expect(vocPassSummary(r)).toBe("댓글 3개 읽고 2개 VOC로");
+    expect(vocPassSummary(r)).toBe("댓글 3개 읽고 2개 VOC로, 브랜드 답장 표 없음, 메일 0개 읽고 0개 VOC로");
     expect(vocPassFailed(r)).toBe(false);
+  });
+});
+
+
+describe("브랜드 답장의 서비스 얘기", () => {
+  it("원문에서 찾은 문장만 VOC로(brand_reply, 브랜드 이름, 행사), 서비스 얘기가 없는 답장은 표시만", async () => {
+    const inbound = createMemoryPenguinStore();
+    const a = await inbound.saveInbound({ participantId: "pt1", exhibitionId: "ex1", kind: "email", sender: "hi@brand.kr", subject: null, body: "사진은 써도 돼요.\n앱 지도가 보기 편했어요.", channel: "C", ts: "1" });
+    const b = await inbound.saveInbound({ participantId: "pt2", exhibitionId: "ex1", kind: "instagram", sender: "brand2", subject: null, body: "사진 보내 드려요.", channel: "C", ts: "2" });
+    const ask = async () => JSON.stringify({ items: [{ n: 1, quotes: ["앱 지도가 보기 편했어요.", "지어낸 칭찬이에요"] }, { n: 2, quotes: [] }] });
+    const r = await copyBrandReplies({ repo, ask, apply: true, log, inbound, brandName: (id) => (id === "pt1" ? "일미터" : null), fairSlug: () => "magok-2026" });
+    expect(r).toEqual({ notReady: false, checked: 2, toVoc: 1, failedBatches: 0 });
+    const voc = await repo.listVocFeedback({ limit: 10 });
+    if (voc === "not-ready") throw new Error("not-ready");
+    expect(voc).toHaveLength(1);
+    expect(voc[0]).toMatchObject({ source: "brand_reply", text: "앱 지도가 보기 편했어요.", sourceRef: a.id, author: "일미터", exhibitionSlug: "magok-2026", addedBy: "ai" });
+    expect(await inbound.listInboundForVoc(10)).toEqual([]);
+    expect(b.id).toBeTruthy();
+  });
+});
+
+describe("방문객 메일", () => {
+  it("방문객 메일만 제목과 본문 그대로 VOC로, 나머지는 결과만", async () => {
+    await repo.saveVocMail({ sender: "v@gmail.com", subject: "문의", body: "지도가 안 열려요", channel: "C", ts: "1" });
+    await repo.saveVocMail({ sender: "ad@shop.kr", subject: "광고", body: "할인", channel: "C", ts: "2" });
+    const prompts: string[] = [];
+    const ask = async (p: string) => {
+      prompts.push(p);
+      return '{"items":[{"n":1,"kind":"visitor"},{"n":2,"kind":"other"}]}';
+    };
+    const r = await sortVisitorMail({ repo, ask, apply: true, log });
+    expect(r.toVoc).toBe(1);
+    expect(prompts[0]).not.toContain("v@gmail.com");
+    const voc = await repo.listVocFeedback({ limit: 10 });
+    if (voc === "not-ready") throw new Error("not-ready");
+    expect(voc).toHaveLength(1);
+    expect(voc[0]).toMatchObject({ source: "mail", text: "문의\n\n지도가 안 열려요", author: "v@gmail.com" });
+    expect(await repo.listUncheckedVocMail(10)).toEqual([]);
+  });
+
+  it("너무 긴 메일은 앞부분만 옮기고 표시한다", () => {
+    expect(mailVocText(null, "가".repeat(20_000)).endsWith("(뒷부분은 메일에 있어요)")).toBe(true);
+    expect([...mailVocText(null, "가".repeat(20_000))].length).toBeLessThanOrEqual(10_000);
+    expect(mailVocText("  ", "본문")).toBe("본문");
   });
 });

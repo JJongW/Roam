@@ -36,6 +36,8 @@ describe("꼬리표", () => {
     sourceRef: "c1",
     addedBy: "ai",
     author: "@visitor_kim",
+    removedAt: null,
+    removedBy: null,
   };
   it("앱 밖 출처는 보낸 분을 가려서, 옮긴 쪽을 보인다", () => {
     expect(vocTags(base, () => undefined)).toEqual([
