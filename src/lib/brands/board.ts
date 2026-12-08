@@ -38,9 +38,23 @@ export const HANDLE_CONFIDENCE_LABEL: Record<HandleConfidence, string> = {
 /** 프로필 칸 출처에 남기는 신뢰도 표시(`handle-confidence:high`). 스키마에 칸이 없어 출처 목록에 둔다. */
 export const CONFIDENCE_SOURCE_PREFIX = "handle-confidence:";
 
+/** 저장 상태 순서. 앞 아홉 개는 숫자 키 1~9, 열 번째 늦은 답(2026-12-08)은 숫자 키 0이다(statusKey). */
 export const STATUS_ORDER: BrandContactStatus[] = [
-  "not-sent", "sent", "read", "replied", "granted", "partial", "declined", "no-reply", "withdrawn",
+  "not-sent", "sent", "read", "replied", "granted", "partial", "declined", "no-reply", "withdrawn", "late",
 ];
+
+/** 보드 숫자 키. 1~9 다음 열 번째는 0(키보드 줄 순서). 연락 수단 없음처럼 저장값이 아닌 것은 null. */
+export function statusKey(s: BoardStatus): string | null {
+  const i = (STATUS_ORDER as BoardStatus[]).indexOf(s);
+  if (i < 0 || i > 9) return null;
+  return String((i + 1) % 10);
+}
+
+/** 숫자 키 한 글자를 저장 상태로. 맞는 상태가 없으면 null. */
+export function statusOfKey(k: string): BrandContactStatus | null {
+  if (!/^[0-9]$/.test(k)) return null;
+  return STATUS_ORDER[k === "0" ? 9 : Number(k) - 1] ?? null;
+}
 
 /**
  * 보드에 보이는 상태. 저장값(BrandContactStatus)은 그대로 두고, 안 보냄 가운데 보낼 연락 수단이
@@ -125,7 +139,8 @@ export function daysBetween(fromDate: string, today: string): number {
 /**
  * 오늘 손댈 것.
  * - overdue: 보냄이나 읽음 상태로 보낸 지 7일을 넘김
- * - reply-unprocessed: 상태가 "답장"(허락 여부 미정)이거나, 보냄, 읽음, 답 없음인데 마지막 기록이 받은 연락
+ * - reply-unprocessed: 상태가 "답장"(허락 여부 미정)이거나, 보냄, 읽음, 답 없음인데 마지막 기록이 받은 연락.
+ *   늦은 답(late)은 처리를 끝낸 상태라 여기 들지 않는다(2026-12-08 Ted)
  * - request-open: 받은 수정이나 내려 달라는 요청 뒤에 "처리함" 내부 기록이 없음
  */
 export function actionFlags(

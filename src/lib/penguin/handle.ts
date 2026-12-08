@@ -77,7 +77,7 @@ export type Outcome =
   | "chat"
   | "error";
 
-const STATUS_TO: Record<PenguinStatusWord, string> = { 허락: "허락으로", "일부 허락": "일부 허락으로", 거절: "거절로" };
+const STATUS_TO: Record<PenguinStatusWord, string> = { 허락: "허락으로", "일부 허락": "일부 허락으로", 거절: "거절로", "늦은 답": "늦은 답으로" };
 /** 사람이 슬랙에서 친 명령과 확인 [네]. */
 const actorOf = (userId: string) => `slack:${userId}`;
 /** 우편펭귄이 대화를 읽고 묻지 않고 바꾼 것(보드 상태 바꾸기, 2026-12-07 Ted). 되돌리기가 이 모양만 본다(brands/aside-feed.ts). */
@@ -243,7 +243,7 @@ export async function markDone(
   let action: ContactAction;
   if (openRequest(target.state.logs)) action = { type: "resolve-request" };
   else if (target.state.view.status === "replied") {
-    await reply(`${no}번은 답장 상태라 끝내려면 허락 여부를 골라 주세요: \`${no} 허락\`, \`${no} 일부 허락\`, \`${no} 거절\``);
+    await reply(`${no}번은 답장 상태라 끝내려면 허락 여부를 골라 주세요: \`${no} 허락\`, \`${no} 일부 허락\`, \`${no} 거절\`, 마감이나 행사 뒤에 온 답이면 \`${no} 늦은 답\``);
     return false;
   } else action = { type: "note", text: "슬랙에서 처리함으로 표시" };
   const ok = await applyAction(item.participantId, action, userId, reply, deps);

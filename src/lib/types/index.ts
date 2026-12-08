@@ -735,6 +735,8 @@ export interface BoothAppearance {
  * 때문에 참가사(exhibitor)가 아니라 부스에 붙인다. 상태값은 Roam-design
  * `docs/content/engine/runs/moongu-2026-winter/permissions.csv`의 dmStatus와 같다
  * (`replied`만 이쪽에서 더했다). 표시 이름은 `lib/brands/contact.ts`.
+ * `late`(늦은 답)는 카드 마감이나 행사가 끝난 뒤에 온 답이다(2026-12-08 Ted). 답이 옴으로 세고, 거절이나
+ * "답장 왔는데 처리 전"으로는 세지 않는다. 숫자 키 순서가 밀리지 않게 맨 뒤에 둔다.
  */
 export const BRAND_CONTACT_STATUSES = [
   "not-sent",
@@ -746,6 +748,7 @@ export const BRAND_CONTACT_STATUSES = [
   "declined",
   "no-reply",
   "withdrawn",
+  "late",
 ] as const;
 export type BrandContactStatus = (typeof BRAND_CONTACT_STATUSES)[number];
 

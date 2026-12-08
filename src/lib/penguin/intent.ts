@@ -18,7 +18,7 @@ export const CHAT_MAX_NOS = 5;
 /** 되물을 때 보기로 보여 주는 목록 줄 수. */
 const ASK_OPTIONS_MAX = 10;
 
-const STATUS_WORDS = ["허락", "일부 허락", "거절"] as const satisfies readonly PenguinStatusWord[];
+const STATUS_WORDS = ["허락", "일부 허락", "거절", "늦은 답"] as const satisfies readonly PenguinStatusWord[];
 const nos = z.array(z.coerce.number().int().positive()).max(30).default([]);
 const say = z.string().trim().min(1).max(1000);
 
@@ -43,7 +43,7 @@ export const CHAT_SYSTEM = [
   "펭귄이 할 수 있는 일(이것 말고는 없다):",
   "- list: 답 안 한 연락 목록을 올린다",
   "- draft: 마지막 목록 번호의 브랜드에 보낼 답장 초안을 쓴다(nos에 번호들)",
-  "- status: 마지막 목록 번호의 현황판 상태를 허락, 일부 허락, 거절 가운데 하나로 바꾼다(nos, status)",
+  "- status: 마지막 목록 번호의 현황판 상태를 허락, 일부 허락, 거절, 늦은 답 가운데 하나로 바꾼다(nos, status). 늦은 답은 카드 마감이나 행사가 끝난 뒤에 온 답이다. 늦게 왔다는 말만으로 거절을 고르지 않는다",
   "- done: 마지막 목록 번호의 받은 요청을 처리함으로 기록한다(nos)",
   "- send: 이 스레드의 초안을 Aside에게 넘겨 보내 달라고 한다",
   "- discard: 이 스레드의 초안을 버린다",
@@ -183,7 +183,7 @@ const OBJECT_PARTICLE = (name: string) => {
   return code % 28 === 0 ? "를" : "을";
 };
 
-const WORD_TO: Record<PenguinStatusWord, string> = { 허락: "허락으로", "일부 허락": "일부 허락으로", 거절: "거절로" };
+const WORD_TO: Record<PenguinStatusWord, string> = { 허락: "허락으로", "일부 허락": "일부 허락으로", 거절: "거절로", "늦은 답": "늦은 답으로" };
 
 export function confirmQuestion(a: ConfirmAction): string {
   switch (a.k) {

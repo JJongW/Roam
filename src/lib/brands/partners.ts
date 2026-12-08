@@ -50,7 +50,7 @@ export interface PartnerEpisode {
   status: string;
 }
 
-export type PartnerRelation = "dnc" | "link" | "granted" | "declined" | "withdrawn" | "waiting" | "no-reply" | "not-asked";
+export type PartnerRelation = "dnc" | "link" | "granted" | "declined" | "withdrawn" | "late" | "waiting" | "no-reply" | "not-asked";
 
 export const RELATION_LABEL: Record<PartnerRelation, string> = {
   dnc: "연락 금지",
@@ -58,6 +58,7 @@ export const RELATION_LABEL: Record<PartnerRelation, string> = {
   granted: "허락함",
   declined: "이번엔 거절",
   withdrawn: "허락 철회",
+  late: "늦은 답",
   waiting: "답 기다림",
   "no-reply": "답 없음",
   "not-asked": "아직 안 물음",
@@ -69,6 +70,7 @@ export const RELATION_TONE: Record<PartnerRelation, PartnerTone> = {
   granted: "ok",
   declined: "bad",
   withdrawn: "bad",
+  late: "off",
   waiting: "off",
   "no-reply": "off",
   "not-asked": "off",
@@ -114,6 +116,7 @@ const STATUS_TONE: Record<BrandContactStatus, PartnerTone> = {
   declined: "bad",
   "no-reply": "off",
   withdrawn: "bad",
+  late: "off",
 };
 
 const GRANTED: ReadonlySet<BrandContactStatus> = new Set(["granted", "partial"]);
@@ -139,6 +142,8 @@ function relationOf(p: Pick<Partner, "doNotContact" | "linkIds" | "history">): {
       return of("withdrawn");
     case "no-reply":
       return of("no-reply");
+    case "late":
+      return of("late");
     default:
       return of("waiting");
   }
