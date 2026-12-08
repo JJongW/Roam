@@ -85,6 +85,8 @@ import type {
   CardNewsEpisodePatch,
   BotHeartbeat,
   NewBotHeartbeat,
+  DevItemDeferral,
+  TestflightBuildRow,
   CardNewsBrandPatch,
   CommunityPost,
   DeletePostResult,
@@ -341,6 +343,10 @@ function str(v: unknown): string {
 /** 마이그레이션 적용 전이라 표가 없는 에러인지(Postgres 42P01, PostgREST 스키마 캐시 PGRST205). */
 function isMissingTable(error: { code?: string } | null | undefined): boolean {
   return error?.code === "42P01" || error?.code === "PGRST205";
+}
+/** 칸이 없는 에러인지(Postgres 42703, PostgREST 스키마 캐시 PGRST204). 0093 commit_sha 적용 전. */
+function isMissingColumn(error: { code?: string } | null | undefined): boolean {
+  return error?.code === "42703" || error?.code === "PGRST204";
 }
 
 function mapSalesDeal(r: Row): SalesDeal {
@@ -3243,18 +3249,20 @@ export class SupabaseRepository implements Repository {
   }
 
   async recordBotHeartbeat(row: NewBotHeartbeat): Promise<void> {
-    const res = await createServiceClient()
-      .from("bot_heartbeat")
-      .insert({
-        bot: row.bot,
-        kind: row.kind,
-        ok: row.ok,
-        summary: row.summary,
-        error: row.error?.slice(0, 400) ?? null,
-        host: row.host,
-        started_at: row.startedAt,
-        ...(row.finishedAt ? { finished_at: row.finishedAt } : {}),
-      });
+    const base = {
+      bot: row.bot,
+      kind: row.kind,
+      ok: row.ok,
+      summary: row.summary,
+      error: row.error?.slice(0, 400) ?? null,
+      host: row.host,
+      started_at: row.startedAt,
+      ...(row.finishedAt ? { finished_at: row.finishedAt } : {}),
+    };
+    const insert = (payload: Row) => createServiceClient().from("bot_heartbeat").insert(payload);
+    let res = await insert(row.commitSha ? { ...base, commit_sha: row.commitSha } : base);
+    // 0093(commit_sha 칸) 적용 전이면 칸 없이 한 번 더 쓴다. 실행 기록이 칸 하나 때문에 끊기지 않게.
+    if (row.commitSha && res.error && isMissingColumn(res.error)) res = await insert(base);
     loggedWrite(res, "봇 실행 기록");
   }
 
@@ -3279,6 +3287,7 @@ export class SupabaseRepository implements Repository {
       host: (r.host as string | null) ?? null,
       startedAt: (r.started_at as string | null) ?? null,
       finishedAt: r.finished_at as string,
+      commitSha: (r.commit_sha as string | null | undefined) ?? null,
     }));
   }
 
@@ -3534,6 +3543,81 @@ export class SupabaseRepository implements Repository {
   }
 
   // 관리자 역할 표(0089) — 서비스 롤 전용. 표가 없으면 MissingTableError.
+  async listDevItemDeferrals(): Promise<DevItemDeferral[]> {
+    const { data, error } = await createServiceClient().from("dev_item_deferral").select("*");
+    if (error) {
+      if (isMissingTable(error)) throw new MissingTableError("dev_item_deferral", error.code);
+      throw new Error(`미룸 표 조회 실패: ${error.message}`);
+    }
+    return (data ?? []).map((r) => {
+      const x = r as Row;
+      return {
+        itemKey: str(x.item_key),
+        label: x.label == null ? null : String(x.label),
+        deferredBy: x.deferred_by == null ? null : String(x.deferred_by),
+        deferredAt: str(x.deferred_at),
+      };
+    });
+  }
+
+  async setDevItemDeferral(itemKey: string, deferred: boolean, input: { label: string | null; actor: string | null }): Promise<void> {
+    const db = createServiceClient();
+    const { error } = deferred
+      ? await db
+          .from("dev_item_deferral")
+          .upsert({ item_key: itemKey, label: input.label, deferred_by: input.actor, deferred_at: now() }, { onConflict: "item_key" })
+      : await db.from("dev_item_deferral").delete().eq("item_key", itemKey);
+    if (error) {
+      if (isMissingTable(error)) throw new MissingTableError("dev_item_deferral", error.code);
+      throw new Error(`미룸 저장 실패: ${error.message}`);
+    }
+  }
+
+  async recordTestflightBuilds(rows: (Omit<TestflightBuildRow, "recordedAt"> & { host: string | null })[]): Promise<number> {
+    if (rows.length === 0) return 0;
+    const { data, error } = await createServiceClient()
+      .from("testflight_build")
+      .upsert(
+        rows.map((b) => ({ id: b.id, build: b.build, version: b.version, uploaded_at: b.uploadedAt, host: b.host })),
+        { onConflict: "id", ignoreDuplicates: true },
+      )
+      .select("id");
+    if (error) {
+      if (isMissingTable(error)) throw new MissingTableError("testflight_build", error.code);
+      throw new Error(`TestFlight 빌드 저장 실패: ${error.message}`);
+    }
+    return (data ?? []).length;
+  }
+
+  async latestTestflightBuild(): Promise<TestflightBuildRow | null> {
+    const { data, error } = await createServiceClient()
+      .from("testflight_build")
+      .select("*")
+      .order("uploaded_at", { ascending: false })
+      .limit(1);
+    if (error) {
+      if (isMissingTable(error)) throw new MissingTableError("testflight_build", error.code);
+      throw new Error(`TestFlight 빌드 조회 실패: ${error.message}`);
+    }
+    const x = (data ?? [])[0] as Row | undefined;
+    if (!x) return null;
+    return {
+      id: str(x.id),
+      build: str(x.build),
+      version: x.version == null ? null : String(x.version),
+      uploadedAt: str(x.uploaded_at),
+      recordedAt: str(x.recorded_at),
+    };
+  }
+
+  async tableExists(table: string): Promise<boolean> {
+    // head:true 카운트는 없는 표에도 에러를 안 낸다(CLAUDE.md). 줄을 하나 읽어 본다.
+    const { error } = await createServiceClient().from(table).select("*").limit(1);
+    if (!error) return true;
+    if (isMissingTable(error)) return false;
+    throw new Error(`표 확인 실패(${table}): ${error.message}`);
+  }
+
   async listAdminRoles(): Promise<AdminRoleRow[]> {
     const db = createServiceClient();
     const { data, error } = await db.from("admin_role").select("*");

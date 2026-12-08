@@ -28,10 +28,13 @@ function tail(path: string): string {
 
 export function chamsaeProxy(now: () => number = Date.now) {
   let last = -Infinity;
+  /** 이미 DB에 넣은 TestFlight 빌드 id. 워커가 다시 뜨면 비지만 저장소가 같은 id를 건너뛴다. */
+  const recordedBuilds = new Set<string>();
   return async function tick(): Promise<void> {
     const n = now();
     if (n - last < 10 * 60_000) return;
     last = n;
+    await recordBuilds(recordedBuilds);
     try {
       const { chamsaeObservations, unrecorded, toHeartbeat, CHAMSAE_LOOKBACK_DAYS } = await import("@/lib/ops/chamsae-proxy");
       const { getRepository } = await import("@/lib/repositories");
@@ -52,4 +55,21 @@ export function chamsaeProxy(now: () => number = Date.now) {
       console.error(`[chamsae-proxy] 참새 대신 기록 실패: ${e instanceof Error ? e.message.split("\n")[0] : String(e)}`);
     }
   };
+}
+
+/** 참새가 상태 파일에 남긴 TestFlight 빌드를 testflight_build(0093)에 넣는다. 실패해도 워커는 멈추지 않는다. */
+async function recordBuilds(seen: Set<string>): Promise<void> {
+  try {
+    const statePath = STATE_FILE();
+    if (!existsSync(statePath)) return;
+    const { stateBuildsToRecord } = await import("@/lib/ops/chamsae-proxy");
+    const fresh = stateBuildsToRecord(readFileSync(statePath, "utf8"), seen);
+    if (fresh.length === 0) return;
+    const { getRepository } = await import("@/lib/repositories");
+    const repo = await getRepository();
+    await repo.recordTestflightBuilds(fresh.map((b) => ({ id: b.id, build: b.build, version: b.version, uploadedAt: b.uploadedAt, host: hostname() })));
+    for (const b of fresh) seen.add(b.id);
+  } catch (e) {
+    console.error(`[chamsae-proxy] TestFlight 빌드 기록 실패: ${e instanceof Error ? e.message.split("\n")[0] : String(e)}`);
+  }
 }

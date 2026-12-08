@@ -7,6 +7,8 @@
 // - 실패: 로그(~/Library/Logs/roam-chamsae.log)의 JSON 줄 가운데 msg가 "실패"인 줄. 참새가 죽기 직전에 남긴다(worker/chamsae.ts).
 // 상시 워커를 고른 이유: 계속 돌아서 21시 회차 직후에 읽는다. 아침 보고(sweep)는 하루 한 번 9시 30분이라 실패가 반나절 늦게 보인다.
 import type { BotHeartbeat, NewBotHeartbeat } from "@/lib/types";
+import { parseStateBuilds } from "@/lib/chamsae/state";
+import type { TestflightBuild } from "@/lib/chamsae/format";
 
 export const CHAMSAE_BOT = "chamsae";
 /** 참새가 실패할 때 로그에 남기는 msg. */
@@ -60,4 +62,17 @@ export function unrecorded(obs: ChamsaeObservation[], existing: BotHeartbeat[]):
 
 export function toHeartbeat(o: ChamsaeObservation, host: string): NewBotHeartbeat {
   return { bot: CHAMSAE_BOT, kind: "run", ok: o.ok, summary: o.summary, error: o.error, host, startedAt: null, finishedAt: o.finishedAt };
+}
+
+/**
+ * 참새 상태 파일의 TestFlight 빌드(0093, 2026-12-08 PRD 인터뷰 15). 상시 워커가 testflight_build에 대신 넣는다.
+ * 이미 넣은 id(seen)는 뺀다. 파일이 없거나 깨졌으면 빈 배열.
+ */
+export function stateBuildsToRecord(stateJson: string | null, seen: ReadonlySet<string>): TestflightBuild[] {
+  if (!stateJson) return [];
+  try {
+    return parseStateBuilds((JSON.parse(stateJson) as { builds?: unknown }).builds).filter((b) => !seen.has(b.id));
+  } catch {
+    return [];
+  }
 }
