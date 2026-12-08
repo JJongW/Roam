@@ -6,6 +6,7 @@
 import type { Repository } from "@/lib/repositories/types";
 import type { UpcomingParticipation } from "@/lib/types";
 import { kstToday } from "./hearts";
+import { withOpenFairBoothImages } from "./upcoming-images";
 
 export type ReentryReason = "verdict_good" | "brand_heart";
 
@@ -47,7 +48,7 @@ export async function reentryView(repo: Repository, userId: string, today = kstT
   if (ids.length === 0) return { today, brands: [] };
   const [names, upcoming] = await Promise.all([
     repo.getExhibitorNames(ids),
-    repo.listUpcomingParticipations(ids, today),
+    repo.listUpcomingParticipations(ids, today).then((list) => withOpenFairBoothImages(repo, list)),
   ]);
 
   const brands: ReentryBrand[] = [];
