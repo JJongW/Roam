@@ -8,9 +8,9 @@
 //    편성표가 여럿이면 앞머리에 적힌 날짜(YYYY-MM-DD)가 가장 늦은 것 하나만 쓴다.
 //  - brief.series가 지금 편성표가 아닌 옛 편성표를 가리키면 그 brief는 옛 원고로 보고 쓰지 않는다(드라이런에 알림).
 // 원고만으로는 올림(posted)을 모른다. 그래서 원고가 정하는 상태는 planning(편성표, brief만)과 making(copy 있음) 둘뿐이고,
-// DB에 이미 있는 편은 뒤로 돌리지 않는다(guardAgainstCurrent). 헤더가 고치는 data/card-news/<slug>.json에 있는 편은 그 파일이 이긴다.
+// DB에 이미 있는 편은 비어 있는 칸만 채우고 덮거나 지우지 않는다(guardAgainstCurrent). 헤더가 고치는 data/card-news/<slug>.json에 있는 편은 그 파일이 이긴다.
 // 순수: 파일 읽기는 RunFiles(경로 → 글)로 받는다.
-import type { CardNewsEpisode, CardNewsStatus } from "@/lib/types";
+import type { CardNewsEpisode } from "@/lib/types";
 import type { CardNewsFile, CardNewsFileEpisode } from "./schema";
 
 export interface RunFiles {
@@ -210,6 +210,7 @@ function planEpisode(path: string, r: PlanRow): CardNewsFileEpisode {
     status: "planning",
     slideCount: r.slideCount,
     plannedAt: r.plannedAt,
+    ...(r.plannedAt && r.tentative ? { plannedTentative: true } : {}),
     note: clip(bits.join(". "), NOTE_MAX),
   };
 }
@@ -267,36 +268,73 @@ export function mergeWithDataFile(run: RunEpisode[], file: CardNewsFile | null):
   for (const fe of file.episodes) {
     const r = out.get(fe.no)?.episode;
     const merged: CardNewsFileEpisode = { ...fe };
-    if (merged.slideCount === undefined && r?.slideCount !== undefined) merged.slideCount = r.slideCount;
-    if (merged.plannedAt === undefined && r?.plannedAt !== undefined && fe.status !== "posted") merged.plannedAt = r.plannedAt;
+    // 원고 값이 있을 때만 채운다(null로 채우지 않는다).
+    if (merged.slideCount === undefined && r?.slideCount != null) merged.slideCount = r.slideCount;
+    if (merged.plannedAt === undefined && r?.plannedAt != null && fe.status !== "posted") {
+      merged.plannedAt = r.plannedAt;
+      if (r.plannedTentative) merged.plannedTentative = true;
+    }
     out.set(fe.no, { episode: merged, origin: "file", source: `data/card-news/${file.slug}.json` });
   }
   return [...out.values()].sort((a, b) => a.episode.no - b.episode.no);
 }
 
-const RANK: Record<Exclude<CardNewsStatus, "held">, number> = { planning: 0, making: 1, brand_review: 2, ready: 3, scheduled: 4, posted: 5 };
-const EARLY: CardNewsStatus[] = ["planning", "making", "brand_review"];
-
 /**
- * 원고에서 온 편(brief, plan)이 DB에 이미 있으면 뒤로 돌리지 않는다.
- * - 상태: DB가 보류이거나 원고보다 앞서 있으면 DB 그대로. 제목: DB 그대로.
- * - 올릴 시각, 장 수: DB 편이 아직 만드는 단계(기획, 만드는 중, 브랜드 확인)일 때만 원고로 맞춘다.
- * - 메모: DB에 적힌 메모가 있으면 두고, 비었을 때만 원고 출처를 적는다.
- * data 파일에서 온 편은 손대지 않는다(npm run card-news와 같은 규칙).
+ * 원고에서 온 편(brief, plan)이 DB에 이미 있으면 DB 칸을 덮거나 지우지 않는다(2026-12-09 #307 검증). 비어 있는 칸만 채운다.
+ * - 제목, 상태: DB 그대로(사람이 콘텐츠 보드에서 바꿨을 수 있다).
+ * - 올릴 시각, 장 수, 메모: DB가 비었고 원고에 값이 있을 때만. null로 덮지 않는다.
+ * data 파일에서 온 편은 손대지 않는다(npm run card-news와 같은 규칙, 헤더가 정한 값).
  */
-export function guardAgainstCurrent(eps: RunEpisode[], current: Pick<CardNewsEpisode, "no" | "title" | "status" | "slideCount" | "note">[]): RunEpisode[] {
+export function guardAgainstCurrent(
+  eps: RunEpisode[],
+  current: Pick<CardNewsEpisode, "no" | "title" | "status" | "slideCount" | "plannedAt" | "note">[],
+): RunEpisode[] {
   return eps.map((r) => {
     const cur = current.find((c) => c.no === r.episode.no);
     if (!cur || r.origin === "file") return r;
     const e = r.episode;
-    const keepStatus = cur.status === "held" || e.status === "held" || RANK[cur.status as keyof typeof RANK] >= RANK[e.status as keyof typeof RANK];
-    const early = EARLY.includes(cur.status);
-    const next: CardNewsFileEpisode = { no: e.no, title: cur.title, status: keepStatus ? cur.status : e.status };
-    if (early && e.plannedAt !== undefined) next.plannedAt = e.plannedAt;
-    if ((early || cur.slideCount === null) && e.slideCount !== undefined) next.slideCount = e.slideCount;
-    if (!cur.note && e.note !== undefined) next.note = e.note;
+    const next: CardNewsFileEpisode = { no: e.no, title: cur.title, status: cur.status };
+    if (cur.plannedAt === null && e.plannedAt != null) {
+      next.plannedAt = e.plannedAt;
+      if (e.plannedTentative) next.plannedTentative = true;
+    }
+    if (cur.slideCount === null && e.slideCount != null) next.slideCount = e.slideCount;
+    if (!cur.note && e.note != null) next.note = e.note;
     return { ...r, episode: next };
   });
+}
+
+/**
+ * 이미 지난 날짜의 편성표 제안(DB에 아직 없는 편)은 기본으로 뺀다. includePast면 그대로 넣는다.
+ * today는 KST YYYY-MM-DD.
+ */
+export function dropPastProposals(
+  eps: RunEpisode[],
+  current: Pick<CardNewsEpisode, "no">[],
+  today: string,
+  includePast = false,
+): { kept: RunEpisode[]; past: RunEpisode[] } {
+  const past = eps.filter(
+    (r) =>
+      r.origin === "plan" &&
+      !current.some((c) => c.no === r.episode.no) &&
+      !!r.episode.plannedAt &&
+      new Date(Date.parse(r.episode.plannedAt) + 9 * 3_600_000).toISOString().slice(0, 10) < today,
+  );
+  return includePast ? { kept: eps, past } : { kept: eps.filter((r) => !past.includes(r)), past };
+}
+
+/**
+ * Roam-design에서 커밋 안 된 원고 파일. porcelain은 `git status --porcelain --untracked-files=all`의 줄(레포 기준 경로),
+ * used는 이번에 읽은 원고(레포 기준 경로, 폴더면 끝에 /). 폴더 안 파일과 같은 파일만 고른다.
+ */
+export function uncommittedSources(porcelain: string[], used: string[]): string[] {
+  const paths = porcelain
+    .map((l) => l.slice(3).trim())
+    .map((p) => (p.includes(" -> ") ? p.split(" -> ")[1] : p))
+    .map((p) => p.replace(/^"|"$/g, ""))
+    .filter(Boolean);
+  return [...new Set(paths.filter((p) => used.some((u) => (u.endsWith("/") ? p.startsWith(u) || `${p}/` === u : p === u))))].sort();
 }
 
 /** 원고 편 → card-news.v1 파일 모양(planCardNewsSync에 넣는다). */
@@ -311,7 +349,7 @@ export function formatRunRead(read: RunRead, eps: RunEpisode[]): string[] {
   const out = [`${read.fair}: 편성표 ${read.plan ?? "없음"}, 편 ${eps.length}개`];
   for (const r of eps) {
     const e = r.episode;
-    const when = e.plannedAt ? ` ${e.plannedAt}` : "";
+    const when = e.plannedAt ? ` ${e.plannedAt.slice(0, 10)} ${e.plannedTentative ? "시각 미정" : e.plannedAt.slice(11, 16)}` : "";
     out.push(`  ${String(e.no).padStart(2, "0")} [${ORIGIN_LABEL[r.origin]}] ${e.title} (${e.status}${e.slideCount ? `, ${e.slideCount}장` : ""}${when}) ← ${r.source}`);
   }
   for (const n of read.notes) out.push(`  ! ${n}`);

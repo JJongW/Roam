@@ -82,3 +82,15 @@ describe("POST /api/admin/tasks/card-news/[id] action media(인스타 게시물 
     expect(await repo.getCardNewsEpisode(a.id)).toMatchObject({ mediaId: null, permalink: null, status: "posted" });
   });
 });
+
+describe("POST /api/admin/tasks/card-news/[id] action plan(시각 미정 풀기, 0100)", () => {
+  it("올릴 시각을 고르면 시각 미정이 풀리고 올릴 시각 정함이 된다", async () => {
+    const repo = await getRepository();
+    const ex = (await repo.listExhibitions({ limit: 1 })).data[0];
+    const e = await repo.upsertCardNewsEpisode(ex.id, 7, { title: "제안 편", status: "planning", plannedAt: "2026-12-10T03:00:00.000Z", plannedTentative: true });
+    expect(e.plannedTentative).toBe(true);
+    const res = await POST(post({ action: "plan", plannedAt: "2026-12-10T19:00:00+09:00" }), ctx(e.id));
+    expect(res.status).toBe(200);
+    expect(await repo.getCardNewsEpisode(e.id)).toMatchObject({ plannedTentative: false, status: "scheduled" });
+  });
+});

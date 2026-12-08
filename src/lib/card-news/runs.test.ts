@@ -4,6 +4,7 @@ import type { CardNewsEpisode } from "@/lib/types";
 import { cardNewsFileSchema, type CardNewsFile } from "./schema";
 import { planCardNewsSync } from "./sync";
 import {
+  dropPastProposals,
   episodeNoFromSlug,
   guardAgainstCurrent,
   mergeWithDataFile,
@@ -11,6 +12,7 @@ import {
   planDate,
   readRunEpisodes,
   toCardNewsFile,
+  uncommittedSources,
   type RunFiles,
 } from "./runs";
 
@@ -151,9 +153,17 @@ describe("data 파일과 DB에 맞추기", () => {
     ...o,
   });
 
-  it("원고 편은 DB 편을 뒤로 돌리지 않는다(올림, 보류, 준비 끝은 그대로)", () => {
-    const run = [1, 2, 3].map((no) => ({
-      episode: { no, title: "원고", status: "making" as const, slideCount: 7, plannedAt: "2026-12-10T12:00:00+09:00", note: "원고 메모" },
+  it("원고 편은 DB에 있는 칸을 덮거나 지우지 않고 빈 칸만 채운다(사람이 정한 시각, 장 수, 상태 그대로)", () => {
+    const run = [1, 2, 3, 4].map((no) => ({
+      episode: {
+        no,
+        title: "원고",
+        status: "making" as const,
+        slideCount: no === 4 ? null : 7,
+        plannedAt: no === 4 ? null : "2026-12-10T12:00:00+09:00",
+        plannedTentative: true,
+        note: "원고 메모",
+      },
       origin: "plan" as const,
       source: "runs/p",
     }));
@@ -161,16 +171,20 @@ describe("data 파일과 DB에 맞추기", () => {
       cur({ no: 1, status: "posted", slideCount: 8, note: "Ted 메모" }),
       cur({ no: 2, status: "held" }),
       cur({ no: 3, status: "planning" }),
+      // Ted가 콘텐츠 보드에서 19:00으로 정하고 장 수도 적은 편. 원고에 값이 없어도(null) 지우지 않는다.
+      cur({ no: 4, status: "scheduled", plannedAt: "2026-12-14T10:00:00Z", slideCount: 9 }),
     ];
     const g = guardAgainstCurrent(run, current);
-    expect(g[0].episode).toEqual({ no: 1, title: "DB 제목", status: "posted" });
-    expect(g[1].episode).toMatchObject({ no: 2, status: "held" });
-    expect("plannedAt" in g[1].episode).toBe(false);
-    expect(g[2].episode).toMatchObject({ no: 3, title: "DB 제목", status: "making", plannedAt: "2026-12-10T12:00:00+09:00", slideCount: 7, note: "원고 메모" });
-    // 같은 원고를 두 번 맞추면 두 번째엔 바뀔 것이 없다(편 번호로 맞춘다).
+    expect(g[0].episode).toEqual({ no: 1, title: "DB 제목", status: "posted", plannedAt: "2026-12-10T12:00:00+09:00", plannedTentative: true });
+    expect(g[1].episode).toMatchObject({ no: 2, status: "held", slideCount: 7 });
+    expect(g[2].episode).toMatchObject({ no: 3, title: "DB 제목", status: "planning", plannedAt: "2026-12-10T12:00:00+09:00", slideCount: 7, note: "원고 메모" });
+    expect(g[3].episode).toEqual({ no: 4, title: "DB 제목", status: "scheduled", note: "원고 메모" });
+
     const plan = planCardNewsSync(toCardNewsFile("m", "exh_m", g), current, []);
-    expect(plan.episodes[0].kind).toBe("same");
-    expect(plan.episodes[2].kind).toBe("update");
+    expect(plan.episodes[3].diffs.map((d) => d.field)).toEqual(["note"]);
+    for (const e of plan.episodes) for (const d of e.diffs) expect(d.to, `${e.no} ${d.field}`).not.toBeNull();
+
+    // 한 번 맞춘 뒤 다시 돌리면 바뀔 것이 없다(편 번호로 맞춘다).
     const applied: CardNewsEpisode[] = current.map((c, i) => {
       const { brands: _b, ...e } = g[i].episode;
       void _b;
@@ -178,5 +192,57 @@ describe("data 파일과 DB에 맞추기", () => {
     });
     const again = planCardNewsSync(toCardNewsFile("m", "exh_m", guardAgainstCurrent(run, applied)), applied, []);
     expect(again.episodes.every((e) => e.kind === "same")).toBe(true);
+  });
+
+  it("DB에 시각이 있으면 원고 시각이 달라도 그대로 둔다", () => {
+    const run = [{ episode: { no: 1, title: "원고", status: "planning" as const, plannedAt: "2026-12-10T12:00:00+09:00", plannedTentative: true }, origin: "brief" as const, source: "runs/b" }];
+    const g = guardAgainstCurrent(run, [cur({ no: 1, plannedAt: "2026-12-11T10:00:00Z" })]);
+    expect("plannedAt" in g[0].episode || "plannedTentative" in g[0].episode).toBe(false);
+  });
+
+  it("data 파일 편엔 원고의 null을 채우지 않는다", () => {
+    const run = [{ episode: { no: 1, title: "원고", status: "planning" as const, slideCount: null, plannedAt: null }, origin: "brief" as const, source: "runs/b" }];
+    const merged = mergeWithDataFile(run, { ...file, episodes: [{ no: 1, title: "행사 소개", status: "making" }] });
+    expect(merged[0].episode).toEqual({ no: 1, title: "행사 소개", status: "making" });
+  });
+});
+
+describe("시각 미정, 지난 제안, 커밋 안 된 원고", () => {
+  it("편성표 날짜에 시각이 없으면 plannedTentative, 시각이 있으면 없음", () => {
+    const r = readRunEpisodes(fs({ "f/plan.md": NEW_PLAN }), "f");
+    expect(r.episodes.find((e) => e.episode.no === 1)?.episode.plannedTentative).toBe(true);
+    expect(r.episodes.find((e) => e.episode.no === 2)?.episode).not.toHaveProperty("plannedTentative");
+  });
+
+  it("지난 날짜의 편성표 제안은 기본으로 빼고, 포함 옵션이면 남긴다. DB에 있는 편과 원고 brief는 빼지 않는다", () => {
+    const mk = (no: number, origin: "plan" | "brief", plannedAt: string) => ({ episode: { no, title: "t", status: "planning" as const, plannedAt }, origin, source: "runs/x" });
+    const eps = [mk(1, "plan", "2026-12-07T12:00:00+09:00"), mk(2, "plan", "2026-12-09T23:30:00+09:00"), mk(3, "brief", "2026-12-01T12:00:00+09:00"), mk(4, "plan", "2026-12-01T12:00:00+09:00")];
+    const r = dropPastProposals(eps, [{ no: 4 }], "2026-12-09");
+    expect(r.past.map((e) => e.episode.no)).toEqual([1]);
+    expect(r.kept.map((e) => e.episode.no)).toEqual([2, 3, 4]);
+    expect(dropPastProposals(eps, [{ no: 4 }], "2026-12-09", true).kept).toHaveLength(4);
+  });
+
+  it("data 파일이 시각을 정하면 DB의 시각 미정을 푼다", () => {
+    const current: CardNewsEpisode[] = [
+      { id: "e1", exhibitionId: "exh_m", no: 1, title: "t", status: "planning", slideCount: null, plannedAt: "2026-12-10T03:00:00Z", plannedTentative: true, postedAt: null, permalink: null, mediaId: null, exportDir: null, note: null, brands: [], createdAt: "", updatedAt: "" },
+    ];
+    const f: CardNewsFile = { version: "card-news.v1", exhibitionId: "exh_m", slug: "m", episodes: [{ no: 1, title: "t", status: "scheduled", plannedAt: "2026-12-10T19:00:00+09:00" }] };
+    const plan = planCardNewsSync(f, current, []);
+    expect(plan.episodes[0].patch).toMatchObject({ plannedAt: "2026-12-10T19:00:00+09:00", plannedTentative: false });
+  });
+
+  it("커밋 안 된 원고: 읽은 폴더 안 파일과 읽은 편성표만", () => {
+    const porcelain = [
+      " M docs/content/engine/runs/hometabledeco-2026/episode-plan-draft.md",
+      "?? docs/content/engine/runs/moongu-2026-winter/plan-1203.md",
+      " M docs/content/engine/runs/newyear-store-2026/copy.json",
+      "?? docs/content/engine/runs/other/brief.json",
+    ];
+    const used = ["docs/content/engine/runs/hometabledeco-2026/episode-plan-draft.md", "docs/content/engine/runs/newyear-store-2026/"];
+    expect(uncommittedSources(porcelain, used)).toEqual([
+      "docs/content/engine/runs/hometabledeco-2026/episode-plan-draft.md",
+      "docs/content/engine/runs/newyear-store-2026/copy.json",
+    ]);
   });
 });

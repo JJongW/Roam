@@ -6,6 +6,8 @@
  *   npm run card-news:runs -- --fair <slug> --offline        # DB 없이 원고에서 읽은 편만 찍는다
  *   npm run card-news:runs -- --fair <slug> --apply          # 운영에 씀(Ted만, 박람회 slug 입력 확인)
  *   --runs <폴더>  원고 폴더(기본: 본 체크아웃 옆 ../Roam-design/docs/content/engine/runs)
+ *   --include-past  이미 지난 날짜의 편성표 제안도 넣는다(기본은 드라이런에 알리고 뺀다)
+ * Roam-design에서 커밋 안 된 원고를 읽으면 맨 위에 알린다.
  *
  * 읽기 규칙은 src/lib/card-news/runs.ts(순수), 쓰기는 npm run card-news와 같은 planCardNewsSync, applyCardNewsSync.
  * data/card-news/<slug>.json(헤더가 고침)이 있으면 그 편은 그 파일이 이긴다. 원고는 Roam-design에서 읽기만 한다.
@@ -24,6 +26,7 @@ const one = (n: string) => all(n)[0];
 const fairs = all("--fair");
 const apply = argv.includes("--apply");
 const offline = argv.includes("--offline");
+const includePast = argv.includes("--include-past");
 if (fairs.length === 0 || (apply && offline)) {
   console.error("사용법: npm run card-news:runs -- --fair <박람회 slug> [--fair ...] [--runs <폴더>] [--offline | --apply]");
   process.exit(1);
@@ -45,7 +48,11 @@ if (!existsSync(runsDir)) {
   process.exit(1);
 }
 
-const { readRunEpisodes, mergeWithDataFile, guardAgainstCurrent, toCardNewsFile, formatRunRead } = await import("@/lib/card-news/runs");
+const { readRunEpisodes, mergeWithDataFile, guardAgainstCurrent, dropPastProposals, uncommittedSources, toCardNewsFile, formatRunRead } = await import(
+  "@/lib/card-news/runs"
+);
+const { todayISO } = await import("@/lib/exhibition/current");
+const today = todayISO();
 const { cardNewsFileSchema } = await import("@/lib/card-news/schema");
 
 // 원고 폴더 읽기(읽기만). runs 밖으로 나가는 경로는 읽지 않는다.
@@ -82,8 +89,45 @@ const reads = fairs.map((fair) => {
   return { fair, read, file, merged: mergeWithDataFile(read.episodes, file) };
 });
 
+// 커밋 안 된 원고 알림(맨 위). 원고 레포가 git이 아니거나 못 읽으면 그렇다고만 적는다.
+{
+  const used = reads.flatMap((r) =>
+    r.merged
+      .filter((e) => e.origin !== "file")
+      .map((e) => e.source.replace(/^runs\//, ""))
+      .map((s) => (s.endsWith(".md") ? s : `${s}/`)),
+  );
+  try {
+    const top = execFileSync("git", ["-C", runsDir, "rev-parse", "--show-toplevel"], { encoding: "utf8" }).trim();
+    const rel = runsDir.slice(top.length + 1);
+    const porcelain = execFileSync("git", ["-C", top, "-c", "core.quotepath=false", "status", "--porcelain", "--untracked-files=all", "--", rel], { encoding: "utf8" })
+      .split("\n")
+      .filter(Boolean);
+    const dirty = uncommittedSources(porcelain, [...new Set(used)].map((u) => `${rel}/${u}`));
+    if (dirty.length) {
+      console.log(`! Roam-design에 커밋 안 된 원고 ${dirty.length}개를 읽었어요. 머지된 원고와 다를 수 있어요:`);
+      for (const d of dirty) console.log(`    ${d}`);
+    }
+  } catch {
+    console.log("! 원고 폴더의 커밋 상태를 읽지 못했어요(git 아님). 커밋된 원고인지 직접 확인해 주세요");
+  }
+}
+
+/** 지난 날짜 제안 빼기. 뺀 것은 알림 줄로 돌려준다(편 목록 뒤에 찍는다). */
+function withoutPast(r: (typeof reads)[number], current: { no: number }[]) {
+  const { kept, past } = dropPastProposals(r.merged, current, today, includePast);
+  const lines = past.map(
+    (p) =>
+      `  ! ${p.episode.no}편 ${p.episode.title}: 제안 날짜 ${p.episode.plannedAt?.slice(0, 10)}가 이미 지났어요. ${includePast ? "--include-past라 넣어요" : "빼요(넣으려면 --include-past)"}`,
+  );
+  return { kept, lines };
+}
+
 if (offline) {
-  for (const r of reads) for (const l of formatRunRead(r.read, r.merged)) console.log(l);
+  for (const r of reads) {
+    const { kept, lines } = withoutPast(r, []);
+    for (const l of [...formatRunRead(r.read, kept), ...lines]) console.log(l);
+  }
   console.log("DB를 읽지 않았어요(--offline). 바뀔 칸은 --offline 없이 드라이런으로 봐요");
   process.exit(0);
 }
@@ -111,13 +155,14 @@ const graph = await repo.loadExhibitorGraph();
 
 async function planFor(r: (typeof reads)[number], exhibitionId: string) {
   const current = await repo.listCardNewsEpisodes({ exhibitionId });
-  const guarded = guardAgainstCurrent(r.merged, current);
+  const { kept, lines: pastLines } = withoutPast(r, current);
+  const guarded = guardAgainstCurrent(kept, current);
   const file = cardNewsFileSchema.safeParse(toCardNewsFile(r.fair, exhibitionId, guarded));
   if (!file.success) {
-    return { error: file.error.issues.map((i) => `${i.path.join(".") || "파일"}: ${i.message}`), current, guarded };
+    return { error: file.error.issues.map((i) => `${i.path.join(".") || "파일"}: ${i.message}`), current, guarded, pastLines };
   }
   const participants = graph.participants.filter((p) => p.exhibitionId === exhibitionId);
-  return { plan: planCardNewsSync(file.data, current, participants), current, guarded };
+  return { plan: planCardNewsSync(file.data, current, participants), current, guarded, pastLines };
 }
 
 let anyWrites = false;
@@ -133,7 +178,7 @@ for (const r of reads) {
     continue;
   }
   const p = await planFor(r, exhibitionId);
-  for (const l of formatRunRead(r.read, p.guarded)) console.log(l);
+  for (const l of [...formatRunRead(r.read, p.guarded), ...p.pastLines]) console.log(l);
   if ("error" in p) {
     console.log(`✗ ${r.fair}: 편 모양이 맞지 않아 쓰지 않아요`);
     for (const e of p.error ?? []) console.log(`    - ${e}`);

@@ -1400,6 +1400,8 @@ export interface CardNewsEpisode {
   status: CardNewsStatus;
   slideCount: number | null;
   plannedAt: string | null;
+  /** 올릴 시각이 달력 자리용 임시값인가(0100, 편성표 제안에 날짜만 있을 때). 0100 적용 전이면 없다. */
+  plannedTentative?: boolean;
   /** 올린 시각. 시각을 모르는 편은 비우고 note에 적는다. */
   postedAt: string | null;
   permalink: string | null;
@@ -1453,6 +1455,7 @@ export interface CardNewsEpisodePatch {
   status?: CardNewsStatus;
   slideCount?: number | null;
   plannedAt?: string | null;
+  plannedTentative?: boolean;
   postedAt?: string | null;
   permalink?: string | null;
   mediaId?: string | null;

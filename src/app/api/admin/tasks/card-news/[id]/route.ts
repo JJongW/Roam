@@ -48,14 +48,16 @@ export async function POST(req: Request, { params }: Ctx) {
       if (!episode) return notFound("편을 찾을 수 없어요");
       return ok({ episode });
     }
+    // 시각을 고르거나 지우면 "시각 미정"(0100)도 푼다. 0100 적용 전이면 이 칸이 true일 수 없어 보내지 않는다.
+    const untentative = a.action === "plan" && (await repo.getCardNewsEpisode(id))?.plannedTentative ? { plannedTentative: false } : {};
     const patch =
       a.action === "status"
         ? { status: a.status }
         : a.action === "plan"
           ? // 시각을 정하면 올릴 시각 정함으로. 지우면 상태는 그대로 둔다.
             a.plannedAt
-            ? { plannedAt: a.plannedAt, status: "scheduled" as const }
-            : { plannedAt: null }
+            ? { plannedAt: a.plannedAt, status: "scheduled" as const, ...untentative }
+            : { plannedAt: null, ...untentative }
           : a.action === "posted"
             ? { status: "posted" as const, postedAt: a.postedAt, ...(a.permalink !== undefined ? { permalink: a.permalink } : {}) }
             : { note: a.note };

@@ -35,6 +35,8 @@ export const cardNewsFileEpisodeSchema = z.object({
   status,
   slideCount: slide.nullable().optional(),
   plannedAt: instant.nullable().optional(),
+  /** 올릴 시각이 달력 자리용 임시값(0100). card-news:runs가 편성표 제안에만 적는다. */
+  plannedTentative: z.boolean().optional(),
   postedAt: instant.nullable().optional(),
   permalink: z.string().url().nullable().optional(),
   mediaId: z.string().regex(/^\d+$/, "media id는 숫자예요").nullable().optional(),

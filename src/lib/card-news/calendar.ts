@@ -161,7 +161,8 @@ export function buildCalendar(input: {
         fairName: fairName.get(ep.exhibitionId) ?? "행사 기록 없음",
         no: ep.no,
         title: ep.title,
-        time: kstTime(when),
+        // 달력 자리용 임시 시각(0100)은 시각 대신 "시각 미정"으로.
+        time: state !== "posted" && ep.plannedTentative ? "시각 미정" : kstTime(when),
         slides: ep.slideCount,
         state,
         late: state !== "posted" && day < today,
