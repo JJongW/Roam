@@ -192,6 +192,133 @@ export function extractBrandIntro(sections: MdSection[]): IntroCandidate | null 
   return found;
 }
 
+// ── 받은 답장 칸 안의 소개 글(2026-12-09) ─────────────────────────────────────
+//
+// 홈테이블데코처럼 브랜드가 DM으로 보낸 소개 글을 `## 받은 답장 (시각)` 제목 아래 그대로 둔 폴더가 많다(제목에 "소개"가 없다).
+// 그 칸에는 인사, 허락 말, 사진 메모, 일정 이야기도 같이 있다. 그래서 줄을 셋으로 가른다.
+//   - Roam 메모 줄: 괄호 메모, 목록 줄(- 1.jpg …), 소제목, 화살표, 시각만 있는 줄 → 소개가 아니다.
+//   - 잡담 줄(90자 이하): 인사, 감사, 부탁, 사진 이야기, 물음 → 소개가 아니다.
+//   - 나머지 본문 줄: 메모나 잡담 줄로 끊기지 않고 이어진 덩어리 하나를 후보로 본다.
+// 자기소개 덩어리(브랜드, 작업, 만듭니다 …)가 딱 하나이고, 다른 긴 본문이 없고, 본문 검사(REVIEW_PATTERNS와
+// 행사 이야기, 물음)를 넘을 때만 use다. 그 밖에는 review로 멈춘다(지어 다듬지 않는다, 브랜드가 쓴 그대로만).
+// 소개 칸 제목이 있는 폴더(extractBrandIntro가 잡는 것)는 이 길로 오지 않는다.
+
+const REPLY_HEADING = /^받은 (답장|메일)/;
+/** 답장 칸 안의 Roam 메모 줄. */
+const REPLY_MEMO_LINE =
+  /^(\(.*|\[.*\]$|[-*+•]\s|#{3,}\s|→|-{3,}$|20\d{2}-\d{2}-\d{2}|.*(Roam 인스타|받았어요|보냈어요|저장했어요|\bAside\b|\bTed\b)|\d{1,2}:\d{1,2}x?\S*(\s.*)?$|(사진|첨부|로고|서명|보낸 사람|연락)\s*[:：(]|소개\s*글\S*\s*(은|는)?\s*(아직|없|따로)|이미지 속 글)/;
+/** 답장 칸 안의 잡담 줄(짧은 줄만). 인사, 감사, 부탁, 사진과 카드 이야기, 물음. */
+const REPLY_CHATTER_LINE =
+  /(^(아하|앗|아\s|넵|네네)|안녕하세요|감사|고맙|죄송|부탁|보내\s*드|보내드|전달\s*드|전달드|전송|드릴게요|드려요|첨부|사진|이미지|티켓|입장권|초대|연락|말씀|필요하|회신|포스팅|게시|공유|카드뉴스|정도면|이런 식|이렇게|괜찮|잠시만|^넵|^네[\s!.,~]|^네$|되세요|소개\s*(해|하)\s*주|소개\s*글|소개글|소개\s*문구|소개 내용|번부터|\?|ㅎㅎ|ㅠ|\^\^|hello|thank|picture|image|e-?mail|^[!.~ㅎㅠㅜ:)\s]+$)/i;
+/** 자기소개로 읽히는 말. 이게 없으면 소개 덩어리로 보지 않는다. */
+const SELF_INTRO = /(브랜드|스튜디오|공방|작가|작품|작업했|만듭니다|만들어요|만드는|빚습니다|선보입니다|선보이는|제안합니다|제안하는|소개하는|탐구합니다|지향합니다|\bbrand\b|\bstudio\b|founded)/i;
+/** 답장에서 꺼낸 글에만 더 보는 것(행사 이야기, 물음, 카드와 사진 이야기, 영어 문장). */
+const REPLY_REVIEW_PATTERNS: [RegExp, string][] = [
+  [/페어|코엑스|박람회|선보일\s*예정|만나\s*보세요|놀러/, "이번 행사에만 맞는 말이 있어요"],
+  [/\?/, "묻는 말이 있어요"],
+  [/카드뉴스|포스팅|게시|사진|이미지|올려\s*주/, "카드나 사진 이야기가 섞여 있어요"],
+  [/[A-Za-z]{3,}(\s+[A-Za-z]{2,}){5,}/, "영어 문장이 있어요"],
+  [/\.{3}|…|이구요|거든요|[~]\s*$/m, "말하듯 쓴 줄이 섞여 있어요"],
+  [/^\s*[*•]/m, "목록으로 쓴 글이에요"],
+  [/^\s*>/m, "인용 표시(>)가 있어요"],
+];
+/** 이미지나 캡처에서 Roam이 옮겨 적은 글(브랜드가 글로 보낸 것과 다르다, 공식 페이지 캡처일 수 있다). */
+const TRANSCRIBED = /캡처|이미지\s*(속|에서)|옮겨\s*적/;
+
+interface ReplySegment {
+  heading: string;
+  text: string;
+  /** 이 덩어리 바로 앞뒤(빈 줄 없이 붙은)에서 뺀 줄. 긴 줄이면 소개 일부를 뺐을 수 있어 사람이 본다. */
+  touching: string[];
+  /** 같은 칸 안 이 덩어리 앞에 이미지나 캡처에서 옮겨 적었다는 메모가 있었나. */
+  transcribed: boolean;
+}
+
+function replySegments(s: MdSection): { segments: ReplySegment[]; removed: string[] } {
+  const segments: ReplySegment[] = [];
+  const removed: string[] = [];
+  let cur: string[] = [];
+  let before: string | null = null; // 덩어리 바로 앞에서 뺀 줄(빈 줄이 끼면 비운다)
+  let transcribed = false;
+  const flush = (after: string | null) => {
+    const text = cur.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+    if (text) {
+      const touching = [before, cur.at(-1) === "" ? null : after].filter((x): x is string => !!x);
+      segments.push({ heading: s.heading, text, touching, transcribed });
+    }
+    cur = [];
+  };
+  for (const raw of s.body.split("\n")) {
+    const t = raw.trim();
+    if (!t) {
+      if (cur.length) cur.push("");
+      else before = null;
+      continue;
+    }
+    if (REPLY_MEMO_LINE.test(t) || (t.length <= 90 && REPLY_CHATTER_LINE.test(t))) {
+      removed.push(t);
+      flush(t);
+      before = t;
+      if (TRANSCRIBED.test(t)) transcribed = true;
+      continue;
+    }
+    cur.push(t);
+  }
+  flush(null);
+  return { segments, removed };
+}
+
+/**
+ * 받은 답장(받은 메일) 칸 본문에서 브랜드 소개 글 후보. 소개 칸 제목이 없는 폴더에만 쓴다.
+ * `names`는 브랜드 이름, 폴더 이름, 인스타 아이디(자기소개인지 볼 때 같이 본다).
+ */
+export function extractReplyIntro(sections: MdSection[], names: string[] = []): IntroCandidate | null {
+  const replies = sections.filter((s) => REPLY_HEADING.test(s.heading) && !NOT_SENT_HEADING.test(s.heading));
+  if (!replies.length) return null;
+  const flat = (x: string) => x.toLowerCase().replace(/[^0-9a-z가-힣]/g, "");
+  const keys = [...new Set(names.map(flat).filter((k) => k.length >= 2))];
+  const isIntroLike = (text: string) => {
+    if (text.length < 20) return false;
+    if (SELF_INTRO.test(text)) return true;
+    const f = flat(text);
+    return keys.some((k) => f.includes(k)) && /(니다|이에요|예요|해요)[.!~\s]*$/.test(text);
+  };
+  const all: ReplySegment[] = [];
+  const removedBy = new Map<string, string[]>();
+  for (const s of replies) {
+    const { segments, removed } = replySegments(s);
+    all.push(...segments);
+    removedBy.set(s.heading, removed);
+  }
+  const intros = all.filter((x) => isIntroLike(x.text));
+  const others = all.filter((x) => !isIntroLike(x.text) && x.text.length >= 40);
+  const pick = intros.at(-1) ?? [...others].sort((a, b) => b.text.length - a.text.length)[0];
+  if (!pick) return null;
+
+  const reasons: string[] = ["받은 답장 칸에서 골라낸 글이에요"];
+  if (!intros.length) reasons.push("소개 글인지 알 수 없어요");
+  if (intros.length > 1) reasons.push(`소개 같은 글이 ${intros.length}곳에 있어요`);
+  if (intros.length && others.length) reasons.push("답장에 소개인지 가르기 어려운 글이 더 있어요");
+  if (pick.transcribed) reasons.push("이미지나 캡처에서 옮겨 적은 글이에요(공식 페이지 글일 수 있어요)");
+  if (pick.touching.some((l) => l.length >= 40 && !META_LINE.test(l) && !/^[-*+•(]|^#{3,}/.test(l)))
+    reasons.push("소개 글 바로 옆의 긴 줄을 뺐어요(소개 일부일 수 있어요)");
+  const { text, quoted } = unquote(pick.text);
+  if (quoted) reasons.push("따옴표 안만 꺼냈어요");
+  for (const [re, why] of [...REVIEW_PATTERNS, ...REPLY_REVIEW_PATTERNS]) if (re.test(text)) reasons.push(why);
+  if (text.length < 20) reasons.push("너무 짧아요");
+  if (text.length > 1500) reasons.push("너무 길어요(1500자 넘음)");
+  if (!/(다|요|니다|요\.|다\.)[.!~)\s]*$/.test(text.split("\n").filter(Boolean).at(-1) ?? "")) reasons.push("문장이 끝나지 않은 줄로 끝나요");
+  const info = new Set(["받은 답장 칸에서 골라낸 글이에요", "따옴표 안만 꺼냈어요"]);
+  const blocking = reasons.filter((r) => !info.has(r));
+  return {
+    text,
+    heading: pick.heading,
+    status: blocking.length ? "review" : "use",
+    reasons: [...new Set(reasons)],
+    removed: removedBy.get(pick.heading) ?? [],
+  };
+}
+
 // ── 사진과 허락 근거 ──────────────────────────────────────────────────────────
 
 export type PhotoOrigin = "sent" | "fetched" | "mixed" | "none";
@@ -453,7 +580,12 @@ export function scanToManifest(input: {
     if (no === undefined) notes.push("주최 측 번호가 없어요 — 인스타나 이름으로만 맞춰요");
 
     const serviceOnly = isServiceOnlyFolder(md.sections, f.photos.length);
-    const intro = serviceOnly ? null : extractBrandIntro(md.sections);
+    // 소개 칸 제목이 없으면 받은 답장 칸 안에서 소개 글을 찾는다(애매하면 review). 주최 측 번호가 없는 행사(홈테이블데코 등)의
+    // 폴더 모양에만 쓴다 — 번호가 있는 새해 준비상점 폴더는 소개 칸 제목 규칙으로 정리돼 있어 예전 결과를 그대로 둔다.
+    const intro = serviceOnly
+      ? null
+      : (extractBrandIntro(md.sections) ??
+        (no === undefined ? extractReplyIntro(md.sections, [folderName, md.title ?? "", instagram ?? "", localBrand?.name ?? ""]) : null));
     const roamIntro = serviceOnly ? extractRoamIntro(md.sections) : null;
     const origin = photoOrigin(md.sections, f.photos.length);
     const ev = permissionEvidence(md.sections);

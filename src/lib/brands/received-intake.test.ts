@@ -3,6 +3,7 @@ import {
   brandSentSource,
   describePlanWrites,
   extractBrandIntro,
+  extractReplyIntro,
   isServiceOnlyFolder,
   isOrganizerPhotosField,
   organizerNoOfBooth,
@@ -481,5 +482,170 @@ describe("가져온 사진, 서비스만", () => {
       logs: [],
     });
     expect(reasons.join(" ")).toMatch(/허락 기록이 없어요/);
+  });
+});
+
+// ── 받은 답장 칸 안의 소개 글(2026-12-09, 홈테이블데코 폴더 모양) ──
+const htd = (body: string) => parseReceivedMd(`# 소록 @so.rok_\n\n${body}`).sections;
+
+describe("extractReplyIntro — 받은 답장 칸 안의 소개 글, 잡담은 빼고 애매하면 review", () => {
+  it("인사와 사진 메모 사이의 소개 덩어리 하나는 그대로 쓴다(앞뒤 잡담만 걷음)", () => {
+    const c = extractReplyIntro(
+      htd(`## 받은 답장 (2026-12-08 16:44)
+
+(사진 2장)
+괜찬을까요?
+
+## 받은 답장 (12/8 16:5x)
+
+감사합니다! 브랜드 소개 문구도 함께 보내드려요
+울리스(The Woolies)는 호주산 양모를 중심으로 침구와 생활 소품을 만드는 라이프스타일 브랜드입니다. 양모 본연의 부드러운 결을 살려 일상에 조용한 온기를 더합니다.
+요 정도면 괜찮을까요?`),
+      ["울리스"],
+    )!;
+    expect(c.status).toBe("use");
+    expect(c.text).toBe(
+      "울리스(The Woolies)는 호주산 양모를 중심으로 침구와 생활 소품을 만드는 라이프스타일 브랜드입니다. 양모 본연의 부드러운 결을 살려 일상에 조용한 온기를 더합니다.",
+    );
+    expect(c.heading).toBe("받은 답장 (12/8 16:5x)");
+    expect(c.removed).toContain("요 정도면 괜찮을까요?");
+  });
+
+  it("인사, 허락, 사진 이야기만 있는 답장은 후보가 없다", () => {
+    expect(
+      extractReplyIntro(
+        htd(`## 받은 답장 (2026-12-07 15:42)
+
+안녕하세요. 반갑습니다. 사진 전달드릴게요
+(사진 3장)
+감사합니다
+- 사진: 1.jpg (4098x6144 세로). 소개 글은 아직 없음.`),
+      ),
+    ).toBeNull();
+  });
+
+  it("행사 이야기(이번 페어, 코엑스, 선보일 예정)가 섞이면 review", () => {
+    const c = extractReplyIntro(
+      htd(`## 받은 답장 (2026-12-06, 11:18쯤)
+
+온이포터리는 일상에 작은 즐거움을 더하는 핸드메이드 도자기 브랜드입니다.
+이번 페어에서는 공룡 반지걸이와 수저받침을 선보일 예정입니다!`),
+    )!;
+    expect(c.status).toBe("review");
+    expect(c.reasons.join(" ")).toMatch(/이번 행사에만 맞는 말/);
+  });
+
+  it("소개 같은 덩어리가 둘이거나 다른 긴 글이 같이 있으면 review(고르지 않는다)", () => {
+    const c = extractReplyIntro(
+      htd(`## 받은 답장 (2026-12-09)
+
+우리나라 전통의 아름다움을 담은 라이프스타일 브랜드입니다. 향과 패브릭으로 전통을 담아 공간을 채웁니다.
+
+## 받은 답장 (2026-12-09 19:4x)
+
+이번 부스는 다른 가게와 함께 꾸미는데 두 버전으로 나눠서 게재 가능할까요?
+저희는 예전에 어느 유튜브 채널에 나온 적이 있고 함께하는 가게도 다른 채널에 나온 적이 있거든요!`),
+    )!;
+    expect(c.status).toBe("review");
+  });
+
+  it("소개 글 바로 옆의 긴 줄을 잡담으로 뺐으면 review(소개 일부를 잘랐을 수 있다)", () => {
+    const c = extractReplyIntro(
+      htd(`## 받은 답장 (2026-12-07 18:5x, 인스타 DM)
+
+소록은 '일상 속 작은 행복'을 담는 핸드메이드 도자기 브랜드입니다.
+백자의 담백한 색감에 소록만의 캐릭터를 더해, 볼 때마다 슬며시 웃음이 나는 물건을 만듭니다.
+고양이, 강아지, 명태 액막이 장식과 도자기 머그, 사진 액자 등을 만들고 있어요. 하나씩 손으로 빚어요.
+(사진 5장)`),
+      ["소록"],
+    )!;
+    expect(c.status).toBe("review");
+    expect(c.reasons.join(" ")).toMatch(/바로 옆의 긴 줄/);
+  });
+
+  it("이미지나 캡처에서 옮겨 적은 글은 review", () => {
+    const c = extractReplyIntro(
+      htd(`## 받은 답장 (2026-12-06, 11:17쯤)
+
+(이미지 1장: 브랜드 페이지 글 화면 캡처)
+### 5.jpg 맨 위 브랜드 설명 (캡처 글을 옮겨 적음)
+연서 세라믹스는 일상 속 사물에 스며든 시간과 흔적을 담는 공예를 지향합니다.`),
+    )!;
+    expect(c.status).toBe("review");
+    expect(c.reasons.join(" ")).toMatch(/캡처/);
+  });
+
+  it("말하듯 쓴 줄(…, 이구요~)이나 목록으로 쓴 글은 review", () => {
+    const a = extractReplyIntro(
+      htd(`## 받은 답장 (2026-12-08 13:28)
+
+홉티미스트의 국내 슬로건은...
+"희망과 긍정의 행복메신저"이구요~
+홉티미스트는 덴마크의 대표적인 디자인 브랜드입니다.`),
+    )!;
+    expect(a.status).toBe("review");
+    const b = extractReplyIntro(
+      htd(`## 받은 메일 (2026-12-08)
+
+*직접 향 농도를 조절하여 쓸 수 있는 브랜드의 탈취방향제예요
+*모던클래식한 감각적 디자인입니다`),
+    )!;
+    expect(b.status).toBe("review");
+  });
+
+  it("자기소개가 아닌 제품 설명 한 줄(앗. …거예요~)은 소개로 잡지 않는다", () => {
+    expect(
+      extractReplyIntro(
+        htd(`## 받은 답장 (2026-12-06 19:38쯤)
+
+앗. 한음채는 평상시에는 한옥오브제로 두다가 사용시 펼쳐서 1인 찻잔셋트로 사용하시는 거예요~
+(동영상 1개 → 3.mp4)`),
+      ),
+    ).toBeNull();
+  });
+
+  it("scan: 소개 칸 제목이 있으면 그 칸을 쓰고(예전 그대로), 없을 때만 답장 칸에서 찾는다", () => {
+    const withHeading = extractBrandIntro(
+      htd(`## 받은 답장 (2026-12-05 13:25 소개 글)
+
+이자가는 스스로의 집을 이롭게 가꾸는 삶을 지향합니다.
+감사합니다 :)`),
+    )!;
+    expect(withHeading).toMatchObject({ status: "use", text: "이자가는 스스로의 집을 이롭게 가꾸는 삶을 지향합니다." });
+    const m = scanToManifest({
+      exhibitionSlug: "hometabledeco-2026",
+      bucket: "brand-photos",
+      root: "/disk",
+      scannedAt: "2026-12-09",
+      folders: [
+        {
+          folder: "울리스 - woolies.life",
+          md: "# 울리스 (The Woolies) @woolies.life\n\n## 받은 답장 (2026-12-08 16:5x)\n\n감사합니다! 브랜드 소개 문구도 함께 보내드려요\n울리스는 호주산 양모로 침구와 생활 소품을 만드는 라이프스타일 브랜드입니다.\n요 정도면 괜찮을까요?\n",
+          photos: [],
+          otherFiles: [],
+        },
+      ],
+      local: { brands: [], booths: [] },
+    });
+    expect(m.brands[0].intro).toMatchObject({ status: "use", text: "울리스는 호주산 양모로 침구와 생활 소품을 만드는 라이프스타일 브랜드입니다." });
+  });
+
+  it("scan: 주최 측 번호가 있는 폴더(새해 준비상점 모양)는 답장 칸에서 찾지 않는다(예전 결과 그대로)", () => {
+    const m = scanToManifest({
+      exhibitionSlug: "newyear-store-2026",
+      bucket: "brand-photos",
+      root: "/disk",
+      scannedAt: "2026-12-09",
+      folders: [
+        {
+          folder: "모루가치",
+          md: "# 모루가치\n\n- 주최 측 브랜드 번호: 12\n\n## 받은 답장 (2026-12-08 07:15, 인스타 DM)\n\n모루가치는 모루인형을 바탕으로 만들어진 캐릭터 브랜드입니다.\n",
+          photos: [],
+          otherFiles: [],
+        },
+      ],
+      local: { brands: [], booths: [] },
+    });
+    expect(m.brands[0].intro).toBeNull();
   });
 });

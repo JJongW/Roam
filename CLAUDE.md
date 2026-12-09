@@ -71,7 +71,8 @@ framer-motion · zustand · Zod · Supabase(Postgres) · Google Gemini(@google/g
   (photos 칸 reviewed + 그 회차 허락 sent-photo/account-photo)을 `booth.images` 앞에 붙인다(`lib/brands/booth-photos.ts`, 키 `brandPhotoCount`).
   받은 자료 인입 `npm run brand-received`(scan → 드라이런 → `--apply`는 Ted). 가져온 사진(소개.md "가져온 사진" + "공식 페이지 원문")은
   `mode: service-only`로 사진(원본 주소 source)과 Roam 부스 요약(reviewed, 말투 게이트)만 쓰고 participant_permission은 안 쓴다
-  (`docs/decisions/2026-12-09_가져온-사진-서비스만.md`). 빈 소개는 `brand-intro:retidy --slug`가 주최 측 소개나 저작 요약으로 쓴다.
+  (`docs/decisions/2026-12-09_가져온-사진-서비스만.md`). 주최 측 번호 없는 폴더는 소개 칸 제목이 없으면 `## 받은 답장` 안의 소개 덩어리 하나만
+  브랜드가 쓴 그대로 쓰고 잡담이 섞이면 review(`2026-12-09_받은-답장-칸-소개-글.md`). 빈 소개는 `brand-intro:retidy --slug`가 주최 측 소개나 저작 요약으로 쓴다.
   `docs/decisions/2026-12-04_부스-소개와-사진-받은-자료-먼저.md`.
 - **부스/이벤트**: `Booth`(code 자연키, kind exhibitor|facility, tags=카테고리 slug, aliases 공동입점), `BoothEvent`.
 - **참가사(행사를 넘는 브랜드)**: `exhibitor` ← `exhibition_participant`(회차별 표기 이름) ← `booth_participant`.
