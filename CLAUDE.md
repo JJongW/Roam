@@ -62,6 +62,10 @@ framer-motion · zustand · Zod · Supabase(Postgres) · Google Gemini(@google/g
 - **방문객 플로우**: 홈 → 지도(`/exhibitions/[slug]`는 `/map`으로 넘겨 준다, 지도 먼저 §4, 2026-11-20) →
   부스 상세(하트는 아래 바 하나, 브랜드 칸은 이름 밑에 소개와 작은 알림 문구 UI 24 Q1 A, 상단 이름은 스크롤하면 부스명). 옛 전시 홈(가치 온보딩, 관심 피드, 근거 카드,
   `FinishVisit` 회고 입구)은 화면에서 닿지 않는다. 피드 큐레이션은 iOS가 쓰는 `/api/exhibitions/[slug]/feed` 때문에 남아 있다.
+- **행사는 Ted가 올려야 보인다(0101, 2026-12-09 Ted)**: `exhibition.published_at`이 null이면 관리자만 본다. 새 행사는 어느 길로 만들든 안 올린 채로 생긴다.
+  `listExhibitions`/`getExhibition` 기본은 올린 행사만이고 관리자, 워커, 스크립트만 `includeUnpublished: true`, `listExhibitionsCached("admin"|"visitor")`.
+  `openExhibitionIds`는 올림 + 지도 있음. 방문객 문은 `lib/exhibition/open-gate.ts`(안 올림 404, 지도 없음 409). 올리기는 `/admin/exhibitions`(승인자, change_log).
+  0101 전에는 칸이 없어 예전처럼 다 보인다. `docs/decisions/2026-12-09_행사는-Ted가-올려야-보임.md`.
 - **부스 소개와 사진 순서(2026-12-04 Ted)**: 소개는 브랜드가 보내 준 글(intro 칸 artist_confirmed + 출처 `brand-sent:`, 쓴 그대로) >
   Roam이 다시 쓴 소개(게이트 통과) > 저작 요약 > 원문(`lib/brands/intro.ts` `pickBoothIntro`, API `brandIntro.source`). 사진은 브랜드 허락 사진
   (photos 칸 reviewed + 그 회차 허락 sent-photo/account-photo)을 `booth.images` 앞에 붙인다(`lib/brands/booth-photos.ts`, 키 `brandPhotoCount`).

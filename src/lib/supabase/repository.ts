@@ -1,3 +1,4 @@
+import { isExhibitionPublished, isMissingPublishColumn, PublishGateNotReadyError } from "@/lib/exhibition/publish";
 import type { AuditContext, ChangeEntry } from "@/lib/audit/diff";
 import { diffFields } from "@/lib/audit/diff";
 import { AUDIT_SPECS } from "@/lib/audit/entities";
@@ -99,6 +100,7 @@ import type {
   CompanionType,
   Exhibition,
   ExhibitionDetail,
+  ExhibitionPublishState,
   ExhibitionTips,
   Hall,
   IssueLog,
@@ -510,6 +512,16 @@ function mapExhibition(r: Row): Exhibition {
     tips: (r.tips ?? {}) as ExhibitionTips,
     organizerId: r.organizer_id == null ? undefined : String(r.organizer_id),
     createdAt: str(r.created_at),
+    // 0101 전에는 select("*")에 칸이 없다 → undefined(예전처럼 보임). 뒤에는 null(안 올림) 또는 시각.
+    ...("published_at" in r ? { publishedAt: r.published_at == null ? null : String(r.published_at) } : {}),
+  };
+}
+
+function mapPublishState(r: Row): ExhibitionPublishState {
+  return {
+    id: str(r.id),
+    publishedAt: r.published_at == null ? null : String(r.published_at),
+    publishedBy: r.published_by == null ? null : String(r.published_by),
   };
 }
 
@@ -1223,17 +1235,24 @@ export class SupabaseRepository implements Repository {
   async listExhibitions(opts?: {
     cursor?: string;
     limit?: number;
+    includeUnpublished?: boolean;
   }): Promise<Paginated<Exhibition>> {
     const db = await this.db();
     const { data } = await db
       .from("exhibition")
       .select("*")
       .order("id", { ascending: true });
-    const list = (data ?? []).map(mapExhibition);
+    // 행사는 스무 줄 안팎이라 거르기는 여기서 한다. select("*")라 0101 전에도 깨지지 않는다(칸이 없으면 다 보임).
+    const list = (data ?? [])
+      .map(mapExhibition)
+      .filter((e) => opts?.includeUnpublished || isExhibitionPublished(e));
     return paginate(list, opts?.cursor, opts?.limit);
   }
 
-  async getExhibition(slug: string): Promise<ExhibitionDetail | null> {
+  async getExhibition(
+    slug: string,
+    opts?: { includeUnpublished?: boolean },
+  ): Promise<ExhibitionDetail | null> {
     const db = await this.db();
     const { data: ex } = await db
       .from("exhibition")
@@ -1242,6 +1261,7 @@ export class SupabaseRepository implements Repository {
       .maybeSingle();
     if (!ex) return null;
     const exhibition = mapExhibition(ex as Row);
+    if (!opts?.includeUnpublished && !isExhibitionPublished(exhibition)) return null;
     const { data: halls } = await db
       .from("hall")
       .select("*")
@@ -1293,7 +1313,73 @@ export class SupabaseRepository implements Repository {
         return (data ?? []).length > 0 ? id : null;
       }),
     );
-    return new Set(results.filter((id): id is string => id !== null));
+    const placed = results.filter((id): id is string => id !== null);
+    // 열 수 있음 = 올렸고 지도에 부스가 있음(0101). 안 올린 행사는 지도가 있어도 방문객에게 열리지 않는다.
+    const published = await this.publishedExhibitionIds(placed);
+    return new Set(placed.filter((id) => published.has(id)));
+  }
+
+  /**
+   * 0101(exhibition.published_at)이 들어왔나. 들어온 뒤로는 다시 묻지 않고, 아직이면 1분 뒤에 다시 묻는다
+   * (Ted가 SQL Editor로 적용하면 재배포 없이 1분 안에 문이 닫힌다). 그 밖의 읽기 실패는 던진다.
+   */
+  private publishColumn: { ready: boolean; at: number } | null = null;
+  private async publishColumnReady(): Promise<boolean> {
+    const c = this.publishColumn;
+    if (c && (c.ready || Date.now() - c.at < 60_000)) return c.ready;
+    const db = createServiceClient();
+    const { error } = await db.from("exhibition").select("published_at").limit(1);
+    if (error && !isMissingPublishColumn(error)) throw new Error(`행사 노출 칸 확인 실패: ${error.message}`);
+    this.publishColumn = { ready: !error, at: Date.now() };
+    return !error;
+  }
+
+  async publishedExhibitionIds(exhibitionIds: string[]): Promise<Set<string>> {
+    const ids = [...new Set(exhibitionIds)];
+    if (ids.length === 0) return new Set();
+    if (!(await this.publishColumnReady())) return new Set(ids);
+    const db = createServiceClient();
+    const rows = await inChunks<Row>(ids, "행사 노출", (slice) =>
+      db.from("exhibition").select("id").in("id", slice).not("published_at", "is", null),
+    );
+    return new Set(rows.map((r) => str(r.id)));
+  }
+
+  async listExhibitionPublishStates(): Promise<ExhibitionPublishState[] | null> {
+    if (!(await this.publishColumnReady())) return null;
+    const db = createServiceClient();
+    const { data, error } = await db.from("exhibition").select("id, published_at, published_by");
+    if (error) throw new Error(`행사 노출 상태 조회 실패: ${error.message}`);
+    return ((data ?? []) as Row[]).map(mapPublishState);
+  }
+
+  async setExhibitionPublished(
+    id: string,
+    published: boolean,
+    actor: string,
+  ): Promise<{ before: ExhibitionPublishState; after: ExhibitionPublishState } | null> {
+    if (!(await this.publishColumnReady())) throw new PublishGateNotReadyError();
+    const db = createServiceClient();
+    const { data: cur, error } = await db
+      .from("exhibition")
+      .select("id, published_at, published_by")
+      .eq("id", id)
+      .maybeSingle();
+    if (error) throw new Error(`행사 노출 상태 조회 실패: ${error.message}`);
+    if (!cur) return null;
+    const before = mapPublishState(cur as Row);
+    if ((before.publishedAt !== null) === published) return { before, after: before };
+    const patch = published
+      ? { published_at: now(), published_by: actor }
+      : { published_at: null, published_by: actor };
+    const res = await db
+      .from("exhibition")
+      .update(patch)
+      .eq("id", id)
+      .select("id, published_at, published_by")
+      .maybeSingle();
+    const row = maybeWrote(res, published ? "행사 서비스에 올리기" : "행사 서비스에서 내리기");
+    return row ? { before, after: mapPublishState(row as Row) } : null;
   }
 
   // 전시 쓰기 3종도 admin 콘솔 전용 — createBooth 주석과 같은 이유로 서비스 롤.
@@ -1716,9 +1802,12 @@ export class SupabaseRepository implements Repository {
         .in("exhibitor_id", slice)
         .neq("exhibition_id", exhibitionId),
     );
+    // 피드 근거 문장("지난 회차 {이름}")이 읽는다. 서비스에 안 올린 행사(0101)는 이름이 새지 않게 뺀다.
+    const published = await this.publishedExhibitionIds(others.map((o) => str(o.exhibition_id)));
     // 참가사마다 **이전** 회차 중 가장 최근 하나.
     const pastByEx = new Map<string, { exhibition: string; name: string; start: string }>();
     for (const o of others) {
+      if (!published.has(str(o.exhibition_id))) continue;
       const ex = (o.exhibition ?? {}) as Row;
       const start = str(ex.start_date);
       if (!start || (curStart && start >= curStart)) continue;
@@ -1736,7 +1825,9 @@ export class SupabaseRepository implements Repository {
           .in("exhibitor_id", slice)
           .neq("exhibition_id", exhibitionId),
       );
+      const judgedPublished = await this.publishedExhibitionIds(judged.map((j) => str(j.exhibition_id)));
       for (const j of judged) {
+        if (!judgedPublished.has(str(j.exhibition_id))) continue;
         const kind = j.verdict === "good" ? "good" : !j.verdict && (j.interest === "must" || j.interest === "curious") ? (j.interest as "must" | "curious") : null;
         if (!kind) continue;
         const at = str(j.updated_at);
@@ -1776,16 +1867,19 @@ export class SupabaseRepository implements Repository {
       (a, b) =>
         db
           .from("exhibition_participant")
-          .select("id,display_name,exhibition:exhibition_id(name,start_date),booth_participant(booth_id,role,booth:booth_id(code))")
+          .select("id,display_name,exhibition:exhibition_id(id,name,start_date),booth_participant(booth_id,role,booth:booth_id(code))")
           .eq("exhibitor_id", str(part.exhibitor_id))
           .neq("exhibition_id", str(part.exhibition_id))
           .order("id")
           .range(a, b),
       "다른 회차 참가",
     );
+    // 방문객 부스 화면이 읽는다. 서비스에 안 올린 행사(0101)의 참가는 보이지 않는다.
+    const published = await this.publishedExhibitionIds(others.map((o) => str(((o.exhibition ?? {}) as Row).id)));
     const out: BoothAppearance[] = [];
     for (const o of others) {
       const ex = (o.exhibition ?? {}) as Row;
+      if (!published.has(str(ex.id))) continue;
       for (const bp of (o.booth_participant ?? []) as Row[]) {
         if (bp.role !== "primary") continue;
         out.push({
@@ -4435,10 +4529,14 @@ export class SupabaseRepository implements Repository {
     ]);
     const boothById = new Map(boothRows.map((b) => [str(b.id), b]));
     const exById = new Map(exRows.map((e) => [str(e.id), e]));
+    // 서비스에 안 올린 행사(0101)의 노트는 본문만 두고 행사에 붙은 정보(부스, 행사, 브랜드)를 뺀다. 본인 노트라도 행사는 관리자만 본다.
+    const published = await this.publishedExhibitionIds(exIds);
     return notes.map((n) => {
-      const b = boothById.get(n.boothId);
+      const raw = boothById.get(n.boothId);
+      const hidden = !!raw && !published.has(str(raw.exhibition_id));
+      const b = hidden ? undefined : raw;
       const e = b ? exById.get(str(b.exhibition_id)) : undefined;
-      const l = links[n.boothId];
+      const l = hidden ? undefined : links[n.boothId];
       return {
         ...n,
         booth: b
@@ -4599,10 +4697,13 @@ export class SupabaseRepository implements Repository {
         .in("exhibitor_id", slice)
         .neq("status", "withdrawn"),
     );
-    const live = parts.filter((p) => {
+    const notEnded = parts.filter((p) => {
       const e = p.exhibition as Row | null;
       return e && str(e.end_date) >= today;
     });
+    // 서비스에 올린 행사만(0101). 마이 하트 브랜드, 오래 쉰 뒤 홈, 다음 박람회 공개 API가 모두 여기서 읽는다.
+    const published = await this.publishedExhibitionIds(notEnded.map((p) => str((p.exhibition as Row).id)));
+    const live = notEnded.filter((p) => published.has(str((p.exhibition as Row).id)));
     if (live.length === 0) return [];
     const asg = await inChunks<Row>(
       live.map((p) => str(p.id)),
@@ -4649,17 +4750,38 @@ export class SupabaseRepository implements Repository {
 
   async listParticipationsCreatedSince(sinceIso: string, today: string): Promise<NewParticipation[]> {
     const db = createServiceClient();
-    const parts = await readAll<Row>(
+    const cols = "id, exhibitor_id, display_name, status, created_at, exhibition:exhibition_id(id, slug, name, start_date, end_date)";
+    const created = await readAll<Row>(
       (from, to) =>
         db
           .from("exhibition_participant")
-          .select("id, exhibitor_id, display_name, status, created_at, exhibition:exhibition_id(id, slug, name, start_date, end_date)")
+          .select(cols)
           .gt("created_at", sinceIso)
           .neq("status", "withdrawn")
           .order("created_at", { ascending: true })
           .range(from, to),
       "새 참가",
     );
+    // 안 올린 행사의 참가는 알리지 않는다(0101). 대신 sinceIso 뒤에 올린 행사의 참가는 생긴 때와 상관없이
+    // 다시 본다 — 안 그러면 기준 시각이 지나가 버려 올린 뒤에도 영영 안 알린다. dedupe_key가 중복을 막는다.
+    const publishedAt = new Map<string, string>();
+    let parts = created;
+    if (await this.publishColumnReady()) {
+      const { data: exRows, error } = await db.from("exhibition").select("id, published_at").not("published_at", "is", null);
+      if (error) throw new Error(`행사 노출 조회 실패: ${error.message}`);
+      for (const r of (exRows ?? []) as Row[]) publishedAt.set(str(r.id), String(r.published_at));
+      const since = Date.parse(sinceIso);
+      const fresh = [...publishedAt].filter(([, at]) => Date.parse(at) > since).map(([id]) => id);
+      const seen = new Set(created.map((p) => str(p.id)));
+      const late = fresh.length
+        ? await inChunks<Row>(fresh, "새로 올린 행사 참가", (slice) =>
+            db.from("exhibition_participant").select(cols).in("exhibition_id", slice).neq("status", "withdrawn"),
+          )
+        : [];
+      parts = [...created, ...late.filter((p) => !seen.has(str(p.id)))].filter((p) =>
+        publishedAt.has(str((p.exhibition as Row | null)?.id ?? "")),
+      );
+    }
     const live = parts.filter((p) => {
       const e = p.exhibition as Row | null;
       return e && str(e.end_date) >= today;
@@ -4679,11 +4801,14 @@ export class SupabaseRepository implements Repository {
     return live.map((p) => {
       const e = p.exhibition as Row;
       const b = boothByPart.get(str(p.id));
+      // 알릴 기준 시각: 참가가 생긴 때와 행사를 올린 때 중 늦은 쪽(안 보이던 동안 남긴 하트도 알림을 받게).
+      const pubAt = publishedAt.get(str(e.id));
+      const createdAt = pubAt && Date.parse(pubAt) > Date.parse(str(p.created_at)) ? pubAt : str(p.created_at);
       return {
         participantId: str(p.id),
         exhibitorId: str(p.exhibitor_id),
         displayName: str(p.display_name),
-        createdAt: str(p.created_at),
+        createdAt,
         exhibition: {
           id: str(e.id),
           slug: str(e.slug),

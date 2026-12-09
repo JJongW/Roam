@@ -33,7 +33,7 @@ export async function POST(req: Request) {
     if (!parsed.ok) return parsed.res;
     const { exhibitionId, fileName, csv, apply } = parsed.data;
     const repo = await getRepository();
-    const exhibition = (await repo.listExhibitions({ limit: 500 })).data.find((e) => e.id === exhibitionId);
+    const exhibition = (await repo.listExhibitions({ limit: 500, includeUnpublished: true })).data.find((e) => e.id === exhibitionId);
     if (!exhibition) return notFound("박람회를 찾을 수 없어요");
     const { targets } = await loadContactBoard(repo, exhibition, todayISO());
     const plan = planHandleImport(readImportLines(parseCsv(csv)), targets);

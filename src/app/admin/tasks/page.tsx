@@ -24,7 +24,7 @@ export default async function AdminTasksPage({ searchParams }: { searchParams: P
   const repo = await getRepository();
   const today = todayISO();
   const month = monthParam((await searchParams).month, today);
-  const { data: fairs } = await repo.listExhibitions({ limit: 1000 });
+  const { data: fairs } = await repo.listExhibitions({ limit: 1000, includeUnpublished: true });
   const fairNames = Object.fromEntries(fairs.map((f) => [f.id, f.name]));
   const upcoming = fairs
     .filter((f) => (f.endDate || f.startDate).slice(0, 10) >= today)

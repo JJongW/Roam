@@ -23,7 +23,7 @@ export default async function AdminCardNewsPage() {
   const repo = await getRepository();
   const today = todayISO();
   const since = new Date(Date.parse(today) - RECENT_DAYS * 86_400_000).toISOString().slice(0, 10);
-  const { data: fairs } = await repo.listExhibitions({ limit: 1000 });
+  const { data: fairs } = await repo.listExhibitions({ limit: 1000, includeUnpublished: true });
 
   let episodes: CardNewsEpisode[] = [];
   let loadError = "";

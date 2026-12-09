@@ -19,7 +19,7 @@ export async function POST(req: Request, { params }: Ctx) {
     const parsed = await parseBody(req, opsPlanActionSchema);
     if (!parsed.ok) return parsed.res;
     const repo = await getRepository();
-    const { data: fairs } = await repo.listExhibitions({ limit: 1000 });
+    const { data: fairs } = await repo.listExhibitions({ limit: 1000, includeUnpublished: true });
     const fair = fairs.find((f) => f.id === exhibitionId);
     if (!fair) return notFound("박람회를 찾을 수 없어요");
     const a = parsed.data;

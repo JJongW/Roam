@@ -33,15 +33,17 @@ export const getBoothDetailCached = cache(
 );
 
 /**
- * 요청 단위로 중복 제거된 전시 목록 조회(admin 전용, limit 100 고정).
+ * 요청 단위로 중복 제거된 전시 목록 조회(limit 100 고정).
  *
  * admin 레이아웃(전시 선택기)이 추가되며 부스·이벤트·분석 페이지가 이미 하던
  * `listExhibitions({ limit: 100 })` 호출에 레이아웃의 호출이 하나 더 겹치게
  * 됐다 — 전시 상세·부스 상세와 같은 이유·같은 방법(react cache)으로 걷어낸다.
+ *
+ * 누가 부르는지를 반드시 밝힌다(0101, Ted 12-09): "admin"은 안 올린 행사까지, "visitor"는 서비스에 올린 행사만.
  */
 export const listExhibitionsCached = cache(
-  async (): Promise<Paginated<Exhibition>> => {
+  async (scope: "admin" | "visitor"): Promise<Paginated<Exhibition>> => {
     const repo = await getRepository();
-    return repo.listExhibitions({ limit: 100 });
+    return repo.listExhibitions({ limit: 100, includeUnpublished: scope === "admin" });
   },
 );

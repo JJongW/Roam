@@ -2,6 +2,7 @@ import { fail, ok } from "@/lib/api/http";
 import { getCurrentUser } from "@/lib/api/session";
 import { getRepository } from "@/lib/repositories";
 import { inboxItem } from "@/lib/notifications/inbox";
+import { itemOf } from "@/lib/notifications/brand-appear";
 
 /** 알림함 보관 기간. 이보다 오래된 줄은 보이지 않는다(지우지는 않는다). */
 const INBOX_DAYS = 30;
@@ -16,7 +17,9 @@ export async function GET() {
   if (!user) return fail("UNAUTHORIZED", "로그인이 필요해요");
   const repo = await getRepository();
   const since = new Date(Date.now() - INBOX_DAYS * 86_400_000).toISOString();
-  const rows = await repo.listNotifications(user.id, since);
-  const items = rows.map(inboxItem);
+  const all = await repo.listNotifications(user.id, since);
+  // 서비스에 안 올린 행사(0101)의 줄은 보이지 않는다(지우지는 않는다, 올리면 다시 보인다).
+  const published = await repo.publishedExhibitionIds([...new Set(all.map((n) => itemOf(n).exhibitionId))]);
+  const items = all.filter((n) => published.has(itemOf(n).exhibitionId)).map(inboxItem);
   return ok({ items, unread: items.filter((i) => !i.readAt).length });
 }

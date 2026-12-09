@@ -142,7 +142,7 @@ export default async function AnalyticsPage() {
 async function loadReferenceMetrics() {
   const repo = await getRepository();
   const [{ data: exhibitions }, users, judgments] = await Promise.all([
-    listExhibitionsCached(),
+    listExhibitionsCached("admin"),
     repo.listUsers(),
     repo.listJudgmentsForCurve(),
   ]);

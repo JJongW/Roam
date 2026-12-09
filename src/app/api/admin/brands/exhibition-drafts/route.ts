@@ -20,7 +20,7 @@ export async function POST(req: Request) {
     const parsed = await parseBody(req, bodySchema);
     if (!parsed.ok) return parsed.res;
     const repo = await getRepository();
-    const exhibitions = (await repo.listExhibitions({ limit: 500 })).data;
+    const exhibitions = (await repo.listExhibitions({ limit: 500, includeUnpublished: true })).data;
     if (!exhibitions.some((e) => e.id === parsed.data.exhibitionId)) return notFound("박람회를 찾을 수 없어요");
     const r = await enqueueExhibitionDrafts(repo, parsed.data.exhibitionId, {
       actor: await getAdminActor(),

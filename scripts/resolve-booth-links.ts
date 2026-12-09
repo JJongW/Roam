@@ -92,7 +92,7 @@ async function ownsSite(url: string, name: string): Promise<string | null> {
 }
 
 const repo = await getRepository();
-const { data: exhibitions } = await repo.listExhibitions({ limit: 200 });
+const { data: exhibitions } = await repo.listExhibitions({ limit: 200, includeUnpublished: true });
 const targets = slugArg === "all" ? exhibitions : exhibitions.filter((e) => e.slug === slugArg);
 if (!targets.length) throw new Error(`전시를 찾을 수 없다: ${slugArg}`);
 

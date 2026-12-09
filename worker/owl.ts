@@ -97,7 +97,7 @@ async function main() {
   // 새 기기와 다시 온 비율이 7일 + 30일을 거슬러 본다.
   const events = await repo.listAppEventStats(kstDayStart(addDays(day, -37)), kstDayStart(reportDay));
   const accounts = await repo.listAccountsCreated(kstDayStart(addDays(days[0] < day ? days[0] : day, -1)), kstDayStart(reportDay));
-  const { data: exhibitions } = await repo.listExhibitions({ limit: 200 });
+  const { data: exhibitions } = await repo.listExhibitions({ limit: 200, includeUnpublished: true });
   const fairs = exhibitions.map((e) => ({ id: e.id, slug: e.slug, name: e.name, startDate: e.startDate, endDate: e.endDate }));
 
   const instagramLine = MOCK ? null : await readInstagramLine(repo, day, fairs);
@@ -200,7 +200,7 @@ async function watch() {
     return;
   }
   const today = kstToday(NOW_MS);
-  const { data: exhibitions } = await repo.listExhibitions({ limit: 200 });
+  const { data: exhibitions } = await repo.listExhibitions({ limit: 200, includeUnpublished: true });
   const warnings = await loadHomeMetricWarnings(repo, exhibitions, today, { thresholds: t.thresholds, nowMs: NOW_MS });
   const slack = createSlackClient({ bot: "owl", dryRun: DRY });
   const r = await sendMetricAlerts({ warnings, day: today, store, appUrl: APP_URL, dryRun: DRY, log, post: (text) => slack.postMessage({ text }) });
@@ -244,7 +244,7 @@ async function mockRepo() {
   const { MockRepository } = await import("@/lib/mock/repository");
   const { owlSample } = await import("@/lib/owl/sample");
   const repo = new MockRepository();
-  const ex = (await repo.listExhibitions({ limit: 200 })).data.find((e) => e.slug === "magok-livingmarket-2026");
+  const ex = (await repo.listExhibitions({ limit: 200, includeUnpublished: true })).data.find((e) => e.slug === "magok-livingmarket-2026");
   if (!ex) throw new Error("mock 시드에 마곡리빙마켓이 없어요");
   const booths = await repo.listBoothsByExhibitionId(ex.id);
   const sample = owlSample({ exhibitionId: ex.id, boothIds: booths.map((b) => b.id), startDate: ex.startDate, endDate: ex.endDate });

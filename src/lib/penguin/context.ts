@@ -41,7 +41,7 @@ export interface DraftTarget {
 
 /** 초안 맥락. 못 쓰는 경우는 사람에게 보일 이유 한 줄(문자열)을 돌려준다. */
 export async function buildDraftContext(participantId: string, exhibitionId: string, deps: ContextDeps): Promise<DraftTarget | string> {
-  const fair = (await deps.repo.listExhibitions({ limit: 500 })).data.find((e) => e.id === exhibitionId);
+  const fair = (await deps.repo.listExhibitions({ limit: 500, includeUnpublished: true })).data.find((e) => e.id === exhibitionId);
   if (!fair) return "그 박람회를 찾지 못했어요.";
   const { rows } = await loadContactBoard(deps.repo, fair, deps.today);
   const row: BoardRow | undefined = rows.find((r) => r.ref.participantId === participantId);

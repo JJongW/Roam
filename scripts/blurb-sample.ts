@@ -5,7 +5,7 @@ process.env.ROAM_WORKER = "1";
 import { getRepository } from "@/lib/repositories";
 
 const repo = await getRepository();
-const { data: exhibitions } = await repo.listExhibitions({ limit: 200 });
+const { data: exhibitions } = await repo.listExhibitions({ limit: 200, includeUnpublished: true });
 
 for (const e of exhibitions) {
   const booths = await repo.listBoothsFull(e.id);

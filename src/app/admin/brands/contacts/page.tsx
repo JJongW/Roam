@@ -26,7 +26,7 @@ export default async function BrandContactsPage({ searchParams }: Props) {
   const { fair } = await searchParams;
   const repo = await getRepository();
   const today = todayISO();
-  const exhibitions = [...(await repo.listExhibitions({ limit: 500 })).data].sort((a, b) =>
+  const exhibitions = [...(await repo.listExhibitions({ limit: 500, includeUnpublished: true })).data].sort((a, b) =>
     b.startDate.localeCompare(a.startDate),
   );
   const cookieId = (await cookies()).get(ADMIN_EXHIBITION_COOKIE)?.value;

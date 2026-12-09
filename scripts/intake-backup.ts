@@ -42,7 +42,7 @@ if (!hasSupabase) {
   process.exit(1);
 }
 const repo = await getRepository();
-const exhibitions = await repo.listExhibitions({ limit: 200 });
+const exhibitions = await repo.listExhibitions({ limit: 200, includeUnpublished: true });
 const exhibition = exhibitions.data.find((e) => e.slug === slug) ?? null;
 const [booths, graph, profileFields] = await Promise.all([
   exhibition ? repo.listBoothsFull(exhibition.id) : Promise.resolve([]),

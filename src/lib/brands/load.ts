@@ -9,7 +9,7 @@ import type { Repository } from "@/lib/repositories/types";
  */
 export async function loadBrandData(repo: Repository) {
   const [exhibitions, categories, graph, fields] = await Promise.all([
-    repo.listExhibitions({ limit: 500 }),
+    repo.listExhibitions({ limit: 500, includeUnpublished: true }),
     repo.listCategories(""),
     repo.loadExhibitorGraph(),
     repo.listProfileFields(),

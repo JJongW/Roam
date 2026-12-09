@@ -14,15 +14,20 @@ const logs = () => (globalThis as unknown as { __roamStore: { notificationLogs: 
 describe("/api/me/notifications", () => {
   const repo = new MockRepository();
   let other: User;
+  let fairId = "";
 
   beforeEach(async () => {
     (globalThis as unknown as { __roamStore?: unknown }).__roamStore = undefined;
     state.user = await repo.createUser("알림");
     other = await repo.createUser("남");
+    // 알림함은 서비스에 올린 행사(0101)의 줄만 보인다. 올린 행사를 하나 만든다.
+    const fair = await repo.createExhibition({ slug: "newyear-store-2026", name: "새해준비상점", venue: "코엑스", description: "", startDate: "2026-12-11", endDate: "2026-12-14", mapWidth: 1000, mapHeight: 700, tips: {} });
+    await repo.setExhibitionPublished(fair.id, true, "test");
+    fairId = fair.id;
     const payload = (exhibitorId: string, boothId?: string) => ({
       exhibitorId,
       brandName: `${exhibitorId}상점`,
-      exhibitionId: "ex-1",
+      exhibitionId: fair.id,
       slug: "newyear-store-2026",
       fairName: "새해준비상점",
       startDate: "2026-12-11",
@@ -60,6 +65,15 @@ describe("/api/me/notifications", () => {
       readAt: null,
     });
     expect(data.items[0].landing).not.toHaveProperty("boothId");
+  });
+
+  it("서비스에서 내린 행사(0101)의 줄은 알림함에 안 보이고, 다시 올리면 보인다(지우지 않는다)", async () => {
+    await repo.setExhibitionPublished(fairId, false, "test");
+    const hidden = (await (await GET()).json()).data;
+    expect(hidden.items).toEqual([]);
+    expect(hidden.unread).toBe(0);
+    await repo.setExhibitionPublished(fairId, true, "test");
+    expect((await (await GET()).json()).data.items).toHaveLength(2);
   });
 
   it("읽음 표시: ids 또는 all, 남의 줄은 못 고친다", async () => {

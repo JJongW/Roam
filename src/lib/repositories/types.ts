@@ -59,6 +59,7 @@ import type {
   ReportResult,
   Exhibition,
   ExhibitionDetail,
+  ExhibitionPublishState,
   Hall,
   IssueLog,
   Paginated,
@@ -160,18 +161,40 @@ export interface Repository {
   mode: "mock" | "supabase";
 
   // exhibitions
+  /**
+   * 행사 목록. **기본은 서비스에 올린 행사만**(0101, Ted 12-09 "admin에만 떠있고 내가 올릴지 말지").
+   * 관리자 화면, 워커, 스크립트처럼 안 올린 행사도 다뤄야 하는 곳만 `includeUnpublished: true`를 밝힌다.
+   * 새 방문객 경로가 아무 생각 없이 불러도 안 올린 행사가 새지 않게 기본을 닫아 둔다.
+   */
   listExhibitions(opts?: {
     cursor?: string;
     limit?: number;
+    includeUnpublished?: boolean;
   }): Promise<Paginated<Exhibition>>;
-  getExhibition(slug: string): Promise<ExhibitionDetail | null>;
+  /** slug로 상세. 기본은 안 올린 행사면 null(방문객에겐 없는 행사). 관리자는 `includeUnpublished: true`. */
+  getExhibition(slug: string, opts?: { includeUnpublished?: boolean }): Promise<ExhibitionDetail | null>;
   /** 전시 slug → id만(전체 상세 없이) — getExhibition()의 halls·categories·booths
-   *  병렬조회는 이 용도(클릭 계측 귀속)엔 낭비다. */
+   *  병렬조회는 이 용도(클릭 계측 귀속)엔 낭비다.
+   *  ⚠️ 안 올린 행사도 id를 준다(인입, 카드뉴스, 관리자가 쓰는 주소 풀이). 방문객 경로는
+   *  `lib/exhibition/open-gate.ts`의 gateFairBySlug를 먼저 거친다. */
   getExhibitionIdBySlug(slug: string): Promise<string | null>;
-  /** 지도에 놓인 부스(좌표가 0,0이 아니고 편의시설이 아님)가 한 곳이라도 있는 행사 id만.
-   *  방문객이 열 수 있는 박람회의 기준(lib/exhibition/openable.ts, 2026-11-20). 읽기가 실패하면
+  /** 방문객이 열 수 있는 행사 id만: **서비스에 올렸고**(0101) 지도에 놓인 부스(좌표가 0,0이 아니고
+   *  편의시설이 아님)가 한 곳이라도 있는 행사(lib/exhibition/openable.ts, 2026-11-20). 읽기가 실패하면
    *  던진다 — 실패를 "부스 0곳"으로 읽으면 열린 박람회가 통째로 닫혀 보인다. */
   openExhibitionIds(exhibitionIds: string[]): Promise<Set<string>>;
+  /** 서비스에 올린 행사 id만(0101). 0101 적용 전(칸 없음)이면 받은 id를 모두 돌려준다(예전처럼 다 보임). */
+  publishedExhibitionIds(exhibitionIds: string[]): Promise<Set<string>>;
+  /** 관리자 행사 목록의 노출 상태. 0101 적용 전(칸 없음)이면 null. */
+  listExhibitionPublishStates(): Promise<ExhibitionPublishState[] | null>;
+  /**
+   * 서비스에 올리거나 내린다(승인자만, 라우트가 확인). 바뀐 게 없으면 그대로 돌려준다.
+   * 행사가 없으면 null, 0101 적용 전이면 던진다(`PublishGateNotReadyError`).
+   */
+  setExhibitionPublished(
+    id: string,
+    published: boolean,
+    actor: string,
+  ): Promise<{ before: ExhibitionPublishState; after: ExhibitionPublishState } | null>;
   createExhibition(input: ExhibitionInput): Promise<Exhibition>;
   updateExhibition(
     id: string,
@@ -225,7 +248,7 @@ export interface Repository {
   /** 이 행사 부스마다 같은 브랜드의 **이전** 회차 출전과, userId가 있으면 그 사용자의
    *  긍정 반응(user_exhibitor_judgment_history). key = boothId. */
   exhibitorHistory(exhibitionId: string, userId: string | null): Promise<Record<string, BoothBrandMemory>>;
-  /** 이 부스와 같은 브랜드의 다른 회차 부스들(최근 회차 먼저). */
+  /** 이 부스와 같은 브랜드의 다른 회차 부스들(최근 회차 먼저). 서비스에 올린 행사만(0101, 방문객 부스 화면). */
   boothAppearances(boothId: string): Promise<BoothAppearance[]>;
   /** 승인 = 그 부스의 참가사를 대상 참가사에 **통째로 합친다**(모든 회차의 참가 사실).
    *  프로필 칸(0061)도 옮긴다 — 대상에 없는 칸만, 겹치면 대상 것을 지킨다(planFieldMerge).
@@ -755,11 +778,13 @@ export interface Repository {
   removeBrandHeart(userId: string, exhibitorId: string, opts?: { onlySource?: BrandHeartSource }): Promise<boolean>;
   /** 브랜드 이름(exhibitor.canonical_name). 없는 id는 빠진다. */
   getExhibitorNames(exhibitorIds: string[]): Promise<Record<string, string>>;
-  /** 이 브랜드들의 참가 중 박람회가 아직 안 끝난 것(end_date >= today). 부스 없는 참가도 포함. */
+  /** 이 브랜드들의 참가 중 박람회가 아직 안 끝난 것(end_date >= today). 부스 없는 참가도 포함. 서비스에 올린 행사만(0101). */
   listUpcomingParticipations(exhibitorIds: string[], today: string): Promise<UpcomingParticipation[]>;
 
   // notifications (0071) — 브랜드 알림. 전부 서비스 롤(잡과 /api/me/notifications가 로그인 확인 뒤 부른다).
-  /** sinceIso 뒤에 생긴 참가 중 박람회가 아직 안 끝난 것(end_date >= today), withdrawn 제외. 부스 없는 참가 포함. */
+  /** sinceIso 뒤에 생긴 참가 중 박람회가 아직 안 끝난 것(end_date >= today), withdrawn 제외. 부스 없는 참가 포함.
+   *  **서비스에 올린 행사만**(0101). sinceIso 뒤에 올린 행사의 참가는 생긴 때와 상관없이 넣고, createdAt은
+   *  둘 중 늦은 때(올린 때)로 준다 — 안 보이던 동안 남긴 하트도 알림을 받게. */
   listParticipationsCreatedSince(sinceIso: string, today: string): Promise<NewParticipation[]>;
   /** 이 브랜드들에 남긴 모든 사용자의 브랜드 하트(잡 전용). */
   listBrandHeartsForExhibitors(exhibitorIds: string[]): Promise<BrandHeart[]>;

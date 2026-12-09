@@ -1,3 +1,4 @@
+import { gateFairById } from "@/lib/exhibition/open-gate";
 import { z } from "zod";
 import { getRepository } from "@/lib/repositories";
 import {
@@ -41,13 +42,17 @@ export async function POST(req: Request) {
     if (!parsed.ok) return parsed.res;
     const { boothId } = parsed.data;
 
-    const hit = cache.get(boothId);
-    if (hit && Date.now() - hit.at < TTL_MS)
-      return ok({ ...hit.data, cached: true });
-
     const repo = await getRepository();
     const detail = await repo.getBoothDetail(boothId);
     if (!detail) return notFound("부스를 찾을 수 없어요");
+    // 안 올린 행사(0101)나 지도가 없는 행사의 부스는 요약도 내주지 않는다. 캐시보다 먼저 본다 —
+    // 올렸을 때 만든 요약이 내린 뒤에도 캐시에서 나가지 않게(캐시는 Gemini 호출만 아낀다).
+    const gated = await gateFairById(detail.booth.exhibitionId);
+    if (gated) return gated;
+
+    const hit = cache.get(boothId);
+    if (hit && Date.now() - hit.at < TTL_MS)
+      return ok({ ...hit.data, cached: true });
     const { booth, category } = detail;
 
     // 소개가 없으면 부르지 않는다 — 이름과 분야만 주면 모델이 그럴듯한 한 줄을

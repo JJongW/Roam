@@ -64,7 +64,7 @@ const repo = await getRepository();
 const db = createServiceClient();
 
 // 1. 읽기
-const exhibitions = await repo.listExhibitions({ limit: 500 });
+const exhibitions = await repo.listExhibitions({ limit: 500, includeUnpublished: true });
 const exhibition = exhibitions.data.find((e) => e.slug === slug);
 if (!exhibition) {
   console.error(`✗ 행사를 찾을 수 없어요: ${slug}`);

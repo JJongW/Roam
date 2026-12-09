@@ -7,7 +7,7 @@ import type { MeFair } from "./view";
  * 열 수 있는지를 못 읽으면 칸을 비워 두고, 화면은 예전처럼 지도 링크를 둔다(지도가 "진행 예정"을 안내한다).
  */
 export async function listMeFairs(): Promise<MeFair[]> {
-  const page = await listExhibitionsCached().catch(() => null);
+  const page = await listExhibitionsCached("visitor").catch(() => null);
   const data = page?.data ?? [];
   const openIds = await getRepository()
     .then((repo) => repo.openExhibitionIds(data.map((e) => e.id)))

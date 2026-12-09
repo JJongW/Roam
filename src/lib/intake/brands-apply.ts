@@ -33,7 +33,7 @@ export async function planBrandsFromRepository(
     if (!exhibitionId && opts.missingExhibition !== "brands-only")
       return { ok: false, message: `행사를 찾을 수 없어요: ${file.exhibitionSlug}` };
   }
-  const exhibitions = await repo.listExhibitions({ limit: 200 });
+  const exhibitions = await repo.listExhibitions({ limit: 200, includeUnpublished: true });
   // 신원 키는 부스 링크에서도 온다 — 전 필드 조회(listBoothsFull)를 쓴다(CLAUDE.md "없음 ≠ 비어 있음").
   const [graph, ...perExhibition] = await Promise.all([
     repo.loadExhibitorGraph(),

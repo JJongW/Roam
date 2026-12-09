@@ -24,7 +24,7 @@ export default async function AdminHomePage() {
   if (blocked) return blocked;
   const repo = await getRepository();
   const today = todayISO();
-  const { data: exhibitions } = await listExhibitionsCached();
+  const { data: exhibitions } = await listExhibitionsCached("admin");
   const [home, metricWarnings, devWarnings] = await Promise.all([
     loadAdminHome(repo, { exhibitions, today, floorplanSlugs: new Set(Object.keys(FLOORPLANS)) }),
     // 나빠짐: 지표 화면과 같은 판정(기간 중이거나 끝난 지 3일 안의 행사).

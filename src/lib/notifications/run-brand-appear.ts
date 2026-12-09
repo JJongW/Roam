@@ -8,6 +8,7 @@
 //    - 오늘 이미 받은 사람은 내일로 남긴다(하루 한 번).
 //    - 보내기가 없으면(APNs 미설정) 손대지 않고 queued로 둔다.
 // 드라이런(dryRun)은 아무것도 쓰지 않는다. 기준 시각도 옮기지 않는다.
+// 서비스에 안 올린 행사(0101)는 고르기(저장소가 뺀다)와 보내기(아래 deliverQueued) 양쪽에서 막는다.
 import { randomUUID } from "node:crypto";
 import type { Repository } from "@/lib/repositories/types";
 import type { NotificationInsert, NotificationLog } from "@/lib/types";
@@ -169,6 +170,17 @@ async function deliverQueued(
   const nowIso = opts.now.toISOString();
   const today = kstDay(opts.now);
 
+  // 서비스에 안 올린 행사(0101, Ted 12-09)는 알리지 않는다. 줄은 queued로 남겨 두고 손대지 않는다 —
+  // 올리면 다음 번에 나가고(끝났으면 그때 expired), 안 올리면 계속 남는다. 알림함도 이 줄을 보이지 않는다.
+  const published = await repo.publishedExhibitionIds([...new Set(queued.map((n) => itemOf(n).exhibitionId))]);
+  const hidden = queued.filter((n) => !published.has(itemOf(n).exhibitionId));
+  if (hidden.length) {
+    out.heldRows += hidden.length;
+    out.heldReason = "서비스에 안 올린 행사";
+    queued = queued.filter((n) => published.has(itemOf(n).exhibitionId));
+    if (queued.length === 0) return out;
+  }
+
   // 끈 사람: 보내는 시점의 설정으로 가른다. 푸시가 없으니 조용한 시간과 하루 한 번 제한도 없다.
   const optOuts = new Set(
     await repo.listNotificationOptOuts(BRAND_APPEAR, [...new Set(queued.map((n) => n.userId))]),
@@ -186,7 +198,7 @@ async function deliverQueued(
   }
 
   if (!inSendWindow(opts.now)) {
-    out.heldRows = queued.length;
+    out.heldRows += queued.length;
     out.heldReason = "조용한 시간(한국 10시~20시 밖)";
     return out;
   }

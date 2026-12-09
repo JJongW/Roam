@@ -49,7 +49,7 @@ type SP = Promise<{ month?: string; show?: string; ep?: string }>;
 
 async function load(today: string) {
   const repo = await getRepository();
-  const { data: exhibitions } = await listExhibitionsCached();
+  const { data: exhibitions } = await listExhibitionsCached("admin");
   let episodes: CardNewsEpisode[] = [];
   let episodeError: string | null = null;
   try {

@@ -45,7 +45,7 @@ const { FLOORPLANS } = await import("@/lib/floorplans");
 
 const repo = await getRepository();
 const brands = brandsFileSchema.parse(JSON.parse(readFileSync(brandsPath, "utf8")));
-const exhibitions = (await repo.listExhibitions({ limit: 500 })).data;
+const exhibitions = (await repo.listExhibitions({ limit: 500, includeUnpublished: true })).data;
 const needles = match.map((m) => m.toLowerCase());
 const candidates = exhibitions.filter((e) => needles.some((n) => e.slug.toLowerCase().includes(n) || e.name.toLowerCase().includes(n)));
 const [graph, fields, boothLists, outreach] = await Promise.all([

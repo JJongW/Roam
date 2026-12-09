@@ -215,7 +215,7 @@ export async function runBrandProfileDraft(
   const participants = graph.participants.filter((p) => p.exhibitorId === exhibitorId);
   const pIds = new Set(participants.map((p) => p.id));
   const boothIds = new Set(graph.assignments.filter((a) => a.role === "primary" && pIds.has(a.participantId)).map((a) => a.boothId));
-  const exhibitions = (await repo.listExhibitions({ limit: 500 })).data;
+  const exhibitions = (await repo.listExhibitions({ limit: 500, includeUnpublished: true })).data;
   const startOf = new Map(exhibitions.map((e) => [e.id, e.startDate]));
   const exIds = [...new Set(participants.map((p) => p.exhibitionId))];
   const booths = (await Promise.all(exIds.map((id) => repo.listBoothsFull(id))))

@@ -48,6 +48,7 @@ export type GenerateResult =
 /** 저장소에서 고르는 데 필요한 것만 읽는다. 부스 번호는 후보가 정해진 뒤 그 행사만. */
 export async function loadWorld(repo: Repository, today: string): Promise<World> {
   const [exhibitions, graph, fields] = await Promise.all([
+    // 서비스에 올린 행사만(0101, Ted 12-09). 안 올린 행사를 다룬 글이 생기지 않게.
     repo.listExhibitions({ limit: 500 }),
     repo.loadExhibitorGraph(),
     repo.listProfileFields(),

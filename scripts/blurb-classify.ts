@@ -6,7 +6,7 @@ import { getRepository } from "@/lib/repositories";
 import { hasRealBlurb, blurbResidue } from "@/lib/booth/blurb";
 
 const repo = await getRepository();
-const { data: exhibitions } = await repo.listExhibitions({ limit: 200 });
+const { data: exhibitions } = await repo.listExhibitions({ limit: 200, includeUnpublished: true });
 
 let tBlurb = 0, tReal = 0;
 console.log("전시 | 소개있음 | 실질내용 | 합성(=호출 안 함)");

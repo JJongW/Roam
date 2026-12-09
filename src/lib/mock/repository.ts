@@ -4,6 +4,7 @@ import type { TagCandidateResult, TagVerdictResult } from "@/lib/repositories/ty
 import type { ExhibitorPlan, Ref } from "@/lib/exhibitor/plan";
 import { exhibitionIdFor } from "@/lib/exhibition/id";
 import { isBoothPlaced } from "@/lib/exhibition/openable";
+import { isExhibitionPublished } from "@/lib/exhibition/publish";
 import type { AuditContext, ChangeEntry } from "@/lib/audit/diff";
 import { diffFields } from "@/lib/audit/diff";
 import { AUDIT_SPECS } from "@/lib/audit/entities";
@@ -72,6 +73,7 @@ import type {
   ReportResult,
   Exhibition,
   ExhibitionDetail,
+  ExhibitionPublishState,
   Hall,
   IssueLog,
   Paginated,
@@ -364,13 +366,16 @@ const mockTestflight: TestflightBuildRow[] = [];
 export class MockRepository implements Repository {
   readonly mode = "mock" as const;
 
-  async listExhibitions(opts?: { cursor?: string; limit?: number }) {
-    return paginate(store().exhibitions, opts?.cursor, opts?.limit);
+  // 시드 행사는 publishedAt이 없다(undefined = 0101 전과 같이 보임). 새로 만든 행사는 null(안 올림)로 시작한다.
+  async listExhibitions(opts?: { cursor?: string; limit?: number; includeUnpublished?: boolean }) {
+    const list = store().exhibitions.filter((e) => opts?.includeUnpublished || isExhibitionPublished(e));
+    return paginate(list, opts?.cursor, opts?.limit);
   }
 
-  async getExhibition(slug: string): Promise<ExhibitionDetail | null> {
+  async getExhibition(slug: string, opts?: { includeUnpublished?: boolean }): Promise<ExhibitionDetail | null> {
     const exhibition = store().exhibitions.find((e) => e.slug === slug);
     if (!exhibition) return null;
+    if (!opts?.includeUnpublished && !isExhibitionPublished(exhibition)) return null;
     // 멀티 전시: 카테고리를 이 전시 부스가 실제 쓰는 것만 노출(전시 간 누수 방지).
     const usedCatIds = new Set(
       store()
@@ -392,7 +397,37 @@ export class MockRepository implements Repository {
     for (const b of store().booths) {
       if (wanted.has(b.exhibitionId) && isBoothPlaced(b)) open.add(b.exhibitionId);
     }
-    return open;
+    const published = await this.publishedExhibitionIds([...open]);
+    return new Set([...open].filter((id) => published.has(id)));
+  }
+
+  async publishedExhibitionIds(exhibitionIds: string[]): Promise<Set<string>> {
+    const wanted = new Set(exhibitionIds);
+    return new Set(store().exhibitions.filter((e) => wanted.has(e.id) && isExhibitionPublished(e)).map((e) => e.id));
+  }
+
+  /** mock은 늘 0101 뒤다. 시드 행사(publishedAt 없음)는 만든 때 올린 것으로 보인다. */
+  private publishState(e: Exhibition): ExhibitionPublishState {
+    return {
+      id: e.id,
+      publishedAt: e.publishedAt === undefined ? e.createdAt : e.publishedAt,
+      publishedBy: this.publishedBy.get(e.id) ?? null,
+    };
+  }
+  private publishedBy = new Map<string, string>();
+
+  async listExhibitionPublishStates(): Promise<ExhibitionPublishState[] | null> {
+    return store().exhibitions.map((e) => this.publishState(e));
+  }
+
+  async setExhibitionPublished(id: string, published: boolean, actor: string) {
+    const ex = store().exhibitions.find((e) => e.id === id);
+    if (!ex) return null;
+    const before = this.publishState(ex);
+    if ((before.publishedAt !== null) === published) return { before, after: before };
+    ex.publishedAt = published ? now() : null;
+    this.publishedBy.set(id, actor);
+    return { before, after: this.publishState(ex) };
   }
 
   async getExhibitionIdBySlug(slug: string): Promise<string | null> {
@@ -400,7 +435,8 @@ export class MockRepository implements Repository {
   }
 
   async createExhibition(input: ExhibitionInput): Promise<Exhibition> {
-    const ex: Exhibition = { id: exhibitionIdFor(input.slug), createdAt: now(), ...input };
+    // 어느 길로 만들든 안 올린 채로 시작한다(0101, Ted 12-09).
+    const ex: Exhibition = { id: exhibitionIdFor(input.slug), createdAt: now(), ...input, publishedAt: null };
     store().exhibitions.push(ex);
     return ex;
   }
@@ -602,7 +638,12 @@ export class MockRepository implements Repository {
       if (a.role !== "primary") continue;
       const p = part.get(a.participantId);
       if (!p || p.exhibitionId !== exhibitionId) continue;
-      const others = gph.participants.filter((o) => o.exhibitorId === p.exhibitorId && o.exhibitionId !== exhibitionId);
+      // 피드 근거 문장이 읽는다. 서비스에 안 올린 행사(0101)의 참가는 뺀다.
+      const others = gph.participants.filter((o) => {
+        if (o.exhibitorId !== p.exhibitorId || o.exhibitionId === exhibitionId) return false;
+        const e = exOf.get(o.exhibitionId);
+        return !e || isExhibitionPublished(e);
+      });
       const past = others
         .map((o) => ({ o, start: exOf.get(o.exhibitionId)?.startDate ?? "" }))
         .filter((x) => x.start && (!curStart || x.start < curStart))
@@ -641,6 +682,8 @@ export class MockRepository implements Repository {
     const exOf = new Map(st.exhibitions.map((e) => [e.id, e]));
     return gph.participants
       .filter((o) => o.exhibitorId === p.exhibitorId && o.exhibitionId !== p.exhibitionId)
+      // 방문객 부스 화면이 읽는다. 서비스에 안 올린 행사(0101)의 참가는 보이지 않는다.
+      .filter((o) => { const e = exOf.get(o.exhibitionId); return !e || isExhibitionPublished(e); })
       .flatMap((o) =>
         gph.assignments
           .filter((x) => x.participantId === o.id && x.role === "primary")
@@ -2714,9 +2757,13 @@ export class MockRepository implements Repository {
     const links = await this.listPrimaryBrandLinks(notes.map((n) => n.boothId));
     const names = await this.getExhibitorNames(Object.values(links).map((l) => l.exhibitorId));
     return notes.map((n) => {
-      const b = st.booths.find((x) => x.id === n.boothId);
-      const e = b && st.exhibitions.find((x) => x.id === b.exhibitionId);
-      const l = links[n.boothId];
+      const raw = st.booths.find((x) => x.id === n.boothId);
+      const rawEx = raw && st.exhibitions.find((x) => x.id === raw.exhibitionId);
+      // 서비스에 안 올린 행사(0101)의 노트는 본문만 두고 행사에 붙은 정보를 뺀다.
+      const hidden = !!rawEx && !isExhibitionPublished(rawEx);
+      const b = hidden ? undefined : raw;
+      const e = hidden ? undefined : rawEx;
+      const l = hidden ? undefined : links[n.boothId];
       return {
         ...n,
         booth: b
@@ -2824,7 +2871,7 @@ export class MockRepository implements Repository {
     for (const p of gph.participants) {
       if (!want.has(p.exhibitorId)) continue;
       const e = st.exhibitions.find((x) => x.id === p.exhibitionId);
-      if (!e || e.endDate < today) continue;
+      if (!e || e.endDate < today || !isExhibitionPublished(e)) continue;
       const a = gph.assignments.find((x) => x.participantId === p.id && x.role === "primary");
       const b = a && st.booths.find((x) => x.id === a.boothId);
       out.push({
@@ -2845,16 +2892,19 @@ export class MockRepository implements Repository {
     const gph = st.exhibitorGraph;
     const out: NewParticipation[] = [];
     for (const p of gph.participants) {
-      if (!p.createdAt || p.createdAt <= sinceIso) continue;
       const e = st.exhibitions.find((x) => x.id === p.exhibitionId);
-      if (!e || e.endDate < today) continue;
+      if (!e || e.endDate < today || !isExhibitionPublished(e)) continue;
+      // 저장소 계약(types.ts): 기준 시각 뒤에 올린 행사의 참가는 생긴 때와 상관없이, 시각은 늦은 쪽.
+      const pubAt = e.publishedAt ?? undefined;
+      const at = pubAt && (!p.createdAt || pubAt > p.createdAt) ? pubAt : p.createdAt;
+      if (!at || at <= sinceIso) continue;
       const a = gph.assignments.find((x) => x.participantId === p.id && x.role === "primary");
       const b = a && st.booths.find((x) => x.id === a.boothId);
       out.push({
         participantId: p.id,
         exhibitorId: p.exhibitorId,
         displayName: p.displayName,
-        createdAt: p.createdAt,
+        createdAt: at,
         exhibition: { id: e.id, slug: e.slug, name: e.name, startDate: e.startDate, endDate: e.endDate },
         booth: b ? { id: b.id, code: b.code, name: b.name } : undefined,
       });

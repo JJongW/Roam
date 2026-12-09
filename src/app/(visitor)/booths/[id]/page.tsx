@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { getBoothDetailCached, listExhibitionsCached } from "@/lib/repositories/cached";
 import { FairNotOpen } from "@/components/exhibition/fair-not-open";
-import { isExhibitionOpenCached } from "@/lib/exhibition/open-gate";
+import { isExhibitionOpenCached, isExhibitionPublishedCached } from "@/lib/exhibition/open-gate";
 import { getRepository } from "@/lib/repositories";
 import { AnalyticsTracker } from "@/components/common/analytics-tracker";
 import { BoothExhibitionContextBridge } from "@/components/companion/booth-exhibition-context-bridge";
@@ -23,6 +23,7 @@ export async function generateMetadata({ params }: Props) {
   const { id } = await params;
   const detail = await getBoothDetailCached(id);
   if (!detail) return { title: "부스" };
+  if (!(await isExhibitionPublishedCached(detail.booth.exhibitionId))) return { title: "부스" };
   if (!(await isExhibitionOpenCached(detail.booth.exhibitionId))) return { title: "부스" };
   return {
     title: `${detail.booth.name} | ${detail.booth.company}`,
@@ -40,13 +41,15 @@ export default async function BoothDetailPage({ params, searchParams }: Props) {
   await devSkeletonDelay((await searchParams).skeletonDelay);
   const detail = await getBoothDetailCached(id);
   if (!detail) notFound();
+  // 서비스에 안 올린 행사(0101)의 부스는 없는 부스다.
+  if (!(await isExhibitionPublishedCached(detail.booth.exhibitionId))) notFound();
   // 그 부스의 박람회가 아직 열리지 않았으면(지도에 놓인 부스 0곳) 부스도 보여 주지 않는다.
   if (!(await isExhibitionOpenCached(detail.booth.exhibitionId))) return <FairNotOpen />;
   const { booth, category, events, welcomeKit } = detail;
   const repo = await getRepository();
   const [brandIntro, exhibitions, halls, appearances, [brandIds], [photoBooth]] = await Promise.all([
     brandIntroForBooth(repo, booth.id),
-    listExhibitionsCached().catch(() => null),
+    listExhibitionsCached("visitor").catch(() => null),
     repo.listHalls(booth.exhibitionId).catch(() => []),
     // 같은 브랜드의 다른 행사 출전(참가사 연결). 실패해도 페이지는 뜬다.
     repo.boothAppearances(booth.id).catch(() => []),

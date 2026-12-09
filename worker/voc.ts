@@ -36,7 +36,7 @@ async function main() {
   const repo = await getRepository();
   log(APPLY ? "VOC 고르기 시작" : "VOC 고르기 드라이런(운영 DB에 쓰지 않아요)", { repo: repo.mode });
   // 브랜드 이름은 현황판 줄(우편펭귄이 받은 글을 붙인 곳)에서, 행사 slug는 행사 목록에서 읽는다. 못 읽으면 보낸 곳과 "행사 없음".
-  const fairs = (await repo.listExhibitions({ limit: 1000 })).data;
+  const fairs = (await repo.listExhibitions({ limit: 1000, includeUnpublished: true })).data;
   const slugById = new Map(fairs.map((f) => [f.id, f.slug]));
   const nameByParticipant = new Map<string, string>();
   try {

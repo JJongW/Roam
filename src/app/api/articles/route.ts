@@ -1,6 +1,7 @@
 import { fail, ok, withErrorBoundary } from "@/lib/api/http";
 import { getRepository } from "@/lib/repositories";
 import { isPublishable, publicArticle } from "@/lib/articles/decision";
+import { withPublishedFairsOnly } from "@/lib/articles/published-fairs";
 
 /**
  * 승인된 아티클 목록(공개, 로그인 없음). Ted가 승인한 것만 나간다 — draft와 rejected는 이 길로 못 나온다.
@@ -9,6 +10,7 @@ import { isPublishable, publicArticle } from "@/lib/articles/decision";
  *   ?exhibitionId=<행사 id>    그 행사를 다룬 것만
  *   ?limit=1..50 (기본 20)
  * 허락 받은 사진이 한 장도 남지 않는 글은 나가지 않는다(isPublishable, 사진 필수 11-19).
+ * 서비스에 안 올린 행사(0101)를 다룬 글도 나가지 않는다(published-fairs.ts).
  * iOS UI 17 아티클(홈 매거진 줄, 부스 상세, 부스 목록 아래, 마이 하트 브랜드)이 쓴다.
  */
 export async function GET(req: Request) {
@@ -21,8 +23,8 @@ export async function GET(req: Request) {
     if (exhibitorIds.length > 50) return fail("VALIDATION", "exhibitorIds는 50개까지예요");
     const exhibitionId = url.searchParams.get("exhibitionId");
     const repo = await getRepository();
-    const rows = (await repo.listArticles({ status: ["approved"], limit: 500 }))
-      .filter(isPublishable)
+    const approved = (await repo.listArticles({ status: ["approved"], limit: 500 })).filter(isPublishable);
+    const rows = (await withPublishedFairsOnly(repo, approved))
       .filter((a) => !exhibitorId || a.exhibitorIds.includes(exhibitorId))
       .filter((a) => !exhibitorIds.length || a.exhibitorIds.some((x) => exhibitorIds.includes(x)))
       .filter((a) => !exhibitionId || a.exhibitionIds.includes(exhibitionId))

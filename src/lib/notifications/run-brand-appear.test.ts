@@ -11,6 +11,7 @@ interface Graph {
   assignments: { boothId: string; participantId: string; role: "primary" | "co_exhibitor" }[];
 }
 interface Store {
+  exhibitions: { id: string; publishedAt?: string | null }[];
   exhibitorGraph: Graph;
   booths: Booth[];
   brandHearts: BrandHeart[];
@@ -63,6 +64,11 @@ describe("브랜드 알림 잡", () => {
   const device = (userId: string, token: string) =>
     repo.upsertPushDevice({ token, environment: "production", userId });
   const logs = () => st().notificationLogs;
+  /** 서비스에 올린 때를 정해 둔다(0101). 새 행사는 안 올린 채로 생긴다. */
+  async function publishAt(id: string, iso: string | null) {
+    await repo.setExhibitionPublished(id, iso !== null, "test");
+    st().exhibitions.find((e) => e.id === id)!.publishedAt = iso;
+  }
 
   beforeEach(async () => {
     (globalThis as unknown as { __roamStore?: unknown }).__roamStore = undefined;
@@ -70,6 +76,7 @@ describe("브랜드 알림 잡", () => {
       exhibitionInputSchema.parse({ slug: "newyear-store-2026", name: "새해준비상점", venue: "코엑스", startDate: "2026-12-11", endDate: "2026-12-14" }),
     );
     fairId = ex.id;
+    await publishAt(fairId, "2026-11-01T00:00:00.000Z");
     u1 = (await repo.createUser("하나")).id;
     u2 = (await repo.createUser("둘")).id;
     await repo.setJobCursor(BRAND_APPEAR_JOB, BEFORE);
@@ -276,11 +283,53 @@ describe("브랜드 알림 잡", () => {
     const old = await repo.createExhibition(
       exhibitionInputSchema.parse({ slug: "old-fair", name: "지난 페어", venue: "코엑스", startDate: "2026-10-01", endDate: "2026-10-03" }),
     );
+    await publishAt(old.id, "2026-09-01T00:00:00.000Z");
     await addParticipation("ex-a", "모모상점", { fair: old.id });
     await addParticipation("ex-b", "오브제하우스", { createdAt: "2026-11-17T00:00:00.000Z" });
     heart(u1, "ex-a");
     heart(u1, "ex-b");
     const r = await runBrandAppear(repo, { now: DAY, sender: fakeSender() });
     expect(r.match.participations).toBe(0);
+  });
+
+  describe("서비스에 안 올린 행사(0101, Ted 12-09)", () => {
+    it("안 올린 행사의 새 참가는 고르지 않는다", async () => {
+      await publishAt(fairId, null);
+      await addParticipation("ex-a", "모모상점", { booth: true });
+      heart(u1, "ex-a");
+      await device(u1, "tok-1");
+      const sender = fakeSender();
+      const r = await runBrandAppear(repo, { now: DAY, sender });
+      expect(r.match.participations).toBe(0);
+      expect(logs()).toHaveLength(0);
+      expect(sender.sent).toHaveLength(0);
+    });
+
+    it("기준 시각 뒤에 올리면 그 전에 생긴 참가도 알리고, 올리기 전에 남긴 하트도 받는다", async () => {
+      await publishAt(fairId, null);
+      await addParticipation("ex-a", "모모상점", { createdAt: "2026-11-10T00:00:00.000Z" });
+      heart(u1, "ex-a", "2026-11-15T00:00:00.000Z"); // 참가가 생긴 뒤, 올리기 전(안 보일 때) 남긴 하트
+      await device(u1, "tok-1");
+      await publishAt(fairId, "2026-11-18T12:00:00.000Z"); // 기준 시각(11-18 00:00) 뒤에 올림
+      const sender = fakeSender();
+      const r = await runBrandAppear(repo, { now: DAY, sender });
+      expect(r.match.participations).toBe(1);
+      expect(r.match.inserted).toBe(1);
+      expect(sender.sent).toHaveLength(1);
+    });
+
+    it("이미 쌓인 줄도 행사를 내리면 보내지 않고 queued로 둔다", async () => {
+      await addParticipation("ex-a", "모모상점");
+      heart(u1, "ex-a");
+      await device(u1, "tok-1");
+      await runBrandAppear(repo, { now: NIGHT, sender: fakeSender() });
+      expect(logs().map((n) => n.status)).toEqual(["queued"]);
+      await publishAt(fairId, null);
+      const sender = fakeSender();
+      const r = await runBrandAppear(repo, { now: NEXT_DAY, sender });
+      expect(sender.sent).toHaveLength(0);
+      expect(r.deliver).toMatchObject({ heldRows: 1, heldReason: "서비스에 안 올린 행사", sentRows: 0 });
+      expect(logs().map((n) => n.status)).toEqual(["queued"]);
+    });
   });
 });

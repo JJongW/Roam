@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { isAdminAuthed } from "@/lib/api/http";
 import { getRepository } from "@/lib/repositories";
 import { withBrandPhotos } from "@/lib/brands/booth-photos";
 import { FairMapScreen } from "@/components/map-v2/fair-map-screen";
@@ -27,9 +28,11 @@ export default async function MapPage({ params, searchParams }: Props) {
   const { booth, route, romi, skeletonDelay } = await searchParams;
   await devSkeletonDelay(skeletonDelay);
   const repo = await getRepository();
-  const detail = await repo.getExhibition(slug);
+  // 안 올린 행사(0101)는 방문객에게 404. 운영자(admin 쿠키)는 API 상세와 같게 안 올린 행사와 지도 없는 행사도 본다.
+  const admin = await isAdminAuthed();
+  const detail = await repo.getExhibition(slug, { includeUnpublished: admin });
   if (!detail) notFound();
-  if (!(await isExhibitionOpenCached(detail.exhibition.id))) return <FairNotOpen />;
+  if (!admin && !(await isExhibitionOpenCached(detail.exhibition.id))) return <FairNotOpen />;
   // 브랜드가 보내 준 허락 사진을 앞에 붙인다(2026-12-04). 첫 고르기 사진 칸(MoodSheet)과 미리보기가 같은 순서를 쓴다.
   const booths = await withBrandPhotos(repo, await repo.listBoothsByExhibitionId(detail.exhibition.id));
 
