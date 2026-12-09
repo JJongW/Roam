@@ -39,7 +39,7 @@ describe("GET /api/brands/next-fairs", () => {
   it("로그인 없이 다음 참가를 주고 CDN 캐시 머리글을 단다", async () => {
     const res = await get("?ids=ex1,ex2,ex1");
     expect(res.status).toBe(200);
-    expect(res.headers.get("cache-control")).toBe("public, s-maxage=300, stale-while-revalidate=600");
+    expect(res.headers.get("cache-control")).toBe("public, s-maxage=60, stale-while-revalidate=60");
     const body = await res.json();
     expect(body.data.brands).toEqual([
       {

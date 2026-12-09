@@ -638,7 +638,12 @@ export class MockRepository implements Repository {
       if (a.role !== "primary") continue;
       const p = part.get(a.participantId);
       if (!p || p.exhibitionId !== exhibitionId) continue;
-      const others = gph.participants.filter((o) => o.exhibitorId === p.exhibitorId && o.exhibitionId !== exhibitionId);
+      // 피드 근거 문장이 읽는다. 서비스에 안 올린 행사(0101)의 참가는 뺀다.
+      const others = gph.participants.filter((o) => {
+        if (o.exhibitorId !== p.exhibitorId || o.exhibitionId === exhibitionId) return false;
+        const e = exOf.get(o.exhibitionId);
+        return !e || isExhibitionPublished(e);
+      });
       const past = others
         .map((o) => ({ o, start: exOf.get(o.exhibitionId)?.startDate ?? "" }))
         .filter((x) => x.start && (!curStart || x.start < curStart))
@@ -2752,9 +2757,13 @@ export class MockRepository implements Repository {
     const links = await this.listPrimaryBrandLinks(notes.map((n) => n.boothId));
     const names = await this.getExhibitorNames(Object.values(links).map((l) => l.exhibitorId));
     return notes.map((n) => {
-      const b = st.booths.find((x) => x.id === n.boothId);
-      const e = b && st.exhibitions.find((x) => x.id === b.exhibitionId);
-      const l = links[n.boothId];
+      const raw = st.booths.find((x) => x.id === n.boothId);
+      const rawEx = raw && st.exhibitions.find((x) => x.id === raw.exhibitionId);
+      // 서비스에 안 올린 행사(0101)의 노트는 본문만 두고 행사에 붙은 정보를 뺀다.
+      const hidden = !!rawEx && !isExhibitionPublished(rawEx);
+      const b = hidden ? undefined : raw;
+      const e = hidden ? undefined : rawEx;
+      const l = hidden ? undefined : links[n.boothId];
       return {
         ...n,
         booth: b

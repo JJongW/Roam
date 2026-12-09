@@ -12,7 +12,7 @@ import { nextFairsQuerySchema } from "@/lib/schemas";
  * → 200 `{ data: { today, brands: [{ brandId, name, fair: { slug, name, startDate, endDate }, booth: { id, code } | null, thumbnailUrl }] } }`
  * - 다음 참가가 없거나 그 박람회가 아직 진행 예정(지도 없음)이면 그 브랜드는 빠진다.
  * - 400 `VALIDATION`(ids 없음, 31개 이상, 이상한 글자) / 429 `RATE_LIMITED`(IP마다 1분 60번)
- * - 같은 질문은 CDN이 5분 들고 있는다. 사용자마다 다른 건 질문(ids)뿐이고 쿠키를 읽지 않는다.
+ * - 같은 질문은 CDN이 1분 들고 있는다(행사를 내리면 2분 안에 빠지게, 0101). 사용자마다 다른 건 질문(ids)뿐이고 쿠키를 읽지 않는다.
  * 계산은 `lib/brands/next-fair.ts`.
  */
 export async function GET(req: Request) {
@@ -30,7 +30,7 @@ export async function GET(req: Request) {
     const repo = await getRepository();
     const view = await nextFairView(repo, q.data.ids, { excludeFair: q.data.exclude });
     return ok(view, {
-      headers: { "Cache-Control": "public, s-maxage=300, stale-while-revalidate=600" },
+      headers: { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=60" },
     });
   });
 }

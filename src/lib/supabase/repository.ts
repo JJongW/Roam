@@ -1802,9 +1802,12 @@ export class SupabaseRepository implements Repository {
         .in("exhibitor_id", slice)
         .neq("exhibition_id", exhibitionId),
     );
+    // 피드 근거 문장("지난 회차 {이름}")이 읽는다. 서비스에 안 올린 행사(0101)는 이름이 새지 않게 뺀다.
+    const published = await this.publishedExhibitionIds(others.map((o) => str(o.exhibition_id)));
     // 참가사마다 **이전** 회차 중 가장 최근 하나.
     const pastByEx = new Map<string, { exhibition: string; name: string; start: string }>();
     for (const o of others) {
+      if (!published.has(str(o.exhibition_id))) continue;
       const ex = (o.exhibition ?? {}) as Row;
       const start = str(ex.start_date);
       if (!start || (curStart && start >= curStart)) continue;
@@ -1822,7 +1825,9 @@ export class SupabaseRepository implements Repository {
           .in("exhibitor_id", slice)
           .neq("exhibition_id", exhibitionId),
       );
+      const judgedPublished = await this.publishedExhibitionIds(judged.map((j) => str(j.exhibition_id)));
       for (const j of judged) {
+        if (!judgedPublished.has(str(j.exhibition_id))) continue;
         const kind = j.verdict === "good" ? "good" : !j.verdict && (j.interest === "must" || j.interest === "curious") ? (j.interest as "must" | "curious") : null;
         if (!kind) continue;
         const at = str(j.updated_at);
@@ -4524,10 +4529,14 @@ export class SupabaseRepository implements Repository {
     ]);
     const boothById = new Map(boothRows.map((b) => [str(b.id), b]));
     const exById = new Map(exRows.map((e) => [str(e.id), e]));
+    // 서비스에 안 올린 행사(0101)의 노트는 본문만 두고 행사에 붙은 정보(부스, 행사, 브랜드)를 뺀다. 본인 노트라도 행사는 관리자만 본다.
+    const published = await this.publishedExhibitionIds(exIds);
     return notes.map((n) => {
-      const b = boothById.get(n.boothId);
+      const raw = boothById.get(n.boothId);
+      const hidden = !!raw && !published.has(str(raw.exhibition_id));
+      const b = hidden ? undefined : raw;
       const e = b ? exById.get(str(b.exhibition_id)) : undefined;
-      const l = links[n.boothId];
+      const l = hidden ? undefined : links[n.boothId];
       return {
         ...n,
         booth: b

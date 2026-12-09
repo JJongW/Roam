@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { isAdminAuthed } from "@/lib/api/http";
 import { getRepository } from "@/lib/repositories";
 import { FLOORPLANS } from "@/lib/floorplans";
 import { floorplanHallOf } from "@/lib/floorplan/hall-of";
@@ -24,9 +25,11 @@ export default async function BoothListPage({ params, searchParams }: Props) {
   const { slug } = await params;
   const { c } = await searchParams;
   const repo = await getRepository();
-  const detail = await repo.getExhibition(slug);
+  // 안 올린 행사(0101)는 방문객에게 404. 운영자(admin 쿠키)는 API 상세와 같게 안 올린 행사와 지도 없는 행사도 본다.
+  const admin = await isAdminAuthed();
+  const detail = await repo.getExhibition(slug, { includeUnpublished: admin });
   if (!detail) notFound();
-  if (!(await isExhibitionOpenCached(detail.exhibition.id))) return <FairNotOpen />;
+  if (!admin && !(await isExhibitionOpenCached(detail.exhibition.id))) return <FairNotOpen />;
   const all = await repo.listBoothsByExhibitionId(detail.exhibition.id);
 
   const floorplan = FLOORPLANS[slug];

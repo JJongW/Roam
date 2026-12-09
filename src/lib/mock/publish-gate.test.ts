@@ -89,4 +89,41 @@ describe("행사 서비스 노출(0101)", () => {
     expect((await repo.listUpcomingParticipations(["ex_gate"], "2026-12-09")).map((u) => u.exhibition.id)).toContain(ex.id);
     expect((await repo.boothAppearances(sifBooth.id)).map((a) => a.boothId)).toEqual([otherBooth.id]);
   });
+
+  it("피드 근거(exhibitorHistory)의 지난 회차에 안 올린 행사 이름이 나오지 않는다", async () => {
+    await repo.listExhibitions(); // 저장소(메모리)를 먼저 깨운다
+    const st = (globalThis as unknown as {
+      __roamStore: { exhibitorGraph: { exhibitors: { id: string; canonicalName: string }[]; participants: { id: string; exhibitorId: string; exhibitionId: string; displayName: string }[]; assignments: { boothId: string; participantId: string; role: string }[] } };
+    }).__roamStore;
+    const g = st.exhibitorGraph;
+    const sif = (await repo.getExhibition("sif-2026"))!.exhibition;
+    const sifBooth = (await repo.listBooths("sif-2026", { limit: 1 })).data[0];
+    // sif보다 먼저 열린, 안 올린 행사
+    const past = await repo.createExhibition({ ...fairInput("seoul-illustration-fair-v22"), name: "숨은 지난 페어", startDate: "2025-01-01", endDate: "2025-01-03" });
+    g.exhibitors.push({ id: "ex_hist", canonicalName: "기억상점" });
+    g.participants.push({ id: "pt_hist_sif", exhibitorId: "ex_hist", exhibitionId: sif.id, displayName: "기억상점" });
+    g.assignments.push({ boothId: sifBooth.id, participantId: "pt_hist_sif", role: "primary" });
+    g.participants.push({ id: "pt_hist_past", exhibitorId: "ex_hist", exhibitionId: past.id, displayName: "기억상점" });
+
+    const hidden = await repo.exhibitorHistory(sif.id, null);
+    expect(JSON.stringify(hidden)).not.toContain("숨은 지난 페어");
+    expect(hidden[sifBooth.id]).toBeUndefined();
+
+    await repo.setExhibitionPublished(past.id, true, "ted@example.com");
+    expect((await repo.exhibitorHistory(sif.id, null))[sifBooth.id]?.past?.exhibition).toBe("숨은 지난 페어");
+  });
+
+  it("내 노트(context)는 본문을 두고 안 올린 행사의 부스, 행사, 브랜드만 뺀다", async () => {
+    const user = await repo.createUser("노트");
+    const booth = (await repo.listBooths("sif-2026", { limit: 1 })).data[0];
+    await repo.upsertNote(user.id, booth.id, { memo: "다시 볼 곳" } as Parameters<typeof repo.upsertNote>[2], undefined);
+    const sifId = (await repo.getExhibitionIdBySlug("sif-2026"))!;
+    await repo.setExhibitionPublished(sifId, false, "ted@example.com");
+    const [n] = await repo.listNotesWithContext(user.id);
+    expect(n.memo).toBe("다시 볼 곳");
+    expect(n).toMatchObject({ booth: null, exhibition: null, brand: null });
+    await repo.setExhibitionPublished(sifId, true, "ted@example.com");
+    expect((await repo.listNotesWithContext(user.id))[0].exhibition?.slug).toBe("sif-2026");
+  });
 });
+
