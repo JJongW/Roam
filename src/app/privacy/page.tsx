@@ -8,21 +8,25 @@ import {
 } from "@/components/legal/prose";
 
 /**
- * 개인정보처리방침 — Google OAuth Verification 제출용 공개 페이지.
+ * 개인정보처리방침 — Google OAuth Verification과 App Store 제출용 공개 페이지.
  *
  * 이 페이지는 **로그인 없이** 열려야 한다(`src/proxy.ts`의 PUBLIC_PATHS). Google 심사관은
  * 계정 없이 이 URL을 직접 열어보며, 로그인 벽에 막히면 심사가 거기서 반려된다.
  *
  * 내용은 실제 구현과 일치해야 한다 — 심사는 이 문서와 OAuth consent screen의 스코프를
- * 대조한다. 현재 앱이 요청하는 스코프는 기본 openid·email·profile 뿐이고
- * (`login-form.tsx`의 signInWithOAuth에 scopes 지정 없음), Calendar·Drive 등 다른
+ * 대조한다. 웹이 요청하는 스코프는 기본 openid·email·profile 뿐이고
+ * (`components/auth/login-panel.tsx`의 signInWithOAuth에 scopes 지정 없음), Calendar·Drive 등 다른
  * Google 서비스는 호출하지 않는다. 나중에 스코프를 추가하면 §3·§4를 반드시 같이 고친다.
+ *
+ * iOS 앱은 Sign in with Apple만 쓴다(Roam-ios `Features/Auth/V1LoginSheet.swift`, requestedScopes = [.fullName]).
+ * 이름은 첫 가입 때 닉네임을 만드는 데만 쓰고, 세션에 이메일이 있으면 app_user.email에 저장한다
+ * (Roam-ios `Core/Repositories/APISupabaseAuthRepository.swift`). 이 범위가 바뀌면 §2 가 표를 같이 고친다.
  *
  * 한국어를 먼저 두고 영어 전문을 아래 붙인다 — 심사관이 한국어를 못 읽는 경우를 위해서다.
  */
 
-const EFFECTIVE_DATE = "2026년 10월 14일";
-const EFFECTIVE_DATE_EN = "October 14, 2026";
+const EFFECTIVE_DATE = "2026년 12월 10일";
+const EFFECTIVE_DATE_EN = "December 10, 2026";
 const CONTACT_EMAIL = "roam.ai.kr@gmail.com";
 const GOOGLE_POLICY_URL =
   "https://developers.google.com/terms/api-services-user-data-policy";
@@ -73,23 +77,26 @@ export default function PrivacyPage() {
         <div className="space-y-10">
           <Section no="1" title="서비스 소개">
             <p>
-              Roam(이하 &ldquo;서비스&rdquo;)은 박람회와 페어 방문객을 위한 모바일
-              관람 안내 서비스입니다. 이용자가 관심 있는 부스를 발견하고, 행사장
-              지도에서 위치를 확인하고, 자신의 관람 기록을 남길 수 있도록
-              돕습니다.
+              Roam(이하 &ldquo;서비스&rdquo;)은 박람회와 페어에서 관심 가는 부스를
+              찾도록 돕는 부스 탐색 서비스입니다. 이용자가 관심 있는 부스를
+              발견하고, 행사장 지도에서 위치를 확인하고, 다녀온 기록을 남길 수
+              있도록 돕습니다.
             </p>
             <p>
-              서비스는 Google 계정을 이용한 로그인(Google OAuth)을 지원합니다.
-              본 방침은 서비스가 이용자의 개인정보를 어떻게
+              서비스는 웹에서 Google 계정 로그인(Google OAuth)을, iOS 앱에서 Apple
+              계정 로그인(Sign in with Apple)을 지원합니다. 본 방침은 서비스가 이용자의 개인정보를 어떻게
               수집, 이용, 보관, 파기하는지 설명합니다.
             </p>
           </Section>
 
           <Section no="2" title="수집하는 정보">
             <p className="font-semibold text-foreground">
-              가. Google 계정으로 로그인할 때 받는 정보
+              가. 로그인할 때 받는 정보
             </p>
             <p>
+              <span className="font-semibold text-foreground">
+                웹(Google 계정):
+              </span>{" "}
               서비스는 Google OAuth의 기본 범위(<code>openid</code>,{" "}
               <code>email</code>, <code>profile</code>)만 요청하며, 아래 항목을
               전달받습니다.
@@ -115,6 +122,32 @@ export default function PrivacyPage() {
                 ],
               ]}
             />
+            <p>
+              <span className="font-semibold text-foreground">
+                iOS 앱(Apple 계정):
+              </span>{" "}
+              서비스는 Apple에 이름 범위만 요청하며, 아래 항목을 전달받습니다.
+            </p>
+            <Table
+              head={["항목", "용도", "저장 여부"]}
+              rows={[
+                [
+                  "이름(이용자가 Apple에서 공유한 경우)",
+                  "최초 가입 시 표시 닉네임을 만드는 데만 사용",
+                  "닉네임만 저장(원본 이름은 저장하지 않음)",
+                ],
+                [
+                  "이메일 주소(Apple이 전달한 경우)",
+                  "계정 식별",
+                  "저장",
+                ],
+                [
+                  "Apple 계정 고유 식별자",
+                  "재로그인 시 동일 계정 확인",
+                  "저장",
+                ],
+              ]}
+            />
 
             <p className="pt-2 font-semibold text-foreground">
               나. 서비스를 이용하면서 생성되는 정보
@@ -128,6 +161,11 @@ export default function PrivacyPage() {
                 사용)
               </li>
               <li>서비스 내 검색어</li>
+              <li>
+                &ldquo;의견 보내기&rdquo;로 보낸 글(버전, 보낸 화면,
+                박람회, 기기 식별자와 함께 저장하며, 로그인한 경우 계정과
+                연결)
+              </li>
             </ul>
 
             <p className="pt-2 font-semibold text-foreground">
@@ -140,8 +178,10 @@ export default function PrivacyPage() {
                 기기, 브라우저 정보)
               </li>
               <li>
-                앱 설치마다 만드는 무작위 식별자(광고 식별자가 아니며, 이용
-                기록을 묶는 데만 사용)
+                기기나 브라우저마다 만드는 무작위 식별자(광고 식별자가 아니며,
+                이용 기록과 보낸 의견을 묶는 데만 사용. iOS 앱은 기기의 키체인에
+                두어 앱을 지웠다 다시 설치해도 유지되고, 계정을 삭제하면 새로
+                만듦)
               </li>
               <li>알림을 허용한 경우 알림 발송용 기기 토큰</li>
             </ul>
@@ -150,7 +190,7 @@ export default function PrivacyPage() {
               라. Roam 인스타그램 게시물에 댓글을 남길 때
             </p>
             <p>
-              Roam 인스타그램 계정(@withromi2026) 게시물에 안내된 키워드(예:
+              Roam 인스타그램 계정(@withromi.con) 게시물에 안내된 키워드(예:
               &ldquo;지도&rdquo;)로 댓글을 남기면, 요청한 안내 링크를 인스타그램
               메시지로 한 번 보내 드립니다. 이를 위해 Meta(Instagram API)로부터
               아래 항목을 전달받습니다.
@@ -213,7 +253,10 @@ export default function PrivacyPage() {
           <Section no="5" title="데이터 저장">
             <p className="font-semibold text-foreground">저장되는 데이터</p>
             <ul className="list-disc space-y-1 pl-5">
-              <li>계정 정보(이메일, 닉네임, 프로필 이미지 URL, 계정 식별자)</li>
+              <li>
+                계정 정보(이메일, 닉네임, 계정 식별자, Google 로그인의 경우 프로필
+                이미지 URL)
+              </li>
               <li>부스 반응, 메모, 북마크, 리뷰, 커뮤니티 게시글</li>
               <li>업로드한 이미지</li>
               <li>취향 정보 및 이용 기록</li>
@@ -333,7 +376,7 @@ export default function PrivacyPage() {
               <span className="font-semibold text-foreground">
                 인스타그램 댓글 관련 정보 삭제:
               </span>{" "}
-              {CONTACT_EMAIL} 또는 @withromi2026 인스타그램 메시지로 사용자 이름을
+              {CONTACT_EMAIL} 또는 @withromi.con 인스타그램 메시지로 사용자 이름을
               알려 주시면 30일 이내에 해당 기록을 삭제합니다.
             </p>
           </Section>
@@ -346,8 +389,9 @@ export default function PrivacyPage() {
                 인프라에 보관됩니다.
               </li>
               <li>
-                인증 정보는 HttpOnly 세션 쿠키로 관리하며, 서버 접근 권한은
-                운영에 필요한 최소 범위로 제한합니다.
+                인증 정보는 웹에서는 HttpOnly 세션 쿠키로, iOS 앱에서는 기기의
+                키체인으로 관리하며, 서버 접근 권한은 운영에 필요한 최소 범위로
+                제한합니다.
               </li>
               <li>
                 Google 액세스 토큰과 리프레시 토큰을 보관하지 않으므로, 유출 시
@@ -425,23 +469,27 @@ export default function PrivacyPage() {
 
           <Section no="1" title="About the Service">
             <p>
-              Roam (the &ldquo;Service&rdquo;) is a mobile guide for visitors to
-              exhibitions and trade fairs. It helps visitors discover booths,
-              locate them on a venue floor plan, and keep a personal record of
-              what they saw.
+              Roam (the &ldquo;Service&rdquo;) is a booth discovery service that
+              helps visitors at fairs and trade shows find the booths they care
+              about. It helps visitors discover booths, locate them on a venue
+              floor plan, and keep a record of the booths they visited.
             </p>
             <p>
               The Service supports signing in with a Google Account via Google
-              OAuth. This policy explains what information the Service collects,
+              OAuth on the web, and with Sign in with Apple in the iOS app. This
+              policy explains what information the Service collects,
               how it is used, where it is stored, and how it is deleted.
             </p>
           </Section>
 
           <Section no="2" title="Information We Collect">
             <p className="font-semibold text-foreground">
-              a. Information received when you sign in with Google
+              a. Information received when you sign in
             </p>
             <p>
+              <span className="font-semibold text-foreground">
+                Web (Google Account):
+              </span>{" "}
               The Service requests only the default OAuth scopes (
               <code>openid</code>, <code>email</code>, <code>profile</code>) and
               receives the following.
@@ -471,6 +519,33 @@ export default function PrivacyPage() {
                 ],
               ]}
             />
+            <p>
+              <span className="font-semibold text-foreground">
+                iOS app (Apple Account):
+              </span>{" "}
+              The Service requests only the name scope from Apple and receives
+              the following.
+            </p>
+            <Table
+              head={["Item", "Purpose", "Stored"]}
+              rows={[
+                [
+                  "Name (if you choose to share it with Apple)",
+                  "Used only to generate a display nickname at first sign-up",
+                  "Nickname only (the original name is not stored)",
+                ],
+                [
+                  "Email address (if Apple provides it)",
+                  "Account identification",
+                  "Yes",
+                ],
+                [
+                  "Apple account identifier",
+                  "Matching you to the same account on return visits",
+                  "Yes",
+                ],
+              ]}
+            />
 
             <p className="pt-2 font-semibold text-foreground">
               b. Information generated through your use of the Service
@@ -484,6 +559,11 @@ export default function PrivacyPage() {
                 activity (used to personalize recommendations)
               </li>
               <li>Search queries made within the Service</li>
+              <li>
+                Messages you send with &ldquo;의견 보내기&rdquo; (Send feedback)
+                (stored with the version, screen, fair, and device
+                identifier, and linked to your account if you are signed in)
+              </li>
             </ul>
 
             <p className="pt-2 font-semibold text-foreground">
@@ -496,8 +576,11 @@ export default function PrivacyPage() {
                 viewed, coarse device and browser information)
               </li>
               <li>
-                A random identifier created for each app install (not an
-                advertising identifier; used only to group usage records)
+                A random identifier created for each device or browser (not an
+                advertising identifier; used only to group usage records and
+                feedback you send. The iOS app keeps it in the device Keychain,
+                so it persists if you reinstall the app, and replaces it when you
+                delete your account)
               </li>
               <li>
                 A device push token, if you allow notifications
@@ -509,7 +592,7 @@ export default function PrivacyPage() {
             </p>
             <p>
               If you comment on a post by Roam&rsquo;s Instagram account
-              (@withromi2026) with the keyword shown in the post (e.g.
+              (@withromi.con) with the keyword shown in the post (e.g.
               &ldquo;지도&rdquo;), we send you the requested link
               once as an Instagram message. To do this we receive the following
               from Meta (Instagram API).
@@ -583,8 +666,8 @@ export default function PrivacyPage() {
             <p className="font-semibold text-foreground">What is stored</p>
             <ul className="list-disc space-y-1 pl-5">
               <li>
-                Account information (email, nickname, profile image URL, account
-                identifier)
+                Account information (email, nickname, account identifier, and
+                profile image URL for Google sign-in)
               </li>
               <li>
                 Booth reactions, notes, bookmarks, reviews, and community posts
@@ -629,7 +712,7 @@ export default function PrivacyPage() {
                 [
                   "Google (Gemini API)",
                   "Generating booth and community summaries",
-                  "Exhibition and booth information and related text",
+                  "Fair and booth information and related text",
                 ],
                 [
                   "Google (Firebase Cloud Messaging)",
@@ -720,7 +803,7 @@ export default function PrivacyPage() {
                 Deleting Instagram comment data:
               </span>{" "}
               Send your Instagram username to {CONTACT_EMAIL} or as an Instagram
-              message to @withromi2026, and we will delete the related records
+              message to @withromi.con, and we will delete the related records
               within 30 days.
             </p>
           </Section>
@@ -732,8 +815,9 @@ export default function PrivacyPage() {
                 Stored data resides on infrastructure with encryption at rest.
               </li>
               <li>
-                Authentication uses HttpOnly session cookies, and server access
-                is limited to the minimum required for operations.
+                Authentication uses HttpOnly session cookies on the web and the
+                device Keychain in the iOS app, and server access is limited to
+                the minimum required for operations.
               </li>
               <li>
                 Because we never persist Google access or refresh tokens, a
