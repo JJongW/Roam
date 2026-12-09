@@ -267,6 +267,16 @@ const permissions = Object.fromEntries(permissionRows.map((p) => [p.participantI
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const publicUrl = (key: string) => `${supabaseUrl.replace(/\/$/, "")}/storage/v1/object/public/${manifest.bucket}/${key}`;
 
+// brands.v1 파일의 웹 주소로도 운영 브랜드를 맞춘다(파일 키가 운영에 안 남은 브랜드). 파일이 없으면 빈 목록.
+const brandsV1Path = resolve(`data/brands/${manifest.exhibitionSlug}.json`);
+const localBrandsFile: { key: string; instagramUrl?: string; websiteUrl?: string }[] = existsSync(brandsV1Path)
+  ? (JSON.parse(readFileSync(brandsV1Path, "utf8")).brands ?? []).map((b: { key: string; instagramUrl?: string; websiteUrl?: string }) => ({
+      key: b.key,
+      instagramUrl: b.instagramUrl,
+      websiteUrl: b.websiteUrl,
+    }))
+  : [];
+
 const plans = planReceivedIntake({
   manifest,
   graph,
@@ -278,6 +288,7 @@ const plans = planReceivedIntake({
   publicUrl,
   evidenceBase: manifest.root,
   fairNames: exhibitionName ? [exhibitionName] : [],
+  localBrands: localBrandsFile,
 });
 
 const backup = join(outDir, `brand-received-${manifest.exhibitionSlug}-${apply ? "before-apply" : "dry-run"}-${stamp}.json`);

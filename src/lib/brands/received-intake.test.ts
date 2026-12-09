@@ -324,6 +324,83 @@ describe("planReceivedIntake", () => {
   });
 });
 
+// ── 웹 도메인으로 맞추기(2026-12-09, 공디와 에센시에르처럼 운영 브랜드에 파일 키가 안 남은 경우) ──
+describe("planReceivedIntake — brands.v1 웹 도메인", () => {
+  /** 부스, 파일 키, 인스타로는 못 맞추는 모양: 운영 브랜드는 파일 키가 없고 인스타도 비었다. */
+  const domainCase = (over: { ex?: Partial<ExhibitorGraph["exhibitors"][number]>; extra?: ExhibitorGraph["exhibitors"]; local?: { key: string; instagramUrl?: string; websiteUrl?: string }[] } = {}) => {
+    const m = scan();
+    m.brands[0] = { ...m.brands[0], organizerNo: undefined, boothCode: undefined };
+    const g = graph();
+    g.exhibitors = [{ id: "ex1", canonicalName: "꽃잠", websiteUrl: "https://www.kkotjam.co.kr/", ...over.ex }, ...(over.extra ?? [])];
+    g.assignments = [];
+    return planReceivedIntake({
+      manifest: m,
+      graph: g,
+      exhibitionId: "e1",
+      booths: [],
+      fields: [],
+      permissions: {},
+      disk: new Map([["꽃잠 - kkotjam/1.jpg", { sha256: SHA, bytes: 100 }]]),
+      publicUrl: (k) => `https://cdn/${k}`,
+      evidenceBase: "/disk",
+      localBrands: over.local ?? [{ key: "ny-66", instagramUrl: "https://www.instagram.com/kkotjam/", websiteUrl: "https://kkotjam.co.kr" }],
+    })[0];
+  };
+
+  it("brands.v1 파일 웹 주소가 운영 브랜드 웹 주소와 겹치면 맞춘다(www, 끝 / 차이는 같다)", () => {
+    const p = domainCase();
+    expect(p.errors).toEqual([]);
+    expect(p.exhibitorId).toBe("ex1");
+    expect(p.matchedBy).toEqual(["domain"]);
+    expect(p.intro.action).toBe("write");
+  });
+
+  it("brands.v1 파일 브랜드가 없거나 웹 주소가 없으면 예전처럼 이름만 같아요로 멈춘다", () => {
+    expect(domainCase({ local: [] }).errors.join(" ")).toMatch(/이름만/);
+    expect(domainCase({ local: [{ key: "ny-66" }] }).errors.join(" ")).toMatch(/이름만/);
+  });
+
+  it("도메인은 같은데 양쪽 인스타가 다르면 잇지 않고 사람이 본다(에이비엠티 모양)", () => {
+    const p = domainCase({ ex: { instagramUrl: "https://www.instagram.com/kkotjam_looking/" } });
+    expect(p.exhibitorId).toBeNull();
+    expect(p.errors.join(" ")).toMatch(/인스타가 달라요\(받은 자료 @kkotjam, 운영 @kkotjam_looking\)/);
+    expect(p.intro.action).toBe("none");
+    expect(p.photos.uploads).toEqual([]);
+  });
+
+  it("운영 브랜드 인스타가 비어 있으면 도메인만으로 잇는다", () => {
+    expect(domainCase({ ex: { instagramUrl: undefined } }).exhibitorId).toBe("ex1");
+  });
+
+  it("도메인이 운영 브랜드 여럿에 겹치면 맞추지 않는다", () => {
+    const p = domainCase({ extra: [{ id: "ex9", canonicalName: "다른 곳", websiteUrl: "https://kkotjam.com/" }] });
+    expect(p.exhibitorId).toBeNull();
+    expect(p.errors.join(" ")).toMatch(/여러 브랜드에 겹쳐요/);
+    expect(p.errors.join(" ")).not.toMatch(/이름만/);
+  });
+
+  it("brands.v1 파일 안에서 같은 도메인을 여러 브랜드가 쓰면 맞추지 않는다", () => {
+    const p = domainCase({
+      local: [
+        { key: "ny-66", websiteUrl: "https://kkotjam.co.kr" },
+        { key: "ny-67", websiteUrl: "https://kkotjam.co.kr/shop" },
+      ],
+    });
+    expect(p.exhibitorId).toBeNull();
+    expect(p.errors.join(" ")).toMatch(/여러 브랜드에 겹쳐요/);
+  });
+
+  it("다른 신호로 맞으면 도메인 겹침은 경고로만 남긴다", () => {
+    const p = domainCase({
+      ex: { brandKeys: ["brands.v1:newyear-store-2026#ny-66"] },
+      extra: [{ id: "ex9", canonicalName: "다른 곳", websiteUrl: "https://kkotjam.com/" }],
+    });
+    expect(p.exhibitorId).toBe("ex1");
+    expect(p.matchedBy).toEqual(["brandKey"]);
+    expect(p.warnings.join(" ")).toMatch(/여러 브랜드에 겹쳐요/);
+  });
+});
+
 describe("isOrganizerPhotosField, brandSentSource", () => {
   it("주최 측 사진만 든 collected 칸", () => {
     expect(isOrganizerPhotosField(fieldOf("photos", [{ path: "/booths/x.webp", scope: "s" }], "collected"))).toBe(true);
