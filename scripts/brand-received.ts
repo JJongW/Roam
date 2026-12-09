@@ -17,6 +17,10 @@
  *   - Storage 공개 버킷(manifest.bucket)에 고른 사진(내용 해시 열쇠, 덮지 않음, 8MB 넘으면 줄여서)
  *   - brand_profile_field photos(reviewed), intro(artist_confirmed, 브랜드가 쓴 그대로) — 조건부 쓰기라 드라이런 뒤 바뀐 칸은 건너뜀
  *   - participant_permission(granted + sent-photo)과 VOC 한 줄
+ *   가져온 사진, 서비스만(manifest brands[].mode "service-only", 소개.md "## 가져온 사진" + "## 공식 페이지 원문"):
+ *   - 사진은 같은 버킷에 올리고 photos 칸(reviewed, 사진마다 원본 주소 source, 출처 `roam-fetched:`)에 쓴다
+ *   - 소개는 "## Roam 부스 요약"을 intro 칸 reviewed로(말투 게이트 통과만, 원문은 "## 공식 페이지 원문")
+ *   - participant_permission과 VOC는 쓰지도 바꾸지도 않는다(인스타 게시 허락이 아니다)
  * 되돌리기: 적용 직전 백업(data/intake/_backup/brand-received-…-before-apply-….json)의 칸을 그대로 되쓴다(--restore).
  *
  * `.env`는 이 체크아웃, 없으면 본 체크아웃에서 읽는다. 값은 출력하지 않는다.
@@ -112,8 +116,15 @@ if (argv.includes("--scan")) {
         .filter(isPhotoFile)
         .sort((a, b) => a.localeCompare(b, "en", { numeric: true }))
         .map((f) => ({ file: nfc(f), sha256: sha256(join(dir, f)), bytes: statSync(join(dir, f)).size, ...dims(join(dir, f)) }));
-      const otherFiles = files.filter((f) => !isPhotoFile(f) && nfc(f) !== "소개.md").map(nfc);
-      return { folder: nfc(n), md: mdName ? readFileSync(join(dir, mdName), "utf8") : null, photos, otherFiles };
+      const sourcesName = files.find((f) => nfc(f) === "sources.md");
+      const otherFiles = files.filter((f) => !isPhotoFile(f) && nfc(f) !== "소개.md" && nfc(f) !== "sources.md").map(nfc);
+      return {
+        folder: nfc(n),
+        md: mdName ? readFileSync(join(dir, mdName), "utf8") : null,
+        sourcesMd: sourcesName ? readFileSync(join(dir, sourcesName), "utf8") : null,
+        photos,
+        otherFiles,
+      };
     });
 
   const manifest = scanToManifest({ exhibitionSlug: slug, bucket: "brand-photos", root, scannedAt: new Date().toISOString().slice(0, 10), folders, local });
@@ -126,6 +137,11 @@ if (argv.includes("--scan")) {
       b.intro.removed = b.intro.removed.map(redact);
     }
     if (b.permission.quote) b.permission.quote = redact(b.permission.quote);
+    if (b.roamIntro) {
+      const d = redact(b.roamIntro.display);
+      const o = redact(b.roamIntro.original);
+      b.roamIntro = { ...b.roamIntro, display: d, original: o, ...(b.roamIntro.evidence ? { evidence: redact(b.roamIntro.evidence) } : {}) };
+    }
   }
   mkdirSync(dirname(out), { recursive: true });
   writeFileSync(out, `${JSON.stringify(manifest, null, 1)}\n`);
@@ -140,16 +156,19 @@ if (argv.includes("--scan")) {
     `폴더 ${s.folders}, 로컬 파일과 맞춤 ${s.matchedLocal}, 못 맞춤 ${s.unmatchedLocal.length}`,
     `소개 그대로 씀 ${s.introUse}, 소개 사람 확인 ${s.introReview}`,
     `사진 씀 ${s.photoBrandsUse}곳 ${s.photosUse}장, 사진 사람 확인 ${s.photoBrandsReview}곳, 사진 있는데 허락 없음 ${s.photoBrandsNone}곳`,
+    `가져온 사진, 서비스만 ${s.serviceOnly}곳: 사진 고름 ${s.serviceOnlyPhotoBrands}곳 ${s.serviceOnlyPhotos}장, Roam 부스 요약 씀 ${s.serviceOnlyIntroUse}곳 (허락 기록은 쓰지 않아요)`,
     s.duplicates.length ? `같은 번호 폴더 여럿: ${s.duplicates.join(", ")}` : "",
     "",
   ];
   for (const b of manifest.brands) {
-    const needs = b.intro?.status === "review" || b.permission.status === "review" || !b.brandKey || b.notes.length;
+    const needs = b.intro?.status === "review" || b.roamIntro?.status === "review" || b.permission.status === "review" || !b.brandKey || b.notes.length;
     if (!needs) continue;
     review.push(`## ${b.name} (${b.folder})`, "");
     if (!b.brandKey) review.push("- 로컬 파일과 못 맞췄어요");
     for (const n of b.notes) review.push(`- ${n}`);
     if (b.permission.status === "review") review.push(`- 사진 확인: ${[...b.permission.restrictions, b.photoOrigin !== "sent" ? `출처 ${b.photoOrigin}` : ""].filter(Boolean).join(", ")}`);
+    if (b.mode === "service-only") review.push("- 가져온 사진, 서비스만(사진과 Roam 부스 요약만, 허락 기록 안 씀)");
+    if (b.roamIntro?.status === "review") review.push(`- Roam 부스 요약 확인: ${b.roamIntro.reasons.join(", ")}`);
     if (b.intro?.status === "review") review.push(`- 소개 확인(${b.intro.heading}): ${b.intro.reasons.join(", ")}`, "", "```", b.intro.text, "```");
     review.push("");
   }
@@ -205,7 +224,9 @@ if (restorePath) {
   process.exit(0);
 }
 
-const { receivedManifestSchema, planReceivedIntake, summarizePlan, brandSentSource } = await import("@/lib/brands/received-intake");
+const { receivedManifestSchema, planReceivedIntake, summarizePlan, brandSentSource, roamFetchedSource, describePlanWrites } = await import(
+  "@/lib/brands/received-intake"
+);
 const { parseFieldValue } = await import("@/lib/brands/profile");
 const { RESIZE } = await import("@/lib/brands/photo-intake");
 const { createClient } = await import("@supabase/supabase-js");
@@ -230,6 +251,9 @@ for (const b of manifest.brands) {
 }
 
 const exhibitionId = await repo.getExhibitionIdBySlug(manifest.exhibitionSlug);
+const exhibitionName = exhibitionId
+  ? (await repo.getExhibition(manifest.exhibitionSlug, { includeUnpublished: true }))?.exhibition.name
+  : undefined;
 const [graph, outreach] = await Promise.all([repo.loadExhibitorGraph(), repo.hasParticipantOutreach()]);
 if (!outreach) {
   console.error("✗ participant_permission 테이블이 운영에 없어요(0062). 허락을 쓸 자리가 없어 멈춰요");
@@ -253,6 +277,7 @@ const plans = planReceivedIntake({
   disk,
   publicUrl,
   evidenceBase: manifest.root,
+  fairNames: exhibitionName ? [exhibitionName] : [],
 });
 
 const backup = join(outDir, `brand-received-${manifest.exhibitionSlug}-${apply ? "before-apply" : "dry-run"}-${stamp}.json`);
@@ -265,9 +290,13 @@ console.log(`행사 ${manifest.exhibitionSlug}: ${exhibitionId ?? "운영에 없
 for (const p of plans) {
   const mark = p.errors.length ? "✗" : "·";
   console.log(
-    `${mark} ${p.name}: 브랜드 ${p.exhibitorId ?? "?"}(${p.matchedBy.join("+") || "-"}), 소개 ${p.intro.action}, 사진 ${p.photos.action}${p.photos.uploads.length ? ` ${p.photos.uploads.length}장` : ""}, 허락 ${p.permission.action}`,
+    `${mark} ${p.name}${p.mode === "service-only" ? " [가져온 사진, 서비스만]" : ""}: 브랜드 ${p.exhibitorId ?? "?"}(${p.matchedBy.join("+") || "-"}), 소개 ${p.intro.action}, 사진 ${p.photos.action}${p.photos.uploads.length ? ` ${p.photos.uploads.length}장` : ""}, 허락 ${p.permission.action}`,
   );
   for (const e of p.errors) console.log(`    오류 ${e}`);
+  const { writes, skips } = describePlanWrites(p);
+  if (writes.length) console.log(`    쓰는 것: ${writes.join(", ")}`);
+  if (skips.length) console.log(`    안 쓰는 것: ${skips.join(", ")}`);
+  for (const w of p.warnings.filter((x) => x.startsWith("소개 말투 게이트") || x.startsWith("소개 확인"))) console.log(`    ${w}`);
 }
 console.log(JSON.stringify(summarizePlan(plans), null, 1));
 
@@ -297,11 +326,11 @@ const result = { intro: 0, photos: 0, permission: 0, changed: 0 };
 for (const p of plans) {
   if (p.errors.length || !p.exhibitorId) continue;
   const b = manifest.brands.find((x) => x.key === p.key && x.folder === p.folder)!;
-  const source = brandSentSource(manifest.exhibitionSlug, b.folder);
+  const source = p.mode === "service-only" ? roamFetchedSource(manifest.exhibitionSlug, b.folder) : brandSentSource(manifest.exhibitionSlug, b.folder);
   const subject = { exhibitorId: p.exhibitorId };
 
-  // 허락이 먼저 서야 사진이 화면에 나온다. 허락 → 사진 순서.
-  if ((p.permission.action === "write" || p.permission.action === "extend") && p.participantId && p.permission.patch) {
+  // 보낸 사진은 허락을 먼저 쓰고 사진을 쓴다. 서비스만(가져온 사진)은 허락을 쓰지 않는다 — 인스타 게시 허락이 아니다.
+  if (p.mode !== "service-only" && (p.permission.action === "write" || p.permission.action === "extend") && p.participantId && p.permission.patch) {
     const saved = await repo.upsertParticipantPermission(p.participantId, p.permission.patch, actor);
     if (saved) {
       result.permission++;
@@ -335,11 +364,11 @@ for (const p of plans) {
     else result.changed++;
   }
 
-  if (p.intro.action === "write" && p.intro.text) {
-    // 브랜드가 쓴 그대로: 원문과 화면 문장이 같다. 상태 artist_confirmed라 워커와 다시 쓰기가 건드리지 않는다.
-    const value = parseFieldValue(subject, "intro", { original: p.intro.text, display: p.intro.text });
+  if (p.intro.action === "write" && p.intro.write) {
+    // 보낸 글: artist_confirmed { original=display=보낸 글 }. 서비스만: reviewed { original 공식 원문, display Roam 요약, gate }.
+    const value = parseFieldValue(subject, "intro", p.intro.write.value);
     if (!value.ok) throw new Error(`${p.name} 소개 값이 틀려요: ${value.message}`);
-    const r = await repo.upsertProfileFieldIfUnchanged({ subject, field: "intro", value: value.value, sources: [source], status: "artist_confirmed", actor }, p.intro.expected);
+    const r = await repo.upsertProfileFieldIfUnchanged({ subject, field: "intro", value: value.value, sources: [source], status: p.intro.write.status, actor }, p.intro.expected);
     if (r.ok) result.intro++;
     else result.changed++;
   }

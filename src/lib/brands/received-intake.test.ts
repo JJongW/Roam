@@ -1,18 +1,24 @@
 import { describe, expect, it } from "vitest";
 import {
   brandSentSource,
+  describePlanWrites,
   extractBrandIntro,
+  isServiceOnlyFolder,
   isOrganizerPhotosField,
   organizerNoOfBooth,
   parseReceivedMd,
   permissionEvidence,
   photoOrigin,
+  photoSourceUrls,
   planReceivedIntake,
   receivedManifestSchema,
+  roamFetchedSource,
   scanToManifest,
   splitFolder,
   type ReceivedManifest,
 } from "./received-intake";
+import { isBrandSentIntro } from "@/lib/brands/intro";
+import { checkPublishPermissions } from "@/lib/instagram/permission-gate";
 import type { ExhibitorGraph, ProfileField } from "@/lib/types";
 
 const SHA = "a".repeat(64);
@@ -325,5 +331,155 @@ describe("isOrganizerPhotosField, brandSentSource", () => {
   });
   it("출처 문자열은 brand-sent:로 시작한다(intro.ts isBrandSentIntro와 맞물림)", () => {
     expect(brandSentSource("newyear-store-2026", "꽃잠 - kkotjam")).toBe("brand-sent:instagram-dm/newyear-store-2026/꽃잠 - kkotjam/소개.md");
+  });
+});
+
+// ── 가져온 사진, 서비스만(2026-12-09) ──
+const fetchedMd = `# 믹스앤매치 (@mix.match.official)
+
+- 인스타: https://www.instagram.com/mix.match.official/
+- 출처: 홈테이블데코페어 2026 공식 참가업체 디렉터리(Roam data/brands/hometabledeco-2026.json, 키 htd-def70983)
+- 처리: 카드뉴스 제외, 서비스만(12-09 Ted)
+
+## Roam 부스 요약
+대구에서 운영하는 침구 브랜드예요. 순면과 극세사 이불 세트를 줄무늬와 단색으로 만들어요.
+
+## 공식 페이지 원문 (mixmatch.co.kr, 고치지 않음)
+- 사이트 제목: "믹스앤매치 | 취향을 연구합니다."
+
+## 확인한 사실
+- 대표 상품: 순면 차렵이불, 극세사 겨울 이불
+
+## 가져온 사진 (Roam이 공개 상품 페이지에서 받음, 브랜드가 보낸 사진 아님)
+1.jpg 이불세트, 2.jpg 차렵이불. 원본 주소는 sources.md
+`;
+const fetchedSources = `| 파일 | 상품 | 원본 주소 |
+|---|---|---|
+| 1.jpg | 이불세트 | https://mixmatch.co.kr/web/product/big/1.jpg |
+`;
+const scanFetched = (mdText = fetchedMd) =>
+  scanToManifest({
+    exhibitionSlug: "hometabledeco-2026",
+    bucket: "brand-photos",
+    root: "/disk",
+    scannedAt: "2026-12-09",
+    folders: [
+      {
+        folder: "믹스앤매치 - mix.match.official",
+        md: mdText,
+        sourcesMd: fetchedSources,
+        photos: [
+          { file: "1.jpg", sha256: SHA, bytes: 100 },
+          { file: "2.jpg", sha256: SHA2, bytes: 100 },
+        ],
+        otherFiles: [],
+      },
+    ],
+    local: { brands: [{ key: "htd-def70983", name: "믹스앤매치" }], booths: [] },
+  });
+const fetchedGraph = (): ExhibitorGraph => ({
+  exhibitors: [{ id: "ex1", canonicalName: "믹스앤매치", instagramUrl: "https://www.instagram.com/mix.match.official/" }],
+  participants: [{ id: "pt1", exhibitorId: "ex1", exhibitionId: "e1", displayName: "믹스앤매치" }],
+  assignments: [],
+  candidates: [],
+});
+const planFetched = (over: { manifest?: ReceivedManifest; fields?: ProfileField[]; permissions?: Record<string, { status: "granted" | "sent" | "not-sent"; allowedUse: string[] }> } = {}) =>
+  planReceivedIntake({
+    manifest: over.manifest ?? scanFetched(),
+    graph: fetchedGraph(),
+    exhibitionId: "e1",
+    booths: [],
+    fields: over.fields ?? [],
+    permissions: over.permissions ?? {},
+    disk: new Map([["믹스앤매치 - mix.match.official/1.jpg", { sha256: SHA, bytes: 100 }]]),
+    publicUrl: (k) => `https://cdn/${k}`,
+    evidenceBase: "/disk",
+    fairNames: ["홈테이블데코페어 2026"],
+  })[0];
+
+describe("가져온 사진, 서비스만", () => {
+  it("photoSourceUrls는 sources.md 표에서 파일별 원본 주소를 읽는다", () => {
+    expect([...photoSourceUrls(fetchedSources)]).toEqual([["1.jpg", "https://mixmatch.co.kr/web/product/big/1.jpg"]]);
+  });
+
+  it("'가져온 사진'과 '공식 페이지 원문'이 있고 받은 칸이 없으면 서비스만으로 읽는다", () => {
+    const sections = parseReceivedMd(fetchedMd).sections;
+    expect(isServiceOnlyFolder(sections, 2)).toBe(true);
+    // 브랜드에게 받은 칸이 있으면 기존 흐름(보낸 자료)
+    expect(isServiceOnlyFolder([...sections, { heading: "받은 답장 (2026-12-09)", body: "사진 보내 드려요" }], 2)).toBe(false);
+    // 공식 페이지 원문이 없으면 아님
+    expect(isServiceOnlyFolder(sections.filter((s) => !s.heading.startsWith("공식")), 2)).toBe(false);
+  });
+
+  it("scan: mode service-only, 허락은 none, 원본 주소 있는 사진만 고르고, 소개는 Roam 부스 요약", () => {
+    const m = scanFetched();
+    expect(receivedManifestSchema.parse(m)).toBeTruthy();
+    const b = m.brands[0];
+    expect(b.mode).toBe("service-only");
+    expect(b.brandKey).toBe("brands.v1:hometabledeco-2026#htd-def70983");
+    expect(b.permission.status).toBe("none");
+    expect(b.photos.map((p) => [p.use, p.sourceUrl])).toEqual([
+      [true, "https://mixmatch.co.kr/web/product/big/1.jpg"],
+      [false, undefined],
+    ]);
+    expect(b.intro).toBeNull();
+    expect(b.roamIntro).toMatchObject({ status: "use", display: expect.stringMatching(/^대구에서/), original: expect.stringMatching(/취향을 연구합니다/) });
+    expect(b.notes.join(" ")).toMatch(/2\.jpg는 sources\.md에 원본 주소가 없어/);
+  });
+
+  it("plan: 사진은 올리고 출처를 남기며, 소개는 reviewed + 게이트, 허락은 쓰지 않는다", () => {
+    const p = planFetched();
+    expect(p.errors).toEqual([]);
+    expect(p.mode).toBe("service-only");
+    expect(p.photos.action).toBe("fill");
+    expect(p.photos.value).toEqual([
+      { path: `https://cdn/hometabledeco-2026/ex1/${SHA.slice(0, 16)}.jpg`, scope: expect.stringMatching(/서비스만/), source: "https://mixmatch.co.kr/web/product/big/1.jpg" },
+    ]);
+    expect(p.intro.action).toBe("write");
+    expect(p.intro.write).toMatchObject({ status: "reviewed", value: { gate: { ok: true } } });
+    expect(p.permission).toEqual({ action: "none" });
+    const d = describePlanWrites(p);
+    expect(d.writes.join(" ")).toMatch(/Storage 사진 1장/);
+    expect(d.skips.join(" ")).toMatch(/participant_permission/);
+    expect(d.writes.join(" ")).not.toMatch(/participant_permission/);
+  });
+
+  it("plan: 지금 허락이 답 전(not-sent)이어도 바꾸지 않는다", () => {
+    const p = planFetched({ permissions: { pt1: { status: "not-sent", allowedUse: [] } } });
+    expect(p.permission).toEqual({ action: "none" });
+    expect(p.photos.action).toBe("fill");
+  });
+
+  it("plan: 말투 게이트가 걸리면 소개를 쓰지 않고 review로 멈춘다(사진은 그대로)", () => {
+    const m = scanFetched();
+    m.brands[0].roamIntro = { ...m.brands[0].roamIntro!, display: "홈테이블데코페어 2026에서 꼭 가 보세요." };
+    const p = planFetched({ manifest: m });
+    expect(p.intro.action).toBe("review");
+    expect(p.intro.write).toBeUndefined();
+    expect(p.warnings.join(" ")).toMatch(/소개 말투 게이트/);
+    expect(p.photos.action).toBe("fill");
+  });
+
+  it("plan: 브랜드가 보낸 소개(artist_confirmed)는 덮지 않는다", () => {
+    const p = planFetched({ fields: [fieldOf("intro", { original: "보낸 글", display: "보낸 글이에요." }, "artist_confirmed")] });
+    expect(p.intro.action).toBe("conflict");
+  });
+
+  it("출처 문자열은 roam-fetched:로 시작하고 brand-sent:가 아니다(보낸 소개로 치지 않음)", () => {
+    expect(roamFetchedSource("hometabledeco-2026", "믹스앤매치 - mix.match.official")).toBe("roam-fetched:hometabledeco-2026/믹스앤매치 - mix.match.official/소개.md");
+    expect(isBrandSentIntro({ status: "reviewed", sources: [roamFetchedSource("hometabledeco-2026", "x")] })).toBe(false);
+  });
+
+  it("인스타 게시 허락 문은 서비스만 사진을 게시 허락으로 보지 않는다", () => {
+    // 서비스만 적용 뒤의 상태: photos 칸은 reviewed로 있지만 허락 기록은 없다(계획이 permission을 쓰지 않음).
+    const p = planFetched();
+    expect(p.permission.patch).toBeUndefined();
+    const reasons = checkPublishPermissions([{ participantId: "pt1", uses: ["photo"] }], {
+      participants: new Map([["pt1", { exhibitorId: "ex1", displayName: "믹스앤매치" }]]),
+      permissions: new Map(),
+      outreach: new Map(),
+      logs: [],
+    });
+    expect(reasons.join(" ")).toMatch(/허락 기록이 없어요/);
   });
 });
