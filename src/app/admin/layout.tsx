@@ -37,7 +37,15 @@ export default async function AdminLayout({
   const [counts, scope, actor] = await Promise.all([navCounts(), getAdminFairScope(), getAdminActor()]);
   // 내 자리는 이메일만 보인다. 이메일이 아니면(로그인 사용자 id) 보이지 않는다.
   const me = actor && actor.includes("@") ? actor : null;
-  const fairs = scope.exhibitions.map((e) => ({ id: e.id, slug: e.slug, name: e.name, startDate: e.startDate }));
+  // unpublished: 0101 이후 안 올린 행사만 true. 칸이 없으면(undefined, 0101 적용 전) 표시하지 않는다.
+  const fairs = scope.exhibitions.map((e) => ({
+    id: e.id,
+    slug: e.slug,
+    name: e.name,
+    startDate: e.startDate,
+    endDate: e.endDate,
+    unpublished: e.publishedAt === null,
+  }));
   return (
     <div className="flex min-h-dvh">
       <AdminSidebar counts={counts} me={me} />
