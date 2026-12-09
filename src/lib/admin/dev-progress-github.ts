@@ -5,7 +5,8 @@ import { DOC_REPOS, TOKEN_ENV, type DocRepo } from "@/lib/admin/decisions";
 import type { CompareResult, GhPr, PrRef, ReviewInfo } from "@/lib/admin/dev-progress";
 
 type Env = Record<string, string | undefined>;
-export type Gh<T> = { ok: true; data: T } | { ok: false; reason: string };
+/** notFound: 레포는 읽히는데 그 경로가 없음(권한 문제가 아님). 아직 안 만든 파일을 "없음"으로 보일 때 쓴다. */
+export type Gh<T> = { ok: true; data: T } | { ok: false; reason: string; notFound?: boolean };
 
 /** 토큰에 켤 권한 이름(세분화된 토큰 화면의 이름 그대로). */
 export type GhPermission = "Pull requests" | "Commit statuses" | "Deployments" | "Contents" | "Checks";
@@ -33,7 +34,10 @@ export function githubClient(env: Env = process.env, fetchImpl: typeof fetch = f
           // 404는 "파일이 없음"과 "권한 없음"이 같은 모양이라 레포 자체가 읽히는지 한 번 더 본다(Metadata, 늘 켜져 있음).
           let repoReadable: boolean | null = null;
           if (res.status === 404 && token) repoReadable = await call("").then((r) => r.ok, () => null);
-          return { ok: false, reason: reasonOf(res.status, repo, perm, !!token, res.headers.get("x-ratelimit-remaining"), { path, repoReadable }) };
+          const reason = reasonOf(res.status, repo, perm, !!token, res.headers.get("x-ratelimit-remaining"), { path, repoReadable });
+          // 공개 레포는 토큰 없이도 404가 곧 없음이다.
+          const notFound = res.status === 404 && (repoReadable === true || (!token && !DOC_REPOS[repo].private));
+          return notFound ? { ok: false, reason, notFound } : { ok: false, reason };
         }
         return { ok: true, data: (opts.raw ? await res.text() : await res.json()) as T };
       } catch {
