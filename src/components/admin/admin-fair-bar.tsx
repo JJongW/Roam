@@ -133,12 +133,20 @@ export function AdminFairBar({ fairs, selectedId }: { fairs: FairOption[]; selec
   return (
     <div className="flex items-center gap-2">
       <span className="shrink-0 text-sm font-semibold text-muted-foreground">행사</span>
-      <div ref={rootRef} className="relative w-56 max-w-full">
+      {/* Tab 등으로 포커스가 패널 밖으로 나가면 닫는다. 바깥 누르기는 pointerdown에서 닫는다(relatedTarget이 비는 경우). */}
+      <div
+        ref={rootRef}
+        className="relative w-56 max-w-full"
+        onBlur={(e) => {
+          const next = e.relatedTarget as Node | null;
+          if (open && next && !rootRef.current?.contains(next)) setOpen(false);
+        }}
+      >
         <button
           ref={triggerRef}
           type="button"
           aria-label="볼 행사 고르기"
-          aria-haspopup="listbox"
+          aria-haspopup="dialog"
           aria-expanded={open}
           disabled={pending}
           onClick={() => (open ? setOpen(false) : openPanel())}
@@ -155,7 +163,7 @@ export function AdminFairBar({ fairs, selectedId }: { fairs: FairOption[]; selec
         </button>
 
         {open && (
-          <div className="absolute left-0 top-full z-50 mt-1 flex w-80 max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-[var(--shadow-pop)]">
+          <div className="absolute left-0 top-full z-50 mt-1 flex w-80 max-w-[calc(100vw-5rem)] flex-col overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-[var(--shadow-pop)]">
             <div className="flex items-center gap-2 border-b border-border px-3">
               <Search className="size-4 shrink-0 text-muted-foreground" />
               <input
@@ -176,7 +184,7 @@ export function AdminFairBar({ fairs, selectedId }: { fairs: FairOption[]; selec
                 className="h-11 w-full bg-transparent text-base outline-none placeholder:text-muted-foreground md:text-sm"
               />
             </div>
-            <ul ref={listRef} id={listId} role="listbox" aria-label="행사" className="max-h-80 overflow-y-auto overscroll-contain p-1.5">
+            <ul ref={listRef} id={listId} tabIndex={-1} role="listbox" aria-label="행사" className="max-h-80 overflow-y-auto overscroll-contain p-1.5">
               {list.groups.map((g, gi) => (
                 <li key={g.key} role="presentation">
                   <div className="px-2 pb-1 pt-2 text-xs font-semibold text-muted-foreground">{g.label}</div>
