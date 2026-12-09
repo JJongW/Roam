@@ -74,7 +74,8 @@ export const FIELD_VALUE_SCHEMAS = {
   why: z
     .object({ summary: text(400), original: z.string().trim().max(4000).optional() })
     .strict(),
-  photos: list(z.object({ path: text(1000), scope: text(200) }).strict(), 20),
+  /** source = 원본 주소(Roam이 공개 페이지에서 가져온 사진만, 2026-12-09). 브랜드가 보낸 사진은 비운다. */
+  photos: list(z.object({ path: text(1000), scope: text(200), source: z.url().max(1000).optional() }).strict(), 20),
   /**
    * 설명 문장(2026-11-03 Ted 결정). 원문은 그대로 두고, 앱에 보일 말투 변환본(display)을
    * 따로 둔다. display의 출처는 원문이다. gate는 결정적 게이트(tone-gate.ts) 결과.

@@ -18,11 +18,22 @@
  *   - 사진: brand_profile_field photos를 reviewed로(Storage brand-photos 버킷, 내용 해시 열쇠). 지금 칸이 비었거나
  *     주최 측 사진만 든 collected(brands.v1이 넣은 것)면 쓴다. 주최 측 사진은 booth.images로 계속 뒤에 나온다.
  *   - 허락: participant_permission을 granted + sent-photo로(아직 답 전 상태일 때만, 거절이나 철회는 건드리지 않는다).
+ *
+ * 가져온 사진, 서비스만(mode "service-only", 2026-12-09, Ted 12-08 기준 "서비스의 사진과 소개는 허락과 상관없이 들어가고,
+ * 허락과 연락 기록은 인스타 카드뉴스 게시에만"):
+ *   - 소개.md에 "## 가져온 사진"(또는 사진 없음)과 "## 공식 페이지 원문"이 있고 브랜드에게 받은 칸이 없는 폴더.
+ *   - 사진: Roam이 공개 페이지에서 받은 사진을 Storage에 올리고 photos 칸(reviewed)에 쓴다. 사진마다 원본 주소(source)를
+ *     sources.md 표에서 읽어 남긴다. 원본 주소가 없는 사진은 고르지 않는다.
+ *   - 소개: "## Roam 부스 요약"을 display, "## 공식 페이지 원문"을 original로 intro 칸(reviewed)에. 어드민 "공식 소개"와
+ *     같은 말투 게이트(tone-gate.ts mode intro)를 돌려 결과를 값에 같이 두고, 게이트가 걸리면 쓰지 않고 review로 멈춘다.
+ *   - participant_permission과 VOC는 쓰지도 바꾸지도 않는다. 인스타 게시 허락 문(lib/instagram/permission-gate.ts)은
+ *     허락 기록만 보므로 이 사진은 게시 허락이 되지 않는다.
  */
 import { z } from "zod";
 import { brandKeyIdentity, flatName, identityKeys } from "@/lib/exhibitor/identity";
 import { BRAND_SENT_SOURCE_PREFIX } from "@/lib/brands/intro";
 import { storageKey, needsResize, contentType } from "@/lib/brands/photo-intake";
+import { checkToneConversion } from "@/lib/brands/tone-gate";
 import type { BrandContactStatus, ExhibitorGraph, ProfileField } from "@/lib/types";
 
 export const RECEIVED_MANIFEST_VERSION = "brand-received.v1";
@@ -227,6 +238,68 @@ export function permissionEvidence(sections: MdSection[]): { quote: string | nul
   return { quote, restrictions };
 }
 
+// ── 가져온 사진, 서비스만 ──────────────────────────────────────────────────
+
+/** 브랜드에게 받은 자료 칸(받은 사진, 받은 답장, 받은 메일, DM 원문, 메일 원문). */
+const SENT_MATERIAL_HEADING = /^(받은 (사진|답장|메일)|DM 원문|메일 원문)/;
+const FETCHED_PHOTOS_HEADING = /^가져온 사진/;
+const OFFICIAL_ORIGINAL_HEADING = /^공식 페이지 원문/;
+const ROAM_SUMMARY_HEADING = /^Roam 부스 요약/;
+const FACTS_HEADING = /^확인한 사실/;
+
+/**
+ * 가져온 사진, 서비스만인 폴더인가. "## 공식 페이지 원문"이 있고, 브랜드에게 받은 칸이 없고,
+ * 사진이 있으면 "## 가져온 사진" 칸이 있어야 한다(사진 출처를 적어 둔 폴더만).
+ */
+export function isServiceOnlyFolder(sections: MdSection[], photoCount: number): boolean {
+  if (!sections.some((s) => OFFICIAL_ORIGINAL_HEADING.test(s.heading))) return false;
+  if (sections.some((s) => SENT_MATERIAL_HEADING.test(s.heading))) return false;
+  return photoCount === 0 || sections.some((s) => FETCHED_PHOTOS_HEADING.test(s.heading));
+}
+
+export interface RoamIntroCandidate {
+  /** 앱에 보일 Roam 부스 요약(해요체). */
+  display: string;
+  /** 공식 페이지 원문(고치지 않음). */
+  original: string;
+  /** 확인한 사실 칸 — 게이트가 원문에 없는 숫자와 영문을 볼 때 원문과 함께 근거로 본다. */
+  evidence?: string;
+  status: "use" | "review" | "skip";
+  reasons: string[];
+}
+
+/** "## Roam 부스 요약"과 "## 공식 페이지 원문". 둘 중 하나라도 비면 review. */
+export function extractRoamIntro(sections: MdSection[]): RoamIntroCandidate | null {
+  const body = (re: RegExp) => sections.find((s) => re.test(s.heading))?.body.trim() ?? "";
+  const display = body(ROAM_SUMMARY_HEADING);
+  const original = body(OFFICIAL_ORIGINAL_HEADING);
+  if (!display && !original) return null;
+  const reasons: string[] = [];
+  if (!display) reasons.push("Roam 부스 요약이 없어요");
+  if (!original) reasons.push("공식 페이지 원문이 없어요");
+  const evidence = body(FACTS_HEADING);
+  return {
+    display: display || original,
+    original: original || display,
+    ...(evidence ? { evidence } : {}),
+    status: reasons.length ? "review" : "use",
+    reasons,
+  };
+}
+
+/** sources.md 표(| 파일 | … | 원본 주소 |)에서 파일별 원본 주소. 줄의 마지막 http 칸을 쓴다. */
+export function photoSourceUrls(sourcesMd: string | null | undefined): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const line of nfc(sourcesMd ?? "").split("\n")) {
+    if (!line.trim().startsWith("|")) continue;
+    const cells = line.split("|").map((c) => c.trim()).filter(Boolean);
+    const file = cells[0];
+    const url = [...cells].reverse().find((c) => /^https?:\/\/\S+$/.test(c));
+    if (file && url && !out.has(file)) out.set(file, url);
+  }
+  return out;
+}
+
 // ── manifest ──────────────────────────────────────────────────────────────────
 
 const photoSchema = z
@@ -236,6 +309,8 @@ const photoSchema = z
     bytes: z.number().int().positive(),
     width: z.number().int().positive().optional(),
     height: z.number().int().positive().optional(),
+    /** 가져온 사진의 원본 주소(sources.md). 서비스만 사진은 이게 있어야 고른다. */
+    sourceUrl: z.url().max(1000).optional(),
     use: z.boolean(),
   })
   .strict();
@@ -252,6 +327,23 @@ const brandSchema = z
     brandKey: z.string().optional(),
     /** 인입 파일(data/intake/<slug>.json)에서 찾은 부스 코드. 운영 부스와 다시 맞춘다. */
     boothCode: z.string().optional(),
+    /**
+     * sent(기본, 없으면 sent) = 브랜드가 보낸 사진과 글. service-only = Roam이 공개 페이지에서 가져온 사진과
+     * Roam이 정리한 요약 — 서비스(앱과 웹)에만 쓰고 participant_permission은 쓰지 않는다.
+     */
+    mode: z.enum(["sent", "service-only"]).optional(),
+    /** service-only의 소개: Roam 부스 요약(display)과 공식 페이지 원문(original). */
+    roamIntro: z
+      .object({
+        display: z.string().trim().min(1).max(4000),
+        original: z.string().trim().min(1).max(4000),
+        evidence: z.string().max(8000).optional(),
+        status: z.enum(["use", "review", "skip"]),
+        reasons: z.array(z.string()),
+      })
+      .strict()
+      .nullable()
+      .optional(),
     intro: z
       .object({
         text: z.string().trim().min(1).max(4000),
@@ -294,6 +386,8 @@ export interface ScanFolder {
   md: string | null;
   photos: { file: string; sha256: string; bytes: number; width?: number; height?: number }[];
   otherFiles: string[];
+  /** 같은 폴더의 sources.md(가져온 사진 원본 주소 표). */
+  sourcesMd?: string | null;
 }
 
 export interface LocalRefs {
@@ -307,6 +401,11 @@ export interface LocalRefs {
 export function splitFolder(folder: string): { name: string; handle?: string } {
   const m = nfc(folder).match(/^(.*\S)\s+-\s+([A-Za-z0-9._]+)$/);
   return m ? { name: m[1], handle: m[2].toLowerCase() } : { name: nfc(folder) };
+}
+
+/** 인스타 주소의 아이디(소문자). */
+function igHandle(url: string | undefined): string | undefined {
+  return url?.match(/instagram\.com\/([A-Za-z0-9._]+)/i)?.[1].toLowerCase();
 }
 
 /** 부스의 로고나 사진 파일 이름에 든 주최 측 번호(…/NY152_1.webp, …/logo/NY152.webp). */
@@ -342,17 +441,33 @@ export function scanToManifest(input: {
     if (folderHandle && md.instagram && folderHandle !== md.instagram.toLowerCase())
       notes.push(`폴더 인스타(@${folderHandle})와 소개.md 인스타(@${md.instagram})가 달라요`);
     const no = md.organizerNo;
-    const localBrand = no !== undefined ? brandByNo.get(no) : undefined;
+    // 번호가 없는 행사(홈테이블데코 등)는 소개.md에 적어 둔 brands.v1 키(`키 htd-…`)나 인스타 아이디로 파일 브랜드를 찾는다.
+    const mdKey = f.md ? nfc(f.md).match(/키\s+([a-z]+-[0-9a-f]{6,})/)?.[1] : undefined;
+    const localBrand =
+      no !== undefined
+        ? brandByNo.get(no)
+        : (input.local.brands.find((lb) => lb.key === mdKey) ??
+          (instagram ? input.local.brands.find((lb) => igHandle(lb.instagramUrl) === instagram) : undefined));
     const localBooth = no !== undefined ? boothByNo.get(no) : undefined;
     if (no !== undefined && !localBrand) notes.push(`brands.v1 파일에 ny-${no}가 없어요`);
     if (no === undefined) notes.push("주최 측 번호가 없어요 — 인스타나 이름으로만 맞춰요");
 
-    const intro = extractBrandIntro(md.sections);
+    const serviceOnly = isServiceOnlyFolder(md.sections, f.photos.length);
+    const intro = serviceOnly ? null : extractBrandIntro(md.sections);
+    const roamIntro = serviceOnly ? extractRoamIntro(md.sections) : null;
     const origin = photoOrigin(md.sections, f.photos.length);
     const ev = permissionEvidence(md.sections);
     const declined = md.sections.some((s) => /거절/.test(s.heading)) && !md.sections.some((s) => /허락/.test(s.heading));
+    const sourceUrls = photoSourceUrls(f.sourcesMd);
+    if (serviceOnly) {
+      notes.push("가져온 사진, 서비스만: 허락 기록(participant_permission)은 쓰지 않아요");
+      if (ev.restrictions.length) notes.push(`사진 확인: ${ev.restrictions.join(", ")}`);
+      if (declined) notes.push("거절 기록이 있어요");
+    }
     let permStatus: "use" | "review" | "none" = "none";
-    if (f.photos.length && !declined) {
+    if (serviceOnly) {
+      // 허락은 쓰지 않는다. 사진을 고를지는 아래 사진 단계가 정한다.
+    } else if (f.photos.length && !declined) {
       if (origin !== "sent") {
         permStatus = "review";
         notes.push(origin === "fetched" ? "Roam이 가져온 사진이에요(브랜드가 보낸 사진이 아님)" : "보낸 사진과 가져온 사진이 섞여 있어요");
@@ -371,6 +486,12 @@ export function scanToManifest(input: {
       seenSha.add(p.sha256);
       if (dup) notes.push(`${p.file}는 앞 사진과 같은 사진이라 빼요`);
       if (unusable) notes.push(`${p.file}는 메모에 카드용 사진이 아니라고 적혀 있어 빼요`);
+      if (serviceOnly) {
+        const sourceUrl = sourceUrls.get(p.file);
+        if (!sourceUrl) notes.push(`${p.file}는 sources.md에 원본 주소가 없어 빼요`);
+        const use = !!sourceUrl && !dup && !unusable && !declined && ev.restrictions.length === 0;
+        return { ...p, ...(sourceUrl ? { sourceUrl } : {}), use };
+      }
       return { ...p, use: permStatus === "use" && !dup && !unusable };
     });
     return {
@@ -381,6 +502,7 @@ export function scanToManifest(input: {
       ...(no !== undefined ? { organizerNo: no } : {}),
       ...(localBrand ? { brandKey: `brands.v1:${input.exhibitionSlug}#${localBrand.key}` } : {}),
       ...(localBooth ? { boothCode: localBooth.code } : {}),
+      ...(serviceOnly ? { mode: "service-only" as const, roamIntro } : {}),
       intro: intro ?? null,
       photoOrigin: origin,
       photos,
@@ -413,6 +535,11 @@ export interface ManifestSummary {
   photosUse: number;
   photoBrandsReview: number;
   photoBrandsNone: number;
+  /** 가져온 사진, 서비스만 폴더 수와 그중 사진을 고른 곳, 고른 장수, 소개(Roam 부스 요약)를 쓸 곳. */
+  serviceOnly: number;
+  serviceOnlyPhotoBrands: number;
+  serviceOnlyPhotos: number;
+  serviceOnlyIntroUse: number;
   duplicates: string[];
 }
 
@@ -428,7 +555,11 @@ export function summarizeManifest(m: ReceivedManifest): ManifestSummary {
     photoBrandsUse: m.brands.filter((b) => b.permission.status === "use" && b.photos.some((p) => p.use)).length,
     photosUse: m.brands.reduce((n, b) => n + b.photos.filter((p) => p.use).length, 0),
     photoBrandsReview: m.brands.filter((b) => b.permission.status === "review").length,
-    photoBrandsNone: m.brands.filter((b) => b.photos.length > 0 && b.permission.status === "none").length,
+    photoBrandsNone: m.brands.filter((b) => b.mode !== "service-only" && b.photos.length > 0 && b.permission.status === "none").length,
+    serviceOnly: m.brands.filter((b) => b.mode === "service-only").length,
+    serviceOnlyPhotoBrands: m.brands.filter((b) => b.mode === "service-only" && b.photos.some((p) => p.use)).length,
+    serviceOnlyPhotos: m.brands.filter((b) => b.mode === "service-only").reduce((n, b) => n + b.photos.filter((p) => p.use).length, 0),
+    serviceOnlyIntroUse: m.brands.filter((b) => b.mode === "service-only" && b.roamIntro?.status === "use").length,
     duplicates: [...counts].filter(([, n]) => n > 1).map(([k]) => k),
   };
 }
@@ -450,6 +581,8 @@ export interface PlanInput {
   publicUrl: (key: string) => string;
   /** 디스크에서 소개.md를 찾은 경로(출처 문자열에 남긴다). */
   evidenceBase: string;
+  /** 이 행사 이름(서비스만 소개의 말투 게이트가 행사 이름이 들어갔는지 본다). */
+  fairNames?: string[];
 }
 
 export type MatchedBy = "booth" | "brandKey" | "instagram" | "name";
@@ -462,16 +595,23 @@ export interface ReceivedPlan {
   participantId: string | null;
   boothId: string | null;
   matchedBy: MatchedBy[];
+  /** sent = 브랜드가 보낸 자료(허락까지 씀), service-only = 가져온 사진과 Roam 요약(허락 안 씀). */
+  mode: "sent" | "service-only";
   intro: {
     action: "write" | "same" | "conflict" | "review" | "none";
     text?: string;
     current?: { status: string; display?: string };
     expected: Pick<ProfileField, "status" | "updatedAt"> | null;
+    /** 쓸 상태와 값. sent는 artist_confirmed { original=display=보낸 글 }, service-only는 reviewed { original, display, gate }. */
+    write?: {
+      status: "artist_confirmed" | "reviewed";
+      value: { original: string; display: string; gate?: { ok: boolean; issues: string[] } };
+    };
   };
   photos: {
     action: "fill" | "replace-organizer" | "same" | "conflict" | "review" | "none";
     uploads: { file: string; key: string; url: string; contentType: string; bytes: number; resize: boolean }[];
-    value: { path: string; scope: string }[];
+    value: { path: string; scope: string; source?: string }[];
     expected: Pick<ProfileField, "status" | "updatedAt"> | null;
   };
   permission: {
@@ -484,6 +624,7 @@ export interface ReceivedPlan {
 }
 
 const PHOTO_SCOPE = "브랜드가 DM이나 메일로 보내 준 사진(sent-photo). 2026-12-04 Ted 결정으로 부스 화면에 주최 측 사진보다 먼저 보여요";
+const FETCHED_PHOTO_SCOPE = "Roam이 공개 페이지에서 가져온 사진(서비스만). 인스타 게시 허락이 아니에요";
 const PHOTO_TOKENS = ["account-photo", "sent-photo"];
 const OPEN_STATUSES = new Set(["not-sent", "sent", "read", "replied", "no-reply"]);
 
@@ -513,6 +654,8 @@ export function planReceivedIntake(input: PlanInput): ReceivedPlan[] {
   const fieldById = new Map(input.fields.map((f) => [f.id, f]));
 
   return manifest.brands.map((b): ReceivedPlan => {
+    const mode = b.mode ?? "sent";
+    const serviceOnly = mode === "service-only";
     const errors: string[] = [];
     const warnings: string[] = [...b.notes];
     const votes = new Map<string, MatchedBy[]>();
@@ -560,6 +703,7 @@ export function planReceivedIntake(input: PlanInput): ReceivedPlan[] {
       participantId,
       boothId: booth?.id ?? null,
       matchedBy,
+      mode,
       intro: { action: "none", expected: null },
       photos: { action: "none", uploads: [], value: [], expected: null },
       permission: { action: "none" },
@@ -574,20 +718,45 @@ export function planReceivedIntake(input: PlanInput): ReceivedPlan[] {
     const introCur = introField ? { status: introField.status, ...(curDisplay ? { display: curDisplay } : {}) } : undefined;
     const introExpected = introField ? { status: introField.status, updatedAt: introField.updatedAt } : null;
     let intro: ReceivedPlan["intro"] = { action: "none", expected: introExpected, ...(introCur ? { current: introCur } : {}) };
-    if (b.intro && b.intro.status === "review") intro = { ...intro, action: "review", text: b.intro.text };
+    const decide = (text: string, write: NonNullable<ReceivedPlan["intro"]["write"]>): ReceivedPlan["intro"] => {
+      if (!introField || ["collected", "ai_draft", "stale"].includes(introField.status)) return { ...intro, action: "write", text, write };
+      if (curDisplay?.trim() === text) return { ...intro, action: "same", text };
+      return { ...intro, action: "conflict", text };
+    };
+    if (serviceOnly) {
+      // Roam이 정리한 부스 요약: 어드민 "공식 소개" 저장과 같은 말투 게이트(mode intro). 걸리면 쓰지 않고 review로 멈춘다.
+      const r = b.roamIntro;
+      if (r && r.status === "review") {
+        intro = { ...intro, action: "review", text: r.display };
+        for (const why of r.reasons) warnings.push(`소개 확인: ${why}`);
+      } else if (r && r.status === "use") {
+        const display = r.display.trim();
+        const gate = checkToneConversion({
+          mode: "intro",
+          original: r.original,
+          display,
+          protectedTerms: [b.name, ...(r.evidence ? [r.evidence] : [])],
+          fairNames: input.fairNames,
+        });
+        if (!gate.ok) {
+          intro = { ...intro, action: "review", text: display };
+          for (const why of gate.issues) warnings.push(`소개 말투 게이트: ${why}`);
+        } else intro = decide(display, { status: "reviewed", value: { original: r.original.trim(), display, gate } });
+      }
+    } else if (b.intro && b.intro.status === "review") intro = { ...intro, action: "review", text: b.intro.text };
     else if (b.intro && b.intro.status === "use") {
       const text = b.intro.text.trim();
-      if (!introField || ["collected", "ai_draft", "stale"].includes(introField.status)) intro = { ...intro, action: "write", text };
-      else if (curDisplay?.trim() === text) intro = { ...intro, action: "same", text };
-      else intro = { ...intro, action: "conflict", text };
+      // 브랜드가 쓴 그대로: 원문과 화면 문장이 같다. 상태 artist_confirmed라 워커와 다시 쓰기가 건드리지 않는다.
+      intro = decide(text, { status: "artist_confirmed", value: { original: text, display: text } });
     }
 
     // ── 허락 ──
     const curPerm = participantId ? input.permissions[participantId] : undefined;
     const chosen = b.photos.filter((p) => p.use);
     let permission: ReceivedPlan["permission"] = { action: "none" };
-    const wantsPhotos = b.permission.status === "use" && chosen.length > 0;
-    if (wantsPhotos) {
+    // 서비스만 사진은 허락 없이 고른다(Ted 12-08). 허락 기록은 쓰지 않는다 — permission은 none 그대로.
+    const wantsPhotos = (serviceOnly || b.permission.status === "use") && chosen.length > 0;
+    if (wantsPhotos && !serviceOnly) {
       const patch = {
         status: "granted" as const,
         allowedUse: [...new Set([...(curPerm?.allowedUse ?? []), "sent-photo"])],
@@ -606,7 +775,7 @@ export function planReceivedIntake(input: PlanInput): ReceivedPlan[] {
 
     // ── 사진 ──
     let photos: ReceivedPlan["photos"] = { action: "none", uploads: [], value: [], expected: null };
-    if (b.permission.status === "review" && b.photos.length) photos = { ...photos, action: "review" };
+    if (b.photos.length && (serviceOnly ? chosen.length === 0 : b.permission.status === "review")) photos = { ...photos, action: "review" };
     if (wantsPhotos) {
       for (const p of chosen) {
         const d = input.disk.get(nfc(`${b.folder}/${p.file}`));
@@ -619,7 +788,12 @@ export function planReceivedIntake(input: PlanInput): ReceivedPlan[] {
         const resize = needsResize(p);
         return { file: p.file, key, url: input.publicUrl(key), contentType: resize ? "image/jpeg" : contentType(p.file), bytes: p.bytes, resize };
       });
-      const value = uploads.map((u) => ({ path: u.url, scope: PHOTO_SCOPE }));
+      const sourceOf = new Map(chosen.map((p) => [p.file, p.sourceUrl]));
+      const value = uploads.map((u) => {
+        const source = serviceOnly ? sourceOf.get(u.file) : undefined;
+        return { path: u.url, scope: serviceOnly ? FETCHED_PHOTO_SCOPE : PHOTO_SCOPE, ...(source ? { source } : {}) };
+      });
+      if (serviceOnly && chosen.some((p) => !p.sourceUrl)) errors.push("서비스만 사진은 원본 주소(sourceUrl)가 있어야 해요");
       const cur = fieldById.get(`ex:${exhibitorId}:photos`);
       const expected = cur ? { status: cur.status, updatedAt: cur.updatedAt } : null;
       const curEmpty = !cur || !Array.isArray(cur.value) || cur.value.length === 0;
@@ -648,6 +822,31 @@ export function brandSentSource(slug: string, folder: string): string {
   return `${BRAND_SENT_SOURCE_PREFIX}instagram-dm/${slug}/${nfc(folder)}/소개.md`;
 }
 
+/** 출처 문자열(Roam이 공개 페이지에서 가져온 사진과 Roam 부스 요약, 서비스만). `roam-fetched:<행사>/<폴더>/소개.md`. */
+export const ROAM_FETCHED_SOURCE_PREFIX = "roam-fetched:";
+export function roamFetchedSource(slug: string, folder: string): string {
+  return `${ROAM_FETCHED_SOURCE_PREFIX}${slug}/${nfc(folder)}/소개.md`;
+}
+
+/** 드라이런에 찍을 "쓰는 것 / 안 쓰는 것". 적용 단계(scripts/brand-received.ts)가 실제로 하는 일과 맞춘다. 순수. */
+export function describePlanWrites(p: ReceivedPlan): { writes: string[]; skips: string[] } {
+  const writes: string[] = [];
+  const skips: string[] = [];
+  if (p.errors.length || !p.exhibitorId) return { writes, skips: ["아무것도 쓰지 않아요(오류나 맞추기 실패)"] };
+  const photoWrite = p.photos.action === "fill" || p.photos.action === "replace-organizer";
+  if (photoWrite) {
+    writes.push(`Storage 사진 ${p.photos.uploads.length}장`);
+    writes.push(`photos 칸 reviewed${p.mode === "service-only" ? "(사진마다 원본 주소)" : ""}`);
+  } else skips.push(`photos 칸(${p.photos.action})`);
+  if (p.intro.action === "write" && p.intro.write) writes.push(`intro 칸 ${p.intro.write.status}`);
+  else skips.push(`intro 칸(${p.intro.action})`);
+  if (p.mode === "service-only") skips.push("participant_permission(서비스만이라 쓰지도 바꾸지도 않아요)", "VOC 기록");
+  else if ((p.permission.action === "write" || p.permission.action === "extend") && p.permission.patch)
+    writes.push(`participant_permission ${p.permission.action === "extend" ? "넓힘" : "granted"} + sent-photo`, "VOC 한 줄");
+  else skips.push(`participant_permission(${p.permission.action})`);
+  return { writes, skips };
+}
+
 export function summarizePlan(plans: ReceivedPlan[]) {
   const count = (f: (p: ReceivedPlan) => string) => {
     const m: Record<string, number> = {};
@@ -658,6 +857,7 @@ export function summarizePlan(plans: ReceivedPlan[]) {
     brands: plans.length,
     matched: plans.filter((p) => p.exhibitorId).length,
     errors: plans.filter((p) => p.errors.length).length,
+    mode: count((p) => p.mode),
     intro: count((p) => p.intro.action),
     photos: count((p) => p.photos.action),
     permission: count((p) => p.permission.action),
