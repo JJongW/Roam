@@ -8,6 +8,7 @@
 // 화면은 읽기만 한다. 숫자는 실제 기록만, 못 읽은 칸은 이유를 적고 비운다.
 import { createHash } from "node:crypto";
 import type { DocRepo } from "@/lib/admin/decisions";
+import { parsePrRefs } from "@/lib/admin/pr-refs";
 
 export const PLAN_PATH = "docs/product/2026-12-07_admin-개편-Plan.md";
 export const PLAN_HEADING = "PRD 항목별 진행";
@@ -18,10 +19,9 @@ export const GRAPH_DAYS = 30;
 /** 안 이어진 PR과 Ted 할 일을 훑는 최근 머지 구간. */
 export const RECENT_MERGED_DAYS = 7;
 
-export interface PrRef {
-  repo: DocRepo;
-  number: number;
-}
+// PR 칸 읽기는 브라우저에서도 쓰여서(로드맵) node:crypto가 없는 pr-refs.ts에 둔다.
+export { parsePrRefs, type PrRef } from "@/lib/admin/pr-refs";
+import type { PrRef } from "@/lib/admin/pr-refs";
 
 export interface PlanItem {
   /** 미룸 열쇠. 항목 글에서 만든다(글이 바뀌면 미룸이 풀린다). */
@@ -56,18 +56,6 @@ export function interviewsOf(text: string): number[] {
   const out = new Set<number>();
   for (const m of text.matchAll(/인터뷰\s*((?:\d+\s*,?\s*)+)/g)) for (const n of m[1].match(/\d+/g) ?? []) out.add(Number(n));
   return [...out];
-}
-
-/** "#290, iOS #258(dev)" → Roam #290, Roam-ios #258. 레포 이름이 없으면 Roam. */
-export function parsePrRefs(text: string): PrRef[] {
-  const out: PrRef[] = [];
-  for (const m of text.matchAll(/(?:\b(Roam-ios|iOS|ios|Roam-design|design|Roam)\s*)?#(\d+)/g)) {
-    const name = (m[1] ?? "roam").toLowerCase();
-    const repo: DocRepo = name.includes("ios") ? "ios" : name.includes("design") ? "design" : "roam";
-    const number = Number(m[2]);
-    if (!out.some((r) => r.repo === repo && r.number === number)) out.push({ repo, number });
-  }
-  return out;
 }
 
 const cells = (line: string) =>

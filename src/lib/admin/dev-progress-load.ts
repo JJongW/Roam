@@ -39,6 +39,14 @@ import {
   type Gh,
   type GhClient,
 } from "@/lib/admin/dev-progress-github";
+import {
+  parseRoadmap,
+  ROADMAP_PATH,
+  staleStatusHint,
+  type FlowStep,
+  type RoadmapPrLink,
+  type RoadmapRow,
+} from "@/lib/admin/roadmap";
 
 type Env = Record<string, string | undefined>;
 
@@ -149,6 +157,38 @@ export interface DevProgressView {
   deferrals: "ok" | "missing" | "error";
   migrations: { missing: MigrationProbe[]; reasons: string[] };
   graph: { merges: SeriesPoint[]; done: SeriesPoint[] };
+  roadmap: RoadmapView;
+}
+
+export interface RoadmapRowView extends RoadmapRow {
+  links: RoadmapPrLink[];
+  /** 표 상태와 PR 상태가 어긋날 때 짧은 힌트(상태를 덮어쓰지 않는다). */
+  hint: string | null;
+}
+
+/** 로드맵 파일: 있음, 아직 없음(헤더가 PR로 만드는 중, 오류 아님), 못 읽음(이유). */
+export type RoadmapView =
+  | { state: "ok"; updated: string | null; flow: FlowStep[] | null; rows: RoadmapRowView[] | null; warnings: string[] }
+  | { state: "missing" }
+  | { state: "error"; reason: string };
+
+const contentsPath = (path: string) => `/contents/${path.split("/").map(encodeURIComponent).join("/")}?ref=${DOC_REPOS.design.ref}`;
+
+/** 로드맵 줄마다 PR 칸을 이미 읽은 PR 목록에 맞춘다. 목록에 없는 PR은 "못 읽음"(줄마다 따로 부르지 않는다). */
+export function roadmapViewOf(file: Gh<string>, prs: GhPr[]): RoadmapView {
+  if (!file.ok) return file.notFound ? { state: "missing" } : { state: "error", reason: file.reason };
+  const r = parseRoadmap(file.data);
+  const byKey = new Map(prs.map((p) => [prKeyOf(p), p]));
+  const rows = r.rows?.map((row): RoadmapRowView => {
+    const links: RoadmapPrLink[] = row.prs.map((ref) => {
+      const pr = byKey.get(prKeyOf(ref));
+      return pr
+        ? { ref, url: pr.url, title: pr.title, state: pr.state }
+        : { ref, url: `https://github.com/${DOC_REPOS[ref.repo].slug}/pull/${ref.number}`, title: null, state: "unread" };
+    });
+    return { ...row, links, hint: staleStatusHint(row.status, links) };
+  }) ?? null;
+  return { state: "ok", updated: r.updated, flow: r.flow, rows, warnings: r.warnings };
 }
 
 /** Plan 표에 적혔는데 목록에 없는 PR은 하나씩 읽는다(상한). */
@@ -163,9 +203,10 @@ export async function loadDevProgress(
   const nowMs = opts.nowMs ?? Date.now();
   const gh = githubClient(opts.env ?? process.env, opts.fetchImpl ?? fetch);
 
-  const [prResults, plan, deploy, checks, worker, testflight, deferralsLoad, migrations] = await Promise.all([
+  const [prResults, plan, roadmapFile, deploy, checks, worker, testflight, deferralsLoad, migrations] = await Promise.all([
     Promise.all(DOC_REPO_KEYS.map(async (r) => ({ repo: r, res: await readRepoPrs(gh, r) }))),
-    gh.get<string>("design", `/contents/${PLAN_PATH.split("/").map(encodeURIComponent).join("/")}?ref=${DOC_REPOS.design.ref}`, "Contents", { raw: true }),
+    gh.get<string>("design", contentsPath(PLAN_PATH), "Contents", { raw: true }),
+    gh.get<string>("design", contentsPath(ROADMAP_PATH), "Contents", { raw: true }),
     readProductionDeploy(gh),
     Promise.all(DOC_REPO_KEYS.map((r) => readBranchChecks(gh, r))).then((xs) => ({
       failures: xs.flatMap((x) => x.failures),
@@ -186,10 +227,14 @@ export async function loadDevProgress(
   const items = plan.ok ? parsePlanItems(plan.data) : null;
   const planReason = !plan.ok ? `Plan 파일을 읽지 못했어요: ${plan.reason}` : items === null ? `Plan 파일에서 "PRD 항목별 진행" 표를 찾지 못했어요` : null;
 
-  // Plan 표 PR 칸에 적혔는데 목록(최근 100개)에 없는 PR.
+  // Plan 표 PR 칸과 로드맵 PR 칸에 적혔는데 목록(최근 100개)에 없는 PR. 같은 상한 안에서 Plan 것을 먼저 읽는다.
   const have = new Set(prs.map(prKeyOf));
   const wanted: PrRef[] = [];
-  for (const it of items ?? []) for (const r of it.planPrs) if (!have.has(prKeyOf(r)) && !wanted.some((w) => prKeyOf(w) === prKeyOf(r))) wanted.push(r);
+  const want = (r: PrRef) => {
+    if (!have.has(prKeyOf(r)) && !wanted.some((w) => prKeyOf(w) === prKeyOf(r))) wanted.push(r);
+  };
+  for (const it of items ?? []) it.planPrs.forEach(want);
+  if (roadmapFile.ok) for (const row of parseRoadmap(roadmapFile.data).rows ?? []) row.prs.forEach(want);
   const extra = await Promise.all(wanted.slice(0, PLAN_PR_FETCH_LIMIT).map((r) => readPr(gh, r)));
   for (const e of extra) if (e.ok) prs.push(e.data);
 
@@ -231,6 +276,7 @@ export async function loadDevProgress(
     deferrals: deferralsLoad.state,
     migrations,
     graph: { merges: mergesByDay(prs, dates), done: rows ? doneCumulative(rows, dates) : [] },
+    roadmap: roadmapViewOf(roadmapFile, prs),
   };
 }
 

@@ -8,6 +8,8 @@ import { Card } from "@/components/ui/card";
 import { LineChartSvg } from "@/components/admin/line-chart-svg";
 import { dayX, xDay } from "@/lib/admin/line-chart";
 import { DeferButton } from "@/components/admin/dev-progress/defer-button";
+import { RoadmapBoard } from "@/components/admin/dev-progress/roadmap-board";
+import { ROADMAP_PATH, statusCounts, type FlowStep } from "@/lib/admin/roadmap";
 import { cn } from "@/lib/utils";
 
 export const metadata = { title: "개발 진행" };
@@ -38,6 +40,8 @@ export default async function AdminDevProgressPage() {
 
       <TopAlerts v={v} warnings={warnings} />
       <SummaryCards v={v} />
+      <DevFlow v={v} />
+      <Roadmap v={v} />
       <ItemTable v={v} />
       <Unlinked prs={v.unlinked} />
 
@@ -126,7 +130,7 @@ function SummaryCards({ v }: { v: DevProgressView }) {
   const w = v.worker;
   const tf = v.testflight;
   return (
-    <section aria-label="요약" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+    <section aria-label="요약" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
       {!d.ok ? (
         <Stat label="운영 배포" value="못 읽음" tone="mute">
           {d.reason}
@@ -203,6 +207,123 @@ function SummaryCards({ v }: { v: DevProgressView }) {
           </ul>
         )}
       </Stat>
+
+      <RoadmapStat v={v} />
+    </section>
+  );
+}
+
+function RoadmapStat({ v }: { v: DevProgressView }) {
+  const r = v.roadmap;
+  if (r.state !== "ok" || !r.rows)
+    return (
+      <Stat label="로드맵" value={r.state === "missing" ? "파일 없음" : "못 읽음"} tone="mute">
+        {r.state === "missing" ? "로드맵 파일이 아직 없어요" : r.state === "error" ? r.reason : "로드맵 표를 찾지 못했어요"}
+      </Stat>
+    );
+  const c = statusCounts(r.rows);
+  const now = r.rows.filter((x) => x.periodKnown === "지금").length;
+  const ted = c["Ted 적용 대기"] + c["결정 대기"];
+  return (
+    <Stat label="로드맵" value={`지금 ${now}개`} tone={ted ? "warn" : undefined}>
+      Ted 적용 대기 {c["Ted 적용 대기"]}, 결정 대기 {c["결정 대기"]}
+    </Stat>
+  );
+}
+
+const roadmapFile = `Roam-design ${DOC_REPOS.design.ref}의 ${ROADMAP_PATH}`;
+
+/** 로드맵 파일이 없거나 못 읽을 때 안내. 파일이 없는 건 오류가 아니에요(헤더가 만드는 중). */
+function RoadmapUnavailable({ v, title }: { v: DevProgressView; title: string }) {
+  const r = v.roadmap;
+  if (r.state === "ok") return null;
+  return (
+    <section aria-label={title} className="rounded-2xl border border-border bg-card px-4 py-3 text-sm">
+      <b>{title}</b>
+      <p className="mt-1 text-xs text-muted-foreground">
+        {r.state === "missing"
+          ? `로드맵 파일이 아직 없어요. ${roadmapFile}이 머지되면 여기 보여요.`
+          : `로드맵 파일을 읽지 못했어요: ${r.reason}. 이 칸은 비워 둬요.`}
+      </p>
+    </section>
+  );
+}
+
+/** 개발 흐름: 단계를 순서대로 옆으로 놓고 좁은 화면에서는 줄을 바꿔요. 사람 문은 "없음"이 아닐 때만 작은 꼬리표로. */
+function DevFlow({ v }: { v: DevProgressView }) {
+  const r = v.roadmap;
+  if (r.state !== "ok") return <RoadmapUnavailable v={v} title="개발 흐름과 로드맵" />;
+  return (
+    <section aria-label="개발 흐름" className="grid gap-3">
+      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+        <h2 className="text-lg font-bold">개발 흐름</h2>
+        <span className="text-xs text-muted-foreground">
+          원천은 {roadmapFile}이에요{r.updated ? `. ${r.updated} 갱신` : ""}
+        </span>
+      </div>
+      {!r.flow ? (
+        <p className="text-xs text-muted-foreground">파일에서 &quot;개발 흐름&quot; 표를 찾지 못했어요.</p>
+      ) : r.flow.length === 0 ? (
+        <p className="text-xs text-muted-foreground">단계가 아직 없어요.</p>
+      ) : (
+        <ol className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-6">
+          {r.flow.map((s, i) => (
+            <FlowCard key={i} s={s} />
+          ))}
+        </ol>
+      )}
+    </section>
+  );
+}
+
+function FlowCard({ s }: { s: FlowStep }) {
+  return (
+    <li className="grid content-start gap-1 rounded-xl border border-border bg-card p-3 text-sm">
+      <div className="flex items-center gap-2">
+        <span className="grid size-6 shrink-0 place-items-center rounded-full bg-secondary text-xs font-bold">{s.order}</span>
+        <b className="min-w-0 flex-1 font-semibold">{s.step}</b>
+      </div>
+      {s.who && <small className="text-xs text-muted-foreground">{s.who}</small>}
+      {s.does && <p className="line-clamp-3 text-xs" title={s.does}>{s.does}</p>}
+      {s.doneWhen && (
+        <p className="text-xs text-muted-foreground">
+          <span className="font-semibold">끝 기준</span> {s.doneWhen}
+        </p>
+      )}
+      {s.humanGate && (
+        <span className="mt-0.5 w-fit rounded-full bg-warning/15 px-2 py-0.5 text-xs font-semibold text-warning" title="사람이 열어야 넘어가요">
+          사람 문: {s.humanGate}
+        </span>
+      )}
+    </li>
+  );
+}
+
+function Roadmap({ v }: { v: DevProgressView }) {
+  const r = v.roadmap;
+  // 못 읽을 때 안내는 개발 흐름 자리에 한 번만 보여요.
+  if (r.state !== "ok") return null;
+  return (
+    <section aria-label="로드맵" className="grid gap-3">
+      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+        <h2 className="text-lg font-bold">로드맵</h2>
+        {r.rows && <span className="text-xs text-muted-foreground">모든 항목 {r.rows.length}</span>}
+      </div>
+      {!r.rows ? (
+        <p className="text-xs text-muted-foreground">파일에서 &quot;로드맵&quot; 표를 찾지 못했어요.</p>
+      ) : (
+        <RoadmapBoard rows={r.rows} />
+      )}
+      {r.warnings.length > 0 && (
+        <details className="text-xs text-muted-foreground">
+          <summary className="cursor-pointer font-semibold text-warning">파일에서 읽다 걸린 곳 {r.warnings.length}개</summary>
+          <ul className="mt-1 grid gap-0.5">
+            {r.warnings.map((w, i) => (
+              <li key={i}>{w}</li>
+            ))}
+          </ul>
+        </details>
+      )}
     </section>
   );
 }
@@ -393,6 +514,7 @@ function Notes({ v }: { v: DevProgressView }) {
     ...v.checks.reasons,
     ...v.migrations.reasons,
     ...(v.planReason ? [v.planReason] : []),
+    ...(v.roadmap.state === "error" ? [`로드맵 파일을 읽지 못했어요: ${v.roadmap.reason}`] : []),
   ];
   return (
     <footer className="grid gap-1 text-xs text-muted-foreground">
