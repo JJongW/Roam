@@ -24,7 +24,7 @@ export async function loadPartners(repo: Repository, today: string): Promise<Par
   const missing: string[] = [];
   const [graph, exhibitions, store] = await Promise.all([
     repo.loadExhibitorGraph(),
-    repo.listExhibitions({ limit: 500 }).then((r) => r.data),
+    repo.listExhibitions({ limit: 500, includeUnpublished: true }).then((r) => r.data),
     getOutreachStore(repo),
   ]);
   const [perm, episodes, links, rejected] = await Promise.all([

@@ -6,7 +6,7 @@ import { getRepository } from "@/lib/repositories";
 import { reviewPolicy } from "@/lib/enrichment/review-policy";
 
 const repo = await getRepository();
-const { data: exhibitions } = await repo.listExhibitions({ limit: 200 });
+const { data: exhibitions } = await repo.listExhibitions({ limit: 200, includeUnpublished: true });
 console.log(`전시 ${exhibitions.length}개 / 오늘 ${new Date().toISOString().slice(0, 10)}\n`);
 
 for (const e of exhibitions) {

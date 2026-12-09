@@ -12,7 +12,7 @@ import { autoPassPending } from "@/lib/enrichment/run-draft";
 export async function planFromRepository(
   repo: Repository,
 ): Promise<{ plan: ExhibitorPlan; graph: ExhibitorGraph; booths: Booth[] }> {
-  const exhibitions = await repo.listExhibitions({ limit: 200 });
+  const exhibitions = await repo.listExhibitions({ limit: 200, includeUnpublished: true });
   // listBoothsFull — 목록 조회(listBoothsByExhibitionId)는 좁힌 컬럼이라 링크가
   // 빠질 수 있다. 신원 판정은 링크를 읽으니 전 필드 조회를 쓴다(CLAUDE.md "없음 ≠ 비어 있음").
   const [graph, ...perExhibition] = await Promise.all([
@@ -87,7 +87,7 @@ export async function runCarryover(
   exhibitionId: string,
   opts: { apply: boolean; actor?: string | null },
 ): Promise<{ items: CarryoverItem[]; autoPassed: number }> {
-  const exhibitions = await repo.listExhibitions({ limit: 200 });
+  const exhibitions = await repo.listExhibitions({ limit: 200, includeUnpublished: true });
   const [graph, pending, ...perExhibition] = await Promise.all([
     repo.loadExhibitorGraph(),
     repo.listEnrichmentCandidates({ exhibitionId, status: "pending", limit: 1000 }),

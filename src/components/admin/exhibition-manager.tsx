@@ -26,14 +26,29 @@ import {
   SheetTitle,
   SheetFooter,
 } from "@/components/ui/sheet";
-import type { Exhibition } from "@/lib/types";
+import type { Exhibition, ExhibitionPublishState } from "@/lib/types";
+import {
+  PUBLISH_ACTION,
+  PUBLISH_GATE_PENDING,
+  PUBLISHED_LABEL,
+  UNPUBLISH_ACTION,
+  UNPUBLISHED_LABEL,
+} from "@/lib/exhibition/publish";
 
 type Draft = Partial<Exhibition>;
 
+/** 행사별 서비스 노출(0101). "pending" = 0101 적용 전, "error" = 읽기 실패. */
+export interface PublishProps {
+  states: Record<string, ExhibitionPublishState> | "pending" | "error";
+  canPublish: boolean;
+}
+
 export function ExhibitionManager({
   exhibitions,
+  publish,
 }: {
   exhibitions: Exhibition[];
+  publish: PublishProps;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -127,9 +142,11 @@ export function ExhibitionManager({
         </Button>
       </div>
 
+      <PublishNotice publish={publish} exhibitions={exhibitions} />
+
       <div className="space-y-2">
         {exhibitions.map((ex) => (
-          <Card key={ex.id} className="flex items-center gap-3 p-4">
+          <Card key={ex.id} className="flex flex-wrap items-center gap-3 p-4">
             <div className="min-w-0 flex-1">
               <p className="truncate font-bold">{ex.name}</p>
               <p className="flex items-center gap-1 truncate text-sm text-muted-foreground">
@@ -140,6 +157,7 @@ export function ExhibitionManager({
                 {ex.endDate && format(new Date(ex.endDate), "M.d")}
               </p>
             </div>
+            <PublishControl exhibition={ex} publish={publish} />
             <Button
               variant="ghost"
               size="icon"
@@ -230,5 +248,87 @@ export function ExhibitionManager({
         </SheetContent>
       </Sheet>
     </>
+  );
+}
+
+/** 맨 위 한 줄: 0101 적용 전이거나 읽기 실패면 그 사실을, 아니면 안 보이는 행사가 몇 곳인지. */
+function PublishNotice({ publish, exhibitions }: { publish: PublishProps; exhibitions: Exhibition[] }) {
+  if (publish.states === "pending")
+    return (
+      <p className="rounded-xl bg-muted px-4 py-3 text-sm">
+        {PUBLISH_GATE_PENDING}이에요. 지금은 모든 행사가 예전처럼 서비스에 보여요. 0101을 적용하면 여기서 올리고 내릴 수 있어요.
+      </p>
+    );
+  if (publish.states === "error")
+    return <p className="rounded-xl bg-muted px-4 py-3 text-sm">서비스 노출 상태를 읽지 못했어요. 잠시 뒤 새로고침해 주세요.</p>;
+  const states = publish.states;
+  const hidden = exhibitions.filter((e) => states[e.id] && states[e.id].publishedAt === null).length;
+  return (
+    <p className="rounded-xl bg-muted px-4 py-3 text-sm">
+      {hidden > 0 ? `${UNPUBLISHED_LABEL} 행사가 ${hidden}곳 있어요. 올릴지 정해 주세요.` : "모든 행사가 서비스에 보여요."}
+      {!publish.canPublish && " 올리고 내리기는 승인자만 할 수 있어요."}
+    </p>
+  );
+}
+
+/** 행사 한 줄의 노출 상태와 버튼. 누르면 window.confirm 없이 이 줄 안에서 한 번 더 확인한다. */
+function PublishControl({ exhibition, publish }: { exhibition: Exhibition; publish: PublishProps }) {
+  const router = useRouter();
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  if (publish.states === "pending" || publish.states === "error")
+    return <span className="text-xs text-muted-foreground">{publish.states === "pending" ? PUBLISH_GATE_PENDING : "상태 모름"}</span>;
+  const state = publish.states[exhibition.id];
+  if (!state) return null;
+  const published = state.publishedAt !== null;
+  const next = !published;
+
+  async function apply() {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await api.post(`/api/admin/exhibitions/${encodeURIComponent(exhibition.id)}/publish`, { published: next });
+      toast.success(next ? "서비스에 올렸어요" : "서비스에서 내렸어요");
+      setConfirming(false);
+      router.refresh();
+    } catch (e) {
+      toast.error(e instanceof ApiClientError ? e.error.message : "바꾸지 못했어요");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+      <span
+        className={
+          published
+            ? "rounded-full bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary"
+            : "rounded-full bg-muted px-2.5 py-1 text-xs font-semibold text-muted-foreground"
+        }
+      >
+        {published ? PUBLISHED_LABEL : UNPUBLISHED_LABEL}
+      </span>
+      {publish.canPublish && !confirming && (
+        <Button size="sm" variant={published ? "outline" : "default"} onClick={() => setConfirming(true)}>
+          {published ? UNPUBLISH_ACTION : PUBLISH_ACTION}
+        </Button>
+      )}
+      {publish.canPublish && confirming && (
+        <div className="flex w-full flex-wrap items-center gap-2 rounded-xl bg-muted px-3 py-2">
+          <p className="min-w-0 flex-1 text-sm">
+            {next
+              ? "올리면 방문객 목록과 앱, 웹에 바로 보여요. 올릴까요?"
+              : "내리면 방문객 목록과 앱, 웹에서 바로 사라져요. 내릴까요?"}
+          </p>
+          <Button size="sm" variant="ghost" onClick={() => setConfirming(false)} disabled={busy}>
+            취소
+          </Button>
+          <Button size="sm" variant={next ? "default" : "destructive"} onClick={apply} disabled={busy}>
+            {busy && <Loader2 className="size-4 animate-spin" />} {next ? "올리기" : "내리기"}
+          </Button>
+        </div>
+      )}
+    </div>
   );
 }

@@ -110,7 +110,7 @@ async function main() {
 
   // ② 어드민 홈 칸과 오류. 홈과 같은 함수로 센다.
   const today = todayISO();
-  const { data: exhibitions } = await repo.listExhibitions({ limit: 100 });
+  const { data: exhibitions } = await repo.listExhibitions({ limit: 100, includeUnpublished: true });
   // 다가오는 박람회 표(upcoming)는 보내지 않으니 부스 목록과 배치도 목록은 넘기지 않는다.
   const view = await loadAdminToday(repo, { exhibitions, boothsByFair: new Map(), today, floorplanSlugs: new Set() });
   const groups = await issueGroups(repo);

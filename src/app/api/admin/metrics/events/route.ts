@@ -15,7 +15,7 @@ export async function GET(req: Request) {
   if (denied) return denied;
   const id = new URL(req.url).searchParams.get("exhibitionId");
   if (!id) return fail("VALIDATION", "exhibitionId가 필요해요");
-  const { data: exhibitions } = await listExhibitionsCached();
+  const { data: exhibitions } = await listExhibitionsCached("admin");
   const fair = exhibitions.find((e) => e.id === id);
   if (!fair) return fail("NOT_FOUND", "행사를 찾을 수 없어요");
   const repo = await getRepository();

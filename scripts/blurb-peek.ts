@@ -7,7 +7,7 @@ import { hasRealBlurb, blurbResidue } from "@/lib/booth/blurb";
 
 const slug = process.argv[2] ?? "sif-2026";
 const repo = await getRepository();
-const { data: exhibitions } = await repo.listExhibitions({ limit: 200 });
+const { data: exhibitions } = await repo.listExhibitions({ limit: 200, includeUnpublished: true });
 const e = exhibitions.find((x) => x.slug === slug);
 if (!e) throw new Error(`전시 없음: ${slug}`);
 

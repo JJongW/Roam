@@ -13,11 +13,11 @@ import { hasRealBlurb } from "@/lib/booth/blurb";
 import { boothSummaryKey, prebuiltSummary } from "@/lib/booth/summary-cache";
 
 const repo = await getRepository();
-const { data: exhibitions } = await repo.listExhibitions({ limit: 200 });
+const { data: exhibitions } = await repo.listExhibitions({ limit: 200, includeUnpublished: true });
 let total = 0;
 let missing = 0;
 for (const e of exhibitions) {
-  const detail = await repo.getExhibition(e.slug);
+  const detail = await repo.getExhibition(e.slug, { includeUnpublished: true });
   const catName = new Map(detail?.categories.map((c) => [c.id, c.name]) ?? []);
   const booths = await repo.listBoothsFull(e.id);
   for (const b of booths) {

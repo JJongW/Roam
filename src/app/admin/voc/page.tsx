@@ -55,7 +55,7 @@ export default async function AdminVocPage() {
     surveyComments = null;
   }
 
-  const { data: fairs } = await repo.listExhibitions({ limit: 1000 });
+  const { data: fairs } = await repo.listExhibitions({ limit: 1000, includeUnpublished: true });
   const nameBySlug = new Map(fairs.map((f) => [f.slug, f.name]));
   const items: VocInboxItem[] =
     feedback === "not-ready"

@@ -33,7 +33,10 @@ describe("/api/admin/intake 행사 행 파일", () => {
     const repo = await getRepository();
     const id = await repo.getExhibitionIdBySlug("sdf-2026");
     expect(id).toBe(data.applied.id);
-    const row = await repo.getExhibition("sdf-2026");
+    // 새 행사는 서비스에 안 올린 채로 생긴다(0101): 방문객 읽기엔 없고 관리자 읽기에만 있다.
+    expect(await repo.getExhibition("sdf-2026")).toBeNull();
+    expect((await repo.publishedExhibitionIds([id!])).size).toBe(0);
+    const row = await repo.getExhibition("sdf-2026", { includeUnpublished: true });
     expect(row?.exhibition.tips.ticket).toMatch(/15,000원/);
 
     const again = await (await post(intake, { file: sdf() })).json();

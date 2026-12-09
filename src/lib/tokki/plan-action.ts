@@ -58,7 +58,7 @@ export async function handleTokkiPlanAction(input: {
     }
     fairId = task.exhibitionId;
   }
-  const { data: fairs } = await repo.listExhibitions({ limit: 1000 });
+  const { data: fairs } = await repo.listExhibitions({ limit: 1000, includeUnpublished: true });
   const fair = fairs.find((f) => f.id === fairId);
   if (!fair) {
     warn("박람회가 없음", { actionId, fairId });

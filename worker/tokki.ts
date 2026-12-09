@@ -75,7 +75,7 @@ function writeJson(file: string, value: unknown) {
 }
 
 async function listFairs(repo: Repository): Promise<Exhibition[]> {
-  const { data } = await repo.listExhibitions({ limit: 1000 });
+  const { data } = await repo.listExhibitions({ limit: 1000, includeUnpublished: true });
   return data;
 }
 

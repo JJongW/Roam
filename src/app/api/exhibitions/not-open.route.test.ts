@@ -38,6 +38,8 @@ beforeEach(async () => {
     }),
   );
   upcomingId = ex.id;
+  // 새 행사는 안 올린 채로 생긴다(0101). 이 파일은 "올렸지만 지도가 없는" 행사를 본다. 안 올린 행사는 publish-gate.route.test.ts.
+  await repo.setExhibitionPublished(ex.id, true, "test");
   const { data: [any] } = await repo.listBooths("sif-2026", { limit: 1 });
   const b = await repo.createBooth({
     exhibitionId: ex.id,

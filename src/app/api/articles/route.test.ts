@@ -45,11 +45,27 @@ beforeEach(async () => {
   (globalThis as unknown as { __roamStore?: unknown }).__roamStore = undefined;
   auth.admin = true;
   const repo = await getRepository();
+  // 공개 아티클은 서비스에 올린 행사(0101)를 다룬 것만 나간다. 글이 다루는 행사(exh_ny)를 만들어 올려 둔다.
+  const fair = await repo.createExhibition({ slug: "ny", name: "새해 준비상점", venue: "코엑스", description: "", startDate: "2026-12-11", endDate: "2026-12-14", mapWidth: 1000, mapHeight: 700, tips: {} });
+  await repo.setExhibitionPublished(fair.id, true, "test");
   id = (await repo.createArticle(input))!.id;
 });
 afterEach(() => {
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
+});
+
+describe("서비스에 안 올린 행사를 다룬 글(0101, Ted 12-09)", () => {
+  it("다룬 행사를 내리면 승인된 글도 목록과 한 편 조회에서 사라지고, 다시 올리면 나온다", async () => {
+    const repo = await getRepository();
+    await repo.decideArticle(id, { status: "approved", actor: "ted@example.com" });
+    expect((await (await LIST(new Request("http://localhost/api/articles"))).json()).data.articles).toHaveLength(1);
+    await repo.setExhibitionPublished("exh_ny", false, "test");
+    expect((await (await LIST(new Request("http://localhost/api/articles"))).json()).data.articles).toEqual([]);
+    expect((await ONE(new Request("http://localhost/x"), ctx(id))).status).toBe(404);
+    await repo.setExhibitionPublished("exh_ny", true, "test");
+    expect((await ONE(new Request("http://localhost/x"), ctx(id))).status).toBe(200);
+  });
 });
 
 describe("공개 API — 승인된 것만", () => {

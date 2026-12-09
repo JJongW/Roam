@@ -102,7 +102,7 @@ async function runDryRun() {
 
   // 박람회 slug과 부스 이름(읽기만). 이름은 tone-gate의 지켜야 할 말, quality-gate의 name_only에 쓴다.
   const exIds = [...new Set(rows.map((r) => r.booth.exhibition_id))];
-  const exhibitions = (await repo.listExhibitions({ limit: 1000 })).data;
+  const exhibitions = (await repo.listExhibitions({ limit: 1000, includeUnpublished: true })).data;
   const slugById = new Map(exhibitions.map((e) => [e.id, e.slug]));
   const nameById = new Map<string, string>();
   for (const exId of exIds) {
@@ -310,7 +310,7 @@ async function runVerify() {
     queued: { booth_id: string; action: string }[];
     expected: Record<string, string>;
   };
-  const exhibitions = (await repo.listExhibitions({ limit: 1000 })).data;
+  const exhibitions = (await repo.listExhibitions({ limit: 1000, includeUnpublished: true })).data;
   const all = new Map<string, { slug: string; line?: string }>();
   for (const e of exhibitions) {
     for (const b of await repo.listBoothsByExhibitionId(e.id)) all.set(b.id, { slug: e.slug, line: b.enrichment?.roamInterpretation });

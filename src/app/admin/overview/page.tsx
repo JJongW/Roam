@@ -48,7 +48,7 @@ export default async function AdminOverviewPage() {
   if (blocked) return blocked;
   const repo = await getRepository();
   const today = todayISO();
-  const [{ data: exhibitions }, users] = await Promise.all([listExhibitionsCached(), repo.listUsers()]);
+  const [{ data: exhibitions }, users] = await Promise.all([listExhibitionsCached("admin"), repo.listUsers()]);
   const bundles = await loadFairBundles(repo, exhibitions);
 
   const overview = buildGlobalOverview(

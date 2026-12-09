@@ -9,7 +9,7 @@ export async function GET() {
   const denied = await requireAdmin("read");
   if (denied) return denied;
   const repo = await getRepository();
-  const { data: exhibitions } = await listExhibitionsCached();
+  const { data: exhibitions } = await listExhibitionsCached("admin");
   const cookieId = (await cookies()).get(ADMIN_EXHIBITION_COOKIE)?.value;
   const exhibition = resolveAdminExhibition(exhibitions, cookieId, todayISO());
   if (!exhibition) {

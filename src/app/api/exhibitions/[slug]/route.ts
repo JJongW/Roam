@@ -10,12 +10,14 @@ type Ctx = { params: Promise<{ slug: string }> };
 export async function GET(_req: Request, { params }: Ctx) {
   const { slug } = await params;
   const repo = await getRepository();
-  const detail = await repo.getExhibition(slug);
+  const admin = await isAdminAuthed();
+  // 안 올린 행사(0101)는 방문객에게 없는 행사다(404). 운영자는 그대로 받는다.
+  const detail = await repo.getExhibition(slug, { includeUnpublished: admin });
   if (!detail) return notFound("행사를 찾을 수 없어요");
   // 지도에 놓인 부스가 없으면 방문객에겐 상세를 내주지 않는다(lib/exhibition/open-gate.ts).
   // 일부만 비운 상세를 주면 옛 앱이 빈 지도를 그린다. 운영자는 그대로 받는다.
   const open = await isExhibitionOpenCached(detail.exhibition.id);
-  if (!open && !(await isAdminAuthed())) return notOpen();
+  if (!open && !admin) return notOpen();
   return ok({ ...detail, ...openFields(open) });
 }
 

@@ -94,7 +94,7 @@ export async function intakeQueue(
 ): Promise<IntakeQueueItem[] | null> {
   const files = input.files === undefined ? readRepoFiles() : input.files;
   if (!files) return null;
-  const exhibitions = input.exhibitions ?? (await repo.listExhibitions({ limit: 500 })).data;
+  const exhibitions = input.exhibitions ?? (await repo.listExhibitions({ limit: 500, includeUnpublished: true })).data;
   const bySlug = new Map(exhibitions.map((e) => [e.slug, e]));
   const fileFair = new Map(files.filter((f) => f.kind === "exhibition").map((f) => [f.slug, f]));
 

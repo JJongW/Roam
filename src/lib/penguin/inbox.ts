@@ -11,7 +11,7 @@ import { pickUnanswered, type BoardEntry, type UnansweredItem } from "./pick";
  */
 export async function loadBoardEntries(repo: Repository, today: string): Promise<BoardEntry[]> {
   const from = new Date(Date.parse(`${today}T00:00:00Z`) - CONTACT_LOOKBACK_DAYS * 86_400_000).toISOString().slice(0, 10);
-  const fairs: Exhibition[] = (await repo.listExhibitions({ limit: 500 })).data.filter((e) => e.endDate >= from);
+  const fairs: Exhibition[] = (await repo.listExhibitions({ limit: 500, includeUnpublished: true })).data.filter((e) => e.endDate >= from);
   const perFair = await Promise.all(
     fairs.map(async (e) => {
       const { rows } = await loadContactBoard(repo, e, today);

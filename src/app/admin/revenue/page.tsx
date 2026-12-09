@@ -19,7 +19,7 @@ type Props = { searchParams: Promise<{ new?: string; brand?: string; fair?: stri
 async function loadChoices(repo: Awaited<ReturnType<typeof getRepository>>) {
   const [graph, fairs] = await Promise.all([
     repo.loadExhibitorGraph().catch((e) => (console.error("[admin/revenue] 브랜드 읽기 실패", e), null)),
-    repo.listExhibitions({ limit: 200 }).catch((e) => (console.error("[admin/revenue] 행사 읽기 실패", e), null)),
+    repo.listExhibitions({ limit: 200, includeUnpublished: true }).catch((e) => (console.error("[admin/revenue] 행사 읽기 실패", e), null)),
   ]);
   return {
     brands: (graph?.exhibitors ?? []).map((x) => ({ id: x.id, name: x.canonicalName })).sort((a, b) => a.name.localeCompare(b.name)),

@@ -75,6 +75,18 @@ export interface Exhibition {
   tips: ExhibitionTips;
   organizerId?: string;
   createdAt: string;
+  /**
+   * 서비스에 올린 때(0101, Ted 12-09). null = 아직 안 올림(관리자만 본다).
+   * undefined = 0101 적용 전이라 칸이 없음 → 예전처럼 모두 보인다. 판정은 `lib/exhibition/publish.ts` 하나.
+   */
+  publishedAt?: string | null;
+}
+
+/** 관리자 행사 목록의 서비스 노출 상태(0101). 누가 올렸는지는 관리자에게만. */
+export interface ExhibitionPublishState {
+  id: string;
+  publishedAt: string | null;
+  publishedBy: string | null;
 }
 
 export interface Hall {

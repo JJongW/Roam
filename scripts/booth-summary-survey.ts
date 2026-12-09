@@ -15,7 +15,7 @@ import { getRepository } from "@/lib/repositories";
 import { boothAbout } from "@/lib/booth/about";
 
 const repo = await getRepository();
-const { data: exhibitions } = await repo.listExhibitions({ limit: 200 });
+const { data: exhibitions } = await repo.listExhibitions({ limit: 200, includeUnpublished: true });
 
 let tAll = 0, tBlurb = 0, tDup = 0, tOnly = 0, tGoods = 0, tQuoted = 0, tMisQuoted = 0;
 

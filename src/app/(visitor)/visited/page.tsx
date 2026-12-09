@@ -9,7 +9,7 @@ export const metadata = { title: label.visitedList };
  * 서버는 박람회 이름과 행사장만 넘긴다.
  */
 export default async function VisitedPage() {
-  const page = await listExhibitionsCached().catch(() => null);
+  const page = await listExhibitionsCached("visitor").catch(() => null);
   const fairs = (page?.data ?? []).map((e) => ({ id: e.id, slug: e.slug, name: e.name, venue: e.venue }));
   return <VisitedList fairs={fairs} />;
 }
