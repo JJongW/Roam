@@ -715,9 +715,14 @@ export interface PlanInput {
   evidenceBase: string;
   /** 이 행사 이름(서비스만 소개의 말투 게이트가 행사 이름이 들어갔는지 본다). */
   fairNames?: string[];
+  /**
+   * brands.v1 파일(data/brands/<slug>.json)의 브랜드. manifest brandKey(`brands.v1:<slug>#<key>`)로 찾아 그 웹 주소를
+   * 운영 브랜드 웹 주소와 맞춘다(2026-12-09). 운영 브랜드에 파일 키가 안 남은 경우(다른 길로 먼저 생긴 브랜드)를 잇는다.
+   */
+  localBrands?: { key: string; instagramUrl?: string; websiteUrl?: string }[];
 }
 
-export type MatchedBy = "booth" | "brandKey" | "instagram" | "name";
+export type MatchedBy = "booth" | "brandKey" | "instagram" | "domain" | "name";
 
 export interface ReceivedPlan {
   key: string;
@@ -784,6 +789,16 @@ export function planReceivedIntake(input: PlanInput): ReceivedPlan[] {
     for (const k of [...identityKeys(ex), ...(ex.brandKeys ?? []).map(brandKeyIdentity)])
       (exByKey.get(k) ?? exByKey.set(k, new Set()).get(k)!).add(ex.id);
   const fieldById = new Map(input.fields.map((f) => [f.id, f]));
+  // brands.v1 파일 브랜드의 웹 도메인 키(lib/exhibitor/identity, 참가사 자동 연결과 같은 규칙). 파일 안에서 여러 브랜드가 같은
+  // 도메인을 쓰면 신원이 못 되니 센다.
+  const localByKey = new Map((input.localBrands ?? []).map((lb) => [`brands.v1:${slug}#${lb.key}`, lb]));
+  const domainKeyOf = (url: string | undefined) => (url ? identityKeys({ websiteUrl: url })[0] : undefined);
+  const localDomainCount = new Map<string, number>();
+  for (const lb of input.localBrands ?? []) {
+    const k = domainKeyOf(lb.websiteUrl);
+    if (k) localDomainCount.set(k, (localDomainCount.get(k) ?? 0) + 1);
+  }
+  const exById = new Map(graph.exhibitors.map((ex) => [ex.id, ex]));
 
   return manifest.brands.map((b): ReceivedPlan => {
     const mode = b.mode ?? "sent";
@@ -806,8 +821,28 @@ export function planReceivedIntake(input: PlanInput): ReceivedPlan[] {
     if (b.instagram)
       for (const k of identityKeys({ instagramUrl: `https://www.instagram.com/${b.instagram}/` }))
         for (const id of exByKey.get(k) ?? []) if (participantOf.has(id)) vote(id, "instagram");
-    // 4) 이름 — 이름만 같으면 사람이 본다(CLAUDE.md 참가사 규칙). 쓰지 않는다.
-    if (votes.size === 0) {
+    // 4) 웹 도메인 — brands.v1 파일의 웹 주소가 운영 브랜드 웹 주소와 겹치면 같은 브랜드(CLAUDE.md "도메인이 겹치면 자동 연결").
+    //    도메인이 여러 브랜드에 겹치거나, 양쪽 인스타가 다 있는데 서로 다르면 잇지 않고 사람이 본다.
+    const domainHolds: string[] = [];
+    const localBrand = b.brandKey ? localByKey.get(b.brandKey) : undefined;
+    const domainKey = domainKeyOf(localBrand?.websiteUrl);
+    if (domainKey) {
+      const ids = [...(exByKey.get(domainKey) ?? [])];
+      if (ids.length > 1 || (localDomainCount.get(domainKey) ?? 0) > 1)
+        domainHolds.push(`웹 도메인(${domainKey})이 여러 브랜드에 겹쳐요 — 도메인으로 잇지 않아요. 사람이 확인해 주세요`);
+      else if (ids.length === 1 && participantOf.has(ids[0])) {
+        const ex = exById.get(ids[0]);
+        const theirs = igHandle(ex?.instagramUrl);
+        const ours = b.instagram?.toLowerCase() ?? igHandle(localBrand?.instagramUrl);
+        if (theirs && ours && theirs !== ours)
+          domainHolds.push(`웹 도메인(${domainKey})은 같은데 인스타가 달라요(받은 자료 @${ours}, 운영 @${theirs}) — 사람이 확인해 주세요`);
+        else vote(ids[0], "domain");
+      }
+    }
+    // 5) 이름 — 이름만 같으면 사람이 본다(CLAUDE.md 참가사 규칙). 쓰지 않는다.
+    if (votes.size === 0 && domainHolds.length) errors.push(...domainHolds);
+    else if (domainHolds.length) warnings.push(...domainHolds);
+    if (votes.size === 0 && !domainHolds.length) {
       const key = flatName(b.name);
       const byName = participantsHere.filter((p) => [p.displayName, ...(p.aliases ?? [])].some((n) => flatName(n) === key));
       for (const p of byName) vote(p.exhibitorId, "name");
@@ -821,7 +856,7 @@ export function planReceivedIntake(input: PlanInput): ReceivedPlan[] {
         errors.push("이름만 같아요 — 사람이 확인한 뒤 manifest에 인스타나 번호를 적어 주세요");
         exhibitorId = null;
       }
-    } else errors.push(exhibitionId ? "운영에서 이 행사 참가 브랜드를 찾지 못했어요" : "운영에 행사가 없어요");
+    } else if (!domainHolds.length) errors.push(exhibitionId ? "운영에서 이 행사 참가 브랜드를 찾지 못했어요" : "운영에 행사가 없어요");
 
     const participant = exhibitorId ? participantOf.get(exhibitorId) : undefined;
     const participantId = participant?.id ?? null;
