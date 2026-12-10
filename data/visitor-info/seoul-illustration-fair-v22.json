@@ -1,0 +1,49 @@
+{
+  "version": "visitor-info.v1",
+  "slug": "seoul-illustration-fair-v22",
+  "found": true,
+  "reasonIfNotFound": null,
+  "visitorInfo": {
+    "timezone": "Asia/Seoul",
+    "days": [
+      {
+        "date": "2026-12-24",
+        "open": "10:00",
+        "close": "18:00",
+        "lastEntry": "17:00",
+        "closed": false
+      },
+      {
+        "date": "2026-12-25",
+        "open": "10:00",
+        "close": "18:00",
+        "lastEntry": "17:00",
+        "closed": false
+      },
+      {
+        "date": "2026-12-26",
+        "open": "10:00",
+        "close": "18:00",
+        "lastEntry": "17:00",
+        "closed": false
+      },
+      {
+        "date": "2026-12-27",
+        "open": "10:00",
+        "close": "18:00",
+        "lastEntry": "17:00",
+        "closed": false
+      }
+    ],
+    "admission": "성인 15,000원, 청소년(8~19세) 9,000원이에요. 0~7세는 나이를 확인할 수 있는 증빙을 가져오면 무료예요.",
+    "notes": "입장은 닫기 1시간 전에 마감해요.",
+    "sources": [
+      {
+        "url": "https://www.coex.co.kr/en/exhibitions/the-seoul-illustration-fair-v-22-2/",
+        "label": "코엑스 영문 행사 페이지"
+      }
+    ],
+    "checkedAt": "2026-12-10"
+  },
+  "evidence": "'12/24(THU) - 12/27(SUN) 10:00 - 18:00 (Last entry: 1 hour before the exhibition closes)' / 'Adults 15,000 KRW / Youth 9,000 KRW / *Children aged 0–7 may enter free of charge upon presentation of valid proof of age.' / 메모: 코엑스 영문 페이지만 열림(한국어 404, 주최 ocreo.kr은 읽히지 않음). 'Last entry: 1 hour before the exhibition closes'를 적용했다. 얼리버드 가격은 공식 페이지에 없음."
+}

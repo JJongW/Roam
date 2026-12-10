@@ -74,6 +74,7 @@ import type {
   Exhibition,
   ExhibitionDetail,
   ExhibitionPublishState,
+  ExhibitionVisitorInfo,
   Hall,
   IssueLog,
   Paginated,
@@ -428,6 +429,14 @@ export class MockRepository implements Repository {
     ex.publishedAt = published ? now() : null;
     this.publishedBy.set(id, actor);
     return { before, after: this.publishState(ex) };
+  }
+
+  async setExhibitionVisitorInfo(id: string, info: ExhibitionVisitorInfo | null) {
+    const ex = store().exhibitions.find((e) => e.id === id);
+    if (!ex) return null;
+    const before = ex.visitorInfo ?? null;
+    ex.visitorInfo = info;
+    return { before, after: info };
   }
 
   async getExhibitionIdBySlug(slug: string): Promise<string | null> {

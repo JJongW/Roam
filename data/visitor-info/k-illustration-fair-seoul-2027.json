@@ -1,0 +1,53 @@
+{
+  "version": "visitor-info.v1",
+  "slug": "k-illustration-fair-seoul-2027",
+  "found": true,
+  "reasonIfNotFound": null,
+  "visitorInfo": {
+    "timezone": "Asia/Seoul",
+    "days": [
+      {
+        "date": "2027-01-28",
+        "open": "11:00",
+        "close": "18:00",
+        "lastEntry": "17:30",
+        "closed": false
+      },
+      {
+        "date": "2027-01-29",
+        "open": "11:00",
+        "close": "18:00",
+        "lastEntry": "17:30",
+        "closed": false
+      },
+      {
+        "date": "2027-01-30",
+        "open": "11:00",
+        "close": "18:00",
+        "lastEntry": "17:30",
+        "closed": false
+      },
+      {
+        "date": "2027-01-31",
+        "open": "11:00",
+        "close": "18:00",
+        "lastEntry": "17:30",
+        "closed": false
+      }
+    ],
+    "admission": "현장 입장권은 성인 12,000원, 초중고 청소년 8,000원(현장 구매만)이에요. 1월 26일까지 사전 예매하면 9,000원이에요. 미취학 아동은 증빙을 가져오면 무료예요.",
+    "notes": "매표와 입장은 닫기 30분 전에 마감해요. 입장권 한 장으로 하루 동안 다시 들어갈 수 있어요.",
+    "sources": [
+      {
+        "url": "https://www.k-illustrationfair.com/page/51",
+        "label": "주최 공식 관람 안내"
+      },
+      {
+        "url": "https://www.coex.co.kr/exhibitions/k-%EC%9D%BC%EB%9F%AC%EC%8A%A4%ED%8A%B8%EB%A0%88%EC%9D%B4%EC%85%98%ED%8E%98%EC%96%B4-%EC%84%9C%EC%9A%B8-2027/",
+        "label": "코엑스 행사 페이지"
+      }
+    ],
+    "checkedAt": "2026-12-10"
+  },
+  "evidence": "'관람 시간 오전 11시 ~ 오후 6시' '* 관람 종료 30분 전 매표 및 입장 마감' / 코엑스 '01/28(목) - 01/31(일) 11:00 - 18:00', '현장 구매 시, 성인 12,000원 / 청소년 8,000원 || 사전 예매 시, 9,000원' / 메모: '관람 종료 30분 전 매표 및 입장 마감'을 적용했다."
+}
