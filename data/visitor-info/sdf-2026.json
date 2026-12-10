@@ -1,0 +1,53 @@
+{
+  "version": "visitor-info.v1",
+  "slug": "sdf-2026",
+  "found": true,
+  "reasonIfNotFound": null,
+  "visitorInfo": {
+    "timezone": "Asia/Seoul",
+    "days": [
+      {
+        "date": "2026-11-26",
+        "open": "10:30",
+        "close": "18:30",
+        "lastEntry": "17:30",
+        "closed": false
+      },
+      {
+        "date": "2026-11-27",
+        "open": "10:30",
+        "close": "18:30",
+        "lastEntry": "17:30",
+        "closed": false
+      },
+      {
+        "date": "2026-11-28",
+        "open": "10:30",
+        "close": "18:30",
+        "lastEntry": "17:30",
+        "closed": false
+      },
+      {
+        "date": "2026-11-29",
+        "open": "10:30",
+        "close": "17:00",
+        "lastEntry": "16:00",
+        "closed": false
+      }
+    ],
+    "admission": "현장 입장권은 15,000원이었어요. 10명 이상 단체는 10,000원이었어요.",
+    "notes": "매표와 입장은 닫기 1시간 전에 마감했어요.",
+    "sources": [
+      {
+        "url": "https://seoul.designfestival.co.kr/visit/ticket/",
+        "label": "주최 공식 관람안내/티켓"
+      },
+      {
+        "url": "https://www.coex.co.kr/exhibitions/2026-%EC%84%9C%EC%9A%B8%EB%94%94%EC%9E%90%EC%9D%B8%ED%8E%98%EC%8A%A4%ED%8B%B0%EB%B2%8C/",
+        "label": "코엑스 행사 페이지"
+      }
+    ],
+    "checkedAt": "2026-12-10"
+  },
+  "evidence": "'11월 26(목) – 11월 28일(토) 10:30 — 18:30' '11월 29일(일) 10:30 — 17:00' '매표 및 입장 마감 시간 : 관람종료 1 시간 전' / '현장 구매 15,000원' '블라인드 얼리버드 9,000원' '파이널 얼리버드 12,000원 (~11/22)' '단체 구매 10,000원 (10인 이상)' / 메모: 끝난 행사(11-26~29). '매표 및 입장 마감 시간 : 관람종료 1 시간 전'을 적용했다. 얼리버드(9,000원, 12,000원)는 끝난 가격이라 뺐다."
+}

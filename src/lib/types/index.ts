@@ -1,3 +1,5 @@
+import type { ExhibitionVisitorInfo } from "@/lib/exhibition/visitor-info";
+export type { ExhibitionVisitorInfo, VisitorDay, VisitorSource } from "@/lib/exhibition/visitor-info";
 // ---------------------------------------------------------------------------
 // Roam domain types. Mirrors .claude/plans/erd.md. Single source for the app.
 // ---------------------------------------------------------------------------
@@ -80,6 +82,11 @@ export interface Exhibition {
    * undefined = 0101 적용 전이라 칸이 없음 → 예전처럼 모두 보인다. 판정은 `lib/exhibition/publish.ts` 하나.
    */
   publishedAt?: string | null;
+  /**
+   * 관람 안내(운영 시간, 입장료, 0102, 2026-12-10 Ted). null = 확인한 게 없음(로미는 모른다고 답한다).
+   * undefined = 0102 적용 전. 모양과 계약은 `lib/exhibition/visitor-info.ts` 하나.
+   */
+  visitorInfo?: ExhibitionVisitorInfo | null;
 }
 
 /** 관리자 행사 목록의 서비스 노출 상태(0101). 누가 올렸는지는 관리자에게만. */

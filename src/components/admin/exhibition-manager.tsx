@@ -2,7 +2,8 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Plus, Pencil, Loader2, MapPin } from "lucide-react";
+import Link from "next/link";
+import { Plus, Pencil, Loader2, MapPin, Clock } from "lucide-react";
 import { format } from "date-fns";
 import { toast } from "sonner";
 import { api, ApiClientError } from "@/lib/api/client";
@@ -158,6 +159,13 @@ export function ExhibitionManager({
               </p>
             </div>
             <PublishControl exhibition={ex} publish={publish} />
+            {/* 관람 안내(운영 시간, 0102). 비어 있으면 로미가 모른다고 답한다. */}
+            <Button asChild variant="outline" size="sm">
+              <Link href={`/admin/exhibitions/${encodeURIComponent(ex.id)}/visitor-info`}>
+                <Clock className="size-4" />
+                {ex.visitorInfo === null ? "운영 시간 비어 있음" : "운영 시간"}
+              </Link>
+            </Button>
             <Button
               variant="ghost"
               size="icon"

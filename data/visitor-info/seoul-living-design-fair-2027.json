@@ -1,0 +1,8 @@
+{
+  "version": "visitor-info.v1",
+  "slug": "seoul-living-design-fair-2027",
+  "found": false,
+  "reasonIfNotFound": "관람 시간과 입장료를 아직 공개하지 않았다. 주최 관람 페이지(livingdesignfair.co.kr/visit)의 시간 칸이 비어 있고 예매처와 매표소가 '준비중'. 2026 회차 값은 2027 값으로 쓰지 않는다.",
+  "visitorInfo": null,
+  "evidence": "'기간 2027년 2월 23일(화) - 2월 27일(토), 5일간' / 관람 페이지 '관람 시간' 칸 비어 있음, '예매 사이트 준비중', '매표소 준비중'"
+}
