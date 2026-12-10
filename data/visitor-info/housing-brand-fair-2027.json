@@ -1,0 +1,50 @@
+{
+  "version": "visitor-info.v1",
+  "slug": "housing-brand-fair-2027",
+  "found": true,
+  "reasonIfNotFound": null,
+  "visitorInfo": {
+    "timezone": "Asia/Seoul",
+    "days": [
+      {
+        "date": "2027-01-21",
+        "open": "10:00",
+        "close": "18:00",
+        "lastEntry": null,
+        "closed": false
+      },
+      {
+        "date": "2027-01-22",
+        "open": "10:00",
+        "close": "18:00",
+        "lastEntry": null,
+        "closed": false
+      },
+      {
+        "date": "2027-01-23",
+        "open": "10:00",
+        "close": "18:00",
+        "lastEntry": null,
+        "closed": false
+      },
+      {
+        "date": "2027-01-24",
+        "open": "10:00",
+        "close": "17:30",
+        "lastEntry": null,
+        "closed": false
+      }
+    ],
+    "admission": "입장권은 10,000원이고, 홈페이지에서 사전등록하면 무료예요.",
+    "reentry": null,
+    "notes": null,
+    "sources": [
+      {
+        "url": "https://www.coex.co.kr/exhibitions/2027-%ED%95%98%EC%9A%B0%EC%A7%95%EB%B8%8C%EB%9E%9C%EB%93%9C%ED%8E%98%EC%96%B4-%EC%84%9C%EC%9A%B8-%ED%88%B4%EC%84%B8%EC%9D%B4%ED%94%84%ED%8B%B0%EC%87%BC/",
+        "label": "코엑스 행사 페이지"
+      }
+    ],
+    "checkedAt": "2026-12-10"
+  },
+  "evidence": "'01/21(목) - 01/23(토) 10:00 - 18:00' '01/24(일) 10:00 - 17:30' / '10,000원(홈페이지 사전등록 시 무료)' / 메모: 주최 사이트가 열리지 않아 코엑스 행사 페이지만 근거. 입장 마감 안내 없음. / 재입장: 코엑스 행사 페이지에 안내 없음, 주최 사이트는 열리지 않음(2026-12-10) → null."
+}

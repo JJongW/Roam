@@ -11,6 +11,7 @@
 export const LEGAL_LINKS = {
   privacy: "/privacy",
   terms: "/terms",
+  support: "/support",
 } as const;
 
 /** 외부 호스팅 링크만 새 탭으로 연다(자체 페이지는 같은 탭). */

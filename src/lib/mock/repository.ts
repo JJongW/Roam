@@ -74,6 +74,7 @@ import type {
   Exhibition,
   ExhibitionDetail,
   ExhibitionPublishState,
+  ExhibitionVisitorInfo,
   Hall,
   IssueLog,
   Paginated,
@@ -428,6 +429,14 @@ export class MockRepository implements Repository {
     ex.publishedAt = published ? now() : null;
     this.publishedBy.set(id, actor);
     return { before, after: this.publishState(ex) };
+  }
+
+  async setExhibitionVisitorInfo(id: string, info: ExhibitionVisitorInfo | null) {
+    const ex = store().exhibitions.find((e) => e.id === id);
+    if (!ex) return null;
+    const before = ex.visitorInfo ?? null;
+    ex.visitorInfo = info;
+    return { before, after: info };
   }
 
   async getExhibitionIdBySlug(slug: string): Promise<string | null> {
@@ -2917,6 +2926,10 @@ export class MockRepository implements Repository {
     return store().brandHearts.filter((h) => want.has(h.exhibitorId)).map((h) => ({ ...h }));
   }
 
+  async listPushUserIds(): Promise<string[]> {
+    return [...new Set(store().pushDevices.filter((d) => d.userId != null && !d.revokedAt).map((d) => d.userId as string))];
+  }
+
   async listActivePushDevices(userIds: string[]): Promise<PushDevice[]> {
     const want = new Set(userIds);
     return store()
@@ -2941,6 +2954,13 @@ export class MockRepository implements Repository {
     const want = new Set(userIds);
     return store()
       .notificationPrefs.filter((p) => p.kind === kind && !p.enabled && want.has(p.userId))
+      .map((p) => p.userId);
+  }
+
+  async listNotificationOptIns(kind: NotificationKind, userIds: string[]): Promise<string[]> {
+    const want = new Set(userIds);
+    return store()
+      .notificationPrefs.filter((p) => p.kind === kind && p.enabled && want.has(p.userId))
       .map((p) => p.userId);
   }
 

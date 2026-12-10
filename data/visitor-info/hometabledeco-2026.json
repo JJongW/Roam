@@ -1,0 +1,62 @@
+{
+  "version": "visitor-info.v1",
+  "slug": "hometabledeco-2026",
+  "found": true,
+  "reasonIfNotFound": null,
+  "visitorInfo": {
+    "timezone": "Asia/Seoul",
+    "days": [
+      {
+        "date": "2026-12-17",
+        "open": "10:00",
+        "close": "18:00",
+        "lastEntry": "17:00",
+        "closed": false
+      },
+      {
+        "date": "2026-12-18",
+        "open": "10:00",
+        "close": "18:00",
+        "lastEntry": "17:00",
+        "closed": false
+      },
+      {
+        "date": "2026-12-19",
+        "open": "10:00",
+        "close": "19:00",
+        "lastEntry": "18:00",
+        "closed": false
+      },
+      {
+        "date": "2026-12-20",
+        "open": "10:00",
+        "close": "19:00",
+        "lastEntry": "18:00",
+        "closed": false
+      }
+    ],
+    "admission": "현장 입장권은 15,000원이에요. 12월 16일까지 할인 예매는 7,000원이고, 사전등록(마감)이나 초청장이 있으면 무료예요. 만 14세까지는 보호자와 함께 오면 무료예요.",
+    "reentry": "사전등록이나 입장권 하나로 기간 중에는 몇 번이든 다시 들어올 수 있어요.",
+    "notes": "입장은 닫기 1시간 전에 마감해요.",
+    "sources": [
+      {
+        "url": "https://www.hometabledeco.com/ko-kr/visit0/visit.html",
+        "label": "주최 공식 관람 안내"
+      },
+      {
+        "url": "https://www.hometabledeco.com/ko-kr/visit0/_-_.html",
+        "label": "주최 공식 티켓 예매 안내(입장 마감)"
+      },
+      {
+        "url": "https://www.coex.co.kr/exhibitions/2026-%ED%99%88%ED%85%8C%EC%9D%B4%EB%B8%94%EB%8D%B0%EC%BD%94%ED%8E%98%EC%96%B4/",
+        "label": "코엑스 행사 페이지"
+      },
+      {
+        "url": "https://booking.naver.com/booking/5/bizes/1655929",
+        "label": "주최 네이버 예약 페이지(입장 마감)"
+      }
+    ],
+    "checkedAt": "2026-12-10"
+  },
+  "evidence": "'시간: 목, 금: 10:00 - 18:00 / 토, 일: 10:00 - 19:00' / '시간: 10:00 - 18:00(토, 일은 19:00까지, 관람 종료 1시간 전 입장 마감)' / '현장 매표자(12/17~12/20) 15,000원' / '만 14세까지 무료 입장입니다. (단, 보호자 동반 필수)' / 메모: 입장 마감 시각은 주최 측 안내 '관람 종료 1시간 전 입장 마감'을 날짜별 닫는 시각에 적용했다. / 재입장: 주최 공식 관람 안내 '한 번의 사전등록/티켓 구매로 전시 기간 동안 제한 없이 재입장이 가능합니다.' / 입장 마감 재확인(2026-12-10): 주최 사이트 티켓 예매 링크(visit0/_-_.html)가 넘겨 주는 주최 네이버 예약 페이지(booking.naver.com/booking/5/bizes/1655929) 소개에 '시간: 10:00 - 18:00(토, 일은 19:00까지, 관람 종료 1시간 전 입장 마감)'. 관람 안내 페이지와 코엑스 페이지에는 입장 마감 말이 없다."
+}

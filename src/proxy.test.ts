@@ -50,6 +50,11 @@ describe("PUBLIC_PATHS", () => {
     expect(PUBLIC_PATHS).toContain("/terms");
   });
 
+  // App Store 지원 URL — App Review 심사관도 계정 없이 연다.
+  it("고객 지원도 로그인 없이 열려야 한다", () => {
+    expect(PUBLIC_PATHS).toContain("/support");
+  });
+
   it("홈은 계속 공개", () => {
     expect(PUBLIC_PATHS).toContain("/");
   });
@@ -91,6 +96,7 @@ describe("proxy() 게이트", () => {
   it("개인정보처리방침·약관은 위조 쿠키 검사 전에 통과한다", () => {
     expect(proxy(req("/privacy")).status).toBe(200);
     expect(proxy(req("/terms")).status).toBe(200);
+    expect(proxy(req("/support")).status).toBe(200);
     // 공개 설문 — 링크를 받은 사람이 로그인 없이 답한다.
     expect(proxy(req("/survey")).status).toBe(200);
     // 다녀왔어요 목록(6-10)은 기기 기록을 보여 주므로 로그인 없이 연다.

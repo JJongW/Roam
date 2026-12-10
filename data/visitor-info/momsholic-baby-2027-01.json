@@ -1,0 +1,50 @@
+{
+  "version": "visitor-info.v1",
+  "slug": "momsholic-baby-2027-01",
+  "found": true,
+  "reasonIfNotFound": null,
+  "visitorInfo": {
+    "timezone": "Asia/Seoul",
+    "days": [
+      {
+        "date": "2027-01-14",
+        "open": "10:00",
+        "close": "18:00",
+        "lastEntry": null,
+        "closed": false
+      },
+      {
+        "date": "2027-01-15",
+        "open": "10:00",
+        "close": "18:00",
+        "lastEntry": null,
+        "closed": false
+      },
+      {
+        "date": "2027-01-16",
+        "open": "10:00",
+        "close": "18:00",
+        "lastEntry": null,
+        "closed": false
+      },
+      {
+        "date": "2027-01-17",
+        "open": "10:00",
+        "close": "18:00",
+        "lastEntry": null,
+        "closed": false
+      }
+    ],
+    "admission": "입장료는 무료예요.",
+    "reentry": null,
+    "notes": null,
+    "sources": [
+      {
+        "url": "https://www.coex.co.kr/exhibitions/2027-%EB%A7%98%EC%8A%A4%ED%99%80%EB%A6%AD%EB%B2%A0%EC%9D%B4%EB%B9%84-%ED%8E%98%EC%96%B4/",
+        "label": "코엑스 행사 페이지"
+      }
+    ],
+    "checkedAt": "2026-12-10"
+  },
+  "evidence": "'01/14(목) - 01/17(일) 10:00 - 18:00' / '입장료 무료' / 메모: 주최 측 관람 안내 페이지를 찾지 못해 코엑스 행사 페이지만 근거. 입장 마감 안내 없음. / 재입장: 코엑스 행사 페이지에 안내 없음, 주최 관람 안내를 찾지 못함(2026-12-10) → null."
+}

@@ -31,7 +31,8 @@ const EXEMPT_PREFIXES = ["/login", "/auth", "/admin"];
 /**
  * Public pages reachable without an identity (exact match).
  *
- * `/privacy` and `/terms` must stay public: Google's OAuth verification reviewers
+ * `/privacy`, `/terms` and `/support` must stay public: Google's OAuth verification reviewers
+ * (and App Review, for the App Store support URL `/support`)
  * open those URLs directly, without an account. If the gate bounces them to
  * /login, verification is rejected on the spot.
  *
@@ -47,6 +48,7 @@ export const PUBLIC_PATHS = [
   "/fairs",
   "/privacy",
   "/terms",
+  "/support",
   "/survey",
   "/visited",
   "/me",

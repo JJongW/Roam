@@ -69,8 +69,13 @@ framer-motion · zustand · Zod · Supabase(Postgres) · Google Gemini(@google/g
 - **부스 소개와 사진 순서(2026-12-04 Ted)**: 소개는 브랜드가 보내 준 글(intro 칸 artist_confirmed + 출처 `brand-sent:`, 쓴 그대로) >
   Roam이 다시 쓴 소개(게이트 통과) > 저작 요약 > 원문(`lib/brands/intro.ts` `pickBoothIntro`, API `brandIntro.source`). 사진은 브랜드 허락 사진
   (photos 칸 reviewed + 그 회차 허락 sent-photo/account-photo)을 `booth.images` 앞에 붙인다(`lib/brands/booth-photos.ts`, 키 `brandPhotoCount`).
-  받은 자료 인입 `npm run brand-received`(scan → 드라이런 → `--apply`는 Ted), 빈 소개는 `brand-intro:retidy --slug`가 주최 측 소개나 저작 요약으로 쓴다.
+  받은 자료 인입 `npm run brand-received`(scan → 드라이런 → `--apply`는 Ted). 가져온 사진(소개.md "가져온 사진" + "공식 페이지 원문")은
+  `mode: service-only`로 사진(원본 주소 source)과 Roam 부스 요약(reviewed, 말투 게이트)만 쓰고 participant_permission은 안 쓴다
+  (`docs/decisions/2026-12-09_가져온-사진-서비스만.md`). 주최 측 번호 없는 폴더는 소개 칸 제목이 없으면 `## 받은 답장` 안의 소개 덩어리 하나만
+  브랜드가 쓴 그대로 쓰고 잡담이 섞이면 review(`2026-12-09_받은-답장-칸-소개-글.md`). 빈 소개는 `brand-intro:retidy --slug`가 주최 측 소개나 저작 요약으로 쓴다.
   `docs/decisions/2026-12-04_부스-소개와-사진-받은-자료-먼저.md`.
+- **관람 안내(0102, 2026-12-10 Ted)**: 운영 시간, 입장료, 다시 들어오기(`reentry`)는 `exhibition.visitor_info`, 모양과 계약은 `lib/exhibition/visitor-info.ts` 하나(null = 모름, days에 없는 날 = 모름이지 휴관 아님, 짐작으로 채우지 않음).
+  공개는 상세의 `exhibition.visitorInfo`와 `GET /api/exhibitions/[slug]/visitor-info`, 관리자 `/admin/exhibitions/[id]/visitor-info`, 데이터 `data/visitor-info/<slug>.json` → `npm run visitor-info`(`--apply`는 Ted). `docs/decisions/2026-12-10_관람-안내-데이터.md`.
 - **부스/이벤트**: `Booth`(code 자연키, kind exhibitor|facility, tags=카테고리 slug, aliases 공동입점), `BoothEvent`.
 - **참가사(행사를 넘는 브랜드)**: `exhibitor` ← `exhibition_participant`(회차별 표기 이름) ← `booth_participant`.
   인스타나 웹 도메인이 겹치면 자동 연결, **이름만 같으면 사람이 확인**(`/admin/brands/links`).
@@ -90,6 +95,9 @@ framer-motion · zustand · Zod · Supabase(Postgres) · Google Gemini(@google/g
   푸시 userInfo의 kind는 **"brand"**(iOS `PushLanding`)라 설정 이름 "brand_appear"와 다르다. APNs 키가 없으면 보내지 않고 queued로 둔다.
   드라이런 `npm run brand-appear:dry-run -- --days 30`(운영 읽기만). `docs/decisions/2026-11-19_브랜드-알림-서버.md`.
   브랜드 알림 대상은 `user_id`가 있는 토큰뿐(2026-11-17).
+- **새 글 알림(0103, 2026-12-10 Ted)**: 아티클 승인(관리자 화면, 슬랙 [승인]) 라우트가 응답 뒤 `after()`로 `lib/notifications/new-article.ts`를 부른다.
+  kind `new_article`, 기기 있는 사람 × 직접 켠 사람, 같은 글 한 번, 하루 한 번, 한국 10~20시 밖이면 brand-appear cron이 다음 날 보낸다. 알림함에는 싣지 않는다.
+  설정 키 `new_article`(**기본 꺼짐**, 켠 사람만, 정보통신망법 제50조 사전 동의, Ted 12-10, `lib/notifications/prefs.ts`), 푸시 userInfo kind는 **"article"** + `articleId`. 드라이런 `npm run new-article:dry-run -- --article <id>`. `docs/decisions/2026-12-10_새-글-알림.md`.
 - **부스 노트 규칙은 `lib/notes/apply.ts` 한 곳**: 다녀왔어요(`visited_at`)는 평가와 따로, 하트는
   `hearted_at` + 옛 interest(must·curious=하트)를 함께 맞춘다. 브랜드 하트는 `brand_heart`(0068).
   부스 하트가 바뀌면 노트 PUT이 대표 브랜드의 브랜드 하트도 맞춘다(`lib/brands/follow.ts`, UI 23): 남기면 `source=booth`로 생기고,

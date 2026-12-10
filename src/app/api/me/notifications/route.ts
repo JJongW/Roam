@@ -17,7 +17,8 @@ export async function GET() {
   if (!user) return fail("UNAUTHORIZED", "로그인이 필요해요");
   const repo = await getRepository();
   const since = new Date(Date.now() - INBOX_DAYS * 86_400_000).toISOString();
-  const all = await repo.listNotifications(user.id, since);
+  // 알림함은 브랜드 알림만 그린다. 새 글 알림(0103) 줄은 푸시 기록일 뿐이고 iOS 알림함 모양(brand, fair)이 없다.
+  const all = (await repo.listNotifications(user.id, since)).filter((n) => n.kind === "brand_appear");
   // 서비스에 안 올린 행사(0101)의 줄은 보이지 않는다(지우지는 않는다, 올리면 다시 보인다).
   const published = await repo.publishedExhibitionIds([...new Set(all.map((n) => itemOf(n).exhibitionId))]);
   const items = all.filter((n) => published.has(itemOf(n).exhibitionId)).map(inboxItem);

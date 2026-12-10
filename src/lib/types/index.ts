@@ -1,3 +1,5 @@
+import type { ExhibitionVisitorInfo } from "@/lib/exhibition/visitor-info";
+export type { ExhibitionVisitorInfo, VisitorDay, VisitorSource } from "@/lib/exhibition/visitor-info";
 // ---------------------------------------------------------------------------
 // Roam domain types. Mirrors .claude/plans/erd.md. Single source for the app.
 // ---------------------------------------------------------------------------
@@ -80,6 +82,11 @@ export interface Exhibition {
    * undefined = 0101 적용 전이라 칸이 없음 → 예전처럼 모두 보인다. 판정은 `lib/exhibition/publish.ts` 하나.
    */
   publishedAt?: string | null;
+  /**
+   * 관람 안내(운영 시간, 입장료, 0102, 2026-12-10 Ted). null = 확인한 게 없음(로미는 모른다고 답한다).
+   * undefined = 0102 적용 전. 모양과 계약은 `lib/exhibition/visitor-info.ts` 하나.
+   */
+  visitorInfo?: ExhibitionVisitorInfo | null;
 }
 
 /** 관리자 행사 목록의 서비스 노출 상태(0101). 누가 올렸는지는 관리자에게만. */
@@ -551,8 +558,8 @@ export interface UpcomingParticipation {
   booth?: { id: string; code?: string; name: string; images?: string[] };
 }
 
-/** 알림 종류(0071). 지금은 브랜드 알림 하나. iOS PushPref.brandAppear와 같은 이름. */
-export type NotificationKind = "brand_appear";
+/** 알림 종류. brand_appear(0071, iOS PushPref.brandAppear와 같은 이름), new_article(0103, 새 글 알림, 2026-12-10). */
+export type NotificationKind = "brand_appear" | "new_article";
 /** queued: 아직 안 보냄(조용한 시간, APNs 미설정, 일시 오류), sent, failed, no_device(기기 없음, 알림함엔 보임),
  *  muted(브랜드 알림을 끔, 푸시 없이 알림함엔 보임, 11-19 Ted), expired(보내기 전에 박람회가 끝남) */
 export type NotificationStatus = "queued" | "sent" | "failed" | "no_device" | "muted" | "expired";

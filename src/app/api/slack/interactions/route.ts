@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getRepository } from "@/lib/repositories";
 import { parseApprovers, SLACK_ACTION } from "@/lib/articles/slack";
 import { handleArticleButton } from "@/lib/articles/button";
+import { scheduleNewArticlePush } from "@/lib/notifications/new-article-server";
 import { appIdMatches, botAppIdEnv, matchSlackApp, type SlackApp } from "@/lib/slack/bots";
 import { ACK_ACTION, ackedMessage } from "@/lib/slack/ack";
 import { TOKKI_DONE, TOKKI_TOMORROW, TOKKI_UNDO } from "@/lib/tokki/format";
@@ -73,6 +74,8 @@ async function articleButton(p: Payload, act: { action_id?: string; value?: stri
     userId: p.user?.id ?? "",
     approvers: parseApprovers(process.env.SLACK_APPROVER_USER_IDS),
     message: p.message,
+    // 승인 = 게시. 새 글 알림은 슬랙에 답한 뒤에 보낸다(3초 제한).
+    onApproved: scheduleNewArticlePush,
   });
 }
 

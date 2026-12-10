@@ -1,4 +1,5 @@
 import { isExhibitionPublished, isMissingPublishColumn, PublishGateNotReadyError } from "@/lib/exhibition/publish";
+import { isMissingVisitorInfoColumn, readVisitorInfo, VisitorInfoNotReadyError } from "@/lib/exhibition/visitor-info";
 import type { AuditContext, ChangeEntry } from "@/lib/audit/diff";
 import { diffFields } from "@/lib/audit/diff";
 import { AUDIT_SPECS } from "@/lib/audit/entities";
@@ -101,6 +102,7 @@ import type {
   Exhibition,
   ExhibitionDetail,
   ExhibitionPublishState,
+  ExhibitionVisitorInfo,
   ExhibitionTips,
   Hall,
   IssueLog,
@@ -514,6 +516,8 @@ function mapExhibition(r: Row): Exhibition {
     createdAt: str(r.created_at),
     // 0101 전에는 select("*")에 칸이 없다 → undefined(예전처럼 보임). 뒤에는 null(안 올림) 또는 시각.
     ...("published_at" in r ? { publishedAt: r.published_at == null ? null : String(r.published_at) } : {}),
+    // 0102 전에는 칸이 없다 → 키도 없다. 뒤에는 null(모름) 또는 관람 안내. 모양이 어긋나면 null로 읽는다.
+    ...("visitor_info" in r ? { visitorInfo: readVisitorInfo(r.visitor_info) ?? null } : {}),
   };
 }
 
@@ -1380,6 +1384,28 @@ export class SupabaseRepository implements Repository {
       .maybeSingle();
     const row = maybeWrote(res, published ? "행사 서비스에 올리기" : "행사 서비스에서 내리기");
     return row ? { before, after: mapPublishState(row as Row) } : null;
+  }
+
+  async setExhibitionVisitorInfo(
+    id: string,
+    info: ExhibitionVisitorInfo | null,
+  ): Promise<{ before: ExhibitionVisitorInfo | null; after: ExhibitionVisitorInfo | null } | null> {
+    const db = createServiceClient();
+    const { data: cur, error } = await db.from("exhibition").select("id, visitor_info").eq("id", id).maybeSingle();
+    if (error) {
+      if (isMissingVisitorInfoColumn(error)) throw new VisitorInfoNotReadyError();
+      throw new Error(`관람 안내 조회 실패: ${error.message}`);
+    }
+    if (!cur) return null;
+    const before = readVisitorInfo((cur as Row).visitor_info) ?? null;
+    const res = await db
+      .from("exhibition")
+      .update({ visitor_info: info })
+      .eq("id", id)
+      .select("id, visitor_info")
+      .maybeSingle();
+    const row = maybeWrote(res, "관람 안내 저장");
+    return row ? { before, after: readVisitorInfo((row as Row).visitor_info) ?? null } : null;
   }
 
   // 전시 쓰기 3종도 admin 콘솔 전용 — createBooth 주석과 같은 이유로 서비스 롤.
@@ -4855,10 +4881,37 @@ export class SupabaseRepository implements Repository {
     );
   }
 
+  async listPushUserIds(): Promise<string[]> {
+    const db = createServiceClient();
+    const out = new Set<string>();
+    // 기기는 수천 대 안팎이라 1000줄씩 넘겨 읽는다(PostgREST 기본 한도).
+    for (let from = 0; ; from += 1000) {
+      const { data, error } = await db
+        .from("push_device")
+        .select("user_id")
+        .not("user_id", "is", null)
+        .is("revoked_at", null)
+        .order("apns_token", { ascending: true })
+        .range(from, from + 999);
+      if (error) throw new Error(`알림 받을 사용자 조회 실패: ${error.message}`);
+      for (const r of (data ?? []) as Row[]) out.add(str(r.user_id));
+      if ((data ?? []).length < 1000) break;
+    }
+    return [...out];
+  }
+
   async listNotificationOptOuts(kind: NotificationKind, userIds: string[]): Promise<string[]> {
     const db = createServiceClient();
     const rows = await inChunks<Row>(userIds, "알림 끔", (slice) =>
       db.from("notification_pref").select("user_id").eq("kind", kind).eq("enabled", false).in("user_id", slice),
+    );
+    return rows.map((r) => str(r.user_id));
+  }
+
+  async listNotificationOptIns(kind: NotificationKind, userIds: string[]): Promise<string[]> {
+    const db = createServiceClient();
+    const rows = await inChunks<Row>(userIds, "알림 켬", (slice) =>
+      db.from("notification_pref").select("user_id").eq("kind", kind).eq("enabled", true).in("user_id", slice),
     );
     return rows.map((r) => str(r.user_id));
   }
