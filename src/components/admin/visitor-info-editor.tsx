@@ -59,6 +59,7 @@ export function VisitorInfoEditor({
   const router = useRouter();
   const [hours, setHours] = useState(initial ? formatDayLines(initial.days) : "");
   const [admission, setAdmission] = useState(initial?.admission ?? "");
+  const [reentry, setReentry] = useState(initial?.reentry ?? "");
   const [notes, setNotes] = useState(initial?.notes ?? "");
   const [sourceText, setSourceText] = useState(initial ? formatSources(initial.sources) : "");
   const [checkedAt, setCheckedAt] = useState(initial?.checkedAt ?? todayKst());
@@ -71,6 +72,7 @@ export function VisitorInfoEditor({
       timezone: VISITOR_INFO_TIMEZONE,
       days: days.days,
       admission: admission.trim() || null,
+      reentry: reentry.trim() || null,
       notes: notes.trim() || null,
       sources: src.sources,
       checkedAt: checkedAt || null,
@@ -83,7 +85,7 @@ export function VisitorInfoEditor({
     ];
     const outside = days.days.filter((d) => d.date < exhibition.startDate || d.date > exhibition.endDate).map((d) => d.date);
     return { info: check.success ? normalizeVisitorInfo(check.data) : null, errors, outside };
-  }, [hours, admission, notes, sourceText, checkedAt, exhibition.startDate, exhibition.endDate]);
+  }, [hours, admission, reentry, notes, sourceText, checkedAt, exhibition.startDate, exhibition.endDate]);
 
   const pending = initial === undefined;
   const range = datesBetween(exhibition.startDate, exhibition.endDate);
@@ -125,6 +127,14 @@ export function VisitorInfoEditor({
         </Field>
         <Field label="입장료" description="공식 안내에 있는 대로 짧게. 해요체로 적어요">
           <Textarea rows={2} value={admission} onChange={(e) => setAdmission(e.target.value)} placeholder="현장 15,000원이에요." />
+        </Field>
+        <Field label="다시 들어오기" description="공식 안내가 재입장을 말할 때만 해요체 한 줄로. 모르면 비워요(로미가 모른다고 답해요)">
+          <Textarea
+            rows={2}
+            value={reentry}
+            onChange={(e) => setReentry(e.target.value)}
+            placeholder="기간 중에는 손목 띠를 보여 주면 다시 들어올 수 있어요."
+          />
         </Field>
         <Field label="더 알릴 것(없으면 비워요)">
           <Textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
@@ -175,6 +185,8 @@ export function VisitorInfoEditor({
         <dl className="space-y-1 text-sm">
           <dt className="font-semibold">입장료</dt>
           <dd className="text-muted-foreground">{parsed.info?.admission ?? "비어 있음"}</dd>
+          <dt className="font-semibold">다시 들어오기</dt>
+          <dd className="text-muted-foreground">{parsed.info?.reentry ?? "모름(로미가 모른다고 답해요)"}</dd>
           <dt className="font-semibold">출처</dt>
           <dd className="break-all text-muted-foreground">
             {parsed.info?.sources.length ? parsed.info.sources.map((s) => `${s.label} ${s.url}`).join(", ") : "비어 있음"}

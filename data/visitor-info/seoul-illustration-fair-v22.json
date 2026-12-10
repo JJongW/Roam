@@ -36,14 +36,19 @@
       }
     ],
     "admission": "성인 15,000원, 청소년(8~19세) 9,000원이에요. 0~7세는 나이를 확인할 수 있는 증빙을 가져오면 무료예요.",
+    "reentry": "입장 팔찌를 차고 있으면 다시 들어올 수 있어요.",
     "notes": "입장은 닫기 1시간 전에 마감해요.",
     "sources": [
       {
         "url": "https://www.coex.co.kr/en/exhibitions/the-seoul-illustration-fair-v-22-2/",
         "label": "코엑스 영문 행사 페이지"
+      },
+      {
+        "url": "https://nol.yanolja.com/ticket/products/26012816",
+        "label": "주최 판매 페이지(NOL 티켓, 재입장)"
       }
     ],
     "checkedAt": "2026-12-10"
   },
-  "evidence": "'12/24(THU) - 12/27(SUN) 10:00 - 18:00 (Last entry: 1 hour before the exhibition closes)' / 'Adults 15,000 KRW / Youth 9,000 KRW / *Children aged 0–7 may enter free of charge upon presentation of valid proof of age.' / 메모: 코엑스 영문 페이지만 열림(한국어 404, 주최 ocreo.kr은 읽히지 않음). 'Last entry: 1 hour before the exhibition closes'를 적용했다. 얼리버드 가격은 공식 페이지에 없음."
+  "evidence": "'12/24(THU) - 12/27(SUN) 10:00 - 18:00 (Last entry: 1 hour before the exhibition closes)' / 'Adults 15,000 KRW / Youth 9,000 KRW / *Children aged 0–7 may enter free of charge upon presentation of valid proof of age.' / 메모: 코엑스 영문 페이지만 열림(한국어 404, 주최 ocreo.kr은 읽히지 않음). 'Last entry: 1 hour before the exhibition closes'를 적용했다. 얼리버드 가격은 공식 페이지에 없음. / 재입장: 주최(오씨메이커스)가 올린 NOL 티켓 판매 페이지 이용안내 '목~일 10:00 ~ 18:00 (입장 마감: 전시 관람 종료 1시간 전) (입장팔찌 착용 시, 재입장 가능하며 별도로 정해진 관람 시간은 없습니다.)'. 코엑스 한국어, 영문 페이지에는 재입장 말이 없다. 기간 중 다른 날에도 되는지는 안내가 없어 '그날'이나 '기간 중'을 붙이지 않았다."
 }
