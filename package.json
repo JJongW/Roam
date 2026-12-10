@@ -38,6 +38,7 @@
     "floorplan:watch": "node scripts/floorplan-watch.mjs",
     "intake:dry-run": "vite-node -c worker/vite.config.ts scripts/intake-dry-run.ts --",
     "new-article:dry-run": "vite-node -c worker/vite.config.ts scripts/new-article-dry-run.ts --",
+    "visitor-info": "vite-node -c worker/vite.config.ts scripts/visitor-info.ts --",
     "brand-appear:dry-run": "vite-node -c worker/vite.config.ts scripts/brand-appear-dry-run.ts --",
     "brand-heart:backfill": "vite-node -c worker/vite.config.ts scripts/brand-heart-backfill.ts --",
     "fair:audit": "vite-node -c worker/vite.config.ts scripts/fair-audit.ts --",

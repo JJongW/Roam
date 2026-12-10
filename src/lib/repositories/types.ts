@@ -60,6 +60,7 @@ import type {
   Exhibition,
   ExhibitionDetail,
   ExhibitionPublishState,
+  ExhibitionVisitorInfo,
   Hall,
   IssueLog,
   Paginated,
@@ -195,6 +196,14 @@ export interface Repository {
     published: boolean,
     actor: string,
   ): Promise<{ before: ExhibitionPublishState; after: ExhibitionPublishState } | null>;
+  /**
+   * 관람 안내 저장(0102, 2026-12-10). null이면 비운다(모름). 행사가 없으면 null.
+   * 0102 적용 전이면 던진다(`VisitorInfoNotReadyError`). 기록(change_log)은 lib/admin/visitor-info.ts가 남긴다.
+   */
+  setExhibitionVisitorInfo(
+    id: string,
+    info: ExhibitionVisitorInfo | null,
+  ): Promise<{ before: ExhibitionVisitorInfo | null; after: ExhibitionVisitorInfo | null } | null>;
   createExhibition(input: ExhibitionInput): Promise<Exhibition>;
   updateExhibition(
     id: string,
