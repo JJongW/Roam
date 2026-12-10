@@ -88,11 +88,32 @@ describe("/api/me/notifications", () => {
     expect((await READ(new Request("http://x", { method: "POST", body: JSON.stringify({}) }))).status).toBe(400);
   });
 
-  it("알림 설정: 기본은 켜짐, 끄면 잡이 고르지 않는 목록에 들어간다", async () => {
-    expect((await (await GET_PREFS()).json()).data).toEqual({ brand_appear: true });
+  it("알림 설정: 브랜드 알림은 기본 켜짐, 새 글 알림은 기본 꺼짐. 옛 앱처럼 brand_appear만 보내도 된다", async () => {
+    expect((await (await GET_PREFS()).json()).data).toEqual({ brand_appear: true, new_article: false });
     const put = await PUT_PREFS(new Request("http://x", { method: "PUT", body: JSON.stringify({ brand_appear: false }) }));
-    expect((await put.json()).data).toEqual({ brand_appear: false });
+    expect((await put.json()).data).toEqual({ brand_appear: false, new_article: false });
     expect(await repo.listNotificationOptOuts("brand_appear", [state.user!.id, other.id])).toEqual([state.user!.id]);
     expect((await PUT_PREFS(new Request("http://x", { method: "PUT", body: JSON.stringify({ brand_appear: "no" }) }))).status).toBe(400);
+  });
+
+  it("새 글 알림 설정: 보낸 키만 바꾸고, 빈 몸은 400", async () => {
+    const on = await PUT_PREFS(new Request("http://x", { method: "PUT", body: JSON.stringify({ new_article: true }) }));
+    expect((await on.json()).data).toEqual({ brand_appear: true, new_article: true });
+    expect(await repo.listNotificationOptIns("new_article", [state.user!.id, other.id])).toEqual([state.user!.id]);
+    const put = await PUT_PREFS(new Request("http://x", { method: "PUT", body: JSON.stringify({ new_article: false }) }));
+    expect((await put.json()).data).toEqual({ brand_appear: true, new_article: false });
+    expect(await repo.listNotificationOptOuts("new_article", [state.user!.id, other.id])).toEqual([state.user!.id]);
+    expect(await repo.listNotificationOptIns("new_article", [state.user!.id, other.id])).toEqual([]);
+    expect(await repo.listNotificationOptOuts("brand_appear", [state.user!.id])).toEqual([]);
+    expect((await PUT_PREFS(new Request("http://x", { method: "PUT", body: "{}" }))).status).toBe(400);
+  });
+
+  it("알림함은 새 글 알림 줄을 싣지 않는다", async () => {
+    await repo.insertNotifications([
+      { userId: state.user!.id, kind: "new_article", title: "매거진에 새 글이 올라왔어요", body: "글", payload: { articleId: "a1", articleKind: "brand_story" }, dedupeKey: "na1" },
+    ]);
+    for (const l of logs()) if (l.kind === "new_article") l.status = "sent";
+    const body = await (await GET()).json();
+    expect(body.data.items.every((i: { kind: string }) => i.kind === "brand_appear")).toBe(true);
   });
 });

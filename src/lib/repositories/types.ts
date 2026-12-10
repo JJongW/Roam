@@ -799,11 +799,15 @@ export interface Repository {
   listBrandHeartsForExhibitors(exhibitorIds: string[]): Promise<BrandHeart[]>;
   /** 계정에 묶이고 끊기지 않은 기기 토큰. */
   listActivePushDevices(userIds: string[]): Promise<PushDevice[]>;
+  /** 계정에 묶이고 끊기지 않은 기기가 하나라도 있는 사용자 id(새 글 알림 대상 고르기, 0103). */
+  listPushUserIds(): Promise<string[]>;
   /** 내 알림 설정. 줄이 없는 종류는 빠진다(= 켜짐). */
   getNotificationPrefs(userId: string): Promise<Partial<Record<NotificationKind, boolean>>>;
   setNotificationPref(userId: string, kind: NotificationKind, enabled: boolean): Promise<void>;
   /** 이 종류를 끈 사용자(userIds 중). */
   listNotificationOptOuts(kind: NotificationKind, userIds: string[]): Promise<string[]>;
+  /** 이 종류를 직접 켠 사용자(userIds 중). 기본 꺼짐인 종류(new_article, 2026-12-10 Ted)는 이 목록만 받는다. */
+  listNotificationOptIns(kind: NotificationKind, userIds: string[]): Promise<string[]>;
   /** 이미 있는 dedupe_key(keys 중). 드라이런이 "새로 생길 줄"을 셀 때 쓴다. */
   listExistingNotificationKeys(keys: string[]): Promise<string[]>;
   /** 넣는다. dedupe_key가 이미 있으면 조용히 건너뛰고, 실제로 들어간 줄만 돌려준다. */

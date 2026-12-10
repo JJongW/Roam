@@ -558,8 +558,8 @@ export interface UpcomingParticipation {
   booth?: { id: string; code?: string; name: string; images?: string[] };
 }
 
-/** 알림 종류(0071). 지금은 브랜드 알림 하나. iOS PushPref.brandAppear와 같은 이름. */
-export type NotificationKind = "brand_appear";
+/** 알림 종류. brand_appear(0071, iOS PushPref.brandAppear와 같은 이름), new_article(0103, 새 글 알림, 2026-12-10). */
+export type NotificationKind = "brand_appear" | "new_article";
 /** queued: 아직 안 보냄(조용한 시간, APNs 미설정, 일시 오류), sent, failed, no_device(기기 없음, 알림함엔 보임),
  *  muted(브랜드 알림을 끔, 푸시 없이 알림함엔 보임, 11-19 Ted), expired(보내기 전에 박람회가 끝남) */
 export type NotificationStatus = "queued" | "sent" | "failed" | "no_device" | "muted" | "expired";

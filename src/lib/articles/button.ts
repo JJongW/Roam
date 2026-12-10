@@ -67,6 +67,8 @@ export async function handleArticleButton(input: {
   userId: string;
   approvers: string[];
   message: { text?: string; blocks?: unknown[] } | undefined;
+  /** 이 버튼으로 승인(게시)했을 때 한 번. 라우트가 새 글 알림을 응답 뒤에 건다. */
+  onApproved?: (articleId: string) => void;
 }): Promise<Record<string, unknown> | Record<string, unknown>[] | null> {
   const { actionId, value: id, userId } = input;
   if (!id) {
@@ -102,6 +104,7 @@ export async function handleArticleButton(input: {
       if (!replaced) return ephemeral(fallback);
       return [replaced, ephemeral(`이미 ${DECIDED_ADJ[status]} 글이라 [되돌리기]로 바꿨어요.`)];
     }
+    if (approve) input.onApproved?.(id);
     const done = approve ? "승인했어요" : "반려했어요";
     return rewrite(
       articleUndoActions(id),
