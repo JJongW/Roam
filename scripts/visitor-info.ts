@@ -100,6 +100,7 @@ for (const row of plan) {
   console.log(`  + ${row.slug}: ${row.before ? "고침" : "새로 넣음"}${gap}`);
   for (const d of row.after.days) console.log(`      ${describeDay(d)}`);
   if (row.after.admission) console.log(`      입장료: ${row.after.admission}`);
+  if (row.after.reentry) console.log(`      다시 들어오기: ${row.after.reentry}`);
   if (row.after.notes) console.log(`      알릴 것: ${row.after.notes}`);
   for (const s of row.after.sources) console.log(`      출처: ${s.label} ${s.url}`);
   if (!apply) continue;

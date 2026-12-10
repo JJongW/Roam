@@ -23,6 +23,7 @@ const info = (over: Partial<ExhibitionVisitorInfo> = {}): ExhibitionVisitorInfo 
     { date: "2026-12-18", open: "10:00", close: "18:00", lastEntry: null, closed: false },
   ],
   admission: "현장 15,000원이에요.",
+  reentry: null,
   notes: null,
   sources: [{ url: "https://example.com/info", label: "공식 안내" }],
   checkedAt: "2026-12-10",
@@ -81,6 +82,17 @@ describe("visitorInfoSchema 계약", () => {
     expect(readVisitorInfo(null)).toBeNull();
     expect(readVisitorInfo({ days: "10시부터" })).toBeNull();
     expect(readVisitorInfo(info())).toEqual(info());
+  });
+  it("다시 들어오기 칸이 생기기 전에 저장된 값은 reentry null(모름)로 읽는다", () => {
+    const { reentry: _drop, ...old } = info();
+    void _drop;
+    expect(readVisitorInfo(old)).toEqual(info({ reentry: null }));
+  });
+  it("다시 들어오기는 다듬어 실리고, 그것만 있어도 출처가 있어야 한다", () => {
+    const only = info({ days: [], admission: null, reentry: " 입장 팔찌를 차고 있으면 다시 들어올 수 있어요. " });
+    expect(normalizeVisitorInfo(only)?.reentry).toBe("입장 팔찌를 차고 있으면 다시 들어올 수 있어요.");
+    expect(visitorInfoSchema.safeParse({ ...only, sources: [] }).success).toBe(false);
+    expect(normalizeVisitorInfo(info({ reentry: "  " }))?.reentry).toBeNull();
   });
   it("내용이 하나도 없으면 null로 다듬는다", () => {
     expect(normalizeVisitorInfo(info({ days: [], admission: " ", notes: null }))).toBeNull();
@@ -146,8 +158,11 @@ describe("data/visitor-info 파일", () => {
   it.each(names)("%s는 계약을 지킨다", (name) => {
     const f = visitorInfoFileSchema.parse(JSON.parse(readFileSync(join(dir, name), "utf8")));
     expect(`${f.slug}.json`).toBe(name);
-    const text = [f.visitorInfo?.admission, f.visitorInfo?.notes].filter(Boolean).join(" ");
+    const text = [f.visitorInfo?.admission, f.visitorInfo?.reentry, f.visitorInfo?.notes].filter(Boolean).join(" ");
     // 브랜드 규칙: Roam이 쓰는 문구에 "전시"와 가운뎃점을 쓰지 않는다(장소 고유명사는 이 칸에 적지 않는다).
     expect(text).not.toMatch(/전시|·/);
+    // 다시 들어오기는 해요체 한 줄이다.
+    const reentry = f.visitorInfo?.reentry;
+    if (reentry) expect(reentry).toMatch(/요\.$/);
   });
 });

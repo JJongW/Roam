@@ -74,7 +74,7 @@ framer-motion · zustand · Zod · Supabase(Postgres) · Google Gemini(@google/g
   (`docs/decisions/2026-12-09_가져온-사진-서비스만.md`). 주최 측 번호 없는 폴더는 소개 칸 제목이 없으면 `## 받은 답장` 안의 소개 덩어리 하나만
   브랜드가 쓴 그대로 쓰고 잡담이 섞이면 review(`2026-12-09_받은-답장-칸-소개-글.md`). 빈 소개는 `brand-intro:retidy --slug`가 주최 측 소개나 저작 요약으로 쓴다.
   `docs/decisions/2026-12-04_부스-소개와-사진-받은-자료-먼저.md`.
-- **관람 안내(0102, 2026-12-10 Ted)**: 운영 시간과 입장료는 `exhibition.visitor_info`, 모양과 계약은 `lib/exhibition/visitor-info.ts` 하나(null = 모름, days에 없는 날 = 모름이지 휴관 아님, 짐작으로 채우지 않음).
+- **관람 안내(0102, 2026-12-10 Ted)**: 운영 시간, 입장료, 다시 들어오기(`reentry`)는 `exhibition.visitor_info`, 모양과 계약은 `lib/exhibition/visitor-info.ts` 하나(null = 모름, days에 없는 날 = 모름이지 휴관 아님, 짐작으로 채우지 않음).
   공개는 상세의 `exhibition.visitorInfo`와 `GET /api/exhibitions/[slug]/visitor-info`, 관리자 `/admin/exhibitions/[id]/visitor-info`, 데이터 `data/visitor-info/<slug>.json` → `npm run visitor-info`(`--apply`는 Ted). `docs/decisions/2026-12-10_관람-안내-데이터.md`.
 - **부스/이벤트**: `Booth`(code 자연키, kind exhibitor|facility, tags=카테고리 slug, aliases 공동입점), `BoothEvent`.
 - **참가사(행사를 넘는 브랜드)**: `exhibitor` ← `exhibition_participant`(회차별 표기 이름) ← `booth_participant`.

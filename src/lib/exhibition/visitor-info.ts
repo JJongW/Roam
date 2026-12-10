@@ -6,6 +6,8 @@
  * - `days`에 없는 날짜는 "모름"이다. 휴관이 아니다. 휴관은 `closed: true`로만 적는다.
  * - 칸이 null이면 그 칸을 확인하지 못했다(예: 입장 마감을 공식 안내가 말하지 않음). 끝 시각에서 30분을 빼는 식으로 짐작해 채우지 않는다.
  * - 시각은 그 행사장 현지 시각(Asia/Seoul) "HH:MM" 24시간이다.
+ * - `reentry`는 다시 들어오기(재입장) 안내 한 줄(해요체). null = 공식 안내에서 확인하지 못함(되는지 안 되는지 모름).
+ *   "안 돼요"도 공식 안내가 그렇게 말할 때만 적는다(2026-12-10, iOS UI 7-09c "몇 시까지 해요?" 답의 "다시 들어오기" 줄).
  * - `sources`는 공식 안내 주소다. 확인한 날이 `checkedAt`.
  *
  * 순수 모듈(서버, 클라이언트, 스크립트가 같이 쓴다).
@@ -55,6 +57,8 @@ export const visitorInfoSchema = z
     timezone: z.literal(VISITOR_INFO_TIMEZONE).default(VISITOR_INFO_TIMEZONE),
     days: z.array(visitorDaySchema).max(62),
     admission: z.string().max(400).nullable(),
+    /** 다시 들어오기(재입장). null = 모름. 이 칸이 생기기 전(2026-12-10) 저장된 값은 null로 읽는다. */
+    reentry: z.string().max(200).nullable().default(null),
     notes: z.string().max(600).nullable(),
     sources: z.array(visitorSourceSchema).max(8),
     checkedAt: z.string().regex(DATE).nullable(),
@@ -66,7 +70,7 @@ export const visitorInfoSchema = z
       if (seen.has(d.date)) ctx.addIssue({ code: "custom", message: `${d.date}이 두 번 있어요` });
       seen.add(d.date);
     }
-    const hasFact = v.days.length > 0 || !!v.admission || !!v.notes;
+    const hasFact = v.days.length > 0 || !!v.admission || !!v.reentry || !!v.notes;
     if (hasFact && v.sources.length === 0)
       ctx.addIssue({ code: "custom", message: "출처 주소가 하나는 있어야 해요(공식 안내 페이지)" });
   });
@@ -86,9 +90,10 @@ export function normalizeVisitorInfo(v: ExhibitionVisitorInfo): ExhibitionVisito
     ...(d.note?.trim() ? { note: d.note.trim() } : {}),
   }));
   const admission = v.admission?.trim() || null;
+  const reentry = v.reentry?.trim() || null;
   const notes = v.notes?.trim() || null;
-  if (days.length === 0 && !admission && !notes) return null;
-  return { timezone: VISITOR_INFO_TIMEZONE, days, admission, notes, sources: v.sources, checkedAt: v.checkedAt };
+  if (days.length === 0 && !admission && !reentry && !notes) return null;
+  return { timezone: VISITOR_INFO_TIMEZONE, days, admission, reentry, notes, sources: v.sources, checkedAt: v.checkedAt };
 }
 
 /**
