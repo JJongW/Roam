@@ -4,6 +4,7 @@ import { hasSupabase } from "@/lib/env";
 import { getRepository } from "@/lib/repositories";
 import { apnsConfigFromEnv, createApnsSender } from "@/lib/notifications/apns";
 import { runBrandAppear } from "@/lib/notifications/run-brand-appear";
+import { deliverNewArticles } from "@/lib/notifications/new-article";
 
 /**
  * 브랜드 알림 잡(하트 남긴 브랜드가 다음 박람회에 나와요). Vercel Cron이 매일 01:00 UTC(한국 10시)에 부른다.
@@ -16,6 +17,7 @@ import { runBrandAppear } from "@/lib/notifications/run-brand-appear";
  * 인증은 다른 cron과 같다(`Authorization: Bearer $CRON_SECRET`, 설정돼 있으면 검사).
  * 같은 날 여러 번 불러도 dedupe_key와 하루 한 번 제한 때문에 두 번 가지 않는다.
  * APNs 설정이 없으면 고르기만 하고 보내지 않는다(줄은 queued로 남는다).
+ * 새 글 알림(0103)의 남은 줄도 여기서 보낸다 — 승인 직후 보내기가 조용한 시간에 걸린 줄. cron을 하나 더 만들지 않는다.
  */
 export const maxDuration = 60;
 
@@ -32,7 +34,10 @@ export async function GET(req: Request) {
   try {
     const repo = await getRepository();
     const report = await runBrandAppear(repo, { sender });
+    // 새 글 알림(0103) 중 조용한 시간에 승인돼 남은 줄을 같이 보낸다. 실패해도 브랜드 알림 결과는 그대로 낸다.
+    const newArticle = await deliverNewArticles(repo, { sender }).catch((e) => ({ error: e instanceof Error ? e.message : String(e) }));
     const summary = {
+      newArticle: "error" in newArticle ? newArticle : { ...newArticle, planned: newArticle.planned.length },
       since: report.since,
       inWindow: report.inWindow,
       apns: cfg.ok ? "ready" : { missing: cfg.missing },

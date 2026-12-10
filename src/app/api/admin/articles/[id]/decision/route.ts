@@ -1,7 +1,9 @@
+import { after } from "next/server";
 import { z } from "zod";
 import { fail, getAdminActor, notFound, ok, parseBody, requireAdmin, withErrorBoundary } from "@/lib/api/http";
 import { getRepository } from "@/lib/repositories";
 import { decideArticle, REJECT_REASON_MAX } from "@/lib/articles/decision";
+import { pushNewArticleAfterApproval } from "@/lib/notifications/new-article-server";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -28,6 +30,8 @@ export async function POST(req: Request, { params }: Ctx) {
     const r = await decideArticle(repo, id, parsed.data.action, await getAdminActor(), parsed.data.reason);
     if (!r.ok && r.reason === "not-found") return notFound("아티클을 찾을 수 없어요");
     if (!r.ok) return fail("CONFLICT", "이미 결정된 아티클이에요", { status: [r.article.status] });
+    // 승인 = 게시. 새 글 알림은 응답 뒤에 보낸다(실패해도 승인은 그대로, lib/notifications/new-article.ts).
+    if (parsed.data.action === "approve") after(() => pushNewArticleAfterApproval(r.article.id));
     return ok({ article: r.article });
   });
 }

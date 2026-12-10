@@ -790,6 +790,8 @@ export interface Repository {
   listBrandHeartsForExhibitors(exhibitorIds: string[]): Promise<BrandHeart[]>;
   /** 계정에 묶이고 끊기지 않은 기기 토큰. */
   listActivePushDevices(userIds: string[]): Promise<PushDevice[]>;
+  /** 계정에 묶이고 끊기지 않은 기기가 하나라도 있는 사용자 id(새 글 알림 대상 고르기, 0103). */
+  listPushUserIds(): Promise<string[]>;
   /** 내 알림 설정. 줄이 없는 종류는 빠진다(= 켜짐). */
   getNotificationPrefs(userId: string): Promise<Partial<Record<NotificationKind, boolean>>>;
   setNotificationPref(userId: string, kind: NotificationKind, enabled: boolean): Promise<void>;

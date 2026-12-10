@@ -339,10 +339,18 @@ export const notificationReadSchema = z.union([
   z.object({ all: z.literal(true) }),
 ]);
 
-/** 알림 켜고 끄기(0071). iOS 설정 토글(PushPref)과 같은 이름. 지금은 brand_appear만 서버가 쓴다. */
-export const notificationPrefsSchema = z.object({
-  brand_appear: z.boolean(),
-});
+/**
+ * 알림 켜고 끄기(0071, 0103). iOS 설정 토글(PushPref)과 같은 이름. 보낸 키만 바꾼다(옛 앱은 brand_appear만 보낸다).
+ * 서버가 아는 것: brand_appear(브랜드 알림), new_article(새 글 알림, 2026-12-10).
+ */
+export const notificationPrefsSchema = z
+  .object({
+    brand_appear: z.boolean().optional(),
+    new_article: z.boolean().optional(),
+  })
+  .refine((v) => v.brand_appear !== undefined || v.new_article !== undefined, {
+    message: "brand_appear나 new_article 중 하나는 보내 주세요",
+  });
 
 export const pushUnsubscribeSchema = z.object({ token: z.string().min(1).max(400) });
 

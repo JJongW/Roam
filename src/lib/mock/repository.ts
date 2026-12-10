@@ -2917,6 +2917,10 @@ export class MockRepository implements Repository {
     return store().brandHearts.filter((h) => want.has(h.exhibitorId)).map((h) => ({ ...h }));
   }
 
+  async listPushUserIds(): Promise<string[]> {
+    return [...new Set(store().pushDevices.filter((d) => d.userId != null && !d.revokedAt).map((d) => d.userId as string))];
+  }
+
   async listActivePushDevices(userIds: string[]): Promise<PushDevice[]> {
     const want = new Set(userIds);
     return store()

@@ -4855,6 +4855,25 @@ export class SupabaseRepository implements Repository {
     );
   }
 
+  async listPushUserIds(): Promise<string[]> {
+    const db = createServiceClient();
+    const out = new Set<string>();
+    // 기기는 수천 대 안팎이라 1000줄씩 넘겨 읽는다(PostgREST 기본 한도).
+    for (let from = 0; ; from += 1000) {
+      const { data, error } = await db
+        .from("push_device")
+        .select("user_id")
+        .not("user_id", "is", null)
+        .is("revoked_at", null)
+        .order("apns_token", { ascending: true })
+        .range(from, from + 999);
+      if (error) throw new Error(`알림 받을 사용자 조회 실패: ${error.message}`);
+      for (const r of (data ?? []) as Row[]) out.add(str(r.user_id));
+      if ((data ?? []).length < 1000) break;
+    }
+    return [...out];
+  }
+
   async listNotificationOptOuts(kind: NotificationKind, userIds: string[]): Promise<string[]> {
     const db = createServiceClient();
     const rows = await inChunks<Row>(userIds, "알림 끔", (slice) =>

@@ -93,6 +93,9 @@ framer-motion · zustand · Zod · Supabase(Postgres) · Google Gemini(@google/g
   푸시 userInfo의 kind는 **"brand"**(iOS `PushLanding`)라 설정 이름 "brand_appear"와 다르다. APNs 키가 없으면 보내지 않고 queued로 둔다.
   드라이런 `npm run brand-appear:dry-run -- --days 30`(운영 읽기만). `docs/decisions/2026-11-19_브랜드-알림-서버.md`.
   브랜드 알림 대상은 `user_id`가 있는 토큰뿐(2026-11-17).
+- **새 글 알림(0103, 2026-12-10 Ted)**: 아티클 승인(관리자 화면, 슬랙 [승인]) 라우트가 응답 뒤 `after()`로 `lib/notifications/new-article.ts`를 부른다.
+  kind `new_article`, 기기 있는 사람 × 끄지 않은 사람, 같은 글 한 번, 하루 한 번, 한국 10~20시 밖이면 brand-appear cron이 다음 날 보낸다. 알림함에는 싣지 않는다.
+  설정 키 `new_article`(기본 켜짐, `lib/notifications/prefs.ts`), 푸시 userInfo kind는 **"article"** + `articleId`. 드라이런 `npm run new-article:dry-run -- --article <id>`. `docs/decisions/2026-12-10_새-글-알림.md`.
 - **부스 노트 규칙은 `lib/notes/apply.ts` 한 곳**: 다녀왔어요(`visited_at`)는 평가와 따로, 하트는
   `hearted_at` + 옛 interest(must·curious=하트)를 함께 맞춘다. 브랜드 하트는 `brand_heart`(0068).
   부스 하트가 바뀌면 노트 PUT이 대표 브랜드의 브랜드 하트도 맞춘다(`lib/brands/follow.ts`, UI 23): 남기면 `source=booth`로 생기고,
