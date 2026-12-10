@@ -69,7 +69,7 @@ if (e.skipped) {
   console.log(`  넣지 않음: ${e.skipped}`);
   process.exit(0);
 }
-console.log(`  기기 있는 사람 ${e.candidates}명, 새 글 알림 끈 사람 ${e.optedOut}명 → 새로 넣을 줄 ${e.inserted}`);
+console.log(`  기기 있는 사람 ${e.candidates}명, 새 글 알림 안 켠(또는 끈) 사람 ${e.optedOut}명 → 새로 넣을 줄 ${e.inserted}`);
 const extra = e.preview.map((r, i) => ({ ...r, id: `dry-${i}`, status: "queued" as const, createdAt: now.toISOString() }));
 const d = await deliverNewArticles(repo, { now, sender: null, dryRun: true, onlyArticleId: articleId, extra });
 console.log(`  지금(${now.toISOString()}, 보내는 시간 안: ${inSendWindow(now) ? "예" : "아니요"}) 보내면: 푸시 ${d.planned.length}명, 남김 ${d.heldRows}${d.heldReason ? `(${d.heldReason})` : ""}, 버림 ${d.expiredRows}`);

@@ -2957,6 +2957,13 @@ export class MockRepository implements Repository {
       .map((p) => p.userId);
   }
 
+  async listNotificationOptIns(kind: NotificationKind, userIds: string[]): Promise<string[]> {
+    const want = new Set(userIds);
+    return store()
+      .notificationPrefs.filter((p) => p.kind === kind && p.enabled && want.has(p.userId))
+      .map((p) => p.userId);
+  }
+
   async listExistingNotificationKeys(keys: string[]): Promise<string[]> {
     const have = new Set(store().notificationLogs.map((n) => n.dedupeKey));
     return keys.filter((k) => have.has(k));

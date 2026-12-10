@@ -4,8 +4,9 @@
 -- 2026-12-10 Ted: 아티클이 승인되어 게시되면 알림을 받기로 한 기기에 푸시.
 -- 결정 기록: docs/decisions/2026-12-10_새-글-알림.md
 --
--- [1] notification_pref.kind에 'new_article'. 줄이 없으면 켜짐(brand_appear와 같은 기본값).
---     iOS 설정 토글이 PUT /api/me/notification-prefs { "new_article": false }로 끈다.
+-- [1] notification_pref.kind에 'new_article'. 줄이 없으면 꺼짐(2026-12-10 Ted, 정보통신망법 제50조 광고성 정보 사전 동의).
+--     iOS 설정 토글이 PUT /api/me/notification-prefs { "new_article": true }로 켠 사람만 받는다. 판정은 앱(lib/notifications/prefs.ts).
+--     칸 기본값은 이 마이그레이션에 없다(줄 유무로만 판정).
 -- [2] notification_log.kind에 'new_article'. 한 줄 = (사용자, 아티클). dedupe_key 'new_article:<user>:<article>'.
 --     푸시를 보낼 기기가 있는 사람에게만 줄을 만든다(알림함에는 아직 싣지 않는다, iOS 알림함은 brand_appear만 그린다).
 --

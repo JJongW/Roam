@@ -4908,6 +4908,14 @@ export class SupabaseRepository implements Repository {
     return rows.map((r) => str(r.user_id));
   }
 
+  async listNotificationOptIns(kind: NotificationKind, userIds: string[]): Promise<string[]> {
+    const db = createServiceClient();
+    const rows = await inChunks<Row>(userIds, "알림 켬", (slice) =>
+      db.from("notification_pref").select("user_id").eq("kind", kind).eq("enabled", true).in("user_id", slice),
+    );
+    return rows.map((r) => str(r.user_id));
+  }
+
   async listExistingNotificationKeys(keys: string[]): Promise<string[]> {
     const db = createServiceClient();
     const rows = await inChunks<Row>(keys, "알림 키", (slice) =>

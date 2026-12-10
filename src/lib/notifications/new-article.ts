@@ -2,7 +2,7 @@
 //
 // 언제: 아티클이 승인되어 공개되는 순간(관리자 화면의 승인, 슬랙 [승인] 버튼). 라우트가 응답 뒤(after)에 pushNewArticle을 부른다.
 //   조용한 시간(한국 10~20시 밖)에 승인하면 줄은 queued로 남고, 다음 날 브랜드 알림 cron(/api/cron/brand-appear, 한국 10시대)이 보낸다.
-// 누구에게: 계정에 묶인 기기가 있고 새 글 알림을 끄지 않은 사람(PREF_DEFAULT: 줄이 없으면 켜짐).
+// 누구에게: 계정에 묶인 기기가 있고 새 글 알림을 직접 켠 사람(PREF_DEFAULT: 줄이 없으면 꺼짐, 2026-12-10 Ted, 정보통신망법 제50조 사전 동의).
 //   기기가 없는 사람에게는 줄을 만들지 않는다. 알림함에는 아직 싣지 않는다(iOS 알림함은 브랜드 알림 모양만 그린다).
 // 한 줄 = (사용자, 아티클). dedupe_key가 같은 글을 두 번 알리지 않게 막는다(되돌렸다가 다시 승인해도 한 번).
 // 하루에 새 글 푸시는 사람마다 한 번. 넘치면 다음 날로 남긴다. 3일이 지나도 못 나간 줄은 expired(새 소식이 아니다).
@@ -14,6 +14,7 @@ import { isPublishable } from "@/lib/articles/decision";
 import { withPublishedFairsOnly } from "@/lib/articles/published-fairs";
 import type { PushResult, PushSender } from "./apns";
 import { inSendWindow, kstDayStartIso } from "./brand-appear";
+import { usersWanting } from "./prefs";
 
 export const NEW_ARTICLE = "new_article" as const;
 /** 이보다 오래 못 나간 줄은 버린다. */
@@ -73,6 +74,7 @@ export interface EnqueueReport {
   /** 공개 글이 아니라 넣지 않음(승인 전, 사진 없음). */
   skipped: string | null;
   candidates: number;
+  /** 받지 않는 사람(켜지 않았거나 끈 사람). */
   optedOut: number;
   inserted: number;
   preview: NotificationInsert[];
@@ -89,10 +91,10 @@ export async function enqueueNewArticle(
     return out;
   }
   const users = await repo.listPushUserIds();
-  const optOuts = new Set(users.length ? await repo.listNotificationOptOuts(NEW_ARTICLE, users) : []);
-  const wanted = users.filter((u) => !optOuts.has(u));
+  const want = await usersWanting(repo, NEW_ARTICLE, users);
+  const wanted = users.filter((u) => want.has(u));
   out.candidates = users.length;
-  out.optedOut = optOuts.size;
+  out.optedOut = users.length - wanted.length;
   const rows = newArticleRows(article, wanted);
   if (opts.dryRun) {
     const existing = new Set(rows.length ? await repo.listExistingNotificationKeys(rows.map((r) => r.dedupeKey)) : []);
@@ -179,14 +181,14 @@ export async function deliverNewArticles(
   queued = queued.filter((n) => visible.has(payloadOf(n).articleId));
   if (queued.length === 0) return out;
 
-  // 끈 사람: 보내는 시점의 설정으로. 알림함에 싣지 않으니 muted로만 표시한다.
+  // 받지 않는 사람(넣은 뒤 끈 사람): 보내는 시점의 설정으로. 알림함에 싣지 않으니 muted로만 표시한다.
   const users = [...new Set(queued.map((n) => n.userId))];
-  const optOuts = new Set(await repo.listNotificationOptOuts(NEW_ARTICLE, users));
-  const muted = queued.filter((n) => optOuts.has(n.userId));
+  const want = await usersWanting(repo, NEW_ARTICLE, users);
+  const muted = queued.filter((n) => !want.has(n.userId));
   if (muted.length) {
     if (!dryRun) await repo.updateNotifications(muted.map((n) => n.id), { status: "muted" });
     out.mutedRows += muted.length;
-    queued = queued.filter((n) => !optOuts.has(n.userId));
+    queued = queued.filter((n) => want.has(n.userId));
   }
   if (queued.length === 0) return out;
 

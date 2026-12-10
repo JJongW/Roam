@@ -806,6 +806,8 @@ export interface Repository {
   setNotificationPref(userId: string, kind: NotificationKind, enabled: boolean): Promise<void>;
   /** 이 종류를 끈 사용자(userIds 중). */
   listNotificationOptOuts(kind: NotificationKind, userIds: string[]): Promise<string[]>;
+  /** 이 종류를 직접 켠 사용자(userIds 중). 기본 꺼짐인 종류(new_article, 2026-12-10 Ted)는 이 목록만 받는다. */
+  listNotificationOptIns(kind: NotificationKind, userIds: string[]): Promise<string[]>;
   /** 이미 있는 dedupe_key(keys 중). 드라이런이 "새로 생길 줄"을 셀 때 쓴다. */
   listExistingNotificationKeys(keys: string[]): Promise<string[]>;
   /** 넣는다. dedupe_key가 이미 있으면 조용히 건너뛰고, 실제로 들어간 줄만 돌려준다. */

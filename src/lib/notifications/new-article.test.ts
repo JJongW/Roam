@@ -42,7 +42,8 @@ function article(over: Partial<Article> = {}): Article {
   } as Article;
 }
 
-function fakeRepo(init: { devices: PushDevice[]; optOut?: string[]; article?: Article; published?: string[] }) {
+/** optIn: 새 글 알림을 직접 켠 사람(기본 꺼짐). 안 주면 기기 있는 사람 모두가 켰다고 본다. */
+function fakeRepo(init: { devices: PushDevice[]; optOut?: string[]; optIn?: string[]; article?: Article; published?: string[] }) {
   const logs: NotificationLog[] = [];
   let seq = 0;
   const arts = new Map<string, Article>();
@@ -55,6 +56,10 @@ function fakeRepo(init: { devices: PushDevice[]; optOut?: string[]; article?: Ar
     },
     async listNotificationOptOuts(_k: string, users: string[]) {
       return (init.optOut ?? []).filter((u) => users.includes(u));
+    },
+    async listNotificationOptIns(_k: string, users: string[]) {
+      const on = init.optIn ?? init.devices.map((d) => d.userId as string);
+      return on.filter((u) => users.includes(u) && !(init.optOut ?? []).includes(u));
     },
     async listExistingNotificationKeys(keys: string[]) {
       return logs.filter((l) => keys.includes(l.dedupeKey)).map((l) => l.dedupeKey);
@@ -117,13 +122,31 @@ describe("새 글 알림", () => {
     expect(body).toEqual({ aps: { alert: { title: "t", body: "b" }, sound: "default" }, kind: "article", articleId: "art-1" });
   });
 
-  it("기본은 켜짐이고 끈 사람만 빠진다", () => {
-    expect(prefsView({})).toEqual({ brand_appear: true, new_article: true });
-    expect(prefsView({ new_article: false })).toEqual({ brand_appear: true, new_article: false });
+  it("새 글 알림은 기본 꺼짐(2026-12-10 Ted, 정보통신망법 제50조 사전 동의), 브랜드 알림은 기본 켜짐", () => {
+    expect(prefsView({})).toEqual({ brand_appear: true, new_article: false });
+    expect(prefsView({ new_article: true })).toEqual({ brand_appear: true, new_article: true });
   });
 
-  it("승인 직후: 기기 있는 사람 중 끄지 않은 사람에게 한 번, 다시 불러도 두 번 가지 않는다", async () => {
-    const repo = fakeRepo({ devices: [device("u1"), device("u2"), device("u3")], optOut: ["u3"], article: article() });
+  it("켜지 않은 사람(설정 줄 없음)에게는 넣지도 보내지도 않는다", async () => {
+    const repo = fakeRepo({ devices: [device("u1"), device("u2")], optIn: [], article: article() });
+    const s = sender();
+    const r = await pushNewArticle(repo, "art-1", { sender: s, now: DAY });
+    expect(r.enqueue).toMatchObject({ candidates: 2, optedOut: 2, inserted: 0 });
+    expect(s.sent).toHaveLength(0);
+    expect(repo.logs).toHaveLength(0);
+  });
+
+  it("넣은 뒤 끈 사람은 보내지 않고 muted", async () => {
+    const repo = fakeRepo({ devices: [device("u1")], article: article() });
+    await enqueueNewArticle(repo, article());
+    const off = fakeRepo({ devices: [device("u1")], optIn: [], article: article() });
+    repo.listNotificationOptIns = off.listNotificationOptIns;
+    const r = await deliverNewArticles(repo, { sender: sender(), now: DAY });
+    expect(r).toMatchObject({ sentRows: 0, mutedRows: 1 });
+  });
+
+  it("승인 직후: 기기 있고 켠 사람에게 한 번, 다시 불러도 두 번 가지 않는다", async () => {
+    const repo = fakeRepo({ devices: [device("u1"), device("u2"), device("u3")], optIn: ["u1", "u2"], article: article() });
     const s = sender();
     const r = await pushNewArticle(repo, "art-1", { sender: s, now: DAY });
     expect(r.enqueue).toMatchObject({ candidates: 3, optedOut: 1, inserted: 2 });
