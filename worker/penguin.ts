@@ -8,6 +8,8 @@
  * - 대기열은 job 표(0052)의 type "penguin_draft"(초안)와 "penguin_chat"(명령으로 안 읽힌 말, 2026-12-02 Ted)이다.
  *   Vercel /api/slack/events가 넣는다. 대화 잡은 같은 claude -p 안전 플래그에 CHAT_SYSTEM으로 의도 JSON을 받아
  *   lib/penguin/chat.ts가 처리한다. 다시 하지 않고(max_attempts 1), 실패나 60초 초과면 "지금은 못 알아들었어요"를 그 자리에 단다.
+ * - "penguin_header"(2026-12-11 Ted)는 Aside가 슬랙에서 헤더에게 한 `[헤더]` 글이다. Claude를 부르지 않고 헤더 받은편지함 파일에
+ *   덧붙인다(lib/penguin/header-inbox.ts). 경로는 env HEADER_INBOX_PATH, 없으면 이 레포 기준 ../Roam-design/docs/outreach/header-inbox.md.
  * - 15초마다 본다(PENGUIN_POLL_MS). 잡을 하나 끝내면 쉬지 않고 바로 다음을 본다. 대화 봇이라 빠른 답이 필요하다.
  * - 집기는 claim_job RPC(for update skip locked)라 같은 요청을 두 번 처리하지 않는다.
  * - 실패하면 세 번까지(처음 포함) 다시 하고, 마지막에도 실패하면 스레드에 "초안을 못 썼어요(이유)"를 남긴다.
@@ -27,14 +29,18 @@ import { runPenguinChatJob, type RecentMessage } from "@/lib/penguin/chat";
 import { createClaudeCliWriter, penguinModel } from "@/lib/penguin/claude";
 import { CHAT_SYSTEM } from "@/lib/penguin/intent";
 import { PENGUIN_CHAT_JOB, PENGUIN_DRAFT_JOB, runPenguinJob } from "@/lib/penguin/job";
+import { PENGUIN_HEADER_JOB } from "@/lib/penguin/header";
+import { headerInboxPath, runPenguinHeaderJob } from "@/lib/penguin/header-inbox";
 import { getPenguinStore } from "@/lib/penguin/store";
 import { createSlackClient } from "@/lib/slack/client";
 import { createServiceClient } from "@/lib/supabase/server";
 import { workerHeartbeat } from "./heartbeat";
 
 const WORKER = `${os.hostname()}:${process.pid}:penguin`;
-/** 이 워커가 집는 잡. 초안(penguin_draft)과 대화 읽기(penguin_chat, 2026-12-02 Ted). */
-const JOB_TYPES = [PENGUIN_CHAT_JOB, PENGUIN_DRAFT_JOB];
+/** 이 워커가 집는 잡. 초안(penguin_draft), 대화 읽기(penguin_chat, 2026-12-02 Ted), 헤더 받은편지함(penguin_header, 2026-12-11 Ted). */
+const JOB_TYPES = [PENGUIN_CHAT_JOB, PENGUIN_HEADER_JOB, PENGUIN_DRAFT_JOB];
+/** 헤더 받은편지함 파일. 시작할 때 한 번 정한다. */
+const HEADER_INBOX = headerInboxPath();
 /** 대화 읽기는 짧은 JSON 하나라 초안보다 짧게 끊는다. 넘으면 "지금은 못 알아들었어요"를 단다. */
 const CHAT_TIMEOUT_MS = 60_000;
 /** 대화 맥락으로 읽는 앞 글 수. */
@@ -114,7 +120,7 @@ async function main() {
     approvers: parseApprovers(process.env.SLACK_APPROVER_USER_IDS),
     asideUserId: process.env.SLACK_ASIDE_USER_ID?.trim() || null,
   };
-  log("우편펭귄 초안 워커 시작", { repo: repo.mode, pollMs: POLL_MS, once: ONCE, model: penguinModel() ?? "claude 기본값" });
+  log("우편펭귄 초안 워커 시작", { repo: repo.mode, pollMs: POLL_MS, once: ONCE, model: penguinModel() ?? "claude 기본값", headerInbox: HEADER_INBOX });
   try {
     const n = await requeueStale();
     if (n > 0) log("유령 잡 회수", { count: n });
@@ -137,7 +143,9 @@ async function main() {
         const outcome =
           job.type === PENGUIN_CHAT_JOB
             ? await runPenguinChatJob(job, { ...chatDeps, today: todayISO(), nowMs: Date.now() })
-            : await runPenguinJob(job, { ...deps, today: todayISO() });
+            : job.type === PENGUIN_HEADER_JOB
+              ? await runPenguinHeaderJob(job, { repo, post: deps.post, file: HEADER_INBOX, log })
+              : await runPenguinJob(job, { ...deps, today: todayISO() });
         log("잡 끝", { jobId: job.id, outcome, ms: Date.now() - started });
         await beat.jobDone({ ok: outcome !== "failed", summary: `${job.type} ${outcome}`, startedAt });
       }

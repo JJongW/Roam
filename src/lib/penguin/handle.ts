@@ -5,6 +5,8 @@ import "server-only";
 //  1. event_id 선점(두 번 처리 안 함)
 //  2. Aside 글이면 형식대로 읽는다: [새 연락] → 현황판에 받은 연락 기록, `보냄` → 현황판에 보낸 기록
 //     Aside는 봇으로 쓴다(events.ts가 Aside 봇 글만 들인다). 형식 밖의 Aside 글은 명령이나 대화로 넘기지 않고 무시한다
+//  2-1. Aside 글이 [헤더]로 시작하면 헤더(Roam-design Claude Code 세션)에게 넘긴다(2026-12-11 Ted). job 표에 penguin_header로 넣고
+//       "헤더에게 넘겼어요." 한 줄만 단다. 맥 워커가 헤더 받은편지함 파일에 덧붙인다(header-inbox.ts)
 //  3. 승인자(SLACK_APPROVER_USER_IDS)의 글이면 명령으로 읽는다. 그 밖의 사람은 무시한다
 //  4. 초안 스레드에서 명령이 아닌 승인자 글은 고칠 지시로만 넘긴다
 //  4-1. 그 밖에 명령으로 안 읽힌 승인자 글은 대화로 읽는다(2026-12-02 Ted, 결정 1-A 대체). "잠깐만요, 읽어 볼게요."를 바로 달고
@@ -21,6 +23,7 @@ import { openRequest, planContactAction, type ActionPlan } from "@/lib/brands/co
 import type { ContactSubject, OutreachStore } from "@/lib/brands/outreach-store";
 import type { ContactAction } from "@/lib/schemas";
 import { ASIDE_KIND_LABEL, handoffText, parseAsideInbound, parseAsideSent } from "./aside";
+import { HEADER_HANDED_LINE, enqueuePenguinHeaderJob, parseHeaderMessage } from "./header";
 import { PENGUIN_HELP, STATUS_WORD, parseCommand, type PenguinCommand, type PenguinStatusWord } from "./commands";
 import { buildDraftContext, subjectState } from "./context";
 import { listItems, listText } from "./format";
@@ -67,6 +70,8 @@ export type Outcome =
   | "aside-inbound-voc"
   | "aside-sent"
   | "aside-failed"
+  | "aside-header"
+  | "aside-header-empty"
   | "list"
   | "draft"
   | "revise"
@@ -112,6 +117,8 @@ async function route(msg: PenguinMessage, thread: string, reply: Reply, deps: Pe
   // Aside 글은 형식으로만 읽는다. 형식 밖의 말은 승인자 목록에 있어도 조용히 무시한다(2026-12-07).
   // Aside는 봇이라 명령이나 대화(penguin_chat)로 넘기면 펭귄과 Aside가 서로 답하며 돌 수 있다. 형식 안내 답도 달지 않는다.
   if (isAside) {
+    const header = parseHeaderMessage(msg.text);
+    if (header !== null) return asideHeader(msg, header, reply, deps);
     const inbound = parseAsideInbound(msg.text);
     if (inbound) return asideInbound(msg, inbound, reply, deps);
     if (msg.threadTs) {
@@ -378,6 +385,24 @@ export async function handOff(
     throw e;
   }
   return "handed";
+}
+
+/** Aside가 헤더에게 한 말. 대기열에 넣고 한 줄만 단다. 본문이 비면 넣지 않는다. */
+async function asideHeader(msg: PenguinMessage, body: string, reply: Reply, deps: PenguinDeps): Promise<Outcome> {
+  if (!body) {
+    await reply("`[헤더]` 아래 글이 비어 있어 넘기지 않았어요.");
+    return "aside-header-empty";
+  }
+  const queued = await enqueuePenguinHeaderJob(deps.repo, {
+    body,
+    channel: msg.channel,
+    ts: msg.ts,
+    threadTs: msg.threadTs,
+    receivedAt: new Date(deps.nowMs).toISOString(),
+  });
+  console.info("[penguin] 헤더 대기열에 넣음", { jobId: queued.id });
+  await reply(HEADER_HANDED_LINE);
+  return "aside-header";
 }
 
 async function asideInbound(

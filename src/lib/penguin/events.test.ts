@@ -32,6 +32,15 @@ describe("이벤트 거르기", () => {
     expect(screenEnvelope(env({ ...msg, subtype: "bot_message" }), {})).toEqual({ ok: false, reason: "subtype" });
   });
 
+  it("펭귄 자신이 쓴 [헤더] 글도 맨 먼저 버린다(Aside env를 펭귄 id로 잘못 넣어도)", () => {
+    const own = { ...msg, user: "UBOT", bot_id: "BPENGUIN", text: "[헤더] 헤더에게 넘겼어요." };
+    expect(screenEnvelope(env(own), { SLACK_ASIDE_USER_ID: "UBOT" })).toEqual({ ok: false, reason: "self" });
+    expect(screenEnvelope(env({ ...own, user: "UASIDE", bot_id: "BASIDE" }), { SLACK_ASIDE_USER_ID: "UASIDE" })).toMatchObject({
+      ok: true,
+      message: { user: "UASIDE", viaBot: true },
+    });
+  });
+
   it("message가 아니거나 비었거나 event_id가 없으면 건너뛴다", () => {
     expect(screenEnvelope(env({ ...msg, type: "app_mention" }), {})).toEqual({ ok: false, reason: "not-message" });
     expect(screenEnvelope(env({ ...msg, text: "  " }), {})).toEqual({ ok: false, reason: "empty" });

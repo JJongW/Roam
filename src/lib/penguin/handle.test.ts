@@ -13,6 +13,7 @@ import { runPenguinMorning } from "./morning";
 import type { DraftWriter } from "./claude";
 import { DRAFTING_LINE, PENGUIN_CHAT_JOB, PENGUIN_DRAFT_JOB, runPenguinJob } from "./job";
 import { CHAT_ACK_LINE } from "./intent";
+import { HEADER_HANDED_LINE, PENGUIN_HEADER_JOB, PENGUIN_HEADER_MAX_ATTEMPTS } from "./header";
 
 const TODAY = "2026-09-20";
 const FAIR = "exh_magok_livingmarket_2026";
@@ -412,6 +413,56 @@ describe("Aside 새 연락", () => {
     expect(posts).toEqual([]);
     expect(posts.some((p) => p.text === CHAT_ACK_LINE)).toBe(false);
     expect(await repo.listJobs({ type: PENGUIN_CHAT_JOB })).toEqual([]);
+  });
+});
+
+describe("Aside가 헤더에게(2026-12-11)", () => {
+  it("Aside의 [헤더] 글은 penguin_header 잡으로 넣고 그 스레드에 한 줄만 단다", async () => {
+    const { deps, posts, repo } = await setup();
+    const text = "[헤더]\n일미터 카드 3장 사진을 바꿔 달래요.\n새 사진은 메일에 있어요 &amp; 확인해 주세요.";
+    expect(await say(deps, { user: ASIDE, viaBot: true, text, ts: "700.1", threadTs: "690.0" })).toBe("aside-header");
+    const jobs = await repo.listJobs({ type: PENGUIN_HEADER_JOB });
+    expect(jobs).toHaveLength(1);
+    expect(jobs[0].maxAttempts).toBe(PENGUIN_HEADER_MAX_ATTEMPTS);
+    expect(jobs[0].payload).toEqual({
+      body: "일미터 카드 3장 사진을 바꿔 달래요.\n새 사진은 메일에 있어요 & 확인해 주세요.",
+      channel: CH,
+      ts: "700.1",
+      threadTs: "690.0",
+      receivedAt: new Date(deps.nowMs).toISOString(),
+    });
+    expect(posts).toEqual([{ channel: CH, threadTs: "690.0", text: HEADER_HANDED_LINE, blocks: undefined }]);
+    expect(await repo.listJobs({ type: PENGUIN_CHAT_JOB })).toEqual([]);
+  });
+
+  it("채널 글이면 그 글 스레드에 달고, 같은 줄에 쓴 [헤더]와 [Aside] 머리도 읽는다", async () => {
+    const { deps, posts, repo } = await setup();
+    expect(await say(deps, { user: ASIDE, viaBot: true, text: "[Aside] [헤더] 수정 요청 두 건 남겼어요", ts: "710.1" })).toBe("aside-header");
+    expect((await repo.listJobs({ type: PENGUIN_HEADER_JOB }))[0].payload).toMatchObject({ body: "수정 요청 두 건 남겼어요", threadTs: null });
+    expect(posts.at(-1)).toMatchObject({ threadTs: "710.1", text: HEADER_HANDED_LINE });
+  });
+
+  it("본문이 비면 넣지 않는다", async () => {
+    const { deps, repo } = await setup();
+    expect(await say(deps, { user: ASIDE, viaBot: true, text: "[헤더]   " })).toBe("aside-header-empty");
+    expect(await repo.listJobs({ type: PENGUIN_HEADER_JOB })).toEqual([]);
+  });
+
+  it("다른 사람의 [헤더] 글은 넘기지 않는다", async () => {
+    const { deps, posts, repo } = await setup();
+    expect(await say(deps, { user: "USTRANGER", text: "[헤더] 이거 좀 봐 주세요" })).toBe("ignored-speaker");
+    expect(posts).toEqual([]);
+    // 승인자(Ted)가 쓴 [헤더]도 헤더 잡이 아니다(대화로 읽는다). 헤더에게 넘기는 길은 Aside 하나뿐이다.
+    expect(await say(deps, { user: TED, text: "[헤더] 이거 좀 봐 주세요" })).toBe("chat");
+    expect(await repo.listJobs({ type: PENGUIN_HEADER_JOB })).toEqual([]);
+  });
+
+  it("Aside가 [헤더] 아닌 형식 밖의 말을 하면 여전히 무시한다", async () => {
+    const { deps, posts, repo } = await setup();
+    expect(await say(deps, { user: ASIDE, viaBot: true, text: "헤더님 확인 부탁해요" })).toBe("ignored-speaker");
+    expect(await say(deps, { user: ASIDE, viaBot: true, text: "안녕하세요 [헤더]" })).toBe("ignored-speaker");
+    expect(posts).toEqual([]);
+    expect(await repo.listJobs({ type: PENGUIN_HEADER_JOB })).toEqual([]);
   });
 });
 

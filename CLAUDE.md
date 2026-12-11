@@ -115,6 +115,7 @@ framer-motion · zustand · Zod · Supabase(Postgres) · Google Gemini(@google/g
   Vercel은 `job` 표(0052)에 `penguin_draft`로 넣고 "초안 쓰는 중이에요"만 답한다. 맥 `worker/penguin.ts`(launchd `kr.roam.penguin`, 15초)가 집어 `lib/penguin/claude.ts`로 쓴다.
   `claude` 플래그(도구 0, MCP 0, 빈 임시 폴더, stdin, 비밀값 없는 env)를 느슨하게 하지 않는다 — 브랜드가 보낸 글이 프롬프트에 들어간다. 보내기는 Aside가 한다(펭귄이 브랜드에 보내는 길 없음).
   Aside 형식 `docs/slack/aside-penguin.md`, 아침 한 통 cron `/api/cron/penguin-morning`. `docs/decisions/2026-12-02_우편펭귄-대화.md`.
+  Aside의 `[헤더]` 글은 `penguin_header` 잡으로 넣고 맥 펭귄 워커가 헤더 받은편지함 파일(`HEADER_INBOX_PATH`, 기본 `../Roam-design/docs/outreach/header-inbox.md`)에 덧붙인다. `docs/decisions/2026-12-11_우편펭귄-헤더-받은편지함.md`.
   아티클 [승인] [반려]는 누르면 그 버튼 줄이 [되돌리기]로 바뀌고, 되돌리면 draft로 돌아온다(`lib/articles/button.ts`, 누가 언제는 `change_log` entity `article`). `docs/decisions/2026-12-02_아티클-결정-되돌리기.md`.
   달력토끼 `npm run tokki -- --slot|--poll --dry-run`: 할 일 표 `ops_task`(0079), 틀은 DB `ops_template`(0081, 어드민 `/admin/tasks/templates`).
   새 박람회 추천안은 **제안**(`status=proposed`, `ops_fair_plan`)이고 [고른 것 확정] 뒤에야 open이 돼 알림에 실린다. 제안 규칙은 `lib/tokki/plan.ts` 한 곳(슬랙 버튼, 맥 스레드, 어드민이 같이 쓴다).
