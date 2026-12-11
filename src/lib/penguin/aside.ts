@@ -35,7 +35,7 @@ export const HANDOFF_HEAD = "[보내 주세요]";
 const EMAIL = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
 
 /** 슬랙이 바꿔 보내는 표기(<mailto:a@b|a@b>, <https://..|..>, &amp;)를 되돌린다. */
-function unslack(s: string): string {
+export function unslack(s: string): string {
   return s
     .replace(/<mailto:([^|>]+)(\|[^>]*)?>/g, "$1")
     .replace(/<(https?:\/\/[^|>]+)\|([^>]*)>/g, "$2")
