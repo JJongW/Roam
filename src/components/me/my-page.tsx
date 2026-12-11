@@ -7,7 +7,6 @@ import { RomiAvatar } from "@/components/v2/romi-avatar";
 import { BackButton } from "@/components/v2/back-button";
 import { Snackbar, useQueuedSnackbar } from "@/components/v2/snackbar";
 import { MiniMap } from "@/components/booth-v2/mini-map";
-import { InboxBell } from "@/components/inbox/inbox-bell";
 import { useAuthStore } from "@/lib/stores/auth";
 import { FLOORPLANS } from "@/lib/floorplans";
 import { dayKo, label, system } from "@/lib/copy/v1";
@@ -80,7 +79,8 @@ export function MyPage({ fairs, today }: { fairs: MeFair[]; today: string }) {
         <h1 className="min-w-0 flex-1 truncate text-v2-t7 font-v2-bold tracking-v2-card-title">
           {user?.nickname ?? system.browsing}
         </h1>
-        {user && <InboxBell />}
+        {/* 종은 두지 않는다(12-11 Ted, iOS와 같이). Figma 14-01/14-03 머리의 종은 알림 설정 길이 설정과 겹쳐 뺐고,
+            웹 종이 가던 알림함은 홈 머리 종(18-01A)으로 간다. 마이페이지 종을 알림함으로 보내는 18-01B는 11-19 버린 안이다. */}
         <Link
           href="/me/settings"
           aria-label={label.settings}

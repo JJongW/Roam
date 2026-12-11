@@ -1062,7 +1062,8 @@ export function FairMapScreen({
     }
   })();
 
-  // 편의시설 칩과 로미 시트 칩이 같은 동작을 한다(가장 가까운 한 곳을 비춘다).
+  // 로미 시트 칩("카페 어디예요?", 7-05): 물어보셨으니 가장 가까운 한 곳을 비춘다.
+  // 지도 위 편의시설 칩(25-16 A)은 카메라를 움직이지 않아 이 함수를 쓰지 않는다.
   const pickAmenity = (next: AmenityId | null) => {
     setAmenity(next);
     if (next)
@@ -1304,8 +1305,17 @@ export function FairMapScreen({
                     type="button"
                     aria-pressed={on}
                     onClick={() => {
-                      setAnswer(null);
-                      pickAmenity(on ? null : a.id);
+                      // UI 25-16 A(12-11 Ted): 칩을 누르면 그 시설 칸이 밝게 보이고 로미 줄이 7-05처럼 답한다.
+                      // 지도는 혼자 움직이지 않는다(11-27) — 칩은 "보여 달라"지 "가 달라"가 아니라 카메라는 그대로 둔다.
+                      // 지도 위 시설 칸을 직접 누르는 길은 Figma에 없어 만들지 않는다(27-08에서 고름).
+                      if (on) {
+                        setAnswer(null);
+                        setAmenity(null);
+                        return;
+                      }
+                      setSelectedId(null);
+                      setAmenity(a.id);
+                      setAnswer({ title: romi.facilityMarked(a.title) });
                     }}
                     className={clsx(
                       "flex shrink-0 items-center gap-v2-x1 rounded-v2-pill border px-v2-x2-5 py-v2-x1-5 text-v2-t4 font-v2-medium shadow-v2-s2",
