@@ -76,6 +76,9 @@ framer-motion · zustand · Zod · Supabase(Postgres) · Google Gemini(@google/g
   `docs/decisions/2026-12-04_부스-소개와-사진-받은-자료-먼저.md`.
 - **관람 안내(0102, 2026-12-10 Ted)**: 운영 시간, 입장료, 다시 들어오기(`reentry`)는 `exhibition.visitor_info`, 모양과 계약은 `lib/exhibition/visitor-info.ts` 하나(null = 모름, days에 없는 날 = 모름이지 휴관 아님, 짐작으로 채우지 않음).
   공개는 상세의 `exhibition.visitorInfo`와 `GET /api/exhibitions/[slug]/visitor-info`, 관리자 `/admin/exhibitions/[id]/visitor-info`, 데이터 `data/visitor-info/<slug>.json` → `npm run visitor-info`(`--apply`는 Ted). `docs/decisions/2026-12-10_관람-안내-데이터.md`.
+- **부스 짧은 요약(0104, 2026-12-11 Ted 16번)**: 부스 API(목록, 상세)가 `booth.shortLine { text, kind: "summary" | "tags" }`를 붙인다(`lib/booth/short-lines.ts`).
+  고르기와 규칙 검사는 `lib/booth/short-summary.ts` 한 곳(숨김이나 검사에 걸리면 태그 한 줄). 표는 `booth_short_summary`이고 `booth_enrichment.summary`(저작 요약)와 다르다.
+  만들기 `npm run booth-summary:short -- --slug <slug>`(드라이런, Gemini) → `--apply --plan <파일>`은 Ted. 보기와 고치기 `/admin/enrichment?view=summary`. `docs/decisions/2026-12-12_부스-짧은-요약.md`.
 - **부스/이벤트**: `Booth`(code 자연키, kind exhibitor|facility, tags=카테고리 slug, aliases 공동입점), `BoothEvent`.
 - **참가사(행사를 넘는 브랜드)**: `exhibitor` ← `exhibition_participant`(회차별 표기 이름) ← `booth_participant`.
   인스타나 웹 도메인이 겹치면 자동 연결, **이름만 같으면 사람이 확인**(`/admin/brands/links`).
@@ -179,6 +182,7 @@ framer-motion · zustand · Zod · Supabase(Postgres) · Google Gemini(@google/g
   새로 고르기는 **목록 맨 아래 버튼으로만** — 읽는 중에 화면이 다시 그려지면 안 된다.
   새 카드는 '여기부터 새로 골랐어요' 아래에만 붙는다.
 - Gemini 호출처는 3곳뿐: `/api/ai/booth-summary` · `/api/ai/community-summary` · `/api/exhibitions/[slug]/keywords`.
+  (라우트 기준. 워커와 손으로 돌리는 스크립트 — 초안기, 브랜드 초안, `booth-summary:short` — 는 따로다.)
 - **부스 요약은 런타임 호출이 0이다.** 요약은 보는 사람과 무관하게 소개글만으로 정해지므로 미리 만들어
   `booth/summaries.json`에 담았다. 시드가 합성한 소개는 애초에 부르지 않고(`booth/blurb.ts`), 나머지는
   파일에서 찾는다(`booth/summary-cache.ts`, 열쇠 = 소개글 해시 → 소개가 바뀌면 낡은 요약이 안 남는다).
