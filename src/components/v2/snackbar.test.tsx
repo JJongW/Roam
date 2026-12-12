@@ -1,6 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { render, screen, act } from "@testing-library/react";
-import { QueuedSnackbar, Snackbar, queueSnackbar, takeQueuedSnackbar } from "./snackbar";
+import {
+  QueuedSnackbar,
+  Snackbar,
+  TopSnackbar,
+  queueSnackbar,
+  takeQueuedSnackbar,
+} from "./snackbar";
 
 describe("v2 스낵바", () => {
   it("맡겨 둔 문구는 한 번만 꺼낸다(15-10, 15-13)", () => {
@@ -42,5 +48,55 @@ describe("v2 스낵바", () => {
     const bar = screen.getByRole("status");
     expect(bar.className).toContain("shadow-v2-s3");
     expect(bar.className).toContain("min-h-v2-x12");
+  });
+});
+
+describe("지도 토스트 자리 TopSnackbar(12-12 Ted 최상단)", () => {
+  const animate = vi.fn<(keyframes: Keyframe[], options?: KeyframeAnimationOptions) => { cancel: () => void }>(
+    () => ({ cancel: () => {} }),
+  );
+  const setReduce = (reduce: boolean) =>
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn(() => ({ matches: reduce, addEventListener() {}, removeEventListener() {} })),
+    );
+  afterEach(() => {
+    animate.mockClear();
+    vi.unstubAllGlobals();
+    // @ts-expect-error jsdom엔 없어 테스트에서만 붙였다 뗀다
+    delete HTMLElement.prototype.animate;
+  });
+
+  it("body 맨 위, 안전 영역 아래(pt-safe)에 뜬다. 오프라인 띠가 있으면 pt-safe가 띠만큼 내려간다", () => {
+    setReduce(false);
+    render(<TopSnackbar state={{ key: 1, message: "하트를 뺐어요" }} onClose={() => {}} />);
+    const box = screen.getByRole("status").closest(".fixed") as HTMLElement;
+    expect(box.parentElement).toBe(document.body);
+    expect(box.className).toContain("top-0");
+    expect(box.className).toContain("pt-safe");
+    expect(box.className).toContain("z-50");
+  });
+
+  it("위에서 내려오고, 움직임 줄이기면 옅어지기만 한다", () => {
+    HTMLElement.prototype.animate = animate as unknown as HTMLElement["animate"];
+    setReduce(false);
+    const { unmount } = render(
+      <TopSnackbar state={{ key: 1, message: "다녀왔어요" }} onClose={() => {}} />,
+    );
+    expect(animate.mock.calls[0][0]).toEqual([
+      { opacity: 0, transform: "translateY(-100%)" },
+      { opacity: 1, transform: "translateY(0)" },
+    ]);
+    unmount();
+
+    setReduce(true);
+    render(<TopSnackbar state={{ key: 2, message: "다녀왔어요" }} onClose={() => {}} />);
+    expect(animate.mock.calls[1][0]).toEqual([{ opacity: 0 }, { opacity: 1 }]);
+  });
+
+  it("알림이 없으면 아무것도 그리지 않는다", () => {
+    const { container } = render(<TopSnackbar state={null} onClose={() => {}} />);
+    expect(container.innerHTML).toBe("");
+    expect(screen.queryByRole("status")).toBeNull();
   });
 });
