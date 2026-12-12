@@ -79,7 +79,7 @@ export function BoothCardV2({
       screen: SCREEN.loginPromptTop,
       exhibitionSlug,
       boothId: booth.id,
-      props: { placement: "top", source: "heart_snackbar" },
+      props: { placement: "snackbar_top", source: "heart_snackbar" },
     });
     // 한 번 뜰 때 한 번
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -94,7 +94,7 @@ export function BoothCardV2({
                 screen: SCREEN.loginPromptTop,
                 exhibitionSlug,
                 boothId: booth.id,
-                props: { placement: "top", source: "heart_snackbar" },
+                props: { placement: "snackbar_top", source: "heart_snackbar" },
               });
               s.snack?.onAction?.();
             },

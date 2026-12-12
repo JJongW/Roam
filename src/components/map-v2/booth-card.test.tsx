@@ -69,7 +69,7 @@ describe("지도 부스 카드 확인 알림(2026-11-27 Ted, 위 토스트)", ()
 });
 
 describe("로그인 제안은 늘 위(5-03, 12-12 Ted AB-1 접음)", () => {
-  it("처음 하트를 남기면 화면 맨 위에 뜨고, 기록에 variant 없이 placement top을 싣는다", async () => {
+  it("처음 하트를 남기면 화면 맨 위에 뜨고, 기록에 variant 없이 iOS와 같은 placement snackbar_top을 싣는다", async () => {
     trackSpy.mockClear();
     window.localStorage.setItem("roam.ab.loginPromptPosition", "bottom");
     const { container } = render(
@@ -83,12 +83,12 @@ describe("로그인 제안은 늘 위(5-03, 12-12 Ted AB-1 접음)", () => {
     expect((bar.closest(".fixed") as HTMLElement).className).toContain("top-0");
 
     const shown = trackSpy.mock.calls.find((c) => c[0] === "login_prompt_shown");
-    expect(shown?.[1]).toMatchObject({ screen: "UI 5-03", props: { placement: "top", source: "heart_snackbar" } });
+    expect(shown?.[1]).toMatchObject({ screen: "UI 5-03", props: { placement: "snackbar_top", source: "heart_snackbar" } });
     expect(shown?.[1].props).not.toHaveProperty("variant");
 
     await userEvent.click(screen.getByRole("button", { name: label.login }));
     const tap = trackSpy.mock.calls.find((c) => c[0] === "login_prompt_tap");
-    expect(tap?.[1]).toMatchObject({ screen: "UI 5-03", props: { placement: "top", source: "heart_snackbar" } });
+    expect(tap?.[1]).toMatchObject({ screen: "UI 5-03", props: { placement: "snackbar_top", source: "heart_snackbar" } });
     expect(tap?.[1].props).not.toHaveProperty("variant");
   });
 });
