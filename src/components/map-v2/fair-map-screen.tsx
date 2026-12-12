@@ -245,7 +245,11 @@ export function FairMapScreen({
     sub?: string;
     boothId?: string;
     facility?: { title: string } & FacilitySpot;
+    /** 이 답이 떠 있는 동안 엔진이 답 상자를 새 띠에 다시 맞추는 열쇠(`keepWhile`). 지도를 옮긴 답에만. */
+    keepKey?: string;
   } | null>(null);
+  // 답마다 새 열쇠(같은 시설을 다시 물어도 새 답으로 본다).
+  const answerSeq = useRef(0);
   const signedIn = useAuthStore((s) => !!s.user);
   const today = useMemo(() => todayISO(), []);
   const phase = useMemo(
@@ -1177,7 +1181,9 @@ export function FairMapScreen({
   /**
    * 7-05 편의시설 답(Figma 3003:11377, iOS `RomiAsk.facility`). 로미 시트에서 "카페 어디예요?"처럼 물었을 때만.
    * 그 시설 칸과 표식을 밝히고 아래 로미 줄에 자리와 "같이 가요"를 둔다(지도 위 칩은 27-08 A 카드).
-   * 지도는 움직이지 않는다. 사용자가 "같이 가요"를 눌렀을 때만 선을 그리며 움직인다(11-27 Ted).
+   * 물은 건 사용자가 시킨 일이라 지도가 답에 든 자리 전부가 보이게 다가간다(12-12 Ted, iOS `applyAnswer`).
+   * 이미 더 가까이 보고 있으면 배율은 두고 가운데만 옮긴다. 홀이 여럿이면 첫 자리의 홀로 넘어간다.
+   * 칩 카드(27-08 A)는 그대로 움직이지 않는다. 선은 "같이 가요"를 눌렀을 때만 그린다.
    */
   const answerFacility = (id: AmenityId) => {
     const title = AMENITIES.find((a) => a.id === id)?.title ?? "";
@@ -1197,11 +1203,20 @@ export function FairMapScreen({
     setSelectedId(null);
     setFacility(null);
     setAmenity(id);
-    setAnswer(
-      a
-        ? { title: a.title, sub: a.body, facility: { title, ...a.goal } }
-        : { title: romi.facilityNear(title) },
-    );
+    if (!a) {
+      setAnswer({ title: romi.facilityNear(title) });
+      return;
+    }
+    const keepKey = `facility-${++answerSeq.current}`;
+    setAnswer({
+      title: a.title,
+      sub: a.body,
+      facility: { title, ...a.goal },
+      keepKey,
+    });
+    if (floorplan && floorplan.halls.length > 1 && a.hall) setHall(a.hall);
+    // 시트가 닫히고 답 줄이 뜨면 아래 띠가 바뀐다. 엔진이 진행 중인 이동의 목표만 바꿔 한 번에 끝낸다(keepWhile).
+    mapRef.current?.focusRect(a.focus, { keepCloser: true, keepWhile: keepKey });
   };
   const closeAnswer = () => {
     setAnswer(null);
@@ -1365,6 +1380,7 @@ export function FairMapScreen({
         exhibitionSlug={slug}
         viewportClassName="inset-0"
         selectedId={selectedId ?? (pickBooth ? pickBooth.id : null)}
+        keepKey={answer?.keepKey ?? null}
         safeInsets={mapInsets}
         onSelect={(id) => select(id, "map")}
         renderLayer={renderMapLayer}

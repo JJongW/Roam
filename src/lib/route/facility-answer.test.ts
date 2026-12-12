@@ -110,6 +110,46 @@ describe("7-05 편의시설 답", () => {
     expect(a?.goal.point).toEqual({ x: 390, y: 150 });
   });
 
+  // 12-12 Ted: 로미에게 물으면 지도가 그 자리로 간다. 상자는 iOS RomiAsk.facility와 같은 수.
+  it("지도가 다가갈 상자는 답에 든 자리 전부를 담는다(iOS 80, 좌우 80, 위아래 120)", () => {
+    const plan = fp([
+      { name: "Hall A", x: 0, y: 0, w: 200, h: 200 },
+      { name: "Hall B", x: 200, y: 0, w: 200, h: 200 },
+    ]);
+    const a = facilityAnswer({
+      title: "화장실",
+      floorplan: plan,
+      booths,
+      points: [
+        { x: 10, y: 150 },
+        { x: 190, y: 150 },
+        { x: 390, y: 150 },
+      ],
+      boothIds: [],
+      hall: "Hall A",
+      copy,
+    });
+    // Hall A 안 두 곳만(B홀 것은 답에 없어 상자에도 없다).
+    expect(a?.focus).toEqual({ x: 10 - 120, y: 150 - 160, w: 180 + 240, h: 320 });
+    expect(a?.hall).toBe("Hall A");
+  });
+
+  it("한 곳이면 그 자리를 가운데 둔 상자", () => {
+    const a = facilityAnswer({
+      title: "화장실",
+      floorplan: fp([{ name: "6홀", x: 0, y: 0, w: 400, h: 200 }]),
+      booths,
+      points: [{ x: 200, y: 100 }],
+      boothIds: [],
+      hall: null,
+      copy,
+    });
+    const f = a!.focus;
+    expect(f.x + f.w / 2).toBe(200);
+    expect(f.y + f.h / 2).toBe(100);
+    expect(f).toMatchObject({ w: 240, h: 320 });
+  });
+
   it("자리가 하나도 없으면 답하지 않는다(지어내지 않는다)", () => {
     expect(
       facilityAnswer({
