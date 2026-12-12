@@ -7,7 +7,7 @@ import { clsx } from "clsx";
 import { BackButton } from "@/components/v2/back-button";
 import { HeartButton } from "@/components/v2/heart-button";
 import { RomiAvatar } from "@/components/v2/romi-avatar";
-import { Snackbar, type SnackbarState } from "@/components/v2/snackbar";
+import { PlacedSnackbar, type SnackbarState } from "@/components/v2/snackbar";
 import { takeLoginPrompt } from "@/components/booth-v2/booth-actions";
 import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { isHearted, pushNote, useVisitStore } from "@/lib/stores/visit";
@@ -320,6 +320,8 @@ function useListHearts(slug: string, screen: (typeof SCREEN)[keyof typeof SCREEN
         key: Date.now(),
         message: system.loginPrompt,
         actionLabel: label.login,
+        // 어느 화면에서 뜨든 화면 맨 위(5-03, 12-12 Ted).
+        top: true,
         onAction: () => useAuthStore.getState().openLogin("heart_snackbar"),
       });
     }
@@ -419,7 +421,7 @@ function PicksBlock({
       <div className="pointer-events-none fixed inset-x-0 bottom-0 z-20 mx-auto w-full max-w-[var(--roam-v2-size-content-max-width)] px-v2-x4 pb-safe">
         {/* 아래 바가 없는 화면이라 안전 영역 위 8(Figma 18-T, 11-25). */}
         <div className="pb-v2-x2">
-          <Snackbar state={snack} onClose={closeSnack} className="w-full" />
+          <PlacedSnackbar state={snack} onClose={closeSnack} className="w-full" />
         </div>
       </div>
     </div>
@@ -484,7 +486,7 @@ function CategoryBooths({
       <div className="pointer-events-none fixed inset-x-0 bottom-0 z-20 mx-auto w-full max-w-[var(--roam-v2-size-content-max-width)] px-v2-x4 pb-safe">
         {/* 아래 바가 없는 화면이라 안전 영역 위 8(Figma 18-T, 11-25). */}
         <div className="pb-v2-x2">
-          <Snackbar state={snack} onClose={closeSnack} className="w-full" />
+          <PlacedSnackbar state={snack} onClose={closeSnack} className="w-full" />
         </div>
       </div>
     </>
