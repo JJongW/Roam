@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render, screen, act } from "@testing-library/react";
 import {
+  PlacedSnackbar,
   QueuedSnackbar,
   Snackbar,
   TopSnackbar,
@@ -52,7 +53,9 @@ describe("v2 스낵바", () => {
 });
 
 describe("지도 토스트 자리 TopSnackbar(12-12 Ted 최상단)", () => {
-  const animate = vi.fn(() => ({ cancel: () => {} }));
+  const animate = vi.fn<(frames: Keyframe[], opts?: KeyframeAnimationOptions) => { cancel: () => void }>(
+    () => ({ cancel: () => {} }),
+  );
   const setReduce = (reduce: boolean) =>
     vi.stubGlobal(
       "matchMedia",
@@ -96,5 +99,24 @@ describe("지도 토스트 자리 TopSnackbar(12-12 Ted 최상단)", () => {
     const { container } = render(<TopSnackbar state={null} onClose={() => {}} />);
     expect(container.innerHTML).toBe("");
     expect(screen.queryByRole("status")).toBeNull();
+  });
+});
+
+describe("로그인 제안은 어느 화면에서든 위 하나(12-12 Ted, AB-1 접음)", () => {
+  it("top이 붙은 알림은 body 맨 위(TopSnackbar)로 옮겨 그린다", () => {
+    const { container } = render(
+      <PlacedSnackbar state={{ key: 1, message: "로그인", top: true }} onClose={() => {}} />,
+    );
+    const box = screen.getByRole("status").closest(".fixed") as HTMLElement;
+    expect(box.parentElement).toBe(document.body);
+    expect(box.className).toContain("top-0");
+    expect(container.querySelector('[role="status"]')).toBeNull();
+  });
+
+  it("top이 없으면 그 화면 자리(아래)에 그대로 그린다", () => {
+    const { container } = render(
+      <PlacedSnackbar state={{ key: 1, message: "하트를 뺐어요" }} onClose={() => {}} />,
+    );
+    expect(container.querySelector('[role="status"]')).not.toBeNull();
   });
 });

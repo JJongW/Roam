@@ -10,6 +10,8 @@ export interface SnackbarState {
   message: string;
   actionLabel?: string;
   onAction?: () => void;
+  /** 화면 맨 위(TopSnackbar)에 띄운다. 로그인 제안(5-03)이 쓴다(12-12 Ted, 모든 화면에서 위 하나). */
+  top?: boolean;
 }
 
 /**
@@ -128,6 +130,23 @@ export function TopSnackbar({
     </div>,
     document.body,
   );
+}
+
+/**
+ * 알림이 정한 자리에 띄운다. `state.top`이면 화면 맨 위(TopSnackbar), 아니면 그 화면의 아래 자리(Snackbar).
+ * 로그인 제안은 어느 화면에서 뜨든 위 하나다(12-12 Ted, AB-1 위/아래 A/B를 접음).
+ */
+export function PlacedSnackbar({
+  state,
+  onClose,
+  className,
+}: {
+  state: SnackbarState | null;
+  onClose: () => void;
+  className?: string;
+}) {
+  if (state?.top) return <TopSnackbar state={state} onClose={onClose} />;
+  return <Snackbar state={state} onClose={onClose} className={className} />;
 }
 
 /** CSS 시간 값("150ms", "0.15s")을 ms로. 못 읽으면 0. */

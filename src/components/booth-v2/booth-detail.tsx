@@ -16,7 +16,7 @@ import { BackButton } from "@/components/v2/back-button";
 import { hasNavigatedInApp, previousPathname } from "@/components/common/nav-tracker";
 import { cameFromMap, openMapWithoutStacking } from "@/lib/nav/open-map";
 import { HeartButton } from "@/components/v2/heart-button";
-import { Snackbar } from "@/components/v2/snackbar";
+import { PlacedSnackbar } from "@/components/v2/snackbar";
 import { useBoothSignals } from "@/components/booth-v2/booth-actions";
 import { LeftSection } from "@/components/booth-v2/left-section";
 import { VerdictBand } from "@/components/booth-v2/verdict-band";
@@ -326,7 +326,7 @@ export function BoothDetailV2({
       {/* 아래 고정 바 */}
       <div className="fixed inset-x-0 bottom-0 z-20 mx-auto w-full max-w-[var(--roam-v2-size-content-max-width)]">
         <div className="mx-auto w-full px-v2-x4 pb-v2-x2">
-          <Snackbar state={s.snack} onClose={s.closeSnack} />
+          <PlacedSnackbar state={s.snack} onClose={s.closeSnack} />
         </div>
         <div className="border-t border-v2-stroke-neutral-muted bg-v2-bg-layer-floating pb-safe">
           <div className="mx-auto flex w-full items-center gap-v2-x2 px-v2-x4 pt-v2-x3">

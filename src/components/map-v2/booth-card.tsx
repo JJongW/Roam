@@ -1,17 +1,16 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo } from "react";
 import Link from "next/link";
 import { clsx } from "clsx";
 import { RomiAvatar } from "@/components/v2/romi-avatar";
 import { HeartButton } from "@/components/v2/heart-button";
 import { VisitedPill } from "@/components/v2/visited-pill";
 import { CategoryChip } from "@/components/v2/category-chip";
-import { Snackbar, TopSnackbar, type SnackbarState } from "@/components/v2/snackbar";
+import { PlacedSnackbar, type SnackbarState } from "@/components/v2/snackbar";
 import { useBoothSignals } from "@/components/booth-v2/booth-actions";
 import { label, system } from "@/lib/copy/v1";
 import { SCREEN, track } from "@/lib/analytics/app-track";
-import { AB, abVariant } from "@/lib/ab/variant";
 import type { BoothListItem, Category } from "@/lib/types";
 import type { BoothRecord } from "@/lib/stores/visit";
 import { boothPreviewOf, useBoothPreviewStore } from "@/lib/stores/booth-preview";
@@ -25,7 +24,7 @@ import { boothPreviewOf, useBoothPreviewStore } from "@/lib/stores/booth-preview
  * - 9-06 도착하면 위치 줄 아래 "A홀 A13 도착했어요, 천천히 둘러보세요"(`arrivedLine`). 다녀왔어요는 켜지 않는다.
  * - 8-08 로미가 고른 곳을 지도에 켜 두었을 때 고른 부스면 위치 줄 아래 고른 이유 한 줄(`pickReason`, 확인된 이유만).
  * - 확인 알림(하트 뺀 뒤, 다녀왔어요 끈 뒤의 되돌리기)은 `onConfirm`으로 지도 화면 위 토스트에 맡긴다(2026-11-27 Ted).
- *   카드 위 아래 자리는 다음 부스를 누르는 자리라 비운다. 로그인 제안(5-02, 5-03 A/B)만 카드가 그린다.
+ *   카드 위 아래 자리는 다음 부스를 누르는 자리라 비운다. 로그인 제안은 늘 화면 맨 위(5-03, 12-12 Ted A/B 접음)다.
  * - 둥글기는 카드 시험값 1(16). iOS V2Radius.card와 같다(Ted 확정 전, 미정).
  */
 export function BoothCardV2({
@@ -70,23 +69,17 @@ export function BoothCardV2({
     onConfirm,
   });
   const where = label.hallNumber(hallName, booth.code);
-  // 5-02 / 5-03 로그인 제안 자리 A/B(11-11 Ted, 위 선호). 기기마다 한쪽으로 고정하고 로그인 탭 비율로 고른다.
-  // 제안을 띄우는 일은 useBoothSignals(상세와 같이 쓰는 파일)가 맡고, 여기서는 자리와 기록만 정한다.
-  const [position, setPosition] = useState<"top" | "bottom">("bottom");
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setPosition(abVariant(AB.loginPromptPosition.key, AB.loginPromptPosition.variants));
-  }, []);
+  // 로그인 제안은 늘 5-03 화면 맨 위(12-12 Ted, AB-1 위/아래 A/B를 접음). 띄우는 일은 useBoothSignals가 맡고,
+  // 여기서는 기록만 남긴다.
   const isLoginPrompt = s.snack?.message === system.loginPrompt;
-  const loginScreen = position === "top" ? SCREEN.loginPromptTop : SCREEN.boothCard;
   useEffect(() => {
     if (!isLoginPrompt) return;
     onLoginPrompt?.();
     track("login_prompt_shown", {
-      screen: loginScreen,
+      screen: SCREEN.loginPromptTop,
       exhibitionSlug,
       boothId: booth.id,
-      props: { variant: position, source: "heart_snackbar" },
+      props: { placement: "top", source: "heart_snackbar" },
     });
     // 한 번 뜰 때 한 번
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -98,16 +91,16 @@ export function BoothCardV2({
             ...s.snack,
             onAction: () => {
               track("login_prompt_tap", {
-                screen: loginScreen,
+                screen: SCREEN.loginPromptTop,
                 exhibitionSlug,
                 boothId: booth.id,
-                props: { variant: position, source: "heart_snackbar" },
+                props: { placement: "top", source: "heart_snackbar" },
               });
               s.snack?.onAction?.();
             },
           }
         : s.snack,
-    [isLoginPrompt, s.snack, loginScreen, exhibitionSlug, booth.id, position],
+    [isLoginPrompt, s.snack, exhibitionSlug, booth.id],
   );
   return (
     <div
@@ -115,14 +108,8 @@ export function BoothCardV2({
       // 카드 위 여백 mt-x5(20)와 더해 6 + 20 = 26 = 18 + 8. iOS snackbarFloor(overhang:)와 같은 자리(Roam-ios #240).
       className={clsx("pointer-events-none flex flex-col gap-v2-x1-5", className)}
     >
-      {isLoginPrompt && position === "top" ? (
-        // 5-03: 화면 맨 위, 찾기 줄 자리에 띄운다(Figma 2995:3234). 카드는 지도 아래 쌓임 안에 있어
-        // 찾기 줄 밑으로 깔리므로 TopSnackbar가 body로 옮겨 그린다.
-        // 12-12부터 지도 토스트와 같은 자리, 같은 내려오기(TopSnackbar).
-        <TopSnackbar state={snack} onClose={s.closeSnack} />
-      ) : (
-        <Snackbar state={snack} onClose={s.closeSnack} />
-      )}
+      {/* 로그인 제안(5-03)은 PlacedSnackbar가 화면 맨 위(TopSnackbar)로 옮겨 그린다. 나머지 알림은 카드 위. */}
+      <PlacedSnackbar state={snack} onClose={s.closeSnack} />
       <section
         aria-label={booth.name}
         className="pointer-events-auto relative mt-v2-x5 flex flex-col gap-v2-x3 rounded-[var(--roam-v2-trial-radius-card-1)] bg-v2-bg-neutral-muted p-v2-x4 pt-v2-x6"
