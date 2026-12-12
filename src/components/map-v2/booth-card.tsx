@@ -1,14 +1,13 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { createPortal } from "react-dom";
 import Link from "next/link";
 import { clsx } from "clsx";
 import { RomiAvatar } from "@/components/v2/romi-avatar";
 import { HeartButton } from "@/components/v2/heart-button";
 import { VisitedPill } from "@/components/v2/visited-pill";
 import { CategoryChip } from "@/components/v2/category-chip";
-import { Snackbar, type SnackbarState } from "@/components/v2/snackbar";
+import { Snackbar, TopSnackbar, type SnackbarState } from "@/components/v2/snackbar";
 import { useBoothSignals } from "@/components/booth-v2/booth-actions";
 import { label, system } from "@/lib/copy/v1";
 import { SCREEN, track } from "@/lib/analytics/app-track";
@@ -118,17 +117,9 @@ export function BoothCardV2({
     >
       {isLoginPrompt && position === "top" ? (
         // 5-03: 화면 맨 위, 찾기 줄 자리에 띄운다(Figma 2995:3234). 카드는 지도 아래 쌓임 안에 있어
-        // 찾기 줄 밑으로 깔리므로 body로 옮겨 그린다.
-        createPortal(
-          <div className="pointer-events-none fixed inset-x-0 top-0 z-50 flex justify-center px-v2-x4 pt-safe">
-            <Snackbar
-              state={snack}
-              onClose={s.closeSnack}
-              className="mt-v2-x1 w-full max-w-[var(--roam-v2-size-content-max-width)]"
-            />
-          </div>,
-          document.body,
-        )
+        // 찾기 줄 밑으로 깔리므로 TopSnackbar가 body로 옮겨 그린다.
+        // 12-12부터 지도 토스트와 같은 자리, 같은 내려오기(TopSnackbar).
+        <TopSnackbar state={snack} onClose={s.closeSnack} />
       ) : (
         <Snackbar state={snack} onClose={s.closeSnack} />
       )}

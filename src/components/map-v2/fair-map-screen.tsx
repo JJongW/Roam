@@ -88,7 +88,7 @@ import {
 } from "@/lib/stores/visit";
 import { TodaySheet, isToday } from "@/components/map-v2/today-sheet";
 import { restoreRecord } from "@/components/booth-v2/booth-actions";
-import { Snackbar, type SnackbarState } from "@/components/v2/snackbar";
+import { TopSnackbar, type SnackbarState } from "@/components/v2/snackbar";
 import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { AMENITIES, label, romi, system, type AmenityId } from "@/lib/copy/v1";
 import { SCREEN, track } from "@/lib/analytics/app-track";
@@ -257,17 +257,13 @@ export function FairMapScreen({
   const isEnded = phase === "ended";
   const canRoute = isOpenDay && !!floorplan;
   const routeOnArrival = !!initialRoute && !!initialFocusId && canRoute;
-  const [snack, setSnack] = useState<SnackbarState | null>(null);
-  const closeSnack = useCallback(() => setSnack(null), []);
-  // 지도 위 토스트(2026-11-27 Ted): 부스 카드에서 생긴 확인 알림(6-03 다녀왔어요 켠 뒤, 6-06 끈 뒤, 5-08 하트 뺀 뒤)은
-  // 찾기 띠 바로 아래 8에 뜬다. 아래는 다음 부스를 고르고 다녀왔어요를 누르는 자리라 비운다. 새 알림은 앞 알림을 바꾼다.
+  // 지도 위 토스트(2026-11-27 Ted 아래를 비움 → 12-12 Ted "최상단에 검색창 가려도 되니까"): 이 화면의 확인 알림은
+  // 모두 화면 맨 위, 안전 영역 바로 아래 한 자리(TopSnackbar)에 뜬다. 부스 카드(6-03 다녀왔어요 켠 뒤, 6-06 끈 뒤,
+  // 5-08 하트 뺀 뒤)와 오늘 다녀온 곳 시트(6-06)가 같은 자리를 쓴다. 한 번에 하나(섹션 33), 새 알림은 앞 알림을 바꾼다.
   const [toast, setToast] = useState<SnackbarState | null>(null);
   const closeToast = useCallback(() => setToast(null), []);
   const showToast = useCallback(
-    (x: Omit<SnackbarState, "key">) => {
-      setSnack(null); // 한 번에 하나(섹션 33)
-      setToast({ ...x, key: Date.now() });
-    },
+    (x: Omit<SnackbarState, "key">) => setToast({ ...x, key: Date.now() }),
     [],
   );
 
@@ -1511,13 +1507,6 @@ export function FairMapScreen({
           )}
         </div>
 
-        {/* 확인 알림 토스트: 띠(topRef) 바로 아래 gap 8. 지도 크기(insets)는 띠만 재므로 바뀌지 않는다. */}
-        <Snackbar
-          state={toast}
-          onClose={closeToast}
-          className="w-full max-w-[var(--roam-v2-size-content-max-width)]"
-        />
-
         {q && (
           <SearchResults
             query={query.trim()}
@@ -1687,7 +1676,6 @@ export function FairMapScreen({
             </div>
           ) : (
             <div className="flex w-full flex-col items-center gap-v2-x2 pb-v2-x2">
-              <Snackbar state={snack} onClose={closeSnack} className="w-full" />
               <div className="flex w-full items-center justify-center gap-v2-x2">
                 <button
                   type="button"
@@ -1720,15 +1708,15 @@ export function FairMapScreen({
           )}
         </div>
       </div>
+      {/* 확인 알림 토스트: 화면 맨 위 안전 영역 바로 아래(오프라인 띠가 있으면 띠 바로 아래). 찾기 줄을 덮어도 된다(12-12 Ted).
+          body로 옮겨 그리니 지도 크기(insets)와 찾기 줄 자리는 바뀌지 않는다. */}
+      <TopSnackbar state={toast} onClose={closeToast} />
       {todayOpen && (
         <TodaySheet
           booths={todayBooths}
           exhibitionSlug={slug}
           onClose={() => setTodayOpen(false)}
-          show={(x) => {
-            setToast(null);
-            setSnack({ ...x, key: Date.now() });
-          }}
+          show={showToast}
         />
       )}
       {pickPreview && pickBooth && currentPick && (
