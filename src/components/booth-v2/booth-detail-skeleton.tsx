@@ -92,7 +92,8 @@ function KnownBody({ preview }: { preview: BoothPreview }) {
       )}
       {where && (
         <ul className="flex flex-col pb-v2-x2 pt-v2-x4">
-          <InfoRow icon={MapPin} title={label.location} sub={where} />
+          {/* 27-10: 위치 줄에 번호를 다시 쓰지 않는다(이름 아래 한 번). 상세의 위치 줄과 같은 모양. */}
+          <InfoRow icon={MapPin} title={label.location} />
         </ul>
       )}
     </>

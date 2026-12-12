@@ -134,7 +134,7 @@ export function BoothCardV2({
       )}
       <section
         aria-label={booth.name}
-        className="pointer-events-auto relative mt-v2-x5 flex flex-col gap-v2-x3 rounded-[var(--roam-v2-trial-radius-card-1)] border border-v2-stroke-neutral-muted bg-v2-bg-layer-floating p-v2-x4 pt-v2-x6 shadow-v2-s2"
+        className="pointer-events-auto relative mt-v2-x5 flex flex-col gap-v2-x3 rounded-[var(--roam-v2-trial-radius-card-1)] bg-v2-bg-neutral-muted p-v2-x4 pt-v2-x6"
       >
         <RomiAvatar
           size="md"

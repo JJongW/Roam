@@ -83,17 +83,31 @@ export function PageTitle({ title, sub }: { title: string; sub?: string }) {
   );
 }
 
-/** UI/구역 머리(3003:4509). 16 Medium, 오른쪽 동작은 갈 곳이 있을 때만. */
+/**
+ * UI/구역 머리(3003:4509). 16 Medium, 오른쪽 동작은 갈 곳이 있을 때만.
+ * `strong`: 마이페이지 첫 화면 27-07 A(12-12 Ted) — 구역 머리 20 굵게로 박람회 머리(14 굵게)와 단계를 벌린다.
+ */
 export function SectionHead({
   title,
   action,
+  strong,
 }: {
   title: string;
   action?: { label: string; href: string };
+  strong?: boolean;
 }) {
   return (
     <div className="flex items-center gap-v2-x2 px-v2-x4 pb-v2-x2 pt-v2-x6">
-      <h2 className="min-w-0 flex-1 text-v2-t5 font-v2-medium">{title}</h2>
+      <h2
+        className={clsx(
+          "min-w-0 flex-1",
+          strong
+            ? "text-v2-t7 font-v2-bold tracking-v2-card-title"
+            : "text-v2-t5 font-v2-medium",
+        )}
+      >
+        {title}
+      </h2>
       {action && (
         <Link
           href={action.href}
@@ -121,7 +135,7 @@ export function Card({ children, className }: { children: ReactNode; className?:
   return (
     <div
       className={clsx(
-        "flex flex-col overflow-hidden rounded-v2-r4 border border-v2-stroke-neutral-muted bg-v2-bg-layer-floating",
+        "flex flex-col overflow-hidden rounded-v2-r4 bg-v2-bg-neutral-muted",
         className,
       )}
     >
@@ -195,6 +209,7 @@ export function HeartRow({
   href,
   onRemove,
   removeLabel = label.heartRemove,
+  quietTrailing,
 }: {
   name: string;
   sub?: string;
@@ -202,6 +217,8 @@ export function HeartRow({
   href?: string;
   onRemove: () => void;
   removeLabel?: string;
+  /** 27-07 A: 부스 번호를 가장 약한 글자색(fg/neutral-subtle)으로. 부스 이름(16)과 단계를 벌린다. */
+  quietTrailing?: boolean;
 }) {
   const body = (
     <>
@@ -210,7 +227,14 @@ export function HeartRow({
         {sub && <span className="text-v2-t3 text-v2-fg-neutral-muted">{sub}</span>}
       </span>
       {trailing && (
-        <span className="shrink-0 text-v2-t3 font-v2-medium text-v2-fg-neutral-muted">
+        <span
+          className={clsx(
+            "shrink-0 text-v2-t3 font-v2-medium",
+            quietTrailing
+              ? "text-v2-fg-neutral-subtle"
+              : "text-v2-fg-neutral-muted",
+          )}
+        >
           {trailing}
         </span>
       )}

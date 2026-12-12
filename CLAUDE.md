@@ -225,7 +225,8 @@ framer-motion · zustand · Zod · Supabase(Postgres) · Google Gemini(@google/g
   위아래 겹침을 고치려고 엔진에 고정 여백을 넣지 않는다.
 - 출입구, 화장실 표식은 `components/map-v2/map-markers.ts`가 자리와 크기를 정한다(벽 바깥, 맞춘 배율에서 12px 이상).
   표식을 고치면 `map-markers.test.ts`의 겹침 0 검사가 모든 도면에서 지켜져야 한다.
-- 웹 이벤트 알림은 이 탭 안 브라우저 알림뿐이다(서버 푸시 아님). 문구가 서버 발송을 약속하지 않게 한다.
+- 부스 상세 "이 부스 이벤트"는 시간, 제목, 날짜만 보인다(UI 27-11 A). 예전 웹의 이벤트 알림 받기(탭 안 브라우저 알림)는 Figma에 없어 뺐다. 웹은 서버 푸시를 보내지 않으니 문구가 서버 발송을 약속하지 않게 한다.
+- 편의시설 칩은 27-08 A 시설 카드(`lib/route/facility-spots.ts`, 출입구에서 가까운 순, 걸음 분은 축척 있을 때만), 로미 시트 "카페 어디예요?"는 7-05 답(`lib/route/facility-answer.ts`). 둘 다 카메라를 옮기지 않고 지도는 "길 안내"나 "같이 가요"를 눌렀을 때만 움직인다(`docs/decisions/2026-12-12_UI-27-A안과-로미-7-05-답-웹.md`).
 - 뼈대 확인: 개발 서버에서 `?skeletonDelay=3000`(최대 10초, 프로덕션은 무시, `lib/dev/skeleton-delay.ts`).
 - "다녀왔어요" 목록은 `/visited`(UI 6-10, 로그인 없이). 옛 `/exhibitions/[slug]/notes`는 여기로 넘긴다.
 - 뒤로가기(`components/v2/back-button.tsx`): 앱 안에서 왔으면 `router.back()`, 아니면 전시 홈으로 push.
