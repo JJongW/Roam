@@ -2047,16 +2047,17 @@ export function FairMapScreen({
         ))}
       </div>
 
-      {/* 아래: 부스 카드 또는 로미 줄 */}
+      {/* 아래: 부스 카드 또는 로미 줄. 아래 여백은 이 묶음 한 곳에서만 준다: 안전 영역 + 8(Figma 18-T).
+          카드 칸마다 8을 또 주면 안전 영역이 0이거나 넓은 화면에서 8 + 8로 두 번 들어간다(12-12 Ted). */}
       <div
         ref={bottomRef}
-        className="pointer-events-none absolute inset-x-0 bottom-0 z-20 px-v2-x4 pb-safe md:pb-v2-x2"
+        className="pointer-events-none absolute inset-x-0 bottom-0 z-20 px-v2-x4 pb-safe-x2"
       >
         <div className="w-full max-w-[var(--roam-v2-size-content-max-width)]">
           {q ? (
             // 28-08c 찾기 결과가 없으면 로미가 아래 로미 줄 자리에서 말한다. 결과가 있으면 위 목록만.
             results.length === 0 ? (
-              <div className="flex w-full flex-col pb-v2-x2">
+              <div className="flex w-full flex-col">
                 <SearchEmptyLine query={query.trim()} onClear={() => setQuery("")} />
               </div>
             ) : null
@@ -2090,10 +2091,10 @@ export function FairMapScreen({
               )}
               exhibitionSlug={slug}
               beforeOpen={isPrefair}
-              className="w-full pb-v2-x2"
+              className="w-full"
             />
           ) : facility && amenity && facility.spots.length > 0 && !answer ? (
-            <div className="flex w-full flex-col pb-v2-x2">
+            <div className="flex w-full flex-col">
               <FacilityCard
                 title={AMENITIES.find((a) => a.id === amenity)?.title ?? ""}
                 icon={AMENITY_ICON[amenity]}
@@ -2118,11 +2119,11 @@ export function FairMapScreen({
               />
             </div>
           ) : routeCard ? (
-            <div className="flex w-full flex-col pb-v2-x2">{routeCard}</div>
+            <div className="flex w-full flex-col">{routeCard}</div>
           ) : !answer && entryNode ? (
-            <div className="flex w-full flex-col pb-v2-x2">{entryNode}</div>
+            <div className="flex w-full flex-col">{entryNode}</div>
           ) : answer ? (
-            <div className="flex w-full flex-col pb-v2-x2">
+            <div className="flex w-full flex-col">
               {/* Figma 7-05 UI/로미 줄: 테두리 단추 "같이 가요", "다른 것 묻기"와 오른쪽 끝 "괜찮아요"(iOS romiOverlay).
                   "같이 가요"는 길 안내가 되는 날(열린 날, 배치도 있음)에 갈 자리가 있는 편의시설 답에만. */}
               <RomiCard
@@ -2157,7 +2158,7 @@ export function FairMapScreen({
               />
             </div>
           ) : say?.kind === "record" ? (
-            <div className="flex w-full flex-col pb-v2-x2">
+            <div className="flex w-full flex-col">
               <VisitRecordCard
                 key={say.key}
                 title={say.pick.text}
@@ -2187,7 +2188,7 @@ export function FairMapScreen({
               />
             </div>
           ) : say?.kind === "line" ? (
-            <div className="flex w-full flex-col pb-v2-x2">
+            <div className="flex w-full flex-col">
               <RomiCard
                 key={say.key}
                 {...splitRomiLine(say.pick)}
@@ -2209,7 +2210,7 @@ export function FairMapScreen({
               />
             </div>
           ) : (
-            <div className="flex w-full flex-col items-center gap-v2-x2 pb-v2-x2">
+            <div className="flex w-full flex-col items-center gap-v2-x2">
               <RomiPill
                 text={romiLine}
                 hint={pillHint}

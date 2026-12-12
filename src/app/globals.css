@@ -273,6 +273,11 @@
   .pt-safe {
     padding-top: max(env(safe-area-inset-top), 0.5rem);
   }
+  /* 안전 영역 + 8(Figma 18-T). 홈 인디케이터 34면 42, 안전 영역이 0이면 8. 지도 아래 묶음(부스 카드, 로미 줄)이
+     쓴다. pb-safe(최소 8)에 칸마다 8을 더하면 안전 영역이 0일 때 8이 두 번 들어간다(12-12 Ted). */
+  .pb-safe-x2 {
+    padding-bottom: calc(env(safe-area-inset-bottom) + var(--roam-v2-spacing-x2));
+  }
   /* UI 16 오프라인 띠(O-C, components/common/offline-band.tsx)는 상태바 아래에 붙는다. 띠가 떠 있는
      동안 맨 위 바들(pt-safe)을 띠 높이만큼 내려 찾기 줄과 머리를 덮지 않게 한다. */
   .offline-band {
