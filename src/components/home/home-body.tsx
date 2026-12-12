@@ -7,8 +7,10 @@ import { FairRow, FairSection } from "@/components/home/fair-row";
 import { VerdictAskCard } from "@/components/home/verdict-ask";
 import { useEndedEntry } from "@/components/home/use-ended-entry";
 import { HeartedBrandCard, useHeartedBrands } from "@/components/home/hearted-brands";
-import { homeOthers, type FairEntry, type FairGroups } from "@/lib/exhibition/fair-groups";
+import { homeOthers, homeUpcoming, type FairEntry, type FairGroups } from "@/lib/exhibition/fair-groups";
 import { homeCopy } from "@/lib/copy/home";
+import { label } from "@/lib/copy/v1";
+import { COMING_SOON_ID } from "@/components/home/all-fairs-anchor";
 import { AB, abVariant } from "@/lib/ab/variant";
 import { SCREEN, track } from "@/lib/analytics/app-track";
 import type { MeFair } from "@/lib/me/view";
@@ -20,7 +22,8 @@ import type { MeFair } from "@/lib/me/view";
  * 3. H-B "다녀오신 박람회"(11-01). A/B로 절반만 본다(H-C는 박람회 전체에서만 들어간다, 11-02).
  *    M3이 떠 있으면 같은 말을 두 번 하지 않게 내린다.
  * 4. 하트 남긴 브랜드가 나오는 박람회(2-05). 브랜드 하트가 있을 때만. 로그인 전에는 이 브라우저의 하트로(12-13).
- * 5. 지금 열려 있어요, 곧 열려요(전부), 끝났어요. 그 밖은 세 곳 정도: 열린 곳 먼저, 남는 자리는 최근에 끝난 곳.
+ * 5. 지금 열려 있어요, 곧 열려요, 끝났어요. 열린 곳과 끝난 곳은 합쳐 세 곳 정도: 열린 곳 먼저, 남는 자리는 최근에 끝난 곳.
+ *    곧 열려요는 여는 날이 빠른 세 곳까지, 넘치면 바로 아래 "전체 보기"로 20-02 곧 열려요 묶음을 연다(UI 27-03, 12-11 Ted).
  * 6. "박람회 전체 보기" → 20-02(시트가 아니라 밀어 여는 화면).
  * 매거진(2-02~2-04)은 나중으로 미룬 결정이라 자리를 두지 않는다. 머리의 검색 아이콘은 정해진 흐름이 없어 두지 않는다.
  */
@@ -38,6 +41,7 @@ export function HomeBody({
   signedIn: boolean;
 }) {
   const others = homeOthers(groups);
+  const upcoming = homeUpcoming(groups);
   const { ask, hideAsk, lastWeek } = useEndedEntry(fairs, today);
   const [variant, setVariant] = useState<"h_b" | "h_c" | null>(null);
   useEffect(() => {
@@ -132,8 +136,21 @@ export function HomeBody({
       <FairSection title={homeCopy.openNow} empty={others.open.length === 0}>
         {others.open.map((e) => row(e))}
       </FairSection>
-      <FairSection title={homeCopy.comingSoon} empty={groups.upcoming.length === 0}>
-        {groups.upcoming.map((e) => row(e))}
+      <FairSection
+        title={homeCopy.comingSoon}
+        empty={upcoming.shown.length === 0}
+        footer={
+          upcoming.more && (
+            <Link
+              href={`/fairs#${COMING_SOON_ID}`}
+              className="flex min-h-v2-x11 items-center self-start px-v2-x4 text-v2-t4 font-v2-medium text-v2-fg-brand"
+            >
+              {label.seeAll}
+            </Link>
+          )
+        }
+      >
+        {upcoming.shown.map((e) => row(e))}
       </FairSection>
       <FairSection title={homeCopy.ended} empty={others.ended.length === 0}>
         {others.ended.map((e) => row(e))}
