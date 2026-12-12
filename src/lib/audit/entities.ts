@@ -109,4 +109,9 @@ export const AUDIT_SPECS: Record<AuditEntity, EntitySpec> = {
     fields: ["role", "perm:read", "perm:edit", "perm:approve", "perm:destructive", "perm:manage-roles"],
     emptyFor: () => null,
   },
+  // 부스 짧은 요약(0104, 12-11 Ted 16번). 사람이 고치고 숨긴 것과 스크립트가 쓴 것을 같이 남긴다.
+  booth_short_summary: {
+    fields: ["text", "origin", "hidden", "tagLine", "issues"],
+    emptyFor: (field) => (field === "issues" ? [] : field === "hidden" ? false : ""),
+  },
 };

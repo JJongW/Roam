@@ -61,6 +61,8 @@ import type {
   VocFeedback,
   VocStatus,
   Booth,
+  BoothShortSummary,
+  BoothShortSummaryPatch,
   BoothListItem,
   BoothDetail,
   BoothEvent,
@@ -206,6 +208,8 @@ interface Store {
   aiQueries: AiQueryLog[];
   userSignals: UserSignal[];
   changes: ChangeRecord[];
+  /** 0104 — 부스 짧은 요약. */
+  boothShortSummaries?: BoothShortSummary[];
   candidates: EnrichmentCandidate[];
   jobs: Job[];
   userBrains: Map<string, UserBrain>;
@@ -877,6 +881,54 @@ export class MockRepository implements Repository {
       out[a.boothId] = link;
     }
     return out;
+  }
+
+  async listBoothShortSummaries(boothIds: string[]): Promise<BoothShortSummary[]> {
+    const want = new Set(boothIds);
+    return structuredClone((store().boothShortSummaries ?? []).filter((r) => want.has(r.boothId)));
+  }
+
+  async saveBoothShortSummary(
+    boothId: string,
+    patch: BoothShortSummaryPatch,
+    audit: AuditContext,
+  ): Promise<BoothShortSummary> {
+    const st = store();
+    const b = st.booths.find((x) => x.id === boothId);
+    if (!b) throw new Error(`부스 짧은 요약 저장 실패: 부스 ${boothId}가 없어요`);
+    st.boothShortSummaries ??= [];
+    const prev = st.boothShortSummaries.find((r) => r.boothId === boothId) ?? null;
+    const before = prev ? structuredClone(prev) : null;
+    const next: BoothShortSummary = {
+      boothId,
+      text: prev?.text ?? "",
+      origin: prev?.origin ?? "auto",
+      hidden: prev?.hidden ?? false,
+      tagLine: prev?.tagLine ?? null,
+      issues: prev?.issues ?? [],
+      inputSource: prev?.inputSource ?? null,
+      inputHash: prev?.inputHash ?? null,
+      generatedAt: prev?.generatedAt ?? null,
+      updatedAt: now(),
+      updatedBy: audit.actor ?? null,
+    };
+    for (const [k, v] of Object.entries(patch)) if (v !== undefined) (next as unknown as Record<string, unknown>)[k] = v;
+    if (prev) Object.assign(prev, next);
+    else st.boothShortSummaries.push(next);
+    await this.recordChange({
+      entity: "booth_short_summary",
+      entityId: boothId,
+      scopeId: b.exhibitionId,
+      source: audit.source,
+      actor: audit.actor,
+      reason: audit.reason,
+      fieldDiffs: diffFields(
+        before as unknown as Record<string, unknown> | null,
+        next as unknown as Record<string, unknown>,
+        AUDIT_SPECS.booth_short_summary.fields,
+      ),
+    });
+    return structuredClone(next);
   }
 
   async getBrandIntroFieldForBooth(boothId: string): Promise<ProfileField | null> {

@@ -53,6 +53,8 @@ import type {
   BoothListItem,
   BoothDetail,
   BoothEnrichment,
+  BoothShortSummary,
+  BoothShortSummaryPatch,
   BoothValueTag,
   BoothEvent,
   Bookmark,
@@ -483,6 +485,25 @@ function mapEnrichment(e: Row): BoothEnrichment {
       ? strArr(e.conversation_prompts)
       : undefined,
     confidence: und(e.confidence) as BoothEnrichment["confidence"],
+  };
+}
+
+/** booth_short_summary 행(0104) → BoothShortSummary. */
+function mapShortSummary(r: Row): BoothShortSummary {
+  const src = optStr(r.input_source);
+  return {
+    boothId: str(r.booth_id),
+    text: typeof r.text === "string" ? r.text : "",
+    origin: r.origin === "edited" ? "edited" : "auto",
+    hidden: r.hidden === true,
+    tagLine: optStr(r.tag_line) ?? null,
+    issues: strArr(r.issues),
+    inputSource:
+      src === "brand_sent" || src === "brand" || src === "summary" || src === "original" ? src : null,
+    inputHash: optStr(r.input_hash) ?? null,
+    generatedAt: optStr(r.generated_at) ?? null,
+    updatedAt: str(r.updated_at),
+    updatedBy: optStr(r.updated_by) ?? null,
   };
 }
 
@@ -2410,6 +2431,65 @@ export class SupabaseRepository implements Repository {
       out[str(r.booth_id)] = link;
     }
     return out;
+  }
+
+  async listBoothShortSummaries(boothIds: string[]): Promise<BoothShortSummary[]> {
+    const ids = [...new Set(boothIds)];
+    if (ids.length === 0) return [];
+    const db = createServiceClient();
+    const slices: string[][] = [];
+    for (let i = 0; i < ids.length; i += IN_CHUNK) slices.push(ids.slice(i, i + IN_CHUNK));
+    const results = await Promise.all(slices.map((slice) => db.from("booth_short_summary").select("*").in("booth_id", slice)));
+    const out: BoothShortSummary[] = [];
+    for (const { data, error } of results) {
+      // 표가 없으면(0104 적용 전) 빈 목록으로 위장하지 않고 알린다. 부스 API는 잡아서 분류 이름으로 물러선다.
+      if (isMissingTable(error)) throw new MissingTableError("booth_short_summary", error?.code);
+      if (error) throw new Error(`부스 짧은 요약 조회 실패: ${error.message}`);
+      out.push(...((data ?? []) as Row[]).map(mapShortSummary));
+    }
+    return out;
+  }
+
+  async saveBoothShortSummary(
+    boothId: string,
+    patch: BoothShortSummaryPatch,
+    audit: AuditContext,
+  ): Promise<BoothShortSummary> {
+    const db = createServiceClient();
+    const prevRes = await db.from("booth_short_summary").select("*").eq("booth_id", boothId).maybeSingle();
+    if (isMissingTable(prevRes.error)) throw new MissingTableError("booth_short_summary", prevRes.error?.code);
+    if (prevRes.error) throw new Error(`부스 짧은 요약 읽기 실패: ${prevRes.error.message}`);
+    const prev = prevRes.data ? mapShortSummary(prevRes.data as Row) : null;
+    // undefined인 칸은 페이로드에서 뺀다 — upsert는 실린 칸만 갈아끼운다(upsertBoothEnrichment와 같은 규칙).
+    const row: Record<string, unknown> = { booth_id: boothId, updated_at: new Date().toISOString(), updated_by: audit.actor ?? null };
+    const put = (col: string, v: unknown) => {
+      if (v !== undefined) row[col] = v;
+    };
+    put("text", patch.text);
+    put("origin", patch.origin);
+    put("hidden", patch.hidden);
+    put("tag_line", patch.tagLine);
+    put("issues", patch.issues);
+    put("input_source", patch.inputSource);
+    put("input_hash", patch.inputHash);
+    put("generated_at", patch.generatedAt);
+    const res = await db.from("booth_short_summary").upsert(row, { onConflict: "booth_id" }).select("*").single();
+    const saved = mapShortSummary(wrote(res, "부스 짧은 요약 저장") as Row);
+    const { data: booth } = await db.from("booth").select("exhibition_id").eq("id", boothId).maybeSingle();
+    await this.recordChange({
+      entity: "booth_short_summary",
+      entityId: boothId,
+      scopeId: booth ? str((booth as Row).exhibition_id) : null,
+      source: audit.source,
+      actor: audit.actor,
+      reason: audit.reason,
+      fieldDiffs: diffFields(
+        prev as unknown as Record<string, unknown> | null,
+        saved as unknown as Record<string, unknown>,
+        AUDIT_SPECS.booth_short_summary.fields,
+      ),
+    });
+    return saved;
   }
 
   async upsertProfileFieldIfUnchanged(

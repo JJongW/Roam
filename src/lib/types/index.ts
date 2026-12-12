@@ -159,8 +159,42 @@ export interface Booth {
    *  부스에 붙여 노출한다. themeTags(=카테고리 slug)는 seed 시 tags에도 병합돼
    *  추천 스코어링에 LLM 없이 반영된다. */
   enrichment?: BoothEnrichment;
+  /** 부스를 눌렀을 때 보이는 짧은 설명 한 줄(2026-12-11 Ted 16번). 부스 API 응답(목록, 상세)에만 붙인다 —
+   *  저장소 읽기는 채우지 않는다(lib/booth/short-lines.ts). 시설이거나 보일 것이 없으면 없음. */
+  shortLine?: BoothShortLine;
   createdAt: string;
 }
+
+/**
+ * 부스 짧은 설명 한 줄. kind summary = 소개를 한두 줄로 줄인 요약(해요체, 규칙 검사 통과),
+ * tags = 요약이 없거나 숨겼거나 검사에 걸렸을 때 보이는 분류 태그 한 줄("도자기, 테이블웨어").
+ */
+export interface BoothShortLine {
+  text: string;
+  kind: "summary" | "tags";
+}
+
+/** 짧은 요약 한 줄의 저장 모양(0104 booth_short_summary). 관리자 화면과 스크립트만 통째로 읽는다. */
+export interface BoothShortSummary {
+  boothId: string;
+  /** 요약 글. 빈 글이면 요약 없음. */
+  text: string;
+  /** auto = 스크립트가 만든 것, edited = 사람이 고친 것(스크립트가 덮지 않는다). */
+  origin: "auto" | "edited";
+  hidden: boolean;
+  /** 스크립트가 미리 만든 태그 한 줄. 없으면 API가 분류 이름으로 만든다. */
+  tagLine: string | null;
+  /** 만들 때 걸린 규칙 검사. 비어 있지 않으면 요약 대신 태그 한 줄. */
+  issues: string[];
+  inputSource: "brand_sent" | "brand" | "summary" | "original" | null;
+  inputHash: string | null;
+  generatedAt: string | null;
+  updatedAt: string;
+  updatedBy: string | null;
+}
+
+/** saveBoothShortSummary가 받는 칸. undefined인 칸은 그대로 둔다. */
+export type BoothShortSummaryPatch = Partial<Omit<BoothShortSummary, "boothId" | "updatedAt" | "updatedBy">>;
 
 /** enrichment 데이터 신뢰도. grounding.ts가 같은 목록을 따로 들고 있었다. */
 export const ENRICHMENT_CONFIDENCES = ["low", "medium", "high"] as const;
