@@ -8,6 +8,7 @@ import { hasSupabase } from "@/lib/env";
 import { clearLoginStarted, markLoginStarted, useAuthStore } from "@/lib/stores/auth";
 import { GoogleIcon } from "@/components/auth/google-icon";
 import { RomiAvatar } from "@/components/v2/romi-avatar";
+import { useRomiLine } from "@/lib/romi/use-romi-line";
 import { LegalLinks } from "@/components/common/legal-links";
 import { Input } from "@/components/ui/input";
 import { Field } from "@/components/ui/field";
@@ -129,6 +130,8 @@ export function LoginPanel({
     onSkip(failed);
   }
 
+  // 28-08b 로그인 안내도 로미가 말한다(로미 말 라이브러리 login-prompt.sheet). 실패 안내는 서비스 말이라 그대로.
+  const ask = useRomiLine("login-prompt", {}, [], "login-prompt.sheet");
   return (
     <>
       <div className="flex flex-col gap-v2-x6 pb-v2-x4">
@@ -137,10 +140,10 @@ export function LoginPanel({
           {!failed && <RomiAvatar size="md" />}
           <div className="flex flex-col gap-v2-x2">
             <h1 className="whitespace-pre-line text-v2-t7 font-v2-bold tracking-v2-card-title">
-              {failed ? system.loginFailedTitle : system.loginSheetTitle}
+              {failed ? system.loginFailedTitle : (ask?.text ?? system.loginSheetTitle)}
             </h1>
             <p className="whitespace-pre-line text-v2-t5 font-v2-regular leading-[var(--roam-v2-line-height-t6-5)] tracking-v2-body text-v2-fg-neutral-muted">
-              {failed ? system.loginFailedBody : system.loginSheetBody}
+              {failed ? system.loginFailedBody : (ask?.body ?? system.loginSheetBody)}
             </p>
           </div>
         </div>

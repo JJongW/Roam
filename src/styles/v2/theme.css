@@ -73,7 +73,6 @@
   --color-v2-map-label: var(--roam-v2-color-map-label);
   --color-v2-map-label-mine: var(--roam-v2-color-map-label-mine);
   --color-v2-map-heart-mine: var(--roam-v2-color-map-heart-mine);
-  --color-v2-map-check-mine: var(--roam-v2-color-map-check-mine);
   --color-v2-map-label-selected: var(--roam-v2-color-map-label-selected);
   --color-v2-map-route: var(--roam-v2-color-map-route);
   --color-v2-map-route-visited: var(--roam-v2-color-map-route-visited);
@@ -94,6 +93,9 @@
   --color-v2-value-inspiration: var(--roam-v2-color-value-inspiration);
   --color-v2-value-rest: var(--roam-v2-color-value-rest);
   --color-v2-romi-ink: var(--roam-v2-color-romi-ink);
+  --color-v2-romi-circle: var(--roam-v2-color-romi-circle);
+  --color-v2-romi-circle-border: var(--roam-v2-color-romi-circle-border);
+  --color-v2-romi-line: var(--roam-v2-color-romi-line);
   --color-v2-surface-bg-bar: var(--roam-v2-surface-bg-bar);
   --color-v2-surface-fg-bar: var(--roam-v2-surface-fg-bar);
   --color-v2-surface-stroke-bar-divider: var(--roam-v2-surface-stroke-bar-divider);

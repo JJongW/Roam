@@ -1,0 +1,8 @@
+{
+  "$comment": "로미 말 라이브러리 웹 생성본의 출처. 손으로 고치지 않는다. 커밋을 바꾸려면 `npm run romi-lines:sync -- --commit <sha>`를 돌린다. sha256은 sync가 쓴다.",
+  "repo": "JJongW/Roam-design",
+  "commit": "8e66799eb2234812d88b338d591490c843b00c82",
+  "from": "dist/web/romi-lines/romi-lines.ts",
+  "to": "src/lib/romi/romi-lines.generated.ts",
+  "sha256": "e40f6416a72285d7e1a1a3c5e316886ad571ed9d552707bb2290e468e31ae238"
+}

@@ -91,6 +91,21 @@ export const APP_EVENT_NAMES = [
   "verdict_later",
   "verdict_all_done",
   "offline_band_shown",
+  // UI 29 평가 경험(2026-12-13 Ted, 측정 W-24~W-26). rate_prompt_shown, rate_prompt_answered, rate_prompt_forgot은
+  // iOS AnalyticsTaxonomy(W-23)와 같은 이름이고 surface, mode, input 속성을 더한다. 나머지는 결정 문서 8절 초안 이름.
+  // rate_prompt_skip(위로 넘김)은 초안에 없어 더했다(남긴 것이 없어 answered와 나눈다).
+  "rate_prompt_shown",
+  "rate_prompt_answered",
+  "rate_prompt_forgot",
+  "rate_prompt_skip",
+  "rate_prompt_later",
+  "rate_pick_one",
+  "rate_undo",
+  "ended_map_open",
+  // UI 28 로미 다시(Roam-ios #326). 로미가 먼저 거는 한 줄이 떴다(props moment, item), 그 줄의 알약을 눌렀다
+  // (props moment, action). 이름은 iOS AnalyticsTaxonomy와 같다.
+  "romi_line_shown",
+  "romi_line_action",
 ] as const;
 export type AppEventName = (typeof APP_EVENT_NAMES)[number];
 
@@ -127,8 +142,6 @@ export const SCREEN = {
   prefair: "UI 10-01",
   prefairSheet: "UI 10-03",
   endedMap: "UI 11-04",
-  verdictAsk: "UI 11-05",
-  verdictThanks: "UI 11-06",
   endedMapEmpty: "UI 11-07",
   romiLeft: "UI 7-03",
   routeTarget: "UI 9-01",
@@ -160,6 +173,17 @@ export const SCREEN = {
   loginPromptTop: "UI 5-03",
   offlineMap: "UI 16-01",
   offlineHome: "UI 16-04",
+  // UI 29 평가 경험(Figma 29-03 E3, 29-05 E5). 열 이름 그대로.
+  pickOneCard: "UI 29-E5-1",
+  pickOneScreen: "UI 29-E5-2",
+  pickOneDone: "UI 29-E5-3",
+  swipeCard: "UI 29-E3-1",
+  swipeScreen: "UI 29-E3-2",
+  swipeDone: "UI 29-E3-3",
+  // E6 알림 없는 판(29-06 E6-1n~3n)
+  heartCard: "UI 29-E6-1",
+  heartScreen: "UI 29-E6-2",
+  heartDone: "UI 29-E6-3",
 } as const;
 export type ScreenId = (typeof SCREEN)[keyof typeof SCREEN];
 

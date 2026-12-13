@@ -33,8 +33,8 @@ import {
   FirstPickCard,
   FirstPickPreviewSheet,
   MoodSheet,
+  RomiIntroSheet,
   StepBars,
-  VerdictAskMapCard,
 } from "@/components/map-v2/entry-cards";
 import { entryCopy, monthDayKo } from "@/lib/copy/map-entry";
 import {
@@ -53,7 +53,21 @@ import {
   type FairOnboardingState,
   type FirstPick,
 } from "@/lib/onboarding/fair-entry";
-import { brightOnly, verdictCandidate } from "@/lib/map/ended-map";
+import { brightOnly } from "@/lib/map/ended-map";
+import {
+  daysAfterEnd,
+  readRateState,
+  swipeDeck,
+  visitedHere,
+  type RateState,
+  updateRateState,
+} from "@/lib/rating/ui29";
+import {
+  HeartPickScreen,
+  PickOneScreen,
+  SwipeDeckScreen,
+  type RateItem,
+} from "@/components/map-v2/rate-ui29";
 import {
   heartedOnTheWay,
   nextStop,
@@ -68,9 +82,22 @@ import { BoothCardV2 } from "@/components/map-v2/booth-card";
 import { HallSwitch } from "@/components/map-v2/hall-switch";
 import { MapCompass } from "@/components/map-v2/map-compass";
 import { isCardResult, searchMapBooths } from "@/components/map-v2/map-search";
-import { RomiAvatar } from "@/components/v2/romi-avatar";
+import { RomiPill, SearchEmptyLine, VisitRecordCard } from "@/components/map-v2/romi-line";
+import {
+  clockKo,
+  romiEngaged,
+  romiIgnored,
+  romiPick,
+  romiItemVars,
+  romiShown,
+  splitRomiLine,
+  type RomiPick,
+  type RomiPickInput,
+} from "@/lib/romi/memory";
+import { dayOf } from "@/lib/exhibition/visitor-info";
+import { ROMI_LINES } from "@/lib/romi/romi-lines.generated";
 import { BackButton } from "@/components/v2/back-button";
-import { FLOORPLANS } from "@/lib/floorplans";
+import { FLOORPLANS, VENUE_OF } from "@/lib/floorplans";
 import { boothHallLabel, hallForBooth } from "@/lib/floorplan/hall-of";
 import { boothPreviewOf, useBoothPreviewStore } from "@/lib/stores/booth-preview";
 import { previewMovesCamera } from "@/components/map-v2/preview-focus";
@@ -80,10 +107,10 @@ import {
   isVisited,
   pushNote,
   useVisitStore,
-  type VerdictValue,
+  type BoothRecord,
 } from "@/lib/stores/visit";
 import { TodaySheet, isToday } from "@/components/map-v2/today-sheet";
-import { restoreRecord } from "@/components/booth-v2/booth-actions";
+import { restoreRecord, saveMemo } from "@/components/booth-v2/booth-actions";
 import { Snackbar, type SnackbarState } from "@/components/v2/snackbar";
 import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { AMENITIES, label, romi, system, type AmenityId } from "@/lib/copy/v1";
@@ -119,8 +146,37 @@ const AMENITY_ICON: Record<AmenityId, typeof Bath> = {
  * - 다른 날 다시 열면 하트가 있으면 1-09, 사진을 건너뛰셨으면 한 번만 1-10.
  * 열리기 전(UI 10): 찾기 줄 아래 "12월 11일에 열려요" 알약, 로미 알약 "아직 열리기 전이에요, 미리 둘러봐요",
  *   부스 카드에 다녀왔어요 알약 없음(10-02), 로미 시트 설명 줄이 여는 날(10-03).
- * 끝난 박람회(UI 11): "11월 9일에 끝났어요" 알약, 남기신 곳만 밝게(F-B, 없으면 F-A), 다녀오신 곳 평가 묻기(M4) → 고마워요(11-06).
+ * 끝난 박람회(UI 11): "11월 9일에 끝났어요" 알약, 남기신 곳만 밝게(F-B, 없으면 F-A), 다녀오신 곳 평가는 UI 29(E3, E6)가 맡는다.
+ * 평가 경험(UI 29, 2026-12-13 Ted): 여는 날 회고("오늘은 여기까지") 뒤 E5 "하나만 꼽는다면요?", 끝난 박람회 지도에서
+ *   E3 넘기며 고르기, E3가 끝났거나 넘길 곳이 없으면 E6 알림 없는 판(하트 남기기). 끝난 지도의 M4(11-05 한 곳씩, 11-06 고마워요)는 12-13 Ted 결정으로 지웠다. 그 자리는 E3와 E6만 남는다.
+ *   지도는 움직이지 않는다(묻는 화면은 지도 위를 덮을 뿐 카메라를 건드리지 않는다).
  */
+
+/** UI 28 지도 아래 로미 한 줄 하나. line은 먼저 거는 한 줄(28-01, 28-05), record는 첫 다녀왔어요 뒤 기록 창(28-04 B). */
+type RomiSay =
+  | {
+      kind: "line";
+      key: number;
+      pick: RomiPick;
+      input: RomiPickInput;
+      action?: RomiCardAction;
+      touched: boolean;
+    }
+  | {
+      kind: "record";
+      key: number;
+      pick: RomiPick;
+      input: RomiPickInput;
+      boothId: string;
+      name: string;
+      before: BoothRecord | undefined;
+      memo: string;
+      /** 기록 칸 자리 글(로미 말 라이브러리 memo-prompt). */
+      prompt: string;
+      touched: boolean;
+    };
+
+type RomiSayDraft = RomiSay extends infer T ? (T extends RomiSay ? Omit<T, "key"> : never) : never;
 
 /** UI 9 길 안내 한 번. 메모리에만 있다(추적 없음, iOS RouteSession과 같은 단계). */
 interface RouteSession {
@@ -153,6 +209,8 @@ export function FairMapScreen({
 }) {
   const slug = detail.exhibition.slug;
   const floorplan = FLOORPLANS[slug];
+  // 길 안내 선의 미터 기준(도착 면 2m, 통로 가운데 6m). 장소 위에 합성한 도면만 있다(API `scale`과 같은 값).
+  const unitsPerMeter = VENUE_OF[slug]?.unitsPerMeter;
   const router = useRouter();
   const mapRef = useRef<MapHandle>(null);
   const hydrated = useHydrated();
@@ -231,6 +289,9 @@ export function FairMapScreen({
   const [answer, setAnswer] = useState<{
     title: string;
     boothId?: string;
+    /** 28-01d 지금 어디 답 뒤 덧붙이는 한 줄과 그 길. */
+    sub?: string;
+    action?: RomiCardAction;
   } | null>(null);
   const signedIn = useAuthStore((s) => !!s.user);
   const today = useMemo(() => todayISO(), []);
@@ -257,12 +318,26 @@ export function FairMapScreen({
     [],
   );
 
+  // UI 28 먼저 거는 한 줄(12-13 Ted). 지도 아래 알약 자리가 늘어난 로미 줄이다. 6초 뒤 알약으로 접히고,
+  // 접힌 말은 로미 시트 맨 위 "방금 한 말"(28-03b)에 남는다. 쉬는 규칙(하루 3번, 두 번 그냥 넘기면 그날 그만,
+  // 설정 끄기)은 로미 말 라이브러리 고르는 함수가 지킨다(lib/romi/memory.ts).
+  const [say, setSay] = useState<RomiSay | null>(null);
+  const [lastSaid, setLastSaid] = useState<{ text: string; action?: RomiCardAction } | null>(null);
+  // 28-02 H-A 알약 위 말풍선(처음 한 번).
+  const [pillHint, setPillHint] = useState<string | null>(null);
+  // 28-01a 그날 처음 지도 열기를 말할 차례인지(첫 진입 결정 뒤 한 번).
+  const [firstOpenDue, setFirstOpenDue] = useState(false);
+  const showSay = useCallback((x: RomiSayDraft) => {
+    setSay({ ...x, key: Date.now() } as RomiSay);
+  }, []);
+
   // UI 1 첫 진입. 상태는 이 브라우저 `roam.fair.<slug>`(iOS와 같은 키).
   const moodAll = useMemo(() => moodPool(booths), [booths]);
   const moodList = useMemo(() => moodAll.slice(0, MOOD_PHOTO_COUNT), [moodAll]);
   const [fairState, setFairState] = useState<FairOnboardingState | null>(null);
   const [entry, setEntry] = useState<FairEntryStep>("none");
   const [moodOpen, setMoodOpen] = useState(false);
+  const [introOpen, setIntroOpen] = useState(false);
   const [onsiteAsk, setOnsiteAsk] = useState(false);
   const [picks, setPicks] = useState<FirstPick[]>([]);
   const [pickIndex, setPickIndex] = useState(0);
@@ -287,9 +362,21 @@ export function FairMapScreen({
   // UI 8-06 "제가 고른 곳은 목록에 담아 뒀어요" 줄, 8-07 고른 곳을 지도에 켰는지(오늘만, K-C).
   const [picksLine, setPicksLine] = useState(false);
   const [picksOn, setPicksOn] = useState(false);
-  // UI 11 M4: 이번에 연 동안 "나중에 할게요"를 눌렀는지, 다 남긴 뒤 고마워요(11-06)를 보이는지.
-  const [verdictLater, setVerdictLater] = useState(false);
-  const [verdictThanks, setVerdictThanks] = useState(false);
+  // UI 29 E5(당일 꼽기)와 E3(나중 넘기기). 저장은 verdict와 memo뿐, 이 브라우저에는 넘긴 곳과 꼽았는지만(lib/rating/ui29.ts).
+  const [rateState, setRateState] = useState<RateState>({ passed: [], pickedId: null, heartAsked: false });
+  const [pickOne, setPickOne] = useState<
+    | { step: "card" | "screen" }
+    | { step: "done"; name: string; withMemo: boolean }
+    | null
+  >(null);
+  const [swipe, setSwipe] = useState<
+    { step: "screen"; items: RateItem[] } | { step: "done"; count: number } | null
+  >(null);
+  const [swipeLater, setSwipeLater] = useState(false);
+  // E6 알림 없는 판(29-06 E6-1n~3n). E3가 끝났거나 넘길 곳이 없으면 이어서 묻는다(iOS와 같은 자리).
+  const [heartFlow, setHeartFlow] = useState<
+    { step: "screen"; items: RateItem[] } | { step: "done"; count: number } | null
+  >(null);
   const decided = useRef(false);
   // 8-04 로미가 고른 곳: 고르신 사진의 부스와 같은 분류(확인된 이유만). 하트 남긴 곳과 "이건 아니에요"는 뺀다.
   const morePicks = useMemo(
@@ -382,10 +469,22 @@ export function FairMapScreen({
     if (picksOn) return new Set([...morePicks.map((p) => p.boothId), ...heartIds]);
     return null;
   }, [amenity, amenityMatches, endedBright, picksOn, morePicks, heartIds]);
-  const verdictBooth = useMemo(
-    () =>
-      isEnded && hydrated && !verdictLater ? verdictCandidate(booths, records) : null,
-    [isEnded, hydrated, verdictLater, booths, records],
+  const passedSet = useMemo(() => new Set(rateState.passed), [rateState.passed]);
+  // E3 넘길 곳(UI 29-03). 끝난 박람회에서 다녀왔고 평가가 없고 전에 넘긴 적 없는 곳.
+  const deck = useMemo(
+    () => (isEnded && hydrated && !swipeLater ? swipeDeck(booths, records, passedSet) : []),
+    [isEnded, hydrated, swipeLater, booths, records, passedSet],
+  );
+  const rateItem = (b: BoothListItem): RateItem => ({
+    id: b.id,
+    name: b.name,
+    place: label.hallNumber(hallOf(b), b.code) || undefined,
+    image: b.images?.find(Boolean),
+  });
+  // E5 목록: 이 박람회에서 다녀온 곳 전부(평가가 있어도 꼽을 수 있다).
+  const visitedList = useMemo(
+    () => (hydrated ? visitedHere(booths, records) : []),
+    [hydrated, booths, records],
   );
 
   const selected = selectedId
@@ -470,9 +569,16 @@ export function FairMapScreen({
       );
       track("prefair_view", { ...ctx, screen: SCREEN.prefair, props: { days_to_open: days, count: heartsHere } });
     }
+    setRateState(readRateState(slug));
     if (isEnded) {
       const anyLeft = brightOnly(booths, recs) !== null;
       track("screen_view", { ...ctx, screen: anyLeft ? SCREEN.endedMap : SCREEN.endedMapEmpty });
+      // W-25 끝난 지도 열기(끝난 날부터 며칠 뒤인지).
+      track("ended_map_open", {
+        ...ctx,
+        screen: anyLeft ? SCREEN.endedMap : SCREEN.endedMapEmpty,
+        props: { days_after_end: daysAfterEnd(detail.exhibition.endDate, today) },
+      });
     }
     const next = updateFairState(slug, (s) => ({
       ...s,
@@ -484,17 +590,17 @@ export function FairMapScreen({
     setFairState(next);
     setEntry(step);
     if (step === "mood") {
-      setMoodOpen(true);
-      track("onboarding_mood_shown", {
-        ...ctx,
-        screen: SCREEN.moodSheet,
-        props: { card_ids: moodList.map((b) => b.id).join(",") },
-      });
+      // OB-A1 로미 소개 장이 1-02 앞에 한 번 선다. "같이 둘러보기"를 누르면 1-02가 열린다(openMood).
+      setIntroOpen(true);
     } else if (step === "reask") {
       track("onboarding_reask_shown", { ...ctx, screen: SCREEN.reask });
     } else if (step === "returnWithHearts") {
       track("screen_view", { ...ctx, screen: SCREEN.returnLine, props: { count: heartsHere } });
     }
+    // 28-01a, 28-01b 그날 처음 지도 열기(열린 날). 처음 들어온 날은 1-02 맞이가 먼저라 다음 날부터이고(28-01b),
+    // 다른 로미 카드(1-09, 1-10)가 떠 있거나 부스를 짚고 왔으면 이 순간은 버린다(28-01f). 하루 한 번은 라이브러리가 센다.
+    if (isOpenDay && step === "none" && st.openCount > 0 && !initialFocusId && initialRomi !== "known")
+      setFirstOpenDue(true);
     /* eslint-enable react-hooks/set-state-in-effect */
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hydrated]);
@@ -540,7 +646,17 @@ export function FairMapScreen({
     }
   };
 
+  const openMood = () => {
+    setIntroOpen(false);
+    setMoodOpen(true);
+    track("onboarding_mood_shown", {
+      exhibitionSlug: slug,
+      screen: SCREEN.moodSheet,
+      props: { card_ids: moodList.map((b) => b.id).join(",") },
+    });
+  };
   const moodSkipped = () => {
+    setIntroOpen(false);
     setMoodOpen(false);
     setEntry("none");
     setFairState(updateFairState(slug, (s) => ({ ...s, moodSkipped: true })));
@@ -652,21 +768,63 @@ export function FairMapScreen({
     focusIds([nextId], 2.5, [], from === "preview" ? { keepWhileSelected: nextId } : undefined);
   };
 
-  /** M4 칩. 다 남기면 고마워요(11-06). */
-  const pickVerdict = (boothId: string, v: VerdictValue) => {
-    useVisitStore.getState().setVerdict(boothId, v);
-    void pushNote(boothId, { verdict: true, visited: true });
-    track("verdict_pick", {
-      screen: SCREEN.verdictAsk,
-      exhibitionSlug: slug,
-      boothId,
-      props: { value: v },
-    });
-    if (!verdictCandidate(booths, useVisitStore.getState().records)) {
-      setVerdictThanks(true);
-      track("verdict_all_done", { screen: SCREEN.verdictThanks, exhibitionSlug: slug });
-    }
+  /** UI 29 E5: 회고("오늘은 여기까지")를 닫으면 한 번 묻는다. 다녀온 곳이 2곳 이상일 때만(1곳이면 꼽기가 질문이 안 된다, iOS #322와 같다).
+   *  이번 박람회에 이미 꼽았으면 묻지 않는다. */
+  const afterRecap = () => {
+    setSheet(null);
+    if (!isOpenDay || rateState.pickedId || visitedList.length < 2) return;
+    setPickOne({ step: "card" });
   };
+
+  // 묻는 카드가 보이면 한 번씩 센다(W-24). 같은 카드가 다시 그려져도 다시 세지 않는다.
+  const shownRef = useRef<string | null>(null);
+  // E6-1n: 끝난 박람회, E3를 끝까지 넘겼거나 넘길 곳이 없을 때, 다녀온 곳이 있고 이 박람회에서 아직 안 물었으면.
+  // 웹은 알림이 없어 로그인 여부와 상관없이 같은 판이다.
+  const heartAskOn =
+    isEnded && hydrated && !swipeLater && !swipe && !heartFlow && deck.length === 0 &&
+    visitedList.length > 0 && !rateState.heartAsked;
+  const showingAsk =
+    pickOne?.step === "card"
+      ? "pick_one"
+      : !swipe && deck.length > 0
+        ? "swipe"
+        : heartAskOn
+          ? "heart"
+          : null;
+  useEffect(() => {
+    if (!showingAsk || shownRef.current === showingAsk) return;
+    shownRef.current = showingAsk;
+    const pick = showingAsk === "pick_one";
+    track("rate_prompt_shown", {
+      screen: pick ? SCREEN.pickOneCard : showingAsk === "swipe" ? SCREEN.swipeCard : SCREEN.heartCard,
+      exhibitionSlug: slug,
+      props: {
+        surface: pick ? "recap" : "ended_map",
+        // iOS E6 mode 이름 "notify"를 그대로 쓴다(웹은 알림 없는 판이지만 같은 자리, 같은 경험).
+        mode: showingAsk === "heart" ? "notify" : showingAsk,
+        count: showingAsk === "swipe" ? deck.length : visitedList.length,
+      },
+    });
+  }, [showingAsk, slug, visitedList.length, deck.length]);
+
+  const rateLater = (mode: "pick_one" | "swipe" | "notify", index?: number) =>
+    track("rate_prompt_later", {
+      screen:
+        mode === "pick_one"
+          ? index === undefined ? SCREEN.pickOneCard : SCREEN.pickOneScreen
+          : mode === "swipe"
+            ? index === undefined ? SCREEN.swipeCard : SCREEN.swipeScreen
+            : index === undefined ? SCREEN.heartCard : SCREEN.heartScreen,
+      exhibitionSlug: slug,
+      props: {
+        surface: mode === "pick_one" ? "recap" : "ended_map",
+        mode,
+        ...(index === undefined ? {} : { index }),
+      },
+    });
+
+  /** E6 다 했어요, 나중에 할게요, 뒤로: 이 박람회에서 다시 묻지 않는다(iOS markNotifyAsked). 누른 하트는 그대로. */
+  const markHeartAsked = () => setRateState(updateRateState(slug, (st) => ({ ...st, heartAsked: true })));
 
   const select = (id: string, from: "map" | "search") => {
     setSelectedId(id || null);
@@ -765,8 +923,10 @@ export function FairMapScreen({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialFocusId]);
 
-  const pickHall = (h: string | null) => {
+  /** 홀 버튼. 사용자가 고른 홀에 하트 남긴 곳이 있으면 로미가 한 줄(28-01c). quiet면 말하지 않는다(28-05b "B홀 보기"). */
+  const pickHall = (h: string | null, opts?: { quiet?: boolean }) => {
     setHall(h);
+    if (h && !opts?.quiet) speakHallChange(h);
     track("hall_switch", {
       screen: SCREEN.map,
       exhibitionSlug: slug,
@@ -846,7 +1006,7 @@ export function FairMapScreen({
       boothId: startId ?? undefined,
       props: { result: startId ? "found" : "dont_know", attempt },
     });
-    const path = routePath(floorplan, from?.code, target.code) ?? [];
+    const path = routePath(floorplan, from?.code, target.code, unitsPerMeter) ?? [];
     const exclude = new Set(
       [startId, r.targetId, r.finalId].filter((x): x is string => !!x),
     );
@@ -878,7 +1038,7 @@ export function FairMapScreen({
     const stop = boothById.get(route.onTheWayId);
     if (!stop) return;
     const from = route.startId ? boothById.get(route.startId) : undefined;
-    const path = routePath(floorplan, from?.code, stop.code) ?? [];
+    const path = routePath(floorplan, from?.code, stop.code, unitsPerMeter) ?? [];
     track("route_just_go", {
       ...routeCtx(SCREEN.routeDrawn),
       boothId: stop.id,
@@ -1085,13 +1245,283 @@ export function FairMapScreen({
     };
   }, [booths, visitedIds, records]);
 
-  const romiLine = isPrefair
-    ? entryCopy.prefairLine
-    : hall
-      ? romi.inHall(hall)
-      : hallNames.length === 1
-        ? romi.inHall(hallNames[0])
-        : romi.lookAround;
+  // 28-03a 알약 평소 글은 "로미에게 물어보기"(Q3 B). 지금 홀 이름은 홀 버튼이 보여 준다.
+  // 열리기 전(UI 10)은 28에 없어서 10-01 문장을 그대로 둔다.
+  const romiLine = isPrefair ? entryCopy.prefairLine : label.askRomi;
+  const memoPrompt = ROMI_LINES["memo-prompt"];
+
+  // ---- UI 28 로미가 먼저 거는 한 줄 ----
+  // 편의시설(화장실) 정보가 있는 박람회인지. 로미가 화장실을 같이 찾는다고 말할 수 있는지를 가른다.
+  const hasFacilities = amenityMatches.has("toilet") || amenityPoints.has("toilet");
+  const romiInput = (vars: Record<string, string>, flags: string[] = []): RomiPickInput => ({
+    vars,
+    flags,
+    day: today,
+    fair: detail.exhibition.id,
+  });
+  /** 하트 남긴 곳(안 다녀온 곳 먼저). 이 박람회 부스만. */
+  const heartsFirstUnvisited = (list: BoothListItem[]) => [
+    ...list.filter((b) => !visitedIds.has(b.id)),
+    ...list.filter((b) => visitedIds.has(b.id)),
+  ];
+  /** 고른 항목이 이 변수를 다 쓰는지. 셋 이상인데 라이브러리에 셋 이상 항목이 없으면 둘만 말하지 않게 한다. */
+  const pickUses = (pick: RomiPick | null, moment: string, vars: string[]) => {
+    if (!pick) return null;
+    const item = romiItemVars(moment, pick.item);
+    return vars.every((v) => item.includes(v)) ? pick : null;
+  };
+  /**
+   * 먼저 거는 말을 지금 해도 되는지(28-01f). 부스 카드, 시트, 찾기, 길 안내, 답, 다른 로미 카드, 키보드가 있으면
+   * 그 순간은 버린다. 기다렸다 나중에 말하지 않는다.
+   */
+  const quietNow = () =>
+    !!selectedId ||
+    !!sheet ||
+    !!q ||
+    !!route ||
+    !!answer ||
+    !!say ||
+    !!entryNode ||
+    moodOpen ||
+    introOpen ||
+    pickPreview ||
+    todayOpen ||
+    !isOpenDay ||
+    (typeof document !== "undefined" &&
+      document.activeElement instanceof HTMLInputElement);
+  const speak = (
+    pick: RomiPick | null,
+    input: RomiPickInput,
+    action?: RomiCardAction,
+  ) => {
+    if (!pick) return;
+    romiShown(pick, input);
+    setPillHint(null);
+    showSay({ kind: "line", pick, input, action, touched: false });
+  };
+  const focusOn = (ids: string[]) => {
+    const one = ids.length === 1 ? booths.find((b) => b.id === ids[0]) : undefined;
+    if (one) return focusBooth(one.id, false);
+    focusIds(ids, 0.3);
+  };
+  /**
+   * 28-01d "가까이"의 기준(앱 쪽 일, 로미 말 라이브러리 README 미정): 같은 홀이고 도면에서 부스 칸 너비 여섯 개 안.
+   * 표준 부스 3m면 18m쯤이다. 배치도가 없으면 거리를 모르니 말하지 않는다.
+   */
+  const nearbyHeart = (from: BoothListItem): BoothListItem | undefined => {
+    const cell = (b: BoothListItem) => (b.code ? floorplan?.booths.find((fb) => fb.code === b.code) : undefined);
+    const c0 = cell(from);
+    if (!c0) return undefined;
+    const recs = useVisitStore.getState().records;
+    const reach = Math.max(c0.w, c0.h) * 6;
+    let best: { b: BoothListItem; d: number } | undefined;
+    for (const b of booths) {
+      if (b.id === from.id || b.kind === "facility" || !isHearted(recs[b.id]) || isVisited(recs[b.id])) continue;
+      if (hallOf(b) !== hallOf(from)) continue;
+      const c = cell(b);
+      if (!c) continue;
+      const d = Math.hypot(c.x - c0.x, c.y - c0.y);
+      if (d <= reach && (!best || d < best.d)) best = { b, d };
+    }
+    return best?.b;
+  };
+  /** 28-01a 그날 처음 지도 열기. 하트가 있으면 이름과 홀, 없으면 박람회 이름과 할 수 있는 일. */
+  const speakFirstOpen = () => {
+    const hearts = heartsFirstUnvisited(
+      booths.filter((b) => b.kind !== "facility" && isHearted(useVisitStore.getState().records[b.id])),
+    );
+    if (!hearts.length) {
+      // 화장실을 같이 찾는다는 말은 화장실 정보가 있는 박람회에서만(hasFacilities).
+      const input = romiInput({ fair: detail.exhibition.name }, hasFacilities ? ["hasFacilities"] : []);
+      return speak(romiPick("first-open-no-hearts", input), input);
+    }
+    const [a, b] = hearts;
+    const ha = hallOf(a) ?? "";
+    const hb = b ? (hallOf(b) ?? "") : "";
+    const vars: Record<string, string> =
+      hearts.length >= 3
+        ? { booth1: a.name, booth2: b.name, more: String(hearts.length - 2) }
+        : hearts.length === 2
+          ? ha && ha === hb
+            ? { booth1: a.name, booth2: b.name, hall: ha }
+            : { booth1: a.name, hall1: ha, booth2: b.name, hall2: hb }
+          : { booth1: a.name, hall1: ha };
+    const input = romiInput(vars, ["hasHearts"]);
+    const ids = hearts.slice(0, 2).map((x) => x.id);
+    speak(romiPick("first-open-hearts", input), input, {
+      label: label.showOnMap,
+      onClick: () => focusOn(hearts.length >= 3 ? hearts.map((x) => x.id) : ids),
+    });
+  };
+  useEffect(() => {
+    if (!firstOpenDue) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setFirstOpenDue(false);
+    speakFirstOpen();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [firstOpenDue]);
+  /** 28-01c 홀을 바꿨는데 그 홀에 하트 남긴 곳이 있을 때만. 셋 이상은 "외 N곳". */
+  const speakHallChange = (h: string) => {
+    if (quietNow()) return;
+    const recs = useVisitStore.getState().records;
+    const here = heartsFirstUnvisited(
+      booths.filter((b) => b.kind !== "facility" && isHearted(recs[b.id]) && hallOf(b) === h),
+    );
+    if (!here.length) return;
+    const [a, b] = here;
+    const vars: Record<string, string> =
+      here.length >= 3
+        ? { booth: a.name, booth2: b.name, more: String(here.length - 2), hall: h }
+        : here.length === 2
+          ? { booth: a.name, booth2: b.name, hall: h }
+          : { booth: a.name, hall: h };
+    const input = romiInput(vars, ["hasHearts"]);
+    const pick = pickUses(romiPick("hall-change-heart", input), "hall-change-heart", Object.keys(vars));
+    speak(pick, input, { label: label.showOnMap, onClick: () => focusOn(here.map((x) => x.id)) });
+  };
+  /** 28-05 마감 한 시간 전 한 번(Q5 A). 하트 남기고 아직 안 다녀온 곳이 있을 때만. 운영 시간을 모르면 말하지 않는다. */
+  const speakClosingSoon = (close: string) => {
+    if (quietNow()) return;
+    const recs = useVisitStore.getState().records;
+    const left = booths.filter(
+      (b) => b.kind !== "facility" && isHearted(recs[b.id]) && !isVisited(recs[b.id]),
+    );
+    if (!left.length) return;
+    // 이름은 두 곳까지(셋 이상이어도 "외 N곳"을 붙이지 않는다, 28-05a). 지금 보는 홀에 있는 곳 먼저,
+    // 셋 이상이면 같은 홀에 둘 있는 곳을 고른다(라이브러리 many 항목은 두 곳이 한 홀).
+    const sorted = [...left.filter((b) => hall && hallOf(b) === hall), ...left.filter((b) => !hall || hallOf(b) !== hall)];
+    const clock = clockKo(close);
+    const flags = ["hasHours", "hasUnvisitedHearts"];
+    let vars: Record<string, string>;
+    let named: BoothListItem[];
+    if (sorted.length >= 3) {
+      flags.push("hasManyUnvisitedHearts");
+      const pairHall = sorted.map((b) => hallOf(b)).find((h, i, all) => !!h && all.indexOf(h) !== i);
+      const pair = pairHall ? sorted.filter((b) => hallOf(b) === pairHall).slice(0, 2) : [];
+      named = pair.length === 2 ? pair : [sorted[0]];
+      vars =
+        pair.length === 2
+          ? { clock, booth1: pair[0].name, booth2: pair[1].name, hall: pairHall ?? "" }
+          : { clock, booth: sorted[0].name, hall: hallOf(sorted[0]) ?? "" };
+    } else if (sorted.length === 2) {
+      named = sorted;
+      const [a, b] = sorted;
+      const [ha, hb] = [hallOf(a) ?? "", hallOf(b) ?? ""];
+      vars =
+        ha && ha === hb
+          ? { clock, booth1: a.name, booth2: b.name, hall: ha }
+          : { clock, booth1: a.name, hall1: ha, booth2: b.name, hall2: hb };
+    } else {
+      named = sorted;
+      vars = { clock, booth: sorted[0].name, hall: hallOf(sorted[0]) ?? "" };
+    }
+    const input = romiInput(vars, flags);
+    const pick = romiPick("closing-soon", input);
+    const ha = hallOf(named[0]) ?? "";
+    // 다른 홀에 있으면 그 홀을 말하고 "B홀 보기"(28-05b). 두 곳이 다른 홀이면 지도에서 둘을 함께 본다.
+    const oneHall = named.every((b) => hallOf(b) === ha);
+    const otherHall = oneHall && !!ha && hallNames.length > 1 && ha !== hall;
+    speak(
+      pick,
+      input,
+      otherHall
+        ? { label: label.hallSee(ha), onClick: () => pickHall(ha, { quiet: true }) }
+        : { label: label.showOnMap, onClick: () => focusOn(named.map((b) => b.id)) },
+    );
+  };
+  /** 28-07 그날 첫 다녀왔어요에만 로미 한 줄 + 28-04 B 한 줄 기록 칸. 두 번째부터는 서비스 스낵바만. */
+  const visitMarked = (b: BoothListItem, before: BoothRecord | undefined) => {
+    const input = romiInput({ booth: b.name });
+    const pick = romiPick("first-visited", input);
+    const undo = () => {
+      restoreRecord(b.id, before);
+      track("visit_undo", {
+        screen: SCREEN.visitRemembered,
+        exhibitionSlug: slug,
+        boothId: b.id,
+        props: { surface: "card" },
+      });
+    };
+    if (!pick) {
+      showToast({ message: system.visitSaved(b.name), actionLabel: label.undo, onAction: undo });
+      return;
+    }
+    romiShown(pick, input);
+    setToast(null);
+    setPillHint(null);
+    // 카드를 내리고 그 자리에 로미 줄(28-07a). 지도는 움직이지 않는다.
+    setSelectedId(null);
+    const promptInput = romiInput({});
+    const prompt = romiPick("memo-prompt", promptInput);
+    if (prompt) romiShown(prompt, promptInput);
+    showSay({
+      kind: "record",
+      prompt: prompt?.text ?? "",
+      pick,
+      input,
+      boothId: b.id,
+      name: b.name,
+      before,
+      memo: useVisitStore.getState().records[b.id]?.memo ?? "",
+      touched: false,
+    });
+  };
+  /** 로미 줄을 접는다. 반응 없이 접히거나 닫히면 그냥 넘긴 것으로 센다(두 번이면 그날 그만). */
+  const foldSay = (how: "timeout" | "close" | "engaged") => {
+    if (!say) return;
+    if (how === "engaged") romiEngaged(today);
+    else romiIgnored(today);
+    if (say.kind === "line") {
+      const text = say.pick.body ? `${say.pick.text} ${say.pick.body}` : say.pick.text;
+      setLastSaid({ text, action: say.action });
+    } else setLastSaid({ text: say.pick.text });
+    setSay(null);
+    // 28-02 H-A: 첫 한 줄이 접힌 뒤 한 번, 알약을 누르면 된다고 알려 준다(이 기기에서 한 번, 라이브러리 once ever).
+    const hintInput = romiInput({}, hasFacilities ? ["hasFacilities"] : []);
+    const hint = romiPick("pill-hint", hintInput);
+    if (hint) {
+      romiShown(hint, hintInput);
+      setPillHint(hint.text);
+    }
+  };
+  // 6초 뒤 접힘. 기록 칸을 눌러 쓰기 시작했으면 접지 않는다(28-04 B-2).
+  const sayKey = say?.key;
+  const sayTouched = say?.touched;
+  useEffect(() => {
+    if (!sayKey || sayTouched) return;
+    const t = setTimeout(() => foldSay("timeout"), 6000);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sayKey, sayTouched]);
+  // 28-02 H-A 말풍선은 어디를 눌러도 사라진다.
+  useEffect(() => {
+    if (!pillHint) return;
+    const off = () => setPillHint(null);
+    window.addEventListener("pointerdown", off, { once: true });
+    return () => window.removeEventListener("pointerdown", off);
+  }, [pillHint]);
+  // 28-05 마감 한 시간 전: 그날 닫는 시각을 알 때만 1분마다 본다(하루 한 번은 라이브러리 once가 지킨다).
+  const closeAt = isOpenDay ? (dayOf(detail.exhibition.visitorInfo, today)?.close ?? null) : null;
+  // 1분마다 부르는 함수가 지금 화면 상태(카드, 시트)를 보도록 최신 것을 둔다.
+  const closingRef = useRef(speakClosingSoon);
+  useEffect(() => {
+    closingRef.current = speakClosingSoon;
+  });
+  useEffect(() => {
+    if (!closeAt || !hydrated) return;
+    const toMin = (hhmm: string) => {
+      const [h, m] = hhmm.split(":").map(Number);
+      return h * 60 + m;
+    };
+    const check = () => {
+      const now = toMin(new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(11, 16));
+      const close = toMin(closeAt);
+      if (now >= close - 60 && now < close) closingRef.current(closeAt);
+    };
+    check();
+    const t = setInterval(check, 60_000);
+    return () => clearInterval(t);
+  }, [closeAt, hydrated]);
 
   // 아래 자리에 오는 로미 카드(첫 진입, 끝난 박람회). 부스 카드, 길 안내, 답이 먼저다.
   const pickBooth = currentPick
@@ -1171,11 +1601,36 @@ export function FairMapScreen({
         },
       ]}
     />
-  ) : verdictThanks ? (
+  ) : pickOne?.step === "card" ? (
+    // UI 29-05 E5-1(당일, 회고 뒤)
     <EntryCard
-      title={entryCopy.thanksLeft}
-      sub={entryCopy.seeInMyPage}
-      topRight={{ label: entryCopy.close, onClick: () => setVerdictThanks(false) }}
+      title={entryCopy.pickOneAsk}
+      sub={entryCopy.pickOneCount(visitedList.length)}
+      primary={{
+        label: entryCopy.pickOneStart,
+        onClick: () => setPickOne({ step: "screen" }),
+      }}
+      quiet={{
+        label: entryCopy.later,
+        onClick: () => {
+          setPickOne(null);
+          rateLater("pick_one");
+        },
+      }}
+    />
+  ) : pickOne?.step === "done" ? (
+    // UI 29-05 E5-3. 꼽은 곳을 지도에 따로 칠하지 않는다.
+    <EntryCard
+      title={entryCopy.pickOneDone(pickOne.name)}
+      sub={pickOne.withMemo ? entryCopy.pickOneSavedMemo : entryCopy.pickOneSaved}
+      topRight={{ label: entryCopy.close, onClick: () => setPickOne(null) }}
+    />
+  ) : swipe?.step === "done" ? (
+    // UI 29-03 E3-3
+    <EntryCard
+      title={entryCopy.swipeDone(swipe.count)}
+      sub={entryCopy.swipeDoneSub}
+      topRight={{ label: entryCopy.close, onClick: () => setSwipe(null) }}
     />
   ) : picksOn && morePicks.length > 0 ? (
     // 8-07 고른 곳을 지도에 켰을 때. 끄면 지도엔 다시 하트만.
@@ -1196,15 +1651,45 @@ export function FairMapScreen({
       ]}
       trailing={{ label: label.close, onClick: () => setPicksLine(false) }}
     />
-  ) : verdictBooth ? (
-    <VerdictAskMapCard
-      key={verdictBooth.id}
-      name={verdictBooth.name}
-      place={label.hallNumber(hallOf(verdictBooth), verdictBooth.code) || undefined}
-      onPick={(v) => pickVerdict(verdictBooth.id, v)}
-      onLater={() => {
-        setVerdictLater(true);
-        track("verdict_later", { screen: SCREEN.verdictAsk, exhibitionSlug: slug });
+  ) : !swipe && deck.length > 0 ? (
+    // UI 29-03 E3-1(나중, 끝난 박람회 지도)
+    <EntryCard
+      title={entryCopy.swipeAsk}
+      sub={entryCopy.swipeCount(deck.length)}
+      primary={{
+        label: entryCopy.swipeStart,
+        onClick: () => setSwipe({ step: "screen", items: deck.map(rateItem) }),
+      }}
+      quiet={{
+        label: entryCopy.later,
+        onClick: () => {
+          setSwipeLater(true);
+          rateLater("swipe");
+        },
+      }}
+    />
+  ) : heartFlow?.step === "done" ? (
+    // UI 29-06 E6-3n
+    <EntryCard
+      title={entryCopy.heartLeftCount(heartFlow.count)}
+      sub={entryCopy.heartLeftSub}
+      topRight={{ label: entryCopy.close, onClick: () => setHeartFlow(null) }}
+    />
+  ) : heartAskOn ? (
+    // UI 29-06 E6-1n(알림 없는 판)
+    <EntryCard
+      title={entryCopy.heartAsk}
+      sub={entryCopy.heartAskSub}
+      primary={{
+        label: entryCopy.heartAskStart,
+        onClick: () => setHeartFlow({ step: "screen", items: visitedList.map(rateItem) }),
+      }}
+      quiet={{
+        label: entryCopy.later,
+        onClick: () => {
+          markHeartAsked();
+          rateLater("notify");
+        },
       }}
     />
   ) : null;
@@ -1379,9 +1864,8 @@ export function FairMapScreen({
           className="w-full max-w-[var(--roam-v2-size-content-max-width)]"
         />
 
-        {q && (
+        {q && results.length > 0 && (
           <SearchResults
-            query={query.trim()}
             results={results}
             hallOf={hallOf}
             onPick={(b, index) => {
@@ -1441,25 +1925,16 @@ export function FairMapScreen({
         className="pointer-events-none absolute inset-x-0 bottom-0 z-20 px-v2-x4 pb-safe md:pb-v2-x2"
       >
         <div className="w-full max-w-[var(--roam-v2-size-content-max-width)]">
-          {q ? null : showCard ? (
+          {q ? (
+            // 28-08c 찾기 결과가 없으면 로미가 아래 로미 줄 자리에서 말한다. 결과가 있으면 위 목록만.
+            results.length === 0 ? (
+              <div className="flex w-full flex-col pb-v2-x2">
+                <SearchEmptyLine query={query.trim()} onClear={() => setQuery("")} />
+              </div>
+            ) : null
+          ) : showCard ? (
             <BoothCardV2
-              onVisitMarked={(before) => {
-                // 6-03: 카드는 그대로 두고(다음 부스를 바로 고를 수 있게) 위 토스트로 알린다. 문구는 로미 줄과 같다.
-                const boothId = selected.id;
-                showToast({
-                  message: `${romi.visitRemembered(selected.name)}\n${romi.visitLaterNote}`,
-                  actionLabel: label.undo,
-                  onAction: () => {
-                    restoreRecord(boothId, before);
-                    track("visit_undo", {
-                      screen: SCREEN.visitRemembered,
-                      exhibitionSlug: slug,
-                      boothId,
-                      props: { surface: "card" },
-                    });
-                  },
-                });
-              }}
+              onVisitMarked={(before) => visitMarked(selected, before)}
               onConfirm={showToast}
               onLoginPrompt={closeToast}
               key={selected.id}
@@ -1497,6 +1972,8 @@ export function FairMapScreen({
             <div className="flex w-full flex-col pb-v2-x2">
               <RomiCard
                 title={answer.title}
+                sub={answer.sub}
+                actions={answer.action ? [answer.action] : []}
                 trailing={{
                   label: label.close,
                   onClick: () => {
@@ -1506,28 +1983,74 @@ export function FairMapScreen({
                 }}
               />
             </div>
+          ) : say?.kind === "record" ? (
+            <div className="flex w-full flex-col pb-v2-x2">
+              <VisitRecordCard
+                key={say.key}
+                title={say.pick.text}
+                placeholder={say.prompt}
+                labels={memoPrompt.labels}
+                initial={say.memo}
+                onTouch={() => setSay((x) => (x ? { ...x, touched: true } : x))}
+                onSave={(text) => {
+                  saveMemo(say.boothId, say.name, text, {
+                    screen: SCREEN.visitRemembered,
+                    exhibitionSlug: slug,
+                    show: showToast,
+                  });
+                  foldSay("engaged");
+                }}
+                onUndo={() => {
+                  restoreRecord(say.boothId, say.before);
+                  track("visit_undo", {
+                    screen: SCREEN.visitRemembered,
+                    exhibitionSlug: slug,
+                    boothId: say.boothId,
+                    props: { surface: "card" },
+                  });
+                  foldSay("engaged");
+                }}
+                onClose={() => foldSay("close")}
+              />
+            </div>
+          ) : say?.kind === "line" ? (
+            <div className="flex w-full flex-col pb-v2-x2">
+              <RomiCard
+                key={say.key}
+                {...splitRomiLine(say.pick)}
+                onPointerDown={() => setSay((x) => (x ? { ...x, touched: true } : x))}
+                actions={
+                  say.action
+                    ? [
+                        {
+                          ...say.action,
+                          onClick: () => {
+                            say.action?.onClick();
+                            foldSay("engaged");
+                          },
+                        },
+                      ]
+                    : []
+                }
+                trailing={{ label: label.close, onClick: () => foldSay("close") }}
+              />
+            </div>
           ) : (
             <div className="flex w-full flex-col items-center gap-v2-x2 pb-v2-x2">
               <Snackbar state={snack} onClose={closeSnack} className="w-full" />
-              <div className="flex w-full items-center justify-center gap-v2-x2">
-                <button
-                  type="button"
-                  aria-haspopup="dialog"
-                  aria-label={`${romiLine}, ${label.romiSheet}`}
-                  onClick={() => {
-                    track("romi_sheet_open", {
-                      screen: SCREEN.map,
-                      exhibitionSlug: slug,
-                      props: { from: "map_pill" },
-                    });
-                    setSheet("romi");
-                  }}
-                  className="pointer-events-auto flex items-center gap-v2-x2 rounded-v2-pill border border-v2-stroke-neutral-muted bg-v2-bg-layer-floating py-v2-x1 pl-v2-x1 pr-v2-x4 text-v2-t4 font-v2-medium text-v2-fg-neutral shadow-v2-s2 active:bg-v2-bg-layer-floating-pressed"
-                >
-                  <RomiAvatar size="sm" className="shadow-v2-s1" />
-                  {romiLine}
-                </button>
-                {todayBooths.length > 0 && (
+              <RomiPill
+                text={romiLine}
+                hint={pillHint}
+                onOpen={() => {
+                  setPillHint(null);
+                  track("romi_sheet_open", {
+                    screen: SCREEN.map,
+                    exhibitionSlug: slug,
+                    props: { from: "map_pill" },
+                  });
+                  setSheet("romi");
+                }}
+                trailing={todayBooths.length > 0 && (
                   <button
                     type="button"
                     onClick={() => setTodayOpen(true)}
@@ -1536,7 +2059,7 @@ export function FairMapScreen({
                     {label.todayVisited}
                   </button>
                 )}
-              </div>
+              />
             </div>
           )}
         </div>
@@ -1594,18 +2117,41 @@ export function FairMapScreen({
             setSelectedId(null);
             pickAmenity(id);
             const title = AMENITIES.find((a) => a.id === id)?.title ?? "";
-            setAnswer({ title: romi.facilityMarked(title) });
+            const input = romiInput({ facility: title });
+            const pick = romiPick("facility-found", input);
+            if (pick) romiShown(pick, input);
+            setAnswer({ title: pick?.text ?? romi.facilityMarked(title) });
           }}
           onWhereFound={(b) => {
             setSheet(null);
             setSelectedId(null);
             setAmenity(null);
+            const place = label.hallNumber(hallOf(b), b.code);
+            const whereInput = romiInput({ booth: b.name, place }, ["userToldNearby"]);
+            const where = romiPick("where-found", whereInput);
+            if (where) romiShown(where, whereInput);
+            // 28-01d 근처에 하트 남긴 곳(안 다녀온 곳)이 있으면 한 줄 덧붙이고 그 길을 준다. 없으면 덧붙이지 않는다.
+            const near = nearbyHeart(b);
+            const nearInput = near ? romiInput({ booth: near.name }, ["userToldNearby", "hasHearts"]) : null;
+            const nearPick = near && nearInput ? romiPick("after-where-now", nearInput) : null;
+            if (nearPick && nearInput) romiShown(nearPick, nearInput);
             setAnswer({
-              title: romi.whereFound(
-                b.name,
-                label.hallNumber(hallOf(b), b.code),
-              ),
+              title: where?.text ?? romi.whereFound(b.name, place),
               boothId: b.id,
+              ...(nearPick && near
+                ? {
+                    sub: /[.?!]$/.test(nearPick.text) ? nearPick.text : `${nearPick.text}.`,
+                    action: canRoute
+                      ? {
+                          label: label.routeTo(near.name),
+                          onClick: () => {
+                            romiEngaged(today);
+                            startRoute(near.id, "romi_line");
+                          },
+                        }
+                      : undefined,
+                  }
+                : {}),
             });
             // 사용자가 그 부스가 어디냐고 물었다 — 찾기에서 고르기와 같은 규칙으로 다가간다.
             focusBooth(b.id, false);
@@ -1627,6 +2173,9 @@ export function FairMapScreen({
             setRomiPage("main");
           }}
           initialPage={romiPage}
+          justSaid={lastSaid}
+          romiDay={today}
+          fairId={detail.exhibition.id}
           prefairBody={
             isPrefair
               ? entryCopy.prefairSheetBody(monthDayKo(detail.exhibition.startDate))
@@ -1659,6 +2208,7 @@ export function FairMapScreen({
           }
         />
       )}
+      {introOpen && <RomiIntroSheet onStart={openMood} onSkip={moodSkipped} />}
       {moodOpen && (
         <MoodSheet
           fairName={detail.exhibition.name}
@@ -1674,7 +2224,67 @@ export function FairMapScreen({
           stats={fairStats}
           signedIn={signedIn}
           onFeedback={() => setSheet("feedback-recap")}
-          onClose={() => setSheet(null)}
+          onClose={afterRecap}
+        />
+      )}
+      {pickOne?.step === "screen" && (
+        <PickOneScreen
+          slug={slug}
+          items={visitedList.map(rateItem)}
+          onBack={() => setPickOne({ step: "card" })}
+          onLater={() => {
+            setPickOne(null);
+            rateLater("pick_one", 0);
+          }}
+          onPicked={(it, withMemo) => {
+            setRateState(readRateState(slug));
+            setPickOne({ step: "done", name: it.name, withMemo });
+          }}
+        />
+      )}
+      {heartFlow?.step === "screen" && (
+        <HeartPickScreen
+          slug={slug}
+          items={heartFlow.items}
+          onLater={() => {
+            markHeartAsked();
+            setHeartFlow(null);
+            rateLater("notify", 0);
+          }}
+          onDone={(count) => {
+            markHeartAsked();
+            track("rate_prompt_answered", {
+              screen: SCREEN.heartScreen,
+              exhibitionSlug: slug,
+              props: { surface: "ended_map", mode: "notify", count, input: "button" },
+            });
+            // 0곳이면 E6-3n 없이 닫는다.
+            setHeartFlow(count > 0 ? { step: "done", count } : null);
+          }}
+        />
+      )}
+      {swipe?.step === "screen" && (
+        <SwipeDeckScreen
+          slug={slug}
+          items={swipe.items}
+          onLater={(index) => {
+            // 넘긴 곳까지만 남는다. 이번에 연 동안은 다시 묻지 않는다.
+            setRateState(readRateState(slug));
+            setSwipe(null);
+            setSwipeLater(true);
+            rateLater("swipe", index);
+          }}
+          onDone={(count, lastUndo) => {
+            setRateState(readRateState(slug));
+            setSwipe({ step: "done", count });
+            showToast({
+              ...lastUndo,
+              onAction: () => {
+                lastUndo.onAction?.();
+                setRateState(readRateState(slug));
+              },
+            });
+          }}
         />
       )}
       {(sheet === "feedback-romi" || sheet === "feedback-recap") && (
@@ -1682,7 +2292,7 @@ export function FairMapScreen({
           entry={sheet === "feedback-romi" ? "romi" : "recap"}
           exhibitionSlug={slug}
           screen={sheet === "feedback-romi" ? SCREEN.romiSheet : SCREEN.recapSaved}
-          onClose={() => setSheet(null)}
+          onClose={() => (sheet === "feedback-recap" ? afterRecap() : setSheet(null))}
         />
       )}
       {route && (route.step === "pickTarget" || route.step === "askStart") && (
@@ -1707,28 +2317,17 @@ export function FairMapScreen({
 }
 
 function SearchResults({
-  query,
   results,
   hallOf,
   onPick,
 }: {
-  query: string;
   results: BoothListItem[];
   hallOf: (b: BoothListItem) => string | undefined;
   onPick: (b: BoothListItem, index: number) => void;
 }) {
   return (
     <section className="pointer-events-auto flex min-h-0 w-full max-w-[var(--roam-v2-size-content-max-width)] shrink flex-col overflow-hidden rounded-[var(--roam-v2-trial-radius-card-1)] border border-v2-stroke-neutral-muted bg-v2-bg-layer-floating shadow-v2-s2">
-      {results.length === 0 ? (
-        <div className="flex flex-col gap-v2-x1 p-v2-x4">
-          <p className="text-v2-t5 font-v2-bold text-v2-fg-neutral">
-            {system.searchEmptyTitle(query)}
-          </p>
-          <p className="text-v2-t4 text-v2-fg-neutral-muted">
-            {system.searchEmptyBody}
-          </p>
-        </div>
-      ) : (
+      {/* 결과가 없을 때는 이 판 대신 아래 로미 줄(28-08c, SearchEmptyLine)이 말한다. */}
         <>
           <p className="px-v2-x4 pb-v2-x1 pt-v2-x3 text-v2-t3 font-v2-medium text-v2-fg-neutral-muted">
             {system.searchCount(results.length)}
@@ -1752,7 +2351,6 @@ function SearchResults({
             ))}
           </ul>
         </>
-      )}
     </section>
   );
 }

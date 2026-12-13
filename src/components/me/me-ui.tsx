@@ -294,6 +294,46 @@ export function InfoRow({
 }
 
 /**
+ * UI/설정 줄 + Switchmark(Figma 3003:4457, 2613:3022). 28-06 "로미가 먼저 말 걸지 않기".
+ * 켬은 brand 칠, 꺼짐은 bg/neutral-muted(Figma 임시 값 그대로). 줄 전체를 눌러도 바뀐다.
+ */
+export function SwitchRow({
+  icon: Icon,
+  title,
+  on,
+  onChange,
+}: {
+  icon: LucideIcon;
+  title: string;
+  on: boolean;
+  onChange: (on: boolean) => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      onClick={() => onChange(!on)}
+      className="flex min-h-v2-x12 w-full items-center gap-v2-x3 px-v2-x4 py-v2-x2 active:bg-v2-bg-neutral-weak"
+    >
+      <Icon aria-hidden className="size-[var(--roam-v2-icon-size-md)] shrink-0 text-v2-fg-neutral" />
+      <span className="min-w-0 flex-1 text-left text-v2-t5 font-v2-medium">{title}</span>
+      <span
+        aria-hidden
+        className={clsx(
+          "flex h-v2-x8 w-v2-x13 shrink-0 items-center rounded-v2-full p-v2-x1 transition-colors",
+          // 꺼짐 바탕은 Figma UI/설정 줄 "끝=토글 끔"(3003:4442)이 묶은 palette.gray-400(라이트 #dcdee3, 다크 #393d46).
+          // 예전 bg-neutral-muted(#f7f8f9)는 Switchmark 단독 변형(2613:2974) 값이라 흰 바탕에서 거의 안 보였다(12-13).
+          on ? "justify-end bg-v2-bg-brand-solid" : "justify-start bg-[var(--roam-v2-color-palette-gray-400)]",
+        )}
+      >
+        <span className="size-v2-x6 rounded-v2-full bg-v2-fg-on-brand-solid shadow-v2-s1" />
+      </span>
+    </button>
+  );
+}
+
+/**
  * 목록에서 부스 하트 빼기(14-09). 확인 없이 바로 빠지고 스낵바로 되돌린다(11-12 HX-A).
  * 체크와 메모는 남는다(setHeart만 바꾼다).
  */

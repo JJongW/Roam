@@ -3,17 +3,17 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { clsx } from "clsx";
 import Link from "next/link";
-import { Check, ChevronRight, RefreshCw } from "lucide-react";
+import { Check, ChevronRight, Footprints, Heart, Pencil, RefreshCw } from "lucide-react";
 import { RomiAvatar } from "@/components/v2/romi-avatar";
-import { ChoiceChip } from "@/components/v2/choice-chip";
 import { BottomSheet } from "@/components/map-v2/bottom-sheet";
 import { hasRealBlurb } from "@/lib/booth/blurb";
 import { boothAbout } from "@/lib/booth/about";
 import { entryCopy } from "@/lib/copy/map-entry";
 import { label } from "@/lib/copy/v1";
 import { MOOD_PHOTO_COUNT, MOOD_PICK_COUNT, canRefreshMood, refreshMood } from "@/lib/onboarding/fair-entry";
-import type { VerdictValue } from "@/lib/stores/visit";
 import type { BoothListItem } from "@/lib/types";
+import { ROMI_LINES } from "@/lib/romi/romi-lines.generated";
+import { romiPickItem } from "@/lib/romi/memory";
 
 /** 온보딩 단계 막대(1-02 첫 칸, 1-04 둘째 칸까지). 세 칸. */
 export function StepBars({ done }: { done: number }) {
@@ -38,7 +38,7 @@ export interface EntryAction {
 }
 
 /**
- * 지도 아래 로미 카드, 로미가 왼쪽에 있는 생김새(Figma 1-04, 1-09, 1-10, 11-04~11-06).
+ * 지도 아래 로미 카드, 로미가 왼쪽에 있는 생김새(Figma 1-04, 1-09, 1-10, 11-04, UI 29).
  * 로미는 묻는 사람이라 말 옆에 선다. 동작은 아래 두 칸(같은 무게) 또는 자식으로 받는다.
  */
 export function EntryCard({
@@ -47,6 +47,8 @@ export function EntryCard({
   top,
   topRight,
   actions,
+  primary,
+  quiet,
   children,
 }: {
   title: string;
@@ -56,6 +58,9 @@ export function EntryCard({
   /** 맨 위 줄 오른쪽 또는 제목 줄 오른쪽 글자 동작("나중에 할게요", "닫기") */
   topRight?: EntryAction;
   actions?: EntryAction[];
+  /** UI/로미 물음 카드 "동작"(Figma 3002:4392, UI 29 E3-1, E5-1): 브랜드 단추 하나 + 오른쪽 닫는 말. */
+  primary?: EntryAction;
+  quiet?: EntryAction;
   children?: ReactNode;
 }) {
   const right = topRight && (
@@ -88,6 +93,26 @@ export function EntryCard({
         {!top && right}
       </div>
       {children}
+      {primary && (
+        <div className="flex items-center gap-v2-x1">
+          <button
+            type="button"
+            onClick={primary.onClick}
+            className="flex min-h-v2-x10 min-w-0 flex-1 items-center justify-center rounded-v2-r2 px-v2-x4 py-v2-x2-5 text-v2-t4 font-v2-bold text-v2-fg-on-brand-solid bg-v2-bg-brand-solid active:bg-v2-bg-brand-solid-pressed"
+          >
+            {primary.label}
+          </button>
+          {quiet && (
+            <button
+              type="button"
+              onClick={quiet.onClick}
+              className="flex min-h-v2-x9 shrink-0 items-center justify-center rounded-v2-r2 px-v2-x3-5 py-v2-x2 text-v2-t4 font-v2-bold text-v2-fg-neutral-muted active:bg-v2-bg-transparent-pressed"
+            >
+              {quiet.label}
+            </button>
+          )}
+        </div>
+      )}
       {actions && actions.length > 0 && (
         <div className="flex gap-v2-x2">
           {actions.map((a, i) => (
@@ -117,6 +142,72 @@ export function EntryCard({
  * "다른 사진 보기"는 고르지 않은 칸만 아직 안 보여 준 사진으로 바꾼다(Figma 섹션 24에는 아직 없다).
  * 고른 것은 바꿔도 쌓인다. 건너뛰면 그대로 지도. 바깥을 눌러 닫아도 건너뛴 것으로 센다.
  */
+/**
+ * OB-A1 로미 소개 장(UI 28-08, 12-13 Ted OB-A). 박람회에 처음 들어온 날 1-02 앞에 한 번.
+ * 로미가 자기를 소개하고 기억해 주는 셋(하트, 다녀온 곳, 메모)을 말한다.
+ * "같이 둘러보기"는 1-02로, 건너뛰기는 1-02 건너뛰기와 같이(1-10 규칙) 지도로.
+ * 문구와 라벨은 로미 말 라이브러리 onboarding-intro.
+ */
+export function RomiIntroSheet({ onStart, onSkip }: { onStart: () => void; onSkip: () => void }) {
+  const labels = ROMI_LINES["onboarding-intro"].labels;
+  const [pick] = useState(() =>
+    romiPickItem("onboarding-intro", "onboarding-intro.companion", { day: "" }),
+  );
+  const rows = [
+    { icon: Heart, text: labels.hearts },
+    { icon: Footprints, text: labels.visited },
+    { icon: Pencil, text: labels.memo },
+  ];
+  if (!pick) return null;
+  return (
+    <BottomSheet ariaLabel={pick.text} onClose={onSkip}>
+      {/* 큰 로미: 원 없이 선만(Figma 96, avatar-lg 두 배). */}
+      <span
+        aria-hidden
+        className="block shrink-0 bg-v2-romi-line"
+        style={{
+          width: "calc(var(--roam-v2-size-romi-avatar-lg) * 2)",
+          height: "calc(var(--roam-v2-size-romi-avatar-lg) * 2)",
+          maskImage: "url(/romi/romi-default-ink.svg)",
+          WebkitMaskImage: "url(/romi/romi-default-ink.svg)",
+          maskSize: "contain",
+          WebkitMaskSize: "contain",
+          maskRepeat: "no-repeat",
+          WebkitMaskRepeat: "no-repeat",
+        }}
+      />
+      <h2 className="text-v2-t8 font-v2-bold text-v2-fg-neutral">{pick.text}</h2>
+      {pick.body && (
+        <p className="text-v2-t5 font-v2-regular text-v2-fg-neutral-muted">{pick.body}</p>
+      )}
+      <ul className="flex flex-col gap-v2-x3">
+        {rows.map(({ icon: Icon, text }) => (
+          <li key={text} className="flex items-center gap-v2-x3 text-v2-t5 font-v2-medium text-v2-fg-neutral">
+            <Icon aria-hidden className="size-[var(--roam-v2-icon-size-md)] shrink-0" />
+            {text}
+          </li>
+        ))}
+      </ul>
+      <div className="flex flex-col items-center gap-v2-x1">
+        <button
+          type="button"
+          onClick={onStart}
+          className="flex min-h-v2-x10 w-full items-center justify-center rounded-v2-r2 bg-v2-bg-neutral-solid px-v2-x4 py-v2-x2-5 text-v2-t4 font-v2-bold text-v2-fg-on-neutral-solid active:bg-v2-bg-neutral-solid-pressed"
+        >
+          {labels.start}
+        </button>
+        <button
+          type="button"
+          onClick={onSkip}
+          className="flex min-h-v2-x9 items-center rounded-v2-r2 px-v2-x3-5 py-v2-x2 text-v2-t4 font-v2-bold text-v2-fg-neutral-muted active:bg-v2-bg-transparent-pressed"
+        >
+          {labels.skip}
+        </button>
+      </div>
+    </BottomSheet>
+  );
+}
+
 export function MoodSheet({
   fairName,
   pool,
@@ -449,37 +540,6 @@ export function FirstPickPreviewSheet({
         </div>
       </div>
     </BottomSheet>
-  );
-}
-
-const VERDICTS: VerdictValue[] = ["good", "ok", "bad"];
-
-/** 11-04, 11-05 M4: 끝난 박람회 지도에서 다녀오신 곳을 한 곳씩 묻는다. 칩을 누르면 다음 곳으로. */
-export function VerdictAskMapCard({
-  name,
-  place,
-  onPick,
-  onLater,
-}: {
-  name: string;
-  place?: string;
-  onPick: (v: VerdictValue) => void;
-  onLater: () => void;
-}) {
-  return (
-    <EntryCard
-      title={entryCopy.howWas(name)}
-      sub={place ? entryCopy.visitedBefore(place) : entryCopy.visitedBeforeNoPlace}
-      topRight={{ label: entryCopy.later, onClick: onLater }}
-    >
-      <div className="flex flex-wrap gap-v2-x2">
-        {VERDICTS.map((v) => (
-          <ChoiceChip key={v} on={false} onClick={() => onPick(v)}>
-            {label.verdict[v]}
-          </ChoiceChip>
-        ))}
-      </div>
-    </EntryCard>
   );
 }
 

@@ -207,6 +207,11 @@ framer-motion · zustand · Zod · Supabase(Postgres) · Google Gemini(@google/g
 - 가치 slug 단일 소스 `src/lib/values/index.ts`. 8개 밖의 값은 `/api/me/values`가 400.
 - 취향 정확도는 `getTasteAccuracy`(booth_note 집계). 예전 `tasteProgress`는 삭제됐다.
 
+## 로미 말 라이브러리 (2026-12-13 Ted 결정)
+- 로미가 하는 말(먼저 거는 한 줄, 기다림, 로그인 안내, 찾기 결과 없음, 시트 머리, 온보딩 소개)은 Roam-design `docs/content/romi-lines/`에서만 받는다. 웹에 로미 문장을 새로 쓰지 않는다.
+- 사본: `src/lib/romi/romi-lines.generated.ts`(손으로 고치지 않음), 고정 커밋 `src/lib/romi/romi-lines.source.json`. `npm run romi-lines:sync -- --commit <sha>`, `romi-lines:check`.
+- 부르는 곳은 `src/lib/romi/memory.ts`(기억은 이 브라우저 localStorage, "로미가 먼저 말 걸지 않기" 포함). 결정: `docs/decisions/2026-12-13_UI28-로미-다시-웹.md`.
+
 ## 디자인 시스템 v2 (2026-11-18 Ted 결정)
 - **웹은 디자인 값을 Roam-design에서만 받는다.** 웹 안에 색, 간격, 글자, 둥글기, 그림자 값을 새로 정의하지 않는다.
   없는 토큰은 Roam-design `tokens/v2/*.json`에 PR로 먼저 더하고, `npm run tokens:sync -- --commit <sha>`로 받는다.
@@ -227,6 +232,8 @@ framer-motion · zustand · Zod · Supabase(Postgres) · Google Gemini(@google/g
   표식을 고치면 `map-markers.test.ts`의 겹침 0 검사가 모든 도면에서 지켜져야 한다.
 - 웹 이벤트 알림은 이 탭 안 브라우저 알림뿐이다(서버 푸시 아님). 문구가 서버 발송을 약속하지 않게 한다.
 - 뼈대 확인: 개발 서버에서 `?skeletonDelay=3000`(최대 10초, 프로덕션은 무시, `lib/dev/skeleton-delay.ts`).
+- 평가 경험 UI 29(2026-12-13): 여는 날 회고를 닫으면 E5 "하나만 꼽는다면요?"(꼽은 곳 verdict=good), 끝난 지도에서 E3 넘기며 고르기, 이어서 E6 알림 없는 판(다녀온 곳 하트, 같은 heart).
+  새 저장 칸 없음, 이 브라우저엔 넘긴 곳과 꼽은 곳만(`lib/rating/ui29.ts`). 끝난 지도 M4는 12-13에 지웠고 그 자리는 E3와 E6뿐. `docs/decisions/2026-12-13_UI29-평가-경험-웹.md`.
 - "다녀왔어요" 목록은 `/visited`(UI 6-10, 로그인 없이). 옛 `/exhibitions/[slug]/notes`는 여기로 넘긴다.
 - 뒤로가기(`components/v2/back-button.tsx`): 앱 안에서 왔으면 `router.back()`, 아니면 전시 홈으로 push.
 - **장소(venue)와 배치(layout)는 다르다.** 벽·입출구·화장실은 건물 속성이라 `src/lib/venues/<venue>.json`에

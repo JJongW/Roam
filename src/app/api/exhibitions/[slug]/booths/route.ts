@@ -20,7 +20,7 @@ export async function GET(req: Request, { params }: Ctx) {
     cursor: searchParams.get("cursor") ?? undefined,
     limit: Number(searchParams.get("limit")) || undefined,
   });
-  // 대표 브랜드 id(exhibitorId, participantId)를 붙인다 — 이번 페이지 부스만.
+  // 대표 브랜드 id(exhibitorId, participantId)와 이름(exhibitorName)을 붙인다 — 이번 페이지 부스만, 조회 한 번.
   // 브랜드가 보내 준 허락 사진을 images 앞에 붙인다(2026-12-04, lib/brands/booth-photos.ts). 목록 카드도 같은 순서.
   return ok({ ...page, data: await withBrandPhotos(repo, await withBrandIds(repo, page.data)) });
 }

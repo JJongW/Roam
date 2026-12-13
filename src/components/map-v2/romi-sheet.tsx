@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, Heart, Library, MapPin, MessageSquareText, NotebookPen, Palette, Search } from "lucide-react";
 import { RomiAvatar } from "@/components/v2/romi-avatar";
@@ -9,6 +9,7 @@ import { isHearted, isVisited, type BoothRecord } from "@/lib/stores/visit";
 import { feedback, label, romi, system, type AmenityId } from "@/lib/copy/v1";
 import { SCREEN, track } from "@/lib/analytics/app-track";
 import { entryCopy } from "@/lib/copy/map-entry";
+import { romiPick, romiShown, type RomiPickInput } from "@/lib/romi/memory";
 import type { BoothListItem } from "@/lib/types";
 
 /** 부스 이름, 브랜드, 번호, 다른 이름으로 찾는다(지도 찾기 줄과 같은 규칙). 편의시설은 뺀다. */
@@ -67,6 +68,9 @@ export function RomiSheet({
   initialPage = "main",
   prefairBody,
   known,
+  justSaid,
+  romiDay,
+  fairId,
 }: {
   booths: BoothListItem[];
   records: Record<string, BoothRecord>;
@@ -90,6 +94,11 @@ export function RomiSheet({
   /** 10-03 열리기 전 설명 줄 */
   prefairBody?: string;
   known?: KnownInfo;
+  /** 28-03b 방금 한 말: 먼저 건 한 줄이 접힌 뒤 시트를 열면 맨 위에 남아 있다. 동작은 그 줄과 같다. */
+  justSaid?: { text: string; action?: { label: string; onClick: () => void } } | null;
+  /** 로미 말 라이브러리 하루와 박람회(sheet-greeting 벌 돌려쓰기). */
+  romiDay: string;
+  fairId: string;
 }) {
   const [page, setPage] = useState<Page>(initialPage);
   const [query, setQuery] = useState("");
@@ -110,6 +119,16 @@ export function RomiSheet({
       .slice(0, 3)
       .map((b) => b.name)
       .join(", ") + (list.length > 3 ? label.andMore(list.length - 3) : "");
+  // 시트 머리 말(28-03b): 로미 말 라이브러리 sheet-greeting. 연 동안은 같은 벌을 쓰고, 연 뒤 한 번 기억한다.
+  const [greetInput] = useState<RomiPickInput>(() => ({
+    flags: hasLeft ? ["hasLeft"] : [],
+    day: romiDay,
+    fair: fairId,
+  }));
+  const [greet] = useState(() => romiPick("sheet-greeting", greetInput));
+  useEffect(() => {
+    if (greet) romiShown(greet, greetInput);
+  }, [greet, greetInput]);
   // 가는 길 칩: 아직 안 다녀온 하트 부스 하나(없으면 하트 첫 곳).
   const routeChip = canRoute
     ? (hearted.find((b) => !isVisited(records[b.id])) ?? hearted[0])
@@ -241,18 +260,41 @@ export function RomiSheet({
   }
 
   return (
-    <BottomSheet ariaLabel={romi.sheetTitle} onClose={onClose}>
-      <div className="flex items-start gap-v2-x3">
+    <BottomSheet ariaLabel={greet?.text ?? romi.sheetTitle} onClose={onClose}>
+      {/* UI/로미 시트 머리(28-03b): 로미 위, 그 아래 제목과 설명 줄. */}
+      <div className="flex flex-col items-start gap-v2-x3">
         <RomiAvatar size="lg" />
         <div className="flex flex-col gap-v2-x1 font-v2-medium">
           <h2 className="text-v2-t7 font-v2-bold tracking-v2-card-title text-v2-fg-neutral">
-            {romi.sheetTitle}
+            {greet?.text ?? romi.sheetTitle}
           </h2>
           <p className="text-v2-t3 text-v2-fg-neutral-muted">
-            {prefairBody ?? (hasLeft ? romi.sheetBody : romi.sheetBodyEmpty)}
+            {prefairBody ?? greet?.body ?? (hasLeft ? romi.sheetBody : romi.sheetBodyEmpty)}
           </p>
         </div>
       </div>
+
+      {justSaid && (
+        // 28-03b 방금 한 말(UI/로미 말 상자). 그날 다음 말이 나오기 전까지 남는다.
+        <div className="flex flex-col gap-v2-x1-5">
+          <h3 className="text-v2-t3 font-v2-medium text-v2-fg-neutral-muted">{label.justSaid}</h3>
+          <div className="flex w-full items-center gap-v2-x2-5 rounded-v2-r3 bg-v2-bg-neutral-weak p-v2-x3 text-v2-t4">
+            <p className="min-w-0 flex-1 font-v2-medium text-v2-fg-neutral">{justSaid.text}</p>
+            {justSaid.action && (
+              <button
+                type="button"
+                onClick={() => {
+                  justSaid.action?.onClick();
+                  onClose();
+                }}
+                className="shrink-0 font-v2-bold text-v2-fg-brand"
+              >
+                {justSaid.action.label}
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
       <Section title={label.leftItems}>
         {hasLeft ? (
