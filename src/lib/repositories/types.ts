@@ -736,6 +736,10 @@ export interface Repository {
   deleteUser(id: string): Promise<boolean>;
   /** 이 계정과 같은 사람인 Supabase auth 사용자 id들(uuid 모양만). 없으면 빈 배열. */
   getAuthUserIds(id: string): Promise<string[]>;
+  /** Sign in with Apple refresh token(0105)을 둔다(사용자당 하나, 덮어씀). 표가 없으면 경고만. */
+  saveAppleRefreshToken(userId: string, refreshToken: string): Promise<void>;
+  /** 저장된 Apple refresh token. 없거나 표가 없으면 null. 계정 삭제의 토큰 철회에만 쓴다. */
+  getAppleRefreshToken(userId: string): Promise<string | null>;
   getUser(id: string, opts?: AdminRead): Promise<User | null>;
   getUserByNickname(nickname: string): Promise<User | null>;
   /** 닉네임 변경(로그인 후 언제든) — 다른 계정이 이미 쓰는 닉네임이면 null.

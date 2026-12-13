@@ -18,15 +18,21 @@ import {
  * (`login-form.tsx`의 signInWithOAuth에 scopes 지정 없음), Calendar·Drive 등 다른
  * Google 서비스는 호출하지 않는다. 나중에 스코프를 추가하면 §3·§4를 반드시 같이 고친다.
  *
+ * App Store 심사도 이 주소를 본다. iOS 앱은 Sign in with Apple(`V1LoginSheet`, 요청 범위 fullName)로
+ * 로그인하고, 계정을 지우면 Apple 토큰을 철회한다(`api/me` DELETE, `lib/auth/apple-revoke.ts`).
+ * 로그인 방식이나 Apple에서 받는 항목이 바뀌면 §1, §2, §3, §5, §8을 같이 고친다(2026-12-13).
+ *
  * 한국어를 먼저 두고 영어 전문을 아래 붙인다 — 심사관이 한국어를 못 읽는 경우를 위해서다.
  */
 
-const EFFECTIVE_DATE = "2026년 10월 14일";
-const EFFECTIVE_DATE_EN = "October 14, 2026";
+const EFFECTIVE_DATE = "2026년 12월 13일";
+const EFFECTIVE_DATE_EN = "December 13, 2026";
 const CONTACT_EMAIL = "roam.ai.kr@gmail.com";
 const GOOGLE_POLICY_URL =
   "https://developers.google.com/terms/api-services-user-data-policy";
 const GOOGLE_PERMISSIONS_URL = "https://myaccount.google.com/permissions";
+const APPLE_ACCOUNT_URL = "https://account.apple.com";
+const INSTAGRAM_HANDLE = "@withromi.con";
 
 export const metadata: Metadata = {
   // absolute — 루트 레이아웃의 "%s · Roam" 템플릿을 우회한다.
@@ -79,8 +85,9 @@ export default function PrivacyPage() {
               돕습니다.
             </p>
             <p>
-              서비스는 Google 계정을 이용한 로그인(Google OAuth)을 지원합니다.
-              본 방침은 서비스가 이용자의 개인정보를 어떻게
+              서비스는 웹에서 Google 계정으로 로그인(Google OAuth)하고, iOS
+              앱에서 Apple 계정으로 로그인(Sign in with Apple)합니다. 로그인하지
+              않아도 행사장 지도와 부스 정보를 볼 수 있습니다. 본 방침은 서비스가 이용자의 개인정보를 어떻게
               수집, 이용, 보관, 파기하는지 설명합니다.
             </p>
           </Section>
@@ -117,7 +124,41 @@ export default function PrivacyPage() {
             />
 
             <p className="pt-2 font-semibold text-foreground">
-              나. 서비스를 이용하면서 생성되는 정보
+              나. iOS 앱에서 Apple 계정으로 로그인할 때 받는 정보
+            </p>
+            <p>
+              서비스는 Sign in with Apple에서 이름(<code>fullName</code>) 범위만
+              요청하며, 아래 항목을 전달받습니다. Apple 계정 비밀번호는 받지
+              않습니다.
+            </p>
+            <Table
+              head={["항목", "용도", "저장 여부"]}
+              rows={[
+                [
+                  "이름(처음 로그인할 때 이용자가 공유한 경우)",
+                  "최초 가입 시 표시 닉네임을 만드는 데만 사용",
+                  "닉네임만 저장(원본 이름은 저장하지 않음)",
+                ],
+                [
+                  "이메일 주소(Apple이 전달하는 경우. 이메일 가리기를 고르면 Apple의 중계 주소)",
+                  "계정 식별",
+                  "저장",
+                ],
+                [
+                  "Apple 계정 고유 식별자",
+                  "재로그인 시 동일 계정 확인",
+                  "저장",
+                ],
+                [
+                  "Apple 리프레시 토큰",
+                  "계정을 삭제할 때 Apple 로그인 연결을 끊는 데만 사용",
+                  "저장(계정 삭제 시 함께 삭제)",
+                ],
+              ]}
+            />
+
+            <p className="pt-2 font-semibold text-foreground">
+              다. 서비스를 이용하면서 생성되는 정보
             </p>
             <ul className="list-disc space-y-1 pl-5">
               <li>닉네임</li>
@@ -131,7 +172,7 @@ export default function PrivacyPage() {
             </ul>
 
             <p className="pt-2 font-semibold text-foreground">
-              다. 자동으로 수집되는 정보
+              라. 자동으로 수집되는 정보
             </p>
             <ul className="list-disc space-y-1 pl-5">
               <li>로그인 상태 유지를 위한 세션 쿠키</li>
@@ -147,10 +188,10 @@ export default function PrivacyPage() {
             </ul>
 
             <p className="pt-2 font-semibold text-foreground">
-              라. Roam 인스타그램 게시물에 댓글을 남길 때
+              마. Roam 인스타그램 게시물에 댓글을 남길 때
             </p>
             <p>
-              Roam 인스타그램 계정(@withromi2026) 게시물에 안내된 키워드(예:
+              Roam 인스타그램 계정({INSTAGRAM_HANDLE}) 게시물에 안내된 키워드(예:
               &ldquo;지도&rdquo;)로 댓글을 남기면, 요청한 안내 링크를 인스타그램
               메시지로 한 번 보내 드립니다. 이를 위해 Meta(Instagram API)로부터
               아래 항목을 전달받습니다.
@@ -181,8 +222,8 @@ export default function PrivacyPage() {
                 않습니다.
               </li>
               <li>
-                Google 계정 비밀번호 — 인증은 전적으로 Google에서 이루어지며,
-                서비스는 비밀번호를 받지 않습니다.
+                Google 계정 비밀번호와 Apple 계정 비밀번호 — 인증은 전적으로
+                Google과 Apple에서 이루어지며, 서비스는 비밀번호를 받지 않습니다.
               </li>
               <li>
                 Google 액세스 토큰, 리프레시 토큰 — 로그인 직후 신원 확인에만
@@ -214,6 +255,10 @@ export default function PrivacyPage() {
             <p className="font-semibold text-foreground">저장되는 데이터</p>
             <ul className="list-disc space-y-1 pl-5">
               <li>계정 정보(이메일, 닉네임, 프로필 이미지 URL, 계정 식별자)</li>
+              <li>
+                Apple 계정으로 로그인한 경우 Apple 리프레시 토큰(계정 삭제 때 Apple
+                로그인 연결을 끊는 데만 사용)
+              </li>
               <li>부스 반응, 메모, 북마크, 리뷰, 커뮤니티 게시글</li>
               <li>업로드한 이미지</li>
               <li>취향 정보 및 이용 기록</li>
@@ -223,7 +268,7 @@ export default function PrivacyPage() {
             </p>
             <ul className="list-disc space-y-1 pl-5">
               <li>Google 액세스 토큰 및 리프레시 토큰</li>
-              <li>Google 계정 비밀번호</li>
+              <li>Google 계정 비밀번호, Apple 계정 비밀번호</li>
               <li>다른 Google 서비스의 데이터</li>
               <li>프로필 이미지 파일 원본(URL만 저장)</li>
             </ul>
@@ -262,6 +307,11 @@ export default function PrivacyPage() {
                   "Google (Firebase Cloud Messaging)",
                   "푸시 알림 발송(이용자가 동의한 경우)",
                   "기기 푸시 토큰",
+                ],
+                [
+                  "Apple (Sign in with Apple)",
+                  "iOS 앱 로그인과 계정 삭제 시 로그인 연결 해제",
+                  "Apple 계정 식별자, 이메일, 이름, 로그인 토큰",
                 ],
                 [
                   "Apple (Apple Push Notification service)",
@@ -314,7 +364,10 @@ export default function PrivacyPage() {
                   계정 정보와 이용자가 생성한 데이터(부스와 브랜드에 남긴 하트,
                   다녀온 기록, 평가, 메모, 사진, 알림용 기기 토큰)를 바로 삭제
                 </span>
-                합니다.
+                합니다. Apple 계정으로 로그인한 경우 삭제할 때 Apple에 토큰
+                철회를 요청해 서비스와 Apple 계정의 연결을 끊습니다. 철회 요청이
+                실패해도 계정 삭제는 진행되며, 이 경우 아래 10절의 방법으로 Apple
+                계정과의 연결을 직접 해제하실 수 있습니다.
               </li>
               <li>
                 이용 기록 등 통계 목적의 정보는 계정과의 연결을 끊어 개인을
@@ -333,7 +386,7 @@ export default function PrivacyPage() {
               <span className="font-semibold text-foreground">
                 인스타그램 댓글 관련 정보 삭제:
               </span>{" "}
-              {CONTACT_EMAIL} 또는 @withromi2026 인스타그램 메시지로 사용자 이름을
+              {CONTACT_EMAIL} 또는 {INSTAGRAM_HANDLE} 인스타그램 메시지로 사용자 이름을
               알려 주시면 30일 이내에 해당 기록을 삭제합니다.
             </p>
           </Section>
@@ -372,6 +425,12 @@ export default function PrivacyPage() {
               Google 계정과의 연결은{" "}
               <Ext href={GOOGLE_PERMISSIONS_URL}>Google 계정 권한 설정</Ext>에서
               직접 해제하실 수 있습니다.
+            </p>
+            <p>
+              Apple 계정과의 연결은 iPhone 설정 앱의 Apple 계정 메뉴에 있는
+              &ldquo;Apple로 로그인&rdquo;에서, 또는{" "}
+              <Ext href={APPLE_ACCOUNT_URL}>Apple 계정 페이지</Ext>에서 직접 해제하실
+              수 있습니다.
             </p>
           </Section>
 
@@ -431,8 +490,9 @@ export default function PrivacyPage() {
               what they saw.
             </p>
             <p>
-              The Service supports signing in with a Google Account via Google
-              OAuth. This policy explains what information the Service collects,
+              On the web you sign in with a Google Account via Google OAuth, and
+              in the iOS app you sign in with Sign in with Apple. You can browse
+              venue maps and booth information without signing in. This policy explains what information the Service collects,
               how it is used, where it is stored, and how it is deleted.
             </p>
           </Section>
@@ -473,7 +533,41 @@ export default function PrivacyPage() {
             />
 
             <p className="pt-2 font-semibold text-foreground">
-              b. Information generated through your use of the Service
+              b. Information received when you sign in with Apple in the iOS app
+            </p>
+            <p>
+              The Service requests only the name (<code>fullName</code>) scope from
+              Sign in with Apple and receives the following. We never receive
+              your Apple Account password.
+            </p>
+            <Table
+              head={["Item", "Purpose", "Stored"]}
+              rows={[
+                [
+                  "Name (if you share it the first time you sign in)",
+                  "Used only to generate a display nickname at first sign-up",
+                  "Nickname only (the original name is not stored)",
+                ],
+                [
+                  "Email address (if Apple provides it; Apple's relay address if you choose Hide My Email)",
+                  "Account identification",
+                  "Yes",
+                ],
+                [
+                  "Apple account identifier",
+                  "Matching you to the same account on return visits",
+                  "Yes",
+                ],
+                [
+                  "Apple refresh token",
+                  "Used only to disconnect Sign in with Apple when you delete your account",
+                  "Yes (deleted together with your account)",
+                ],
+              ]}
+            />
+
+            <p className="pt-2 font-semibold text-foreground">
+              c. Information generated through your use of the Service
             </p>
             <ul className="list-disc space-y-1 pl-5">
               <li>Nickname</li>
@@ -487,7 +581,7 @@ export default function PrivacyPage() {
             </ul>
 
             <p className="pt-2 font-semibold text-foreground">
-              c. Information collected automatically
+              d. Information collected automatically
             </p>
             <ul className="list-disc space-y-1 pl-5">
               <li>A session cookie that keeps you signed in</li>
@@ -505,11 +599,11 @@ export default function PrivacyPage() {
             </ul>
 
             <p className="pt-2 font-semibold text-foreground">
-              d. When you comment on Roam&rsquo;s Instagram posts
+              e. When you comment on Roam&rsquo;s Instagram posts
             </p>
             <p>
               If you comment on a post by Roam&rsquo;s Instagram account
-              (@withromi2026) with the keyword shown in the post (e.g.
+              ({INSTAGRAM_HANDLE}) with the keyword shown in the post (e.g.
               &ldquo;지도&rdquo;), we send you the requested link
               once as an Instagram message. To do this we receive the following
               from Meta (Instagram API).
@@ -544,8 +638,9 @@ export default function PrivacyPage() {
                 those APIs.
               </li>
               <li>
-                Your Google Account password — authentication happens entirely
-                on Google&rsquo;s side and the Service never receives it.
+                Your Google Account or Apple Account password — authentication
+                happens entirely on Google&rsquo;s and Apple&rsquo;s side and the
+                Service never receives it.
               </li>
               <li>
                 Google access tokens or refresh tokens — they are used only to
@@ -587,6 +682,10 @@ export default function PrivacyPage() {
                 identifier)
               </li>
               <li>
+                If you sign in with Apple, an Apple refresh token (used only to
+                disconnect Sign in with Apple when you delete your account)
+              </li>
+              <li>
                 Booth reactions, notes, bookmarks, reviews, and community posts
               </li>
               <li>Images you upload</li>
@@ -597,7 +696,7 @@ export default function PrivacyPage() {
             </p>
             <ul className="list-disc space-y-1 pl-5">
               <li>Google access tokens and refresh tokens</li>
-              <li>Google Account passwords</li>
+              <li>Google Account and Apple Account passwords</li>
               <li>Data from other Google services</li>
               <li>The profile image file itself (only its URL)</li>
             </ul>
@@ -635,6 +734,11 @@ export default function PrivacyPage() {
                   "Google (Firebase Cloud Messaging)",
                   "Sending push notifications where you have opted in",
                   "Device push token",
+                ],
+                [
+                  "Apple (Sign in with Apple)",
+                  "iOS app sign-in, and disconnecting it when you delete your account",
+                  "Apple account identifier, email, name, sign-in tokens",
                 ],
                 [
                   "Apple (Apple Push Notification service)",
@@ -698,7 +802,10 @@ export default function PrivacyPage() {
                   created (hearts on booths and brands, visit records, ratings,
                   notes, photos, and device push tokens)
                 </span>
-                .
+                . If you signed in with Apple, we also ask Apple to revoke your
+                tokens to disconnect the Service from your Apple Account. Your
+                account is deleted even if this request fails; in that case you
+                can disconnect it yourself as described in section 10.
               </li>
               <li>
                 Usage records kept for statistical purposes are retained only
@@ -720,7 +827,7 @@ export default function PrivacyPage() {
                 Deleting Instagram comment data:
               </span>{" "}
               Send your Instagram username to {CONTACT_EMAIL} or as an Instagram
-              message to @withromi2026, and we will delete the related records
+              message to {INSTAGRAM_HANDLE}, and we will delete the related records
               within 30 days.
             </p>
           </Section>
@@ -761,6 +868,12 @@ export default function PrivacyPage() {
                 Google Account permissions
               </Ext>
               .
+            </p>
+            <p>
+              To stop using Sign in with Apple with the Service, go to
+              &ldquo;Sign in with Apple&rdquo; under your Apple Account in the
+              iPhone Settings app, or
+              visit your <Ext href={APPLE_ACCOUNT_URL}>Apple Account page</Ext>.
             </p>
           </Section>
 

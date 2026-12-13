@@ -4412,7 +4412,7 @@ export class SupabaseRepository implements Repository {
     );
     // 0067, 0068은 cascade지만 적용 전이어도 삭제가 막히지 않게 표가 없으면 건너뛴다.
     // 0071(알림 한 줄, 알림 끄기)도 cascade지만 같은 이유로 직접 지운다.
-    for (const table of ["brand_heart", "push_device", "notification_log", "notification_pref"] as const) {
+    for (const table of ["brand_heart", "push_device", "notification_log", "notification_pref", "apple_credential"] as const) {
       const res = await db.from(table).delete().eq("user_id", id);
       if (!isMissingTable(res.error)) loggedWrite(res, `계정 삭제(${table} 정리)`);
     }
@@ -4442,6 +4442,28 @@ export class SupabaseRepository implements Repository {
     // iOS Google(google_native)의 provider_account_id는 Google sub(숫자)라 걸러진다.
     const r = data as Row;
     return [...new Set([str(r.id), optStr(r.provider_account_id) ?? ""])].filter(isUuid);
+  }
+
+  async saveAppleRefreshToken(userId: string, refreshToken: string): Promise<void> {
+    const res = await createServiceClient()
+      .from("apple_credential")
+      .upsert({ user_id: userId, refresh_token: refreshToken, updated_at: now() }, { onConflict: "user_id" });
+    if (isMissingTable(res.error)) {
+      console.warn("[apple_credential] 0105 적용 전이라 Apple refresh token을 저장하지 않았어요");
+      return;
+    }
+    maybeWrote(res, "Apple refresh token 저장");
+  }
+
+  async getAppleRefreshToken(userId: string): Promise<string | null> {
+    const { data, error } = await createServiceClient()
+      .from("apple_credential")
+      .select("refresh_token")
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (isMissingTable(error)) return null;
+    if (error) throw new Error(`Apple refresh token 조회 실패: ${error.message}`);
+    return data ? optStr((data as Row).refresh_token) ?? null : null;
   }
 
   async getUser(id: string, opts?: AdminRead): Promise<User | null> {
