@@ -102,6 +102,10 @@ export const APP_EVENT_NAMES = [
   "rate_pick_one",
   "rate_undo",
   "ended_map_open",
+  // UI 28 로미 다시(Roam-ios #326). 로미가 먼저 거는 한 줄이 떴다(props moment, item), 그 줄의 알약을 눌렀다
+  // (props moment, action). 이름은 iOS AnalyticsTaxonomy와 같다.
+  "romi_line_shown",
+  "romi_line_action",
 ] as const;
 export type AppEventName = (typeof APP_EVENT_NAMES)[number];
 

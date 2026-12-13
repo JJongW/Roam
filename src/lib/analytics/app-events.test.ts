@@ -24,6 +24,15 @@ describe("sanitizeProps", () => {
     expect(props).toEqual({ query_len: 4, answered_question: true });
     expect(dropped).toEqual(["query", "question"]);
   });
+
+  it("UI 28 로미 한 줄 키(moment, item, action)는 남기고 80자 넘는 값은 버린다", () => {
+    expect(sanitizeProps({ moment: "arrive", item: "heart_reminder", action: "dismiss" }).props).toEqual({
+      moment: "arrive",
+      item: "heart_reminder",
+      action: "dismiss",
+    });
+    expect(sanitizeProps({ item: "a".repeat(81) }).dropped).toEqual(["item"]);
+  });
 });
 
 describe("summarizeAppEvents", () => {
