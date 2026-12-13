@@ -16,6 +16,7 @@ import {
   reasonCategory,
   reasonPhoto,
   updateFairState,
+  yieldToFirstOpenLine,
 } from "./fair-entry";
 
 const TODAY = "2026-11-20";
@@ -188,5 +189,34 @@ describe("UI 24 Q2A-2 상세에서 뒤로 오면 같은 미리보기 시트", ()
   it("모양이 틀리면(위치가 목록 밖) 없는 것으로 본다", () => {
     saveFirstPicksResume("fair", { ...r, index: 5 });
     expect(takeFirstPicksResume("fair")).toBeNull();
+  });
+});
+
+describe("yieldToFirstOpenLine (UI 28-01a가 1-09보다 먼저)", () => {
+  const ready = () => true;
+  const notReady = () => false;
+  it("여는 날 새 날 하트가 있고 28-01a를 고를 수 있으면 1-09를 접는다", () => {
+    expect(yieldToFirstOpenLine("returnWithHearts", { openDay: true, arrivedWithTarget: false, firstOpenReady: ready })).toBe("none");
+  });
+  it("28-01a를 고를 수 없으면(먼저 말 걸지 않기, 그날 이미 함) 1-09가 남는다", () => {
+    expect(yieldToFirstOpenLine("returnWithHearts", { openDay: true, arrivedWithTarget: false, firstOpenReady: notReady })).toBe(
+      "returnWithHearts",
+    );
+  });
+  it("부스를 짚고 왔거나 여는 날이 아니면 1-09 그대로", () => {
+    expect(yieldToFirstOpenLine("returnWithHearts", { openDay: true, arrivedWithTarget: true, firstOpenReady: ready })).toBe(
+      "returnWithHearts",
+    );
+    expect(yieldToFirstOpenLine("returnWithHearts", { openDay: false, arrivedWithTarget: false, firstOpenReady: ready })).toBe(
+      "returnWithHearts",
+    );
+  });
+  it("다른 단계는 건드리지 않고 28-01a를 고르지도 않는다", () => {
+    let called = false;
+    const spy = () => ((called = true), true);
+    for (const st of ["mood", "reask", "none"] as const) {
+      expect(yieldToFirstOpenLine(st, { openDay: true, arrivedWithTarget: false, firstOpenReady: spy })).toBe(st);
+    }
+    expect(called).toBe(false);
   });
 });

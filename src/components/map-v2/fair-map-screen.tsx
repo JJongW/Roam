@@ -49,6 +49,7 @@ import {
   takeFirstPicksResume,
   writePicksOnMap,
   updateFairState,
+  yieldToFirstOpenLine,
   type FairEntryStep,
   type FairOnboardingState,
   type FirstPick,
@@ -143,7 +144,7 @@ const AMENITY_ICON: Record<AmenityId, typeof Bath> = {
  * 박람회 첫 진입(UI 1, iOS FairOnboarding과 같은 규칙, lib/onboarding/fair-entry.ts):
  * - 처음 열면 지도 위로 사진 고르기 시트(1-02) → 지금 행사장에 계세요(1-04) → 고르신 사진으로 세 곳(1-05, 1-06).
  *   옛 전체 화면 온보딩(지도를 가리던 대화형)은 지웠다. 지도가 늘 먼저 보인다(§4).
- * - 다른 날 다시 열면 하트가 있으면 1-09, 사진을 건너뛰셨으면 한 번만 1-10.
+ * - 다른 날 다시 열면 하트가 있으면 1-09, 사진을 건너뛰셨으면 한 번만 1-10. 여는 날이면 1-09 대신 28-01a 첫 한 줄(UI 28).
  * 열리기 전(UI 10): 찾기 줄 아래 "12월 11일에 열려요" 알약, 로미 알약 "아직 열리기 전이에요, 미리 둘러봐요",
  *   부스 카드에 다녀왔어요 알약 없음(10-02), 로미 시트 설명 줄이 여는 날(10-03).
  * 끝난 박람회(UI 11): "11월 9일에 끝났어요" 알약, 남기신 곳만 밝게(F-B, 없으면 F-A), 다녀오신 곳 평가는 UI 29(E3, E6)가 맡는다.
@@ -558,6 +559,14 @@ export function FairMapScreen({
       : entryStep(st, { photoCount: moodList.length, heartsHere, today });
     // 1-09는 여는 날부터. 열리기 전은 로미 알약 "아직 열리기 전이에요"로 충분하다(11-17 브랜드 검토).
     if (step === "returnWithHearts" && isPrefair) step = "none";
+    // UI 28: 여는 날 새 날에 하트가 있으면 1-09 대신 28-01a(아래 firstOpenDue가 띄운다).
+    step = yieldToFirstOpenLine(step, {
+      openDay: isOpenDay,
+      arrivedWithTarget: !!initialFocusId || initialRomi === "known",
+      // 이 효과는 그린 뒤 한 번만 돌아 아래에서 정의한 함수의 지금 값을 본다.
+      // eslint-disable-next-line react-hooks/immutability
+      firstOpenReady: () => firstOpenHeartsLine() !== null,
+    });
     const ctx = { exhibitionSlug: slug };
     if (isPrefair) {
       const days = Math.round(
@@ -1323,16 +1332,15 @@ export function FairMapScreen({
     }
     return best?.b;
   };
-  /** 28-01a 그날 처음 지도 열기. 하트가 있으면 이름과 홀, 없으면 박람회 이름과 할 수 있는 일. */
-  const speakFirstOpen = () => {
+  /**
+   * 28-01a 하트 남긴 곳을 이름으로 짚는 한 벌. 하트가 없거나 라이브러리가 쉬라고 하면(그날 이미 했음, 먼저 말 걸지 않기) null.
+   * 진입 판단이 1-09 대신 이 줄을 띄울지 정할 때도 쓴다.
+   */
+  const firstOpenHeartsLine = () => {
     const hearts = heartsFirstUnvisited(
       booths.filter((b) => b.kind !== "facility" && isHearted(useVisitStore.getState().records[b.id])),
     );
-    if (!hearts.length) {
-      // 화장실을 같이 찾는다는 말은 화장실 정보가 있는 박람회에서만(hasFacilities).
-      const input = romiInput({ fair: detail.exhibition.name }, hasFacilities ? ["hasFacilities"] : []);
-      return speak(romiPick("first-open-no-hearts", input), input);
-    }
+    if (!hearts.length) return null;
     const [a, b] = hearts;
     const ha = hallOf(a) ?? "";
     const hb = b ? (hallOf(b) ?? "") : "";
@@ -1345,11 +1353,25 @@ export function FairMapScreen({
             : { booth1: a.name, hall1: ha, booth2: b.name, hall2: hb }
           : { booth1: a.name, hall1: ha };
     const input = romiInput(vars, ["hasHearts"]);
-    const ids = hearts.slice(0, 2).map((x) => x.id);
-    speak(romiPick("first-open-hearts", input), input, {
-      label: label.showOnMap,
-      onClick: () => focusOn(hearts.length >= 3 ? hearts.map((x) => x.id) : ids),
-    });
+    const pick = romiPick("first-open-hearts", input);
+    if (!pick) return null;
+    const ids = hearts.length >= 3 ? hearts.map((x) => x.id) : hearts.slice(0, 2).map((x) => x.id);
+    return { pick, input, ids };
+  };
+  /** 28-01a 그날 처음 지도 열기. 하트가 있으면 이름과 홀, 없으면 박람회 이름과 할 수 있는 일. */
+  const speakFirstOpen = () => {
+    const hearted = firstOpenHeartsLine();
+    if (hearted) {
+      return speak(hearted.pick, hearted.input, {
+        label: label.showOnMap,
+        onClick: () => focusOn(hearted.ids),
+      });
+    }
+    // 하트가 있어도 28-01a를 고를 수 없으면 28-01b로 넘어가지 않는다(하트 없는 분께 하는 말이라).
+    if (booths.some((b) => b.kind !== "facility" && isHearted(useVisitStore.getState().records[b.id]))) return;
+    // 화장실을 같이 찾는다는 말은 화장실 정보가 있는 박람회에서만(hasFacilities).
+    const input = romiInput({ fair: detail.exhibition.name }, hasFacilities ? ["hasFacilities"] : []);
+    speak(romiPick("first-open-no-hearts", input), input);
   };
   useEffect(() => {
     if (!firstOpenDue) return;

@@ -84,6 +84,19 @@ export function entryStep(
   return "none";
 }
 
+/**
+ * UI 28(2026-12-13): 여는 날 새 날에 하트가 있으면 1-09 카드 대신 28-01a 첫 한 줄(하트 남긴 곳을 이름으로)을 띄운다.
+ * 28-01a를 고를 수 없을 때(먼저 말 걸지 않기, 그날 이미 함)나 부스를 짚고 왔을 때만 1-09가 남는다.
+ * @param firstOpenReady 28-01a 한 벌을 지금 고를 수 있는지. 1-09일 때만 부른다.
+ */
+export function yieldToFirstOpenLine(
+  step: FairEntryStep,
+  { openDay, arrivedWithTarget, firstOpenReady }: { openDay: boolean; arrivedWithTarget: boolean; firstOpenReady: () => boolean },
+): FairEntryStep {
+  if (step !== "returnWithHearts" || !openDay || arrivedWithTarget) return step;
+  return firstOpenReady() ? "none" : step;
+}
+
 type PhotoBooth = Pick<BoothListItem, "id" | "categoryId" | "images" | "kind">;
 
 /**
