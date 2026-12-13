@@ -223,6 +223,8 @@ interface Store {
   profileFields: ProfileField[];
   /** 0067 — APNs 기기 토큰. */
   pushDevices: PushDevice[];
+  /** 0105 — Sign in with Apple refresh token(사용자 id → 토큰). */
+  appleRefreshTokens: Map<string, string>;
   /** 0068 — 브랜드 하트. */
   brandHearts: BrandHeart[];
   /** 0070 — 아티클. */
@@ -319,6 +321,7 @@ function buildStore(): Store {
     brandOutreachLogs: [],
     profileFields: [],
     pushDevices: [],
+    appleRefreshTokens: new Map(),
     brandHearts: [],
     articles: [],
     opsTasks: [],
@@ -2650,6 +2653,7 @@ export class MockRepository implements Repository {
     s.bookmarks = s.bookmarks.filter((b) => b.userId !== id);
     s.brandHearts = s.brandHearts.filter((h) => h.userId !== id);
     s.pushDevices = s.pushDevices.filter((d) => d.userId !== id);
+    s.appleRefreshTokens.delete(id);
     s.notificationLogs = s.notificationLogs.filter((n) => n.userId !== id);
     s.notificationPrefs = s.notificationPrefs.filter((p) => p.userId !== id);
     for (const a of s.analytics) if (a.userId === id) a.userId = null;
@@ -2658,6 +2662,14 @@ export class MockRepository implements Repository {
 
   async getAuthUserIds(): Promise<string[]> {
     return [];
+  }
+
+  async saveAppleRefreshToken(userId: string, refreshToken: string): Promise<void> {
+    store().appleRefreshTokens.set(userId, refreshToken);
+  }
+
+  async getAppleRefreshToken(userId: string): Promise<string | null> {
+    return store().appleRefreshTokens.get(userId) ?? null;
   }
 
   async getUser(id: string): Promise<User | null> {

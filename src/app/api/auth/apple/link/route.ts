@@ -4,6 +4,7 @@ import { appleLinkProfileSchema } from "@/lib/schemas";
 import { getSupabaseUserFromBearer } from "@/lib/auth/supabase-bearer-user";
 import { uniqueNickname } from "@/lib/auth/oauth-nickname";
 import { readBrain } from "@/lib/memory/service";
+import { appleSignInConfigFromEnv, exchangeAppleAuthorizationCode } from "@/lib/auth/apple-revoke";
 
 // iOS는 Apple identityToken을 우리 서버가 아니라 Supabase Auth(signInWithIdToken)에
 // 직접 검증받는다 — 그 결과로 받은 access token을 여기 Authorization 헤더로 보내면,
@@ -19,7 +20,7 @@ const PROVIDER = "apple_ios";
 export async function POST(req: Request) {
   const parsed = await parseBody(req, appleLinkProfileSchema);
   if (!parsed.ok) return parsed.res;
-  const { fullName } = parsed.data;
+  const { fullName, authorizationCode } = parsed.data;
 
   const token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
   const authUser = token ? await getSupabaseUserFromBearer(token) : null;
@@ -43,7 +44,38 @@ export async function POST(req: Request) {
     });
   }
 
+  if (authorizationCode) await storeAppleRefreshToken(appUser.id, authorizationCode);
+
   await setUserCookie(appUser.id);
   const needsOnboarding = (await readBrain(appUser.id)).interests.length === 0;
   return created({ user: appUser, needsOnboarding });
+}
+
+/**
+ * 계정 삭제 때 Apple 토큰을 철회하려고(심사 지침 5.1.1(v), lib/auth/apple-revoke.ts) 로그인 때 받은
+ * authorization code를 refresh token으로 바꿔 둔다. 실패해도 로그인은 그대로 둔다(삭제 때 iOS가
+ * 코드를 다시 보낼 수 있다). 토큰 값은 기록하지 않는다.
+ */
+async function storeAppleRefreshToken(userId: string, code: string): Promise<void> {
+  const cfg = appleSignInConfigFromEnv();
+  if (!cfg.ok) {
+    console.warn("[apple/link] Apple 키가 없어 refresh token을 받지 않았어요", { missing: cfg.missing });
+    return;
+  }
+  const ex = await exchangeAppleAuthorizationCode(cfg.config, code);
+  if (!ex.ok || !ex.refreshToken) {
+    console.error("[apple/link] Apple authorization code 교환 실패", {
+      userId,
+      reason: ex.ok ? "refresh_token 없음" : ex.reason,
+    });
+    return;
+  }
+  try {
+    await (await getRepository()).saveAppleRefreshToken(userId, ex.refreshToken);
+  } catch (e) {
+    console.error("[apple/link] Apple refresh token 저장 실패", {
+      userId,
+      reason: e instanceof Error ? e.message : String(e),
+    });
+  }
 }

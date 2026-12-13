@@ -7,6 +7,21 @@ const state = vi.hoisted(() => ({
   } | null,
   cookieJar: new Map<string, { value: string }>(),
 }));
+const apple = vi.hoisted(() => ({
+  codes: [] as string[],
+  configured: true,
+  result: { ok: true, refreshToken: "rt-from-code" } as { ok: true; refreshToken?: string } | { ok: false; reason: string },
+}));
+vi.mock("@/lib/auth/apple-revoke", () => ({
+  appleSignInConfigFromEnv: () =>
+    apple.configured
+      ? { ok: true, config: { keyId: "K", teamId: "T", clientId: "c", privateKey: "p" } }
+      : { ok: false, missing: ["APPLE_SIGNIN_KEY_ID"] },
+  exchangeAppleAuthorizationCode: async (_c: unknown, code: string) => {
+    apple.codes.push(code);
+    return apple.result;
+  },
+}));
 vi.mock("@/lib/auth/supabase-bearer-user", () => ({
   getSupabaseUserFromBearer: vi.fn(async () => state.authUser),
 }));
@@ -44,6 +59,9 @@ describe("POST /api/auth/apple/link", () => {
     state.authUser = { id: "supabase-uid-1", email: "a@example.com" };
     state.cookieJar.clear();
     vi.mocked(getSupabaseUserFromBearer).mockClear();
+    apple.codes = [];
+    apple.configured = true;
+    apple.result = { ok: true, refreshToken: "rt-from-code" };
   });
 
   it("신규 Apple 계정이면 생성하고 needsOnboarding true를 준다 — app_user.id는 auth.uid()와 같다", async () => {
@@ -91,6 +109,33 @@ describe("POST /api/auth/apple/link", () => {
     state.authUser = null;
     const res = await POST(req({}));
     expect(res.status).toBe(401);
+  });
+
+  it("authorizationCode를 실으면 refresh token으로 바꿔 저장한다(계정 삭제 때 철회용)", async () => {
+    const res = await POST(req({ fullName: "테스터", authorizationCode: "code-1" }));
+    expect(res.status).toBe(201);
+    expect(apple.codes).toEqual(["code-1"]);
+    const repo = await getRepository();
+    expect(await repo.getAppleRefreshToken("supabase-uid-1")).toBe("rt-from-code");
+  });
+
+  it("코드가 없으면 Apple을 부르지 않는다", async () => {
+    await POST(req({ fullName: "테스터" }));
+    expect(apple.codes).toEqual([]);
+  });
+
+  it("교환이 실패하거나 키가 없어도 로그인은 그대로 된다", async () => {
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    apple.result = { ok: false, reason: "HTTP 400 invalid_grant" };
+    expect((await POST(req({ authorizationCode: "bad" }))).status).toBe(201);
+    apple.configured = false;
+    expect((await POST(req({ authorizationCode: "c2" }))).status).toBe(201);
+    const repo = await getRepository();
+    expect(await repo.getAppleRefreshToken("supabase-uid-1")).toBeNull();
+    expect(JSON.stringify(err.mock.calls)).not.toContain("bad");
+    err.mockRestore();
+    warn.mockRestore();
   });
 
   it("바디가 스키마에 안 맞으면 400을 준다", async () => {

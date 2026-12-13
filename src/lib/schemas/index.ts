@@ -370,8 +370,17 @@ export type LoginInput = z.infer<typeof loginSchema>;
 // 그 검증을 대신한다.
 export const appleLinkProfileSchema = z.object({
   fullName: z.string().trim().min(1).max(100).optional(),
+  /** ASAuthorizationAppleIDCredential.authorizationCode(5분, 한 번만). 있으면 서버가 refresh token으로
+   *  바꿔 apple_credential(0105)에 둔다 — 계정 삭제 때 Apple 토큰 철회(심사 지침 5.1.1(v))용. */
+  authorizationCode: z.string().trim().min(1).max(4096).optional(),
 });
 export type AppleLinkProfileInput = z.infer<typeof appleLinkProfileSchema>;
+
+/** DELETE /api/me 본문(없어도 된다). Apple 계정이면 iOS가 삭제 직전에 다시 받은 authorizationCode. */
+export const meDeleteSchema = z.object({
+  appleAuthorizationCode: z.string().trim().min(1).max(4096).optional(),
+});
+export type MeDeleteInput = z.infer<typeof meDeleteSchema>;
 
 export const googleNativeLoginSchema = z.object({
   idToken: z.string().min(1),
