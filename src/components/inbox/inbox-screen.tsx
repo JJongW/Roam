@@ -28,7 +28,8 @@ const ICON: Record<InboxIcon, typeof Heart> = {
 
 /**
  * UI 18-02 알림함, 18-03 빈 알림함(1-A, 11-19). 홈 종에서 들어온다. 로그인은 proxy가 맡는다.
- * - 최근 30일, 최신순(서버). "이번 주"와 "지난 알림"으로 묶는다. 안 읽은 줄은 진하게.
+ * - 최근 30일, 최신순(서버). "이번 주"와 "지난 알림"으로 묶는다.
+ * - 27-06 A(12-12 Ted): 안 읽은 줄은 제목 굵게와 오른쪽 점, 읽은 줄은 제목 보통과 흐린 색. 시간은 본문 아래 가장 약하게.
  * - 줄을 누르면 읽음으로 표시하고 그 알림이 가리키는 곳으로 간다(브랜드 알림은 부스 상세, 부스가 없으면 그 지도).
  *   간 곳에서 뒤로 가면 알림함이 아니라 홈이다(13-04).
  * - 알림 설정(13-09)은 웹에 없어 톱니를 두지 않는다. 웹은 브라우저 푸시를 보내지 않는다.
@@ -126,38 +127,55 @@ export function InboxScreen() {
                     const unread = !r.readAt;
                     return (
                       <li key={r.id}>
+                        {/* 27-06 A(12-12 Ted): 줄 면 칠하기 없이 굵기와 색으로만 읽음을 나눈다.
+                            안 읽음 = 제목 굵게 + 오른쪽 점, 읽음 = 제목 보통 + 흐린 색. 시간은 본문 아래 12로 가장 약하게.
+                            아이콘은 40 원 안 20 선 아이콘(Figma 알림 줄). */}
                         <button
                           type="button"
                           onClick={() => open(r)}
                           className="flex w-full items-start gap-v2-x3 py-v2-x3 text-left active:bg-v2-bg-transparent-pressed"
                         >
-                          <Icon
-                            aria-hidden
-                            className={clsx(
-                              "mt-v2-x0-5 size-[var(--roam-v2-icon-size-md)] shrink-0",
-                              inboxIcon(r) === "brand"
-                                ? "fill-v2-fg-brand text-v2-fg-brand"
-                                : "text-v2-fg-neutral",
-                            )}
-                          />
+                          <span className="flex size-v2-x10 shrink-0 items-center justify-center rounded-v2-full bg-v2-bg-neutral-muted">
+                            <Icon
+                              aria-hidden
+                              className="size-[var(--roam-v2-icon-size-md)] text-v2-fg-neutral"
+                            />
+                          </span>
                           <span className="flex min-w-0 flex-1 flex-col gap-v2-x0-5">
                             <span
                               className={clsx(
-                                "text-v2-t5 text-v2-fg-neutral",
-                                unread ? "font-v2-bold" : "font-v2-medium",
+                                "text-v2-t5",
+                                unread
+                                  ? "font-v2-bold text-v2-fg-neutral"
+                                  : "font-v2-regular text-v2-fg-neutral-muted",
                               )}
                             >
                               {r.title}
                             </span>
                             {r.body && (
-                              <span className="text-v2-t3 font-v2-medium text-v2-fg-neutral-muted">{r.body}</span>
+                              <span
+                                className={clsx(
+                                  "text-v2-t4 font-v2-regular",
+                                  unread
+                                    ? "text-v2-fg-neutral-muted"
+                                    : "text-v2-fg-neutral-subtle",
+                                )}
+                              >
+                                {r.body}
+                              </span>
                             )}
+                            <span className="text-v2-t2 font-v2-regular text-v2-fg-neutral-subtle">
+                              {inboxTimeLabel(r.createdAt)}
+                            </span>
                           </span>
-                          <span className="shrink-0 text-v2-t2 font-v2-medium text-v2-fg-neutral-muted">
-                            {inboxTimeLabel(r.createdAt)}
-                          </span>
-                          {unread && (
-                            <span className="sr-only">{label.inboxHasNew}</span>
+                          {unread ? (
+                            <span className="mt-v2-x1-5 size-v2-x2 shrink-0 rounded-v2-full bg-v2-bg-brand-solid">
+                              <span className="sr-only">
+                                {label.inboxHasNew}
+                              </span>
+                            </span>
+                          ) : (
+                            <span aria-hidden className="size-v2-x2 shrink-0" />
                           )}
                         </button>
                       </li>
@@ -166,7 +184,7 @@ export function InboxScreen() {
                 </ul>
               </section>
             ))}
-            <p className="text-v2-t3 font-v2-medium text-v2-fg-neutral-muted">{system.inboxFooter}</p>
+            <p className="text-v2-t2 font-v2-regular text-v2-fg-neutral-muted">{system.inboxFooter}</p>
           </>
         )}
       </div>

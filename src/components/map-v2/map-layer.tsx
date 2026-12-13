@@ -86,6 +86,7 @@ export const MapLayerV2 = memo(function MapLayerV2({
   heartIds,
   visitedIds,
   highlightIds,
+  markerOn,
   route,
 }: {
   ctx: MapLayerContext;
@@ -93,6 +94,8 @@ export const MapLayerV2 = memo(function MapLayerV2({
   visitedIds?: Set<string>;
   /** 편의시설 칩, 검색 결과처럼 지금 눈에 띄워야 하는 칸. 있으면 나머지는 흐리게. */
   highlightIds?: Set<string> | null;
+  /** 27-08 A: 켠 편의시설 칩이 표식(화장실, 출입구)이면 그 표식 둘레에 브랜드 테두리 2를 두른다(4 바깥). */
+  markerOn?: "toilet" | "entrance" | null;
   route?: RouteOverlay | null;
 }) {
   const {
@@ -215,6 +218,7 @@ export const MapLayerV2 = memo(function MapLayerV2({
       {floorplan &&
         wcMarkers(floorplan, fitScale).map((m, i) => (
           <g key={`wc-${i}`} {...uprightAnchor(m.x + m.w / 2, m.y + m.h / 2)}>
+            {markerOn === "toilet" && <MarkerRing m={m} />}
             <rect
               x={m.x}
               y={m.y}
@@ -238,6 +242,7 @@ export const MapLayerV2 = memo(function MapLayerV2({
       {floorplan &&
         entranceMarkers(floorplan, fitScale).map((m, i) => (
           <g key={`ent-${i}`} {...uprightAnchor(m.x + m.w / 2, m.y + m.h / 2)}>
+            {markerOn === "entrance" && <MarkerRing m={m} />}
             <rect
               x={m.x}
               y={m.y}
@@ -262,6 +267,27 @@ export const MapLayerV2 = memo(function MapLayerV2({
     </g>
   );
 });
+
+/**
+ * 27-08 A "고른 표식 테두리": 표식보다 4 바깥에 브랜드 선 2(Figma 30x22 표식에 38x30 테두리).
+ * 표식 크기는 배율에 따라 바뀌어(map-markers.ts) 둘레 간격도 표식 높이에 맞춰 줄인다.
+ */
+function MarkerRing({ m }: { m: { x: number; y: number; w: number; h: number } }) {
+  const gap = (m.h * 4) / 22;
+  const sw = (m.h * 2) / 22;
+  return (
+    <rect
+      x={m.x - gap}
+      y={m.y - gap}
+      width={m.w + gap * 2}
+      height={m.h + gap * 2}
+      rx={(m.h + gap * 2) / 2}
+      fill="none"
+      stroke={C("stroke-brand-solid")}
+      strokeWidth={sw}
+    />
+  );
+}
 
 /** 부스 칸 하나. 입력이 같으면 다시 그리지 않는다(이름 줄바꿈 계산 포함). */
 const BoothCell = memo(function BoothCell({

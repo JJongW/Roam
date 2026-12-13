@@ -84,7 +84,7 @@ export function HeartedBrandCard({
   return (
     <section className="flex flex-col gap-v2-x3">
       <h2 className="text-v2-t4 font-v2-bold text-v2-fg-neutral">{homeCopy.heartedFairsTitle}</h2>
-      <div className="flex flex-col overflow-hidden rounded-v2-r4 border border-v2-stroke-neutral-muted bg-v2-bg-layer-floating shadow-v2-s1">
+      <div className="flex flex-col overflow-hidden rounded-v2-r4 bg-v2-bg-neutral-muted">
         {fair.coverImageUrl && (
           // eslint-disable-next-line @next/next/no-img-element -- 표지는 외부 주소가 제각각이라 next/image 도메인 목록에 다 넣을 수 없다
           <img src={fair.coverImageUrl} alt="" className="aspect-video w-full bg-v2-bg-neutral-weak object-cover" />

@@ -14,8 +14,8 @@ import type { FairGroup } from "@/lib/me/view";
 const VERDICTS: VerdictValue[] = ["good", "ok", "bad"];
 
 /**
- * 끝난 박람회 평가 묻기 카드. 홈(11-08 M3)과 마이페이지(11-10 M6)가 같이 쓴다(Figma 11-08 생김새).
- * - 로미는 왼쪽(동행자가 묻는다). "평가 남기기"는 다녀오신 곳 시트를 연다.
+ * 끝난 박람회 평가 묻기 카드. 홈(11-08 M3)에서만 묻는다(12-11 Ted: 마이페이지는 남긴 기록만 보여 준다).
+ * - 27-05 A(12-12): 상자 안 로미 없이 제목, 본문, 단추만. "평가 남기기"는 다녀오신 곳 시트를 연다.
  * - "나중에 할게요"를 누르면 그 박람회에서는 다시 묻지 않는다(iOS와 같은 키). 재촉하지 않는다(§5).
  * - 보이면 ended_fair_entry_shown(variant m3), 누르면 ended_fair_entry_tap. iOS와 같다.
  */
@@ -40,13 +40,12 @@ export function VerdictAskCard({
 
   return (
     <>
-      <section className="flex flex-col gap-v2-x3 rounded-v2-r4 border border-v2-stroke-neutral-muted bg-v2-bg-layer-floating p-v2-x4 shadow-v2-s1">
-        <div className="flex items-start gap-v2-x3">
-          <RomiAvatar size="md" />
-          <div className="flex min-w-0 flex-col gap-v2-x0-5 font-v2-medium">
-            <p className="text-v2-t5 text-v2-fg-neutral">{homeCopy.howWas(group.fair.name)}</p>
-            <p className="text-v2-t3 text-v2-fg-neutral-muted">{homeCopy.pickRemembered}</p>
-          </div>
+      <section className="flex flex-col gap-v2-x3 rounded-v2-r4 bg-v2-bg-neutral-muted p-v2-x4">
+        {/* 27-05 A(12-12 Ted): 상자 안 로미를 뺐다. 바로 위 홈 머리에 로미가 있어 같은 그림이 두 번 붙어 보였다.
+            묻는 이는 머리의 로미로 읽힌다. 상자 면은 27-01 A(테두리, 그림자 없이 면 색만). */}
+        <div className="flex min-w-0 flex-col gap-v2-x0-5 font-v2-medium">
+          <p className="text-v2-t5 text-v2-fg-neutral">{homeCopy.howWas(group.fair.name)}</p>
+          <p className="text-v2-t3 text-v2-fg-neutral-muted">{homeCopy.pickRemembered}</p>
         </div>
         <div className="flex items-center gap-v2-x2">
           <button

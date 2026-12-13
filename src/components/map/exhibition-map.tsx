@@ -192,6 +192,12 @@ export interface MapHandle {
        *  맞춘다. 카드가 뜨면서 아래 띠가 높아질 때 화면 쪽에서 한 번 더 부르지 않게 엔진이 맡는다.
        *  진행 중인 이동은 새로 시작하지 않고 목표만 바꿔 이어 간다. */
       keepWhileSelected?: string;
+      /** `keepWhileSelected`와 같은 일을 부스 선택 대신 `keepKey` 값으로 한다. 지도 위에 떠 있는 로미 답(7-05)처럼
+       *  선택한 부스가 없는 초점이 그 답이 떠 있는 동안 새 띠에 다시 맞춰지게 한다. */
+      keepWhile?: string;
+      /** 이미 더 가까이 보고 있으면 배율은 두고 가운데만 옮긴다(iOS `FocusRequest` exact false,
+       *  `keepScaleIfCloser`). 로미 편의시설 답(7-05)이 쓴다. */
+      keepCloser?: boolean;
       /** 이 부스 하나로 간다(찾기에서 고르기, 지도에서 보기). `r`은 `boothFocusBox(cell)`이다. 부스를 띠
        *  가운데 두고, 번호가 읽히는 배율까지 다가가고, 이미 더 가까이 보고 있으면 배율은 둔다(`booth-focus.ts`). */
       cell?: BoothCell;
@@ -214,6 +220,8 @@ interface MapProps {
   categories: Category[];
   halls?: Hall[];
   selectedId?: string | null;
+  /** 떠 있는 답의 열쇠. 마지막 초점의 `keepWhile`과 같으면 여백이 바뀔 때 같은 상자를 다시 맞춘다. */
+  keepKey?: string | null;
   mustIds?: string[];
   curiousIds?: string[];
   passIds?: string[];
@@ -283,6 +291,7 @@ export function ExhibitionMap({
   categories,
   halls = NO_HALLS,
   selectedId,
+  keepKey = null,
   mustIds = [],
   curiousIds = [],
   passIds = [],
@@ -449,6 +458,8 @@ export function ExhibitionMap({
   const lastFocus = useRef<{
     r: { x: number; y: number; w: number; h: number };
     opts?: Parameters<MapHandle["focusRect"]>[1];
+    /** 요청한 그때 보이던 배율(`keepCloser`가 견준다). 다시 맞출 때도 이 값과 견준다. */
+    shownScale: number;
   } | null>(null);
 
   const zoomLevelRef = useRef<number | null>(null);
@@ -1246,7 +1257,13 @@ export function ExhibitionMap({
           offset: clampOffset(cam.offset, cam.scale),
         };
       } else {
-        const s = clamp(want, minScale(), maxScale());
+        // keepCloser: 요청한 그때 보이던 배율이 더 가까우면 그 배율을 둔다(iOS keepScaleIfCloser).
+        const from = lastFocus.current?.shownScale ?? shown.current.scale;
+        const s = clamp(
+          opts?.keepCloser ? Math.max(want, from) : want,
+          minScale(),
+          maxScale(),
+        );
         const y = safeInsets
           ? safe.top + safe.h / 2 - c.y * s
           : focusCenterY(el, c.y, s);
@@ -1301,7 +1318,7 @@ export function ExhibitionMap({
         );
       },
       focusRect: (r, opts) => {
-        lastFocus.current = { r, opts };
+        lastFocus.current = { r, opts, shownScale: shown.current.scale };
         focusTo(r, opts);
       },
     }),
@@ -1323,7 +1340,10 @@ export function ExhibitionMap({
       return;
     }
     const f = lastFocus.current;
-    if (f?.opts?.keepWhileSelected && f.opts.keepWhileSelected === selectedId)
+    if (
+      (f?.opts?.keepWhileSelected && f.opts.keepWhileSelected === selectedId) ||
+      (f?.opts?.keepWhile && f.opts.keepWhile === keepKey)
+    )
       focusTo(f.r, f.opts, "refit");
     // selectedId는 여백이 바뀐 그 순간의 값만 본다(선택이 바뀔 때 다시 맞추지 않는다).
     // eslint-disable-next-line react-hooks/exhaustive-deps

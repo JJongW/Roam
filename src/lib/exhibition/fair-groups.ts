@@ -58,8 +58,22 @@ export function groupFairs(entries: FairEntry[], today: string): FairGroups {
   };
 }
 
-/** 20-01 홈의 "그 밖" 자리 수. 곧 열려요는 전부, 나머지는 세 곳 정도(11-20 Ted). */
+/**
+ * 20-01 홈의 묶음마다 보이는 자리 수(11-20 Ted). 곧 열려요도 끝난 박람회처럼 세 곳까지만 보이고
+ * 바로 아래 "전체 보기"로 박람회 전체(20-02)의 곧 열려요 묶음을 연다(UI 27-03, 12-11 Ted).
+ */
 export const HOME_OTHERS = 3;
+
+/** 홈의 곧 열려요: 여는 날이 빠른 세 곳. 넘치면 `more`가 참이고 "전체 보기"를 붙인다(27-03). */
+export function homeUpcoming(groups: FairGroups): {
+  shown: FairEntry[];
+  more: boolean;
+} {
+  return {
+    shown: groups.upcoming.slice(0, HOME_OTHERS),
+    more: groups.upcoming.length > HOME_OTHERS,
+  };
+}
 
 /** 홈에 보일 열린 곳과 끝난 곳. 열린 곳을 먼저 채우고 남는 자리를 최근에 끝난 곳으로 채운다. */
 export function homeOthers(groups: FairGroups): { open: FairEntry[]; ended: FairEntry[] } {

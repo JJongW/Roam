@@ -112,6 +112,10 @@ export const V2_FILES = [
   "src/components/home/all-fairs.tsx",
   "src/components/home/hearted-brands.tsx",
   "src/components/home/verdict-ask.tsx",
+  // UI 27-04 A 머리 끈
+  "src/components/home/home-head-band.tsx",
+  // UI 27-08 A 편의시설 칩 카드
+  "src/components/map-v2/facility-card.tsx",
   "src/components/common/offline-band.tsx",
   // UI 5-04, 5-07 로그인 시트(지금 화면 위)와 /login 페이지
   "src/components/auth/login-panel.tsx",
