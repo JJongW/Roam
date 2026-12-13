@@ -17,6 +17,12 @@ vi.mock("@/lib/analytics/app-track", async (orig) => ({
 import { LoginSheet } from "./login-sheet";
 import { useAuthStore } from "@/lib/stores/auth";
 import { label, system } from "@/lib/copy/v1";
+import { ROMI_LINES } from "@/lib/romi/romi-lines.generated";
+
+// 28-08b 로그인 안내 머리는 로미 말 라이브러리 login-prompt.sheet 세 벌 중 하나다(이 브라우저 기억으로 돌려 쓴다).
+const SHEET_TITLES = ROMI_LINES["login-prompt"].items
+  .find((it) => it.id === "login-prompt.sheet")!
+  .lines.map((l) => l.text);
 
 beforeEach(() => {
   pathname = "/exhibitions/fair/map";
@@ -29,7 +35,7 @@ describe("LoginSheet (UI 5-04, 5-07 지금 화면 위 시트)", () => {
     render(<LoginSheet />);
     expect(screen.queryByRole("dialog")).toBeNull();
     act(() => useAuthStore.getState().openLogin("heart_snackbar"));
-    expect(screen.getByRole("heading").textContent).toBe(system.loginSheetTitle);
+    expect(SHEET_TITLES).toContain(screen.getByRole("heading").textContent);
     expect(track).toHaveBeenCalledWith(
       "screen_view",
       expect.objectContaining({ props: { source: "heart_snackbar" } }),
@@ -44,7 +50,7 @@ describe("LoginSheet (UI 5-04, 5-07 지금 화면 위 시트)", () => {
     act(() => useAuthStore.getState().openLogin("recap", "exchange"));
     expect(screen.getByRole("heading").textContent).toBe(system.loginFailedTitle);
     act(() => useAuthStore.getState().openLogin("recap", "denied"));
-    expect(screen.getByRole("heading").textContent).toBe(system.loginSheetTitle);
+    expect(SHEET_TITLES).toContain(screen.getByRole("heading").textContent);
   });
 
   it("/login 페이지 위에는 겹치지 않는다", () => {

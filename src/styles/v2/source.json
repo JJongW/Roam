@@ -1,17 +1,17 @@
 {
   "$comment": "디자인 시스템 v2 웹 산출물의 출처. 손으로 고치지 않는다. 커밋을 바꾸려면 commit만 고치고 `npm run tokens:sync`를 돌린다. sha256은 sync가 쓴다.",
   "repo": "JJongW/Roam-design",
-  "commit": "eff8f9d71c427024c4389f71644e988644fdb08e",
+  "commit": "5f485a6e626d64a44e542ae9f31e05f11c85f51b",
   "files": [
     {
       "from": "dist/web/v2/tokens.css",
       "to": "src/styles/v2/tokens.css",
-      "sha256": "9e1262df8baf6e072488cf9925af6cd92934ded58eda66a10426ab7f47d37f01"
+      "sha256": "eb5ab62c7800720e842b1553767be8c3db32cde34514eb266275be0218e4b314"
     },
     {
       "from": "dist/web/v2/theme.css",
       "to": "src/styles/v2/theme.css",
-      "sha256": "77af2e94f390948395506814788f2a3c58a02e2559a1997b0691922b1abd17c0"
+      "sha256": "897cbe7c620990c8a35ef0ac2d5b37819a31885d372cca71af11685c8ae55a06"
     }
   ]
 }

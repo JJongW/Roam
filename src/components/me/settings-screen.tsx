@@ -7,6 +7,7 @@ import {
   Footprints,
   Heart,
   LogOut,
+  MessageCircleOff,
   MessageSquareText,
   ShieldCheck,
   Trash2,
@@ -23,7 +24,8 @@ import { useBoothMeta } from "@/lib/me/use-booth-meta";
 import { feedback, label, system } from "@/lib/copy/v1";
 import { SCREEN, track } from "@/lib/analytics/app-track";
 import { providerName } from "@/lib/me/view";
-import { GroupLabel, InfoRow, MePage, PageTitle } from "./me-ui";
+import { romiProactiveOff, setRomiProactiveOff } from "@/lib/romi/memory";
+import { GroupLabel, InfoRow, MePage, PageTitle, SwitchRow } from "./me-ui";
 
 /**
  * 15-01 설정. 웹에 있는 것만 둔다.
@@ -59,6 +61,13 @@ export function SettingsScreen() {
     visitedIds.map((id) => meta[id]?.exhibitionId).filter(Boolean),
   ).size;
   const brandCount = Object.keys(brandHearts).length;
+  // 28-06 로미가 먼저 말 걸지 않기(기본 꺼짐). 이 브라우저에 둔다(기기 저장).
+  const [romiQuiet, setRomiQuiet] = useState(false);
+  useEffect(() => {
+    // 브라우저 저장소(외부 상태)를 읽은 결과다.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setRomiQuiet(romiProactiveOff());
+  }, []);
   const provider = providerName(user?.provider);
 
   return (
@@ -73,6 +82,18 @@ export function SettingsScreen() {
           href="/me/profile"
         />
       )}
+
+      {/* 28-06 "로미" 묶음: 웹 설정엔 지도 묶음이 없어 내 기록 위에 둔다(Figma는 지도 묶음 아래, 내 기록 위). */}
+      <GroupLabel>{label.romiGroup}</GroupLabel>
+      <SwitchRow
+        icon={MessageCircleOff}
+        title={label.romiQuiet}
+        on={romiQuiet}
+        onChange={(on) => {
+          setRomiQuiet(on);
+          setRomiProactiveOff(on);
+        }}
+      />
 
       <GroupLabel>{label.myRecords}</GroupLabel>
       {/* 로그인 전에도 이 브라우저의 하트로 연다(12-13 Ted). 숫자는 브랜드 하트 저장소만 센다(로그인 전 부스 하트의

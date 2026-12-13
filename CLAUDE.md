@@ -207,6 +207,11 @@ framer-motion · zustand · Zod · Supabase(Postgres) · Google Gemini(@google/g
 - 가치 slug 단일 소스 `src/lib/values/index.ts`. 8개 밖의 값은 `/api/me/values`가 400.
 - 취향 정확도는 `getTasteAccuracy`(booth_note 집계). 예전 `tasteProgress`는 삭제됐다.
 
+## 로미 말 라이브러리 (2026-12-13 Ted 결정)
+- 로미가 하는 말(먼저 거는 한 줄, 기다림, 로그인 안내, 찾기 결과 없음, 시트 머리, 온보딩 소개)은 Roam-design `docs/content/romi-lines/`에서만 받는다. 웹에 로미 문장을 새로 쓰지 않는다.
+- 사본: `src/lib/romi/romi-lines.generated.ts`(손으로 고치지 않음), 고정 커밋 `src/lib/romi/romi-lines.source.json`. `npm run romi-lines:sync -- --commit <sha>`, `romi-lines:check`.
+- 부르는 곳은 `src/lib/romi/memory.ts`(기억은 이 브라우저 localStorage, "로미가 먼저 말 걸지 않기" 포함). 결정: `docs/decisions/2026-12-13_UI28-로미-다시-웹.md`.
+
 ## 디자인 시스템 v2 (2026-11-18 Ted 결정)
 - **웹은 디자인 값을 Roam-design에서만 받는다.** 웹 안에 색, 간격, 글자, 둥글기, 그림자 값을 새로 정의하지 않는다.
   없는 토큰은 Roam-design `tokens/v2/*.json`에 PR로 먼저 더하고, `npm run tokens:sync -- --commit <sha>`로 받는다.

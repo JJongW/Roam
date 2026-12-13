@@ -84,6 +84,8 @@ export const system = {
   /** 5-08 */
   heartRemoved: (name: string) => `‘${name}’ 하트를 뺐어요.`,
   heartLeft: "하트를 남겼어요",
+  /** 28-07b 그날 두 번째 다녀왔어요부터는 로미 없이 서비스 스낵바만(로미 한 줄은 그날 첫 번째에만). */
+  visitSaved: (name: string) => `‘${name}’, 다녀온 곳에 남겼어요.`,
   /** 6-06 */
   visitRemoved: (name: string, hadVerdict: boolean) =>
     hadVerdict
@@ -362,6 +364,17 @@ export const label = {
   disappears: "사라지는 것",
   goneHearts: "하트 남긴 부스와 브랜드",
   goneVisits: "다녀온 기록과 평가",
+  // UI 28 로미 다시(12-13 Ted). 라벨(버튼, 묶음 머리, 알약 평소 글)만 여기 둔다. 로미가 하는 말은
+  // 로미 말 라이브러리(src/lib/romi/romi-lines.generated.ts)에서만 받는다.
+  /** 28-03 알약 평소 글(Q3 B). 홀 이름 대신 부를 수 있다는 말. */
+  askRomi: "로미에게 물어보기",
+  /** 28-03b 로미 시트 맨 위 묶음 머리 */
+  justSaid: "방금 한 말",
+  /** 28-05b 다른 홀에 있을 때 그 홀로 옮기기 */
+  hallSee: (hall: string) => `${hall} 보기`,
+  /** 28-06 설정 묶음 머리와 줄 */
+  romiGroup: "로미",
+  romiQuiet: "로미가 먼저 말 걸지 않기",
 } as const;
 
 /**

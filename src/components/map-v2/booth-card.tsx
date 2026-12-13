@@ -4,7 +4,6 @@ import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { clsx } from "clsx";
-import { RomiAvatar } from "@/components/v2/romi-avatar";
 import { HeartButton } from "@/components/v2/heart-button";
 import { VisitedPill } from "@/components/v2/visited-pill";
 import { CategoryChip } from "@/components/v2/category-chip";
@@ -20,7 +19,7 @@ import { boothPreviewOf, useBoothPreviewStore } from "@/lib/stores/booth-preview
 /**
  * UI 4-01 부스 카드(Figma 3-02 아래 카드, 3008:1032).
  * - 카드는 정보만이고, 자세한 건 "자세히"로 상세(11-10).
- * - 윗선 가운데 로미(동행자, 곁에 있다), 오른쪽 다녀왔어요 알약(V4).
+ * - 윗선 오른쪽 다녀왔어요 알약(V4). 윗선 가운데 로미 얼굴은 뺐다(말이 없는 얼굴, UI 28-02 Q2 12-13 Ted).
  * - 하트는 이름 줄 오른쪽. 하트와 다녀왔어요는 따로다.
  * - 길 안내(UI 9): 열린 날이고 배치도가 있을 때만 "길 안내" 버튼(`onRoute`). 원할 때만 쓰는 도구다(§4).
  * - 9-06 도착하면 위치 줄 아래 "A홀 A13 도착했어요, 천천히 둘러보세요"(`arrivedLine`). 다녀왔어요는 켜지 않는다.
@@ -136,10 +135,6 @@ export function BoothCardV2({
         aria-label={booth.name}
         className="pointer-events-auto relative mt-v2-x5 flex flex-col gap-v2-x3 rounded-[var(--roam-v2-trial-radius-card-1)] border border-v2-stroke-neutral-muted bg-v2-bg-layer-floating p-v2-x4 pt-v2-x6 shadow-v2-s2"
       >
-        <RomiAvatar
-          size="md"
-          className="absolute left-1/2 top-0 -translate-x-1/2 -translate-y-1/2"
-        />
         {!beforeOpen && (
           <VisitedPill
             on={s.visited}
