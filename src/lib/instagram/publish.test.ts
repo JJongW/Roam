@@ -380,6 +380,22 @@ describe("runPublishCli --preview(관리자 승인 미리보기, 0090)", () => {
   }
   const run = (deps: CliDeps, extra: string[]) => runPublishCli(["--dir", "d", "--caption", "c", "--preview", ...extra], deps);
 
+  it("썸네일을 만들 수 있으면 장마다 thumb/NN.jpg도 올린다(관리자 카드뉴스 뷰, egress 한도)", async () => {
+    const preview = { ...previewDeps(), thumbnail: vi.fn(async () => new Uint8Array([1])) };
+    const { deps } = cliDeps(slides(2), { preview });
+    expect(await run(deps, ["--no-brands", "--episode", EP])).toBe(0);
+    expect(preview.upload.mock.calls.map((c) => c[0])).toEqual([
+      "newyear-store-2026-6/20261208T050203Z/01.jpg",
+      "newyear-store-2026-6/20261208T050203Z/thumb/01.jpg",
+      "newyear-store-2026-6/20261208T050203Z/02.jpg",
+      "newyear-store-2026-6/20261208T050203Z/thumb/02.jpg",
+      "newyear-store-2026-6/20261208T050203Z/caption.txt",
+    ]);
+    // 승인 대조에 쓰는 장 경로에는 썸네일이 들어가지 않는다.
+    const row = (preview.save.mock.calls[0] as unknown as [string, { slidePaths: string[] }])[1];
+    expect(row.slidePaths).toEqual(["newyear-store-2026-6/20261208T050203Z/01.jpg", "newyear-store-2026-6/20261208T050203Z/02.jpg"]);
+  });
+
   it("인스타 API와 공개 버킷을 부르지 않고 20장까지 비공개로 올려 지문과 함께 남긴다", async () => {
     const files = slides(20);
     const preview = previewDeps();
