@@ -308,3 +308,5 @@ npx eslint <changed paths>
 ```
 - 모든 커밋/PR은 이유를 `docs/decisions/`에 기록한다. `/why` 스킬은 이 레포에 없고 Roam-ios에만 있다
   (`../Roam-ios/.claude/skills/why/SKILL.md`). 양식이 필요하면 그 파일을 읽는다.
+- PR 본문, 커밋 메시지, `docs/decisions/`의 "왜"는 그 방식을 고른 이유(제약, 사실 근거, 고른 안과 버린 안의 단점)를 쓴다.
+  Ted의 요청 원문을 따옴표로 옮기거나 "~라고 함"으로 요약해 이유 자리에 두지 않는다. 결정 출처는 "2026-12-13 Ted 결정"처럼 날짜만 적는다.
