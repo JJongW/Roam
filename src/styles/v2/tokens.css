@@ -186,6 +186,9 @@
   --roam-v2-color-value-inspiration: #837dba;
   --roam-v2-color-value-rest: #867482;
   --roam-v2-color-romi-ink: #14161a;
+  --roam-v2-color-romi-circle: #ffffff;
+  --roam-v2-color-romi-circle-border: #00000010;
+  --roam-v2-color-romi-line: #14161a;
   --roam-v2-color-shadow-s1: #00000014;
   --roam-v2-color-shadow-s2: #0000001a;
   --roam-v2-color-shadow-s3: #0000001f;
@@ -568,6 +571,9 @@
   --roam-v2-color-value-inspiration: #aea8e8;
   --roam-v2-color-value-rest: #b7a4b3;
   --roam-v2-color-romi-ink: #14161a;
+  --roam-v2-color-romi-circle: #ffffff00;
+  --roam-v2-color-romi-circle-border: #ffffff00;
+  --roam-v2-color-romi-line: #ffffff;
   --roam-v2-color-shadow-s1: #00000080;
   --roam-v2-color-shadow-s2: #000000ad;
   --roam-v2-color-shadow-s3: #000000cc;
