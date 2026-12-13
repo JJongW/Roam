@@ -9,29 +9,50 @@ import { homeCopy } from "@/lib/copy/home";
 import { label } from "@/lib/copy/v1";
 import { SCREEN, track } from "@/lib/analytics/app-track";
 import type { BrandHeartView } from "@/lib/brands/hearts";
+import { loadGuestBrandHearts } from "@/lib/brands/guest-hearts";
+import { loadBrandHearts, useBrandHeartStore } from "@/lib/stores/brand-hearts";
+import { isHearted, useVisitStore } from "@/lib/stores/visit";
 
 /**
- * 하트 남긴 브랜드가 나오는 박람회(UI 2-05). 브랜드 하트 목록은 계정에만 있어(19 A, 11-17) 로그인한 분만.
+ * 하트 남긴 브랜드가 나오는 박람회(UI 2-05).
+ * - 로그인한 분: 계정 목록(GET /api/me/brand-hearts, 19 A, 11-17).
+ * - 로그인 안 한 분: 이 브라우저의 하트(부스 하트의 대표 브랜드 + 브랜드 하트)로 공개 API를 부른다(12-13 Ted,
+ *   lib/brands/guest-hearts.ts). 브랜드마다 가장 먼저 열리는 박람회 하나만 안다.
  * 못 불러오면 조용히 없다(홈을 막지 않는다).
  */
 export function useHeartedBrands(signedIn: boolean) {
   const [bySlug, setBySlug] = useState<Record<string, string[]>>({});
   useEffect(() => {
-    if (!signedIn) return;
     let alive = true;
-    api
-      .get<{ data: BrandHeartView[] }>("/api/me/brand-hearts")
-      .then((r) => {
-        if (!alive) return;
-        const out: Record<string, string[]> = {};
-        for (const v of r.data)
-          for (const u of v.upcoming) {
-            const list = (out[u.exhibition.slug] ??= []);
-            if (v.name && !list.includes(v.name)) list.push(v.name);
-          }
-        setBySlug(out);
+    const add = (out: Record<string, string[]>, slug: string, name: string) => {
+      const list = (out[slug] ??= []);
+      if (name && !list.includes(name)) list.push(name);
+    };
+    if (signedIn) {
+      api
+        .get<{ data: BrandHeartView[] }>("/api/me/brand-hearts")
+        .then((r) => {
+          if (!alive) return;
+          const out: Record<string, string[]> = {};
+          for (const v of r.data) for (const u of v.upcoming) add(out, u.exhibition.slug, v.name);
+          setBySlug(out);
+        })
+        .catch(() => {});
+    } else {
+      loadBrandHearts();
+      const records = useVisitStore.getState().records;
+      loadGuestBrandHearts({
+        heartedBoothIds: Object.keys(records).filter((id) => isHearted(records[id])),
+        brandHeartIds: Object.keys(useBrandHeartStore.getState().hearts),
       })
-      .catch(() => {});
+        .then((brands) => {
+          if (!alive) return;
+          const out: Record<string, string[]> = {};
+          for (const b of brands) if (b.next) add(out, b.next.fair.slug, b.name);
+          setBySlug(out);
+        })
+        .catch(() => {});
+    }
     return () => {
       alive = false;
     };
@@ -43,15 +64,21 @@ export function HeartedBrandCard({
   entry,
   names,
   today,
+  signedIn,
 }: {
   entry: FairEntry | null;
   names: string[];
   today: string;
+  signedIn: boolean;
 }) {
   const ok = !!entry && entry.openable && today <= entry.fair.endDate;
   useEffect(() => {
-    if (ok) track("screen_view", { screen: SCREEN.homeLoggedIn, props: { brand_count: names.length } });
-  }, [ok, names.length]);
+    if (ok)
+      track("screen_view", {
+        screen: SCREEN.homeLoggedIn,
+        props: { brand_count: names.length, signed_in: signedIn },
+      });
+  }, [ok, names.length, signedIn]);
   if (!ok || !entry) return null;
   const { fair } = entry;
   return (
