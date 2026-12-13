@@ -1,6 +1,6 @@
 import { uid, shortId } from "@/lib/utils";
 import { buildReviewQueue, checkReplacement, collectTagPaths, planVerdict, searchTaxonomy, type TaxonomySearchOpts } from "@/lib/tags/review";
-import type { TagCandidateResult, TagVerdictResult } from "@/lib/repositories/types";
+import type { PrimaryBrandLink, TagCandidateResult, TagVerdictResult } from "@/lib/repositories/types";
 import type { ExhibitorPlan, Ref } from "@/lib/exhibitor/plan";
 import { exhibitionIdFor } from "@/lib/exhibition/id";
 import { isBoothPlaced } from "@/lib/exhibition/openable";
@@ -860,16 +860,18 @@ export class MockRepository implements Repository {
     return st.profileFields.length < before;
   }
 
-  async listPrimaryBrandLinks(
-    boothIds: string[],
-  ): Promise<Record<string, { exhibitorId: string; participantId: string }>> {
+  async listPrimaryBrandLinks(boothIds: string[]): Promise<Record<string, PrimaryBrandLink>> {
     const gph = store().exhibitorGraph;
     const want = new Set(boothIds);
-    const out: Record<string, { exhibitorId: string; participantId: string }> = {};
+    const out: Record<string, PrimaryBrandLink> = {};
     for (const a of gph.assignments) {
       if (a.role !== "primary" || !want.has(a.boothId)) continue;
       const p = gph.participants.find((x) => x.id === a.participantId);
-      if (p) out[a.boothId] = { exhibitorId: p.exhibitorId, participantId: p.id };
+      if (!p) continue;
+      const link: PrimaryBrandLink = { exhibitorId: p.exhibitorId, participantId: p.id };
+      const name = gph.exhibitors.find((e) => e.id === p.exhibitorId)?.canonicalName;
+      if (name) link.exhibitorName = name;
+      out[a.boothId] = link;
     }
     return out;
   }
@@ -2781,7 +2783,7 @@ export class MockRepository implements Repository {
         exhibition: e
           ? { id: e.id, slug: e.slug, name: e.name, venue: e.venue, startDate: e.startDate, endDate: e.endDate }
           : null,
-        brand: l ? { ...l, name: names[l.exhibitorId] ?? "" } : null,
+        brand: l ? { exhibitorId: l.exhibitorId, participantId: l.participantId, name: names[l.exhibitorId] ?? "" } : null,
       };
     });
   }

@@ -146,6 +146,9 @@ export interface ListBoothQuery {
  */
 export type AdminRead = { asAdmin?: boolean };
 
+/** 부스의 대표 브랜드 연결. exhibitorName은 브랜드(exhibitor) 이름 — 못 읽으면 없다. */
+export type PrimaryBrandLink = { exhibitorId: string; participantId: string; exhibitorName?: string };
+
 /** 태그 판단 결과. 다른 태그로 바꿀 수 없으면 이유를 준다(lib/tags/review.ts checkReplacement). */
 export type TagVerdictResult<T> =
   | { ok: true; tag: T }
@@ -354,10 +357,9 @@ export interface Repository {
     photos: Record<string, ProfileField>;
     permissions: Record<string, { status: BrandContactStatus; allowedUse: string[] }>;
   }>;
-  /** 부스 → 대표(primary) 참가와 브랜드. 배정 없는 부스는 빠진다. 실패는 throw. */
-  listPrimaryBrandLinks(
-    boothIds: string[],
-  ): Promise<Record<string, { exhibitorId: string; participantId: string }>>;
+  /** 부스 → 대표(primary) 참가와 브랜드. 배정 없는 부스는 빠진다. 브랜드 이름은 같은 조회의 조인으로 붙고,
+   *  못 읽으면 키가 없다. 실패는 throw. */
+  listPrimaryBrandLinks(boothIds: string[]): Promise<Record<string, PrimaryBrandLink>>;
 
   listEnrichmentCandidates(opts?: {
     exhibitionId?: string;
