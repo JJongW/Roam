@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Floorplan } from "@/lib/floorplans";
+import { FLOORPLANS, VENUE_OF, type Floorplan } from "@/lib/floorplans";
 import { heartedByHall, heartedOnTheWay, nearestEntrance, nextStop, routePath } from "./guide";
 
 // 홀 둘(A 왼쪽, B 오른쪽). A홀에 부스 세 줄, 가운데 통로.
@@ -39,9 +39,39 @@ describe("routePath", () => {
       }
     }
   });
-  it("출발을 모르면 가까운 출입구에서", () => {
+  it("출발을 모르면 가까운 출입구 앞 통로에서", () => {
     const pts = routePath(fp, undefined, "A4")!;
-    expect(pts[0]).toEqual({ x: 240, y: 495 });
+    expect(Math.hypot(pts[0].x - 240, pts[0].y - 495)).toBeLessThan(40);
+  });
+  it("모든 구간이 가로나 세로다(직각)", () => {
+    for (const [f, t] of [["A1", "A5"], [undefined, "A2"], ["A4", "A3"]] as const) {
+      const pts = routePath(fp, f, t)!;
+      for (let i = 1; i < pts.length; i++) {
+        const straight = Math.abs(pts[i].x - pts[i - 1].x) < 0.001 || Math.abs(pts[i].y - pts[i - 1].y) < 0.001;
+        expect(straight).toBe(true);
+      }
+    }
+  });
+  it("끝은 도착 부스 안이 아니라 면 가운데 앞 통로", () => {
+    // A1 → A3: A2를 돌아 A3 아래 면(가운데 x=380) 앞에서 끝난다.
+    const pts = routePath(fp, "A1", "A3")!;
+    const e = pts[pts.length - 1];
+    const a3 = fp.booths[2];
+    expect(Math.abs(e.x - a3.x) < a3.w / 2 && Math.abs(e.y - a3.y) < a3.h / 2).toBe(false);
+    expect(e.x).toBeCloseTo(a3.x, 3);
+  });
+  it("부스에서 출발하면 출발도 그 부스 면 가운데 앞", () => {
+    const pts = routePath(fp, "A4", "A5")!;
+    const a4 = fp.booths[3];
+    const s = pts[0];
+    expect(Math.abs(s.x - a4.x) < a4.w / 2 && Math.abs(s.y - a4.y) < a4.h / 2).toBe(false);
+    expect(Math.abs(s.x - a4.x) < 0.001 || Math.abs(s.y - a4.y) < 0.001).toBe(true);
+  });
+  it("통로 가운데로 간다: 위 줄과 아래 줄 사이 통로(y 130~270)의 가운데 y=200", () => {
+    const pts = routePath(fp, "A4", "A5")!;
+    // A4 → A5는 같은 줄이라 위나 아래 통로로 돈다. 위로 돌면 가운데 y=200을 지난다.
+    const ys = pts.map((p) => p.y);
+    if (ys.some((y) => y < 270)) expect(ys).toContain(200);
   });
   it("배치도에 없는 부스면 null", () => {
     expect(routePath(fp, undefined, "Z9")).toBeNull();
@@ -88,5 +118,30 @@ describe("routePath 끝", () => {
     const pts = routePath(fp, undefined, "A4")!;
     const last = pts[pts.length - 1];
     expect(Math.abs(last.x - 100) < 40 && Math.abs(last.y - 300) < 30).toBe(false);
+  });
+});
+
+describe("routePath — 새해 준비상점(킨텍스 6홀) 실제 도면", () => {
+  // iOS #329와 같은 도면. 출입구 → B44(스크린샷 07)와 부스 사이 구간들.
+  const ny = FLOORPLANS["newyear-store-2026"];
+  const upm = VENUE_OF["newyear-store-2026"]?.unitsPerMeter;
+  const pairs: [string | undefined, string][] = [
+    [undefined, "B44"], [undefined, "A01"], [undefined, "E68"], ["B44", "D25"],
+    ["A01", "C29"], ["E08", "B82"], ["C09", "E48"], ["D05", "A31"],
+  ];
+  it.each(pairs)("%s → %s: 직각, 부스를 지나지 않고, 도착 부스 밖에서 끝난다", (from, to) => {
+    const pts = routePath(ny, from, to, upm)!;
+    expect(pts).not.toBeNull();
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1];
+      const b = pts[i];
+      expect(Math.abs(a.x - b.x) < 0.001 || Math.abs(a.y - b.y) < 0.001).toBe(true);
+      for (let s = 0; s <= 20; s++) {
+        const x = a.x + ((b.x - a.x) * s) / 20;
+        const y = a.y + ((b.y - a.y) * s) / 20;
+        const hit = ny.booths.find((c) => Math.abs(x - c.x) < c.w / 2 - 0.5 && Math.abs(y - c.y) < c.h / 2 - 0.5);
+        expect(hit?.code).toBeUndefined();
+      }
+    }
   });
 });

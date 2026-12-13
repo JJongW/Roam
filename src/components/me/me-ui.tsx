@@ -322,7 +322,9 @@ export function SwitchRow({
         aria-hidden
         className={clsx(
           "flex h-v2-x8 w-v2-x13 shrink-0 items-center rounded-v2-full p-v2-x1 transition-colors",
-          on ? "justify-end bg-v2-bg-brand-solid" : "justify-start bg-v2-bg-neutral-muted",
+          // 꺼짐 바탕은 Figma UI/설정 줄 "끝=토글 끔"(3003:4442)이 묶은 palette.gray-400(라이트 #dcdee3, 다크 #393d46).
+          // 예전 bg-neutral-muted(#f7f8f9)는 Switchmark 단독 변형(2613:2974) 값이라 흰 바탕에서 거의 안 보였다(12-13).
+          on ? "justify-end bg-v2-bg-brand-solid" : "justify-start bg-[var(--roam-v2-color-palette-gray-400)]",
         )}
       >
         <span className="size-v2-x6 rounded-v2-full bg-v2-fg-on-brand-solid shadow-v2-s1" />
