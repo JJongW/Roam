@@ -1,6 +1,7 @@
 import "server-only";
 import { isPostedEpisode } from "@/lib/card-news/approval";
 import type { Repository } from "@/lib/repositories/types";
+import { withRunMemo } from "@/lib/repositories/read-memo";
 import type { BoothListItem, Exhibition } from "@/lib/types";
 import type { BoardRow } from "@/lib/brands/board";
 import { ANSWERED_STATUSES } from "@/lib/brands/contact";
@@ -118,9 +119,11 @@ async function countMapOpen(repo: Repository, fair: Exhibition, today: string): 
  * 큐는 loadAdminToday). 못 읽은 칸은 0이 아니라 "기록 없음"이나 "—"로 보인다.
  */
 export async function loadAdminHome(
-  repo: Repository,
+  baseRepo: Repository,
   input: { exhibitions: Exhibition[]; today: string; floorplanSlugs: Set<string> },
 ): Promise<AdminHome> {
+  // 아래 loadAdminToday와 같은 겉감을 나눠 써서 연락 보드, 부스 목록, 브랜드 그래프를 한 번씩만 읽는다(read-memo.ts).
+  const repo = withRunMemo(baseRepo);
   const { exhibitions, today, floorplanSlugs } = input;
   const notEnded = exhibitions.filter((e) => (e.endDate || e.startDate).slice(0, 10) >= today);
 
