@@ -86,8 +86,18 @@ export const WEB_EVENTS = [
   "visited_list_row_tap",
 ] as const;
 
-/** 웹 APP_EVENT_NAMES에 있지만 부르는 곳이 없는 이름(2026-12-02). 고치지 않고 기록만 한다. */
-export const WEB_DECLARED_UNSENT = ["app_open", "brand_heart_add", "fair_open", "heart_save_fail"] as const;
+/**
+ * 웹 APP_EVENT_NAMES에 있지만 부르는 곳이 없는 이름(2026-12-02). 고치지 않고 기록만 한다.
+ * romi_line_*는 UI 28 웹(feat/ui28-romi-web)이 track()으로 부르기 시작하면 WEB_EVENTS로 옮긴다.
+ */
+export const WEB_DECLARED_UNSENT = [
+  "app_open",
+  "brand_heart_add",
+  "fair_open",
+  "heart_save_fail",
+  "romi_line_action",
+  "romi_line_shown",
+] as const;
 
 export const IOS_EVENTS = [
   "account_delete",
@@ -153,6 +163,9 @@ export const IOS_EVENTS = [
   "reentry_card_shown",
   "reentry_home_shown",
   "romi_ask_submit",
+  // UI 28 로미 다시(Roam-ios #326). props moment, item / moment, action.
+  "romi_line_action",
+  "romi_line_shown",
   "romi_pick_feedback",
   "romi_pick_map_toggle",
   "romi_pick_shown",
