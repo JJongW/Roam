@@ -50,9 +50,11 @@ export interface RateState {
   passed: string[];
   /** E5에서 꼽은 곳. 꼽았으면 이번 박람회에서 다시 묻지 않는다. */
   pickedId: string | null;
+  /** E6 하트 묻기를 이 박람회에서 이미 했는지(다 했어요, 나중에 할게요). 박람회마다 한 번. */
+  heartAsked: boolean;
 }
 
-const EMPTY: RateState = { passed: [], pickedId: null };
+const EMPTY: RateState = { passed: [], pickedId: null, heartAsked: false };
 const key = (slug: string) => `roam.rate.${slug}`;
 
 export function readRateState(slug: string): RateState {
@@ -63,6 +65,7 @@ export function readRateState(slug: string): RateState {
     return {
       passed: Array.isArray(v.passed) ? v.passed.filter((x): x is string => typeof x === "string") : [],
       pickedId: typeof v.pickedId === "string" ? v.pickedId : null,
+      heartAsked: v.heartAsked === true,
     };
   } catch {
     return { ...EMPTY };

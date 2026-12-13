@@ -178,6 +178,10 @@ export const SCREEN = {
   swipeCard: "UI 29-E3-1",
   swipeScreen: "UI 29-E3-2",
   swipeDone: "UI 29-E3-3",
+  // E6 알림 없는 판(29-06 E6-1n~3n)
+  heartCard: "UI 29-E6-1",
+  heartScreen: "UI 29-E6-2",
+  heartDone: "UI 29-E6-3",
 } as const;
 export type ScreenId = (typeof SCREEN)[keyof typeof SCREEN];
 

@@ -60,8 +60,14 @@ import {
   swipeDeck,
   visitedHere,
   type RateState,
+  updateRateState,
 } from "@/lib/rating/ui29";
-import { PickOneScreen, SwipeDeckScreen, type RateItem } from "@/components/map-v2/rate-ui29";
+import {
+  HeartPickScreen,
+  PickOneScreen,
+  SwipeDeckScreen,
+  type RateItem,
+} from "@/components/map-v2/rate-ui29";
 import {
   heartedOnTheWay,
   nextStop,
@@ -129,7 +135,7 @@ const AMENITY_ICON: Record<AmenityId, typeof Bath> = {
  *   부스 카드에 다녀왔어요 알약 없음(10-02), 로미 시트 설명 줄이 여는 날(10-03).
  * 끝난 박람회(UI 11): "11월 9일에 끝났어요" 알약, 남기신 곳만 밝게(F-B, 없으면 F-A), 다녀오신 곳 평가 묻기(M4) → 고마워요(11-06).
  * 평가 경험(UI 29, 2026-12-13 Ted): 여는 날 회고("오늘은 여기까지") 뒤 E5 "하나만 꼽는다면요?", 끝난 박람회 지도에서
- *   E3 넘기며 고르기. E3가 M4와 같은 자리(로미 카드)라 E3를 먼저 둔다. M4는 지우지 않았다(헤더에 보고, 닿는 경우는 거의 없다).
+ *   E3 넘기며 고르기, E3가 끝났거나 넘길 곳이 없으면 E6 알림 없는 판(하트 남기기). E3가 M4와 같은 자리(로미 카드)라 E3를 먼저 둔다. M4는 지우지 않았다(헤더에 보고, 닿는 경우는 거의 없다).
  *   지도는 움직이지 않는다(묻는 화면은 지도 위를 덮을 뿐 카메라를 건드리지 않는다).
  */
 
@@ -302,7 +308,7 @@ export function FairMapScreen({
   const [verdictLater, setVerdictLater] = useState(false);
   const [verdictThanks, setVerdictThanks] = useState(false);
   // UI 29 E5(당일 꼽기)와 E3(나중 넘기기). 저장은 verdict와 memo뿐, 이 브라우저에는 넘긴 곳과 꼽았는지만(lib/rating/ui29.ts).
-  const [rateState, setRateState] = useState<RateState>({ passed: [], pickedId: null });
+  const [rateState, setRateState] = useState<RateState>({ passed: [], pickedId: null, heartAsked: false });
   const [pickOne, setPickOne] = useState<
     | { step: "card" | "screen" }
     | { step: "done"; name: string; withMemo: boolean }
@@ -312,6 +318,10 @@ export function FairMapScreen({
     { step: "screen"; items: RateItem[] } | { step: "done"; count: number } | null
   >(null);
   const [swipeLater, setSwipeLater] = useState(false);
+  // E6 알림 없는 판(29-06 E6-1n~3n). E3가 끝났거나 넘길 곳이 없으면 이어서 묻는다(iOS와 같은 자리).
+  const [heartFlow, setHeartFlow] = useState<
+    { step: "screen"; items: RateItem[] } | { step: "done"; count: number } | null
+  >(null);
   const decided = useRef(false);
   // 8-04 로미가 고른 곳: 고르신 사진의 부스와 같은 분류(확인된 이유만). 하트 남긴 곳과 "이건 아니에요"는 뺀다.
   const morePicks = useMemo(
@@ -730,28 +740,43 @@ export function FairMapScreen({
 
   // 묻는 카드가 보이면 한 번씩 센다(W-24). 같은 카드가 다시 그려져도 다시 세지 않는다.
   const shownRef = useRef<string | null>(null);
-  const showingAsk = pickOne?.step === "card" ? "pick_one" : !swipe && deck.length > 0 ? "swipe" : null;
+  // E6-1n: 끝난 박람회, E3를 끝까지 넘겼거나 넘길 곳이 없을 때, 다녀온 곳이 있고 이 박람회에서 아직 안 물었으면.
+  // 웹은 알림이 없어 로그인 여부와 상관없이 같은 판이다.
+  const heartAskOn =
+    isEnded && hydrated && !swipeLater && !swipe && !heartFlow && deck.length === 0 &&
+    visitedList.length > 0 && !rateState.heartAsked;
+  const showingAsk =
+    pickOne?.step === "card"
+      ? "pick_one"
+      : !swipe && deck.length > 0
+        ? "swipe"
+        : heartAskOn
+          ? "heart"
+          : null;
   useEffect(() => {
     if (!showingAsk || shownRef.current === showingAsk) return;
     shownRef.current = showingAsk;
     const pick = showingAsk === "pick_one";
     track("rate_prompt_shown", {
-      screen: pick ? SCREEN.pickOneCard : SCREEN.swipeCard,
+      screen: pick ? SCREEN.pickOneCard : showingAsk === "swipe" ? SCREEN.swipeCard : SCREEN.heartCard,
       exhibitionSlug: slug,
       props: {
         surface: pick ? "recap" : "ended_map",
-        mode: showingAsk,
-        count: pick ? visitedList.length : deck.length,
+        // iOS E6 mode 이름 "notify"를 그대로 쓴다(웹은 알림 없는 판이지만 같은 자리, 같은 경험).
+        mode: showingAsk === "heart" ? "notify" : showingAsk,
+        count: showingAsk === "swipe" ? deck.length : visitedList.length,
       },
     });
   }, [showingAsk, slug, visitedList.length, deck.length]);
 
-  const rateLater = (mode: "pick_one" | "swipe", index?: number) =>
+  const rateLater = (mode: "pick_one" | "swipe" | "notify", index?: number) =>
     track("rate_prompt_later", {
       screen:
         mode === "pick_one"
           ? index === undefined ? SCREEN.pickOneCard : SCREEN.pickOneScreen
-          : index === undefined ? SCREEN.swipeCard : SCREEN.swipeScreen,
+          : mode === "swipe"
+            ? index === undefined ? SCREEN.swipeCard : SCREEN.swipeScreen
+            : index === undefined ? SCREEN.heartCard : SCREEN.heartScreen,
       exhibitionSlug: slug,
       props: {
         surface: mode === "pick_one" ? "recap" : "ended_map",
@@ -759,6 +784,9 @@ export function FairMapScreen({
         ...(index === undefined ? {} : { index }),
       },
     });
+
+  /** E6 다 했어요, 나중에 할게요, 뒤로: 이 박람회에서 다시 묻지 않는다(iOS markNotifyAsked). 누른 하트는 그대로. */
+  const markHeartAsked = () => setRateState(updateRateState(slug, (st) => ({ ...st, heartAsked: true })));
 
   const select = (id: string, from: "map" | "search") => {
     setSelectedId(id || null);
@@ -1336,6 +1364,30 @@ export function FairMapScreen({
         },
       }}
     />
+  ) : heartFlow?.step === "done" ? (
+    // UI 29-06 E6-3n
+    <EntryCard
+      title={entryCopy.heartLeftCount(heartFlow.count)}
+      sub={entryCopy.heartLeftSub}
+      topRight={{ label: entryCopy.close, onClick: () => setHeartFlow(null) }}
+    />
+  ) : heartAskOn ? (
+    // UI 29-06 E6-1n(알림 없는 판)
+    <EntryCard
+      title={entryCopy.heartAsk}
+      sub={entryCopy.heartAskSub}
+      primary={{
+        label: entryCopy.heartAskStart,
+        onClick: () => setHeartFlow({ step: "screen", items: visitedList.map(rateItem) }),
+      }}
+      quiet={{
+        label: entryCopy.later,
+        onClick: () => {
+          markHeartAsked();
+          rateLater("notify");
+        },
+      }}
+    />
   ) : verdictBooth ? (
     <VerdictAskMapCard
       key={verdictBooth.id}
@@ -1829,6 +1881,27 @@ export function FairMapScreen({
           onPicked={(it, withMemo) => {
             setRateState(readRateState(slug));
             setPickOne({ step: "done", name: it.name, withMemo });
+          }}
+        />
+      )}
+      {heartFlow?.step === "screen" && (
+        <HeartPickScreen
+          slug={slug}
+          items={heartFlow.items}
+          onLater={() => {
+            markHeartAsked();
+            setHeartFlow(null);
+            rateLater("notify", 0);
+          }}
+          onDone={(count) => {
+            markHeartAsked();
+            track("rate_prompt_answered", {
+              screen: SCREEN.heartScreen,
+              exhibitionSlug: slug,
+              props: { surface: "ended_map", mode: "notify", count, input: "button" },
+            });
+            // 0곳이면 E6-3n 없이 닫는다.
+            setHeartFlow(count > 0 ? { step: "done", count } : null);
           }}
         />
       )}

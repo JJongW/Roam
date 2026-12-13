@@ -104,6 +104,21 @@ export const entryCopy = {
   // E3 잘못 넘김 되돌리기 스낵바(헤더 지시: 기존 스낵바 되돌리기 방식). Figma 29-03에는 없는 문구다.
   swipeLeft: (name: string, v: string) => `‘${name}’에 ${v}를 남겼어요`,
   swipePassed: (name: string) => `‘${name}’, 남기지 않고 넘겼어요`,
+  // E6 알림 없는 판(29-06 E6-1n~3n, 12-13 Ted "웹에 하트는 빼면 안 되지"). 웹은 알림이 없어 알림을 약속하지 않는다.
+  // 헤더가 준 문구(브랜드 검토 통과)가 Figma보다 먼저다.
+  /** E6-1n */
+  heartAsk: "다녀오신 브랜드, 하트로 남겨 둘까요?",
+  heartAskSub: "남기신 곳은 이 박람회 지도에 하트로 보여요",
+  heartAskStart: "브랜드 고르기",
+  /** E6-2n */
+  heartPickTitle: "하트를 남길 브랜드를 골라 주세요",
+  heartPickSub: "고른 곳은 이 박람회 지도에 하트로 보여요",
+  heartPickDone: "다 했어요",
+  /** E6-2n 줄 둘째 칸 뒤(Figma "A08, 이미 하트를 남긴 곳") */
+  heartAlready: "이미 하트를 남긴 곳",
+  /** E6-3n */
+  heartLeftCount: (n: number) => `${n}곳에 하트를 남겼어요`,
+  heartLeftSub: "이 박람회 지도에서 볼 수 있어요",
 } as const;
 
 /** "2026-12-11" → "12월 11일". 시간대를 타지 않게 문자열로만 읽는다. */

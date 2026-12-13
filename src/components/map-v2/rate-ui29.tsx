@@ -2,12 +2,12 @@
 
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { clsx } from "clsx";
-import { ArrowLeft, ArrowRight, ArrowUp, ChevronLeft } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUp, ChevronLeft, Heart } from "lucide-react";
 import { ChoiceChip } from "@/components/v2/choice-chip";
 import { Snackbar, type SnackbarState } from "@/components/v2/snackbar";
 import { entryCopy } from "@/lib/copy/map-entry";
 import { label } from "@/lib/copy/v1";
-import { pushNote, useVisitStore, type BoothRecord, type VerdictValue } from "@/lib/stores/visit";
+import { isHearted, pushNote, useVisitStore, type BoothRecord, type VerdictValue } from "@/lib/stores/visit";
 import { PICK_MEMO_MAX, updateRateState, withPickMemo, withVerdict } from "@/lib/rating/ui29";
 import { SCREEN, track } from "@/lib/analytics/app-track";
 
@@ -388,6 +388,105 @@ export function SwipeDeckScreen({
       </div>
       <div className="mt-auto px-v2-x4 pb-v2-x2">
         <Snackbar state={snack} onClose={closeSnack} className="w-full" />
+      </div>
+    </Screen>
+  );
+}
+
+/**
+ * UI 29-06 E6-2n "하트를 남길 브랜드를 골라 주세요"(Figma 3969:42122, 알림 없는 판).
+ * 웹은 알림이 없어 로그인 여부와 상관없이 이 판이다. 하트는 가기 전 하트와 같은 heart(12-13 Ted Q3)라
+ * 부스 카드와 같은 길(setHeart + 노트 PUT, 서버가 대표 브랜드의 브랜드 하트도 맞춘다, UI 23)로 남는다.
+ * 처음에는 이미 하트가 있는 곳만 켜져 있다. 누르는 즉시 남고 다시 누르면 빠진다.
+ */
+export function HeartPickScreen({
+  slug,
+  items,
+  onLater,
+  onDone,
+}: {
+  slug: string;
+  items: RateItem[];
+  /** 뒤로와 나중에 할게요(iOS notifyLater와 같다). 이미 누른 하트는 그대로다. */
+  onLater: () => void;
+  /** 다 했어요. 지금 하트가 켜진 곳 수. */
+  onDone: (hearted: number) => void;
+}) {
+  const records = useVisitStore((s) => s.records);
+  // 들어올 때 이미 하트가 있던 곳(Figma "이미 하트를 남긴 곳"). 화면 안에서 바뀌어도 그대로 둔다.
+  const [already] = useState(() => new Set(items.filter((i) => isHearted(useVisitStore.getState().records[i.id])).map((i) => i.id)));
+  const ctx = { screen: SCREEN.heartScreen, exhibitionSlug: slug };
+  useEffect(() => {
+    track("screen_view", { ...ctx, props: { count: items.length } });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [slug]);
+
+  const toggle = (it: RateItem) => {
+    const on = !isHearted(useVisitStore.getState().records[it.id]);
+    useVisitStore.getState().setHeart(it.id, on);
+    void pushNote(it.id, { heart: true });
+    track(on ? "heart_add" : "heart_remove", { ...ctx, boothId: it.id, props: { surface: "notify" } });
+  };
+  const heartedNow = items.filter((i) => isHearted(records[i.id])).length;
+
+  return (
+    <Screen label={entryCopy.heartPickTitle}>
+      <div className="flex items-center justify-between pl-v2-x1-5 pr-v2-x4 pt-v2-x0-5">
+        <button
+          type="button"
+          aria-label={label.back}
+          onClick={onLater}
+          className="flex size-v2-x11 items-center justify-center rounded-v2-full text-v2-fg-neutral active:bg-v2-bg-transparent-pressed"
+        >
+          <ChevronLeft aria-hidden strokeWidth={2} className="size-[var(--roam-v2-icon-size-lg)]" />
+        </button>
+        <TextButton onClick={onLater}>{label.later}</TextButton>
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto px-v2-x5 pb-v2-x4">
+        <div className="mt-v2-x4 flex flex-col gap-v2-x2">
+          <h2 className="text-v2-t7 font-v2-bold tracking-v2-card-title text-v2-fg-neutral">{entryCopy.heartPickTitle}</h2>
+          <p className="text-v2-t4 font-v2-medium text-v2-fg-neutral-muted">{entryCopy.heartPickSub}</p>
+        </div>
+        <ul className="mt-v2-x7 flex flex-col">
+          {items.map((it) => {
+            const on = isHearted(records[it.id]);
+            const sub = [it.place, already.has(it.id) ? entryCopy.heartAlready : undefined].filter(Boolean).join(", ");
+            return (
+              <li
+                key={it.id}
+                className="flex h-v2-x22 items-center gap-v2-x3-5 border-b border-v2-stroke-neutral-weak py-v2-x3-5"
+              >
+                <Photo src={it.image} className="h-v2-x16 w-v2-x12 rounded-v2-r2" />
+                <span className="flex min-w-0 flex-1 flex-col gap-v2-x0-5">
+                  <span className="truncate text-v2-t5 font-v2-medium text-v2-fg-neutral">{it.name}</span>
+                  {sub && <span className="truncate text-v2-t2 font-v2-regular text-v2-fg-neutral-muted">{sub}</span>}
+                </span>
+                {/* Roam/찜 하트 B list(32, 아이콘 16). 누르는 영역은 44로 둔다. */}
+                <button
+                  type="button"
+                  aria-label={`${it.name} ${on ? label.heartRemove : label.heartAdd}`}
+                  aria-pressed={on}
+                  onClick={() => toggle(it)}
+                  className={clsx(
+                    "-mr-v2-x1-5 flex size-v2-x11 shrink-0 items-center justify-center rounded-v2-full bg-v2-bg-transparent active:bg-v2-bg-transparent-pressed",
+                    on ? "text-v2-fg-brand" : "text-v2-fg-neutral",
+                  )}
+                >
+                  <Heart aria-hidden className="size-[var(--roam-v2-icon-size-sm)]" fill={on ? "currentColor" : "none"} />
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+      <div className="px-v2-x5 pb-v2-x4 pt-v2-x2">
+        <button
+          type="button"
+          onClick={() => onDone(heartedNow)}
+          className="flex min-h-v2-x10 w-full items-center justify-center rounded-v2-r2 bg-v2-bg-brand-solid px-v2-x4 py-v2-x2-5 text-v2-t4 font-v2-bold text-v2-fg-on-brand-solid active:bg-v2-bg-brand-solid-pressed"
+        >
+          {entryCopy.heartPickDone}
+        </button>
       </div>
     </Screen>
   );

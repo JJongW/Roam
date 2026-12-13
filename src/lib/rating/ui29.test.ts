@@ -65,9 +65,9 @@ describe("UI 29 평가 경험", () => {
   });
 
   it("넘긴 곳과 꼽은 곳은 이 브라우저에 박람회마다 남는다", () => {
-    expect(readRateState("x")).toEqual({ passed: [], pickedId: null });
-    updateRateState("x", (s) => ({ ...s, passed: ["a"], pickedId: "b" }));
-    expect(readRateState("x")).toEqual({ passed: ["a"], pickedId: "b" });
+    expect(readRateState("x")).toEqual({ passed: [], pickedId: null, heartAsked: false });
+    updateRateState("x", (s) => ({ ...s, passed: ["a"], pickedId: "b", heartAsked: true }));
+    expect(readRateState("x")).toEqual({ passed: ["a"], pickedId: "b", heartAsked: true });
     expect(readRateState("y").passed).toEqual([]);
   });
 

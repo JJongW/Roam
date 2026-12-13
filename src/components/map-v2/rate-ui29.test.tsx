@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { PickOneScreen, SwipeDeckScreen } from "./rate-ui29";
+import { HeartPickScreen, PickOneScreen, SwipeDeckScreen } from "./rate-ui29";
 import { useVisitStore } from "@/lib/stores/visit";
 import { readRateState } from "@/lib/rating/ui29";
 
@@ -88,5 +88,19 @@ describe("E3 넘기며 고르기(UI 29-03)", () => {
     fireEvent.pointerMove(card, { pointerType: "mouse", pointerId: 1, clientX: 400, clientY: 300 });
     fireEvent.pointerUp(card, { pointerType: "mouse", pointerId: 1, clientX: 400, clientY: 300 });
     expect(onDone).not.toHaveBeenCalled();
+  });
+});
+
+describe("E6 알림 없는 판(UI 29-06 E6-2n)", () => {
+  it("이미 하트 있는 곳만 켜진 채로 시작하고, 누르면 같은 heart로 남는다. 다 했어요는 켜진 곳 수", async () => {
+    useVisitStore.setState({ records: { a: { visited: true }, b: { visited: true, heart: true } } });
+    const onDone = vi.fn();
+    render(<HeartPickScreen slug="f" items={items} onLater={() => {}} onDone={onDone} />);
+    expect(screen.getByText("A홀 A13, 이미 하트를 남긴 곳")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "나무손 하트 남기기" })).toHaveAttribute("aria-pressed", "false");
+    await userEvent.click(screen.getByRole("button", { name: "나무손 하트 남기기" }));
+    expect(useVisitStore.getState().records.a?.heart).toBe(true);
+    await userEvent.click(screen.getByRole("button", { name: "다 했어요" }));
+    expect(onDone).toHaveBeenCalledWith(2);
   });
 });
