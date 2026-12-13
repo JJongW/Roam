@@ -5,8 +5,8 @@ import type { MapLayerContext, MapRect } from "@/components/map/exhibition-map";
 import type { BoothListItem } from "@/lib/types";
 
 /**
- * 다녀온 칸 = 초록 면(UI 26-F4, 2026-11-27 Ted). 체크 아이콘과 테두리는 쓰지 않고, 하트는 숨기지 않는다.
- * Roam-design docs/decisions/2026-11-27_지도-다녀온-칸-초록-면-발자국.md
+ * 다녀온 칸 = map-booth-visited 면(방식 UI 26-F4 2026-11-27, 색 UI 30-11 메인 옅은 틴트 2026-12-13 Ted). 체크 아이콘과 테두리는 쓰지 않고, 하트는 숨기지 않는다.
+ * Roam-design docs/decisions/2026-11-27_지도-다녀온-칸-초록-면-발자국.md, 2026-12-13_지도-다녀온-칸-메인-옅은-틴트.md
  */
 
 const C = (name: string) => `var(--roam-v2-color-${name})`;
@@ -78,7 +78,7 @@ const hasCheck = (el: Element) => !!el.querySelector(".lucide-check");
 const heartOf = (el: Element) => el.querySelector(".lucide-heart");
 
 describe("지도 다녀온 칸(UI 26-F4)", () => {
-  it("다녀온 칸은 map-booth-visited 초록 면이고 체크 아이콘이 없다", () => {
+  it("다녀온 칸은 map-booth-visited 면이고 체크 아이콘이 없다", () => {
     const { container } = drawMap({ visited: ["c", "f"] });
     expect(cellFill(container, "c")).toBe(C("map-booth-visited"));
     expect(cellFill(container, "f")).toBe(C("map-booth-visited"));
@@ -88,7 +88,7 @@ describe("지도 다녀온 칸(UI 26-F4)", () => {
     expect(cell(container, "c").querySelector("svg")).toBeNull();
   });
 
-  it("테두리는 보통 칸과 같다(초록이나 브랜드 테두리를 두르지 않는다)", () => {
+  it("테두리는 보통 칸과 같다(색 테두리를 두르지 않는다)", () => {
     const { container } = drawMap({ visited: ["c"] });
     const visitedRect = cell(container, "c").querySelector(":scope > rect")!;
     const plainRect = cell(container, "a").querySelector(":scope > rect")!;
@@ -103,7 +103,7 @@ describe("지도 다녀온 칸(UI 26-F4)", () => {
     for (const t of texts) expect(t.getAttribute("fill")).toBe(C("map-label-mine"));
   });
 
-  it("하트도 남긴 다녀온 칸은 초록 면 위에 하트(map-heart-mine)와 이름(map-label-mine)을 둘 다 그린다", () => {
+  it("하트도 남긴 다녀온 칸은 다녀온 면 위에 하트(map-heart-mine)와 이름(map-label-mine)을 둘 다 그린다", () => {
     const { container } = drawMap({ heart: ["b", "d", "f"], visited: ["d", "f"] });
     for (const id of ["d", "f"]) {
       const el = cell(container, id);
@@ -141,7 +141,7 @@ describe("지도 다녀온 칸(UI 26-F4)", () => {
     expect(heart.getAttribute("fill")).toBe(C("map-label-selected"));
   });
 
-  it("끝난 박람회(F-B, 남긴 곳만 밝게)에서도 다녀온 칸은 초록이고 흐리지 않다", () => {
+  it("끝난 박람회(F-B, 남긴 곳만 밝게)에서도 다녀온 칸은 다녀온 면이고 흐리지 않다", () => {
     const { container } = drawMap({ visited: ["c"], heart: ["b"], highlight: ["b", "c"] });
     expect(cellFill(container, "c")).toBe(C("map-booth-visited"));
     expect(cell(container, "c").getAttribute("opacity")).toBe("1");
