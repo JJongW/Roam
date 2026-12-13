@@ -1,0 +1,346 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import { toast } from "sonner";
+import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { api, ApiClientError } from "@/lib/api/client";
+import { GATE_LABEL, type BrandChip, type Verdict } from "@/lib/card-news/review";
+import { publishRoute } from "@/lib/card-news/approval";
+import { kstDay, kstTime } from "@/lib/card-news/calendar";
+import { IgLinkCard, type IgPostOption } from "@/components/admin/content/ig-link-card";
+import { cn } from "@/lib/utils";
+
+// 카드뉴스 뷰의 편 하나(2026-12-13 다시 짬). Ted가 "이 편을 지금 올려도 되나"를 한 칸에서 본다:
+// 실제 장 전부(가로로 넘기는 썸네일, 누르면 원본), 캡션 전문, 올릴 시각, 브랜드마다 확답과 허락 문 결과, 결론 한 줄과 승인 버튼 하나.
+// 상태를 손으로 고치는 칸은 없다. Ted가 직접 누를 일은 "앱으로 직접 올렸어요" 하나뿐이다.
+
+export interface EpisodeReviewProps {
+  episodeId: string;
+  label: string;
+  title: string;
+  plannedAt: string | null;
+  plannedTentative: boolean;
+  slideCount: number | null;
+  /** 장마다 썸네일과 원본 서명 주소. 미리보기가 없으면 빈 배열. */
+  slides: { thumb: string; full: string }[];
+  hasPreview: boolean;
+  previewPreparedAt: string | null;
+  caption: string | null;
+  chips: BrandChip[];
+  otherProblems: string[];
+  verdict: Verdict;
+  approval: { approvedBy: string; approvedAt: string } | null;
+  canApprove: boolean;
+  igOptions: IgPostOption[];
+  igError: string | null;
+}
+
+const WEEKDAY = ["일", "월", "화", "수", "목", "금", "토"];
+function whenLong(iso: string): string {
+  const d = kstDay(iso);
+  const w = WEEKDAY[new Date(`${d}T00:00:00Z`).getUTCDay()];
+  return `${Number(d.slice(5, 7))}월 ${Number(d.slice(8, 10))}일(${w}) ${kstTime(iso)}`;
+}
+
+const VERDICT_TONE: Record<Verdict["state"], string> = {
+  ok: "bg-success/15 text-foreground",
+  approved: "bg-primary/10 text-primary",
+  blocked: "bg-destructive/10 text-destructive",
+  posted: "bg-secondary text-muted-foreground",
+};
+
+export function EpisodeReview(p: EpisodeReviewProps) {
+  const router = useRouter();
+  const n = p.slides.length;
+  const [seen, setSeen] = useState<Set<number>>(() => new Set());
+  const [captionRead, setCaptionRead] = useState(false);
+  const [open, setOpen] = useState<number | null>(null);
+  const [pending, setPending] = useState(false);
+  const [postedPanel, setPostedPanel] = useState(false);
+  const [downloads, setDownloads] = useState<{ name: string; url: string }[] | null>(null);
+  const stripRef = useRef<HTMLDivElement>(null);
+  const captionEndRef = useRef<HTMLSpanElement>(null);
+
+  // 썸네일이 띠 안에 실제로 보이면 본 장으로 센다(띠를 끝까지 넘겨야 다 본다).
+  useEffect(() => {
+    const root = stripRef.current;
+    if (!root || n === 0) return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        const hit = entries.filter((e) => e.isIntersecting).map((e) => Number((e.target as HTMLElement).dataset.i));
+        if (hit.length) setSeen((s) => (hit.every((i) => s.has(i)) ? s : new Set([...s, ...hit])));
+      },
+      { root, threshold: 0.6 },
+    );
+    root.querySelectorAll("[data-i]").forEach((el) => io.observe(el));
+    return () => io.disconnect();
+  }, [n]);
+
+  // 캡션 끝 표시가 화면에 들어오면 끝까지 읽은 것이다.
+  useEffect(() => {
+    const el = captionEndRef.current;
+    if (!el) return;
+    const io = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && setCaptionRead(true), { threshold: 1 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [p.caption]);
+
+  const show = useCallback(
+    (i: number) => {
+      const next = Math.max(0, Math.min(n - 1, i));
+      setOpen(next);
+      setSeen((s) => (s.has(next) ? s : new Set(s).add(next)));
+    },
+    [n],
+  );
+
+  useEffect(() => {
+    if (open === null) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(null);
+      else if (e.key === "ArrowRight") show(open + 1);
+      else if (e.key === "ArrowLeft") show(open - 1);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, show]);
+
+  const allSeen = n > 0 && seen.size >= n;
+  const ready = p.verdict.state === "ok" && p.canApprove && allSeen && captionRead && !pending;
+  const route = publishRoute(n || p.slideCount);
+
+  async function approve() {
+    if (!p.plannedAt || !p.previewPreparedAt) return;
+    setPending(true);
+    try {
+      await api.post("/api/admin/content/approvals", {
+        episodeId: p.episodeId,
+        plannedAt: p.plannedAt,
+        previewPreparedAt: p.previewPreparedAt,
+        seenSlides: seen.size,
+        captionRead,
+      });
+      toast.success("승인을 남겼어요. 게시는 ig:publish가 해요");
+      router.refresh();
+    } catch (e) {
+      toast.error(e instanceof ApiClientError ? e.error.message : "승인을 남기지 못했어요");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  // 11장 넘는 편은 Aside가 웹에서 올린다. 승인한 그 장과 캡션을 잠깐 쓰는 내려받기 주소로 받는다(서버가 승인을 다시 본다).
+  async function loadDownloads() {
+    setPending(true);
+    try {
+      const res = await api.get<{ files: { name: string; url: string }[] }>(`/api/admin/content/previews/${encodeURIComponent(p.episodeId)}/download`);
+      setDownloads(res.files);
+    } catch (e) {
+      toast.error(e instanceof ApiClientError ? e.error.message : "내려받기 주소를 만들지 못했어요");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function markPostedNow() {
+    setPending(true);
+    try {
+      await api.post(`/api/admin/tasks/card-news/${p.episodeId}`, { action: "posted", postedAt: new Date().toISOString() });
+      toast.success("올림으로 표시했어요");
+      router.refresh();
+    } catch (e) {
+      toast.error(e instanceof ApiClientError ? e.error.message : "표시하지 못했어요");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  const blockedChips = p.chips.filter((c) => c.blocked && c.reason);
+
+  return (
+    <Card id={`ep-${p.episodeId}`} className="grid scroll-mt-20 gap-4 p-5" aria-label={`${p.label} ${p.title}`}>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <span className="text-xs font-bold text-muted-foreground">{p.label}</span>
+          <h3 className="text-lg font-bold">{p.title}</h3>
+        </div>
+        <div className="text-right">
+          <span className="block text-xs text-muted-foreground">올릴 시각</span>
+          <strong className={cn("text-lg font-extrabold tabular-nums", !p.plannedAt || p.plannedTentative ? "text-destructive" : "")}>
+            {p.plannedAt ? (p.plannedTentative ? `${whenLong(p.plannedAt).split(" ")[0]} 제안, 시각 미정` : whenLong(p.plannedAt)) : "기록 없음"}
+          </strong>
+        </div>
+      </div>
+
+      <p className={cn("rounded-xl px-4 py-3 text-sm font-bold", VERDICT_TONE[p.verdict.state])} role="status">
+        {p.verdict.line}
+      </p>
+
+      {n > 0 ? (
+        <section aria-label="카드 장" className="grid gap-1.5">
+          <div ref={stripRef} className="flex snap-x gap-2 overflow-x-auto pb-2">
+            {p.slides.map((s, i) => (
+              <button
+                key={s.thumb}
+                type="button"
+                data-i={i}
+                onClick={() => show(i)}
+                className="group relative shrink-0 snap-start overflow-hidden rounded-lg bg-secondary focus-visible:outline-2 focus-visible:outline-primary"
+                aria-label={`${i + 1}장 크게 보기`}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element -- 비공개 버킷의 서명 주소라 next/image 최적화에 넣지 않는다(최적화기가 원본을 다시 받아 egress가 는다). 썸네일은 --preview가 따로 올린 가로 270px본 */}
+                <img src={s.thumb} alt={`${i + 1}장`} width={135} height={180} loading="lazy" decoding="async" className="block aspect-[3/4] w-[135px] object-cover transition group-hover:opacity-90" />
+                <span className="absolute left-1.5 top-1.5 rounded-md bg-background/85 px-1.5 text-[11px] font-bold tabular-nums">{i + 1}</span>
+              </button>
+            ))}
+          </div>
+          <span className="text-xs text-muted-foreground">
+            {n}장{allSeen ? ", 다 봄" : `, ${seen.size}장 봄. 옆으로 넘겨 끝까지 봐 주세요`}. 누르면 원본으로 크게 보여요.
+          </span>
+        </section>
+      ) : (
+        <div className="grid place-items-center gap-1 rounded-xl border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">
+          <b className="text-foreground">장 미리보기가 아직 없어요{p.slideCount ? `(${p.slideCount}장 예정)` : ""}</b>
+          <span>헤더가 ig:publish --preview로 장과 캡션을 올리면 여기에 장이 보여요.</span>
+        </div>
+      )}
+
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <section aria-label="캡션 전문" className="grid content-start gap-1.5">
+          <span className="text-xs font-bold text-muted-foreground">
+            캡션 전문{p.caption ? `, ${[...p.caption].length}자` : ""}
+          </span>
+          {p.caption ? (
+            <div className="whitespace-pre-wrap rounded-xl bg-secondary px-4 py-3 text-sm leading-relaxed">
+              {p.caption}
+              <span ref={captionEndRef} aria-hidden className="inline-block size-px" />
+            </div>
+          ) : (
+            <p className="rounded-xl bg-secondary px-4 py-3 text-sm text-muted-foreground">캡션 기록이 없어요. --preview가 장과 같이 올려요.</p>
+          )}
+        </section>
+
+        <section aria-label="브랜드 확답과 허락 문" className="grid content-start gap-2">
+          <span className="text-xs font-bold text-muted-foreground">브랜드 {p.chips.length}곳, 확답과 허락 문</span>
+          {p.chips.length === 0 ? (
+            <p className="text-sm text-muted-foreground">이 편에 나오는 브랜드 기록이 없어요.</p>
+          ) : (
+            <ul className="flex flex-wrap gap-1.5">
+              {p.chips.map((c) => (
+                <li
+                  key={c.participantId}
+                  title={c.reason ?? undefined}
+                  className={cn(
+                    "flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs",
+                    c.blocked ? "border-destructive/50 bg-destructive/10 text-destructive" : "border-border bg-card",
+                  )}
+                >
+                  {c.slideNo != null && <span className="tabular-nums text-muted-foreground">{c.slideNo}장</span>}
+                  <b className="font-semibold">{c.name}</b>
+                  <span className={cn(!c.confirmed ? "font-bold" : "text-muted-foreground")}>{c.confirmLabel}</span>
+                  <span className={cn(c.gate === "pass" ? "text-success" : c.gate === "no-record" ? "text-muted-foreground" : "font-bold")}>
+                    {GATE_LABEL[c.gate]}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {(blockedChips.length > 0 || p.otherProblems.length > 0) && (
+            <ul className="grid gap-0.5 text-xs text-destructive">
+              {blockedChips.map((c) => (
+                <li key={c.participantId}>
+                  <b>{c.name}</b> {c.reason}
+                </li>
+              ))}
+              {p.otherProblems.map((m) => (
+                <li key={m}>{m}</li>
+              ))}
+            </ul>
+          )}
+
+          <div className="mt-2 grid gap-1.5">
+            {p.approval ? (
+              <p className="text-sm text-muted-foreground">
+                {p.approval.approvedBy}, {whenLong(p.approval.approvedAt)}에 승인했어요.
+              </p>
+            ) : (
+              <>
+                <Button onClick={approve} disabled={!ready}>
+                  이 장과 캡션으로 승인
+                </Button>
+                <span className="text-xs text-muted-foreground">
+                  {!p.canApprove
+                    ? "이 관리자 계정은 슬랙 승인자와 이어져 있지 않아 승인할 수 없어요."
+                    : p.verdict.state !== "ok"
+                      ? "막힌 곳이 풀리면 승인할 수 있어요."
+                      : !allSeen
+                        ? `장을 끝까지 넘겨 봐 주세요(${seen.size}/${n}장).`
+                        : !captionRead
+                          ? "캡션을 끝까지 내려 주세요."
+                          : "승인은 기록만 남겨요. 게시는 ig:publish가 정한 시각에 해요."}
+                </span>
+              </>
+            )}
+            {route === "aside" && (
+              <div className="grid gap-1 text-xs">
+                <span className="text-muted-foreground">11장이 넘어 Aside가 웹에서 올려요.</span>
+                {p.approval && !downloads && (
+                  <Button size="sm" variant="outline" className="w-fit" onClick={loadDownloads} disabled={pending}>
+                    승인된 장 내려받기 (Aside)
+                  </Button>
+                )}
+                {downloads && (
+                  <ul aria-label="내려받을 파일" className="grid gap-0.5">
+                    {downloads.map((f) => (
+                      <li key={f.name}>
+                        <a href={f.url} download={f.name} className="font-semibold text-primary hover:underline">
+                          {f.name}
+                        </a>
+                      </li>
+                    ))}
+                    <li className="text-muted-foreground">주소는 15분 동안만 열려요.</li>
+                  </ul>
+                )}
+              </div>
+            )}
+            <button type="button" className="w-fit text-xs font-semibold text-primary hover:underline" onClick={() => setPostedPanel((v) => !v)} aria-expanded={postedPanel}>
+              앱으로 직접 올렸어요
+            </button>
+            {postedPanel && (
+              <div className="grid gap-2">
+                <IgLinkCard episodeId={p.episodeId} linkedId={null} options={p.igOptions} readError={p.igError} />
+                <Button size="sm" variant="outline" className="w-fit" disabled={pending} onClick={markPostedNow}>
+                  게시물 없이 지금 시각으로 올림 표시
+                </Button>
+              </div>
+            )}
+          </div>
+        </section>
+      </div>
+
+      {open !== null && p.slides[open] && (
+        <div role="dialog" aria-modal="true" aria-label={`${open + 1}장 원본`} className="fixed inset-0 z-50 grid place-items-center bg-black/85 p-4" onClick={() => setOpen(null)}>
+          {/* eslint-disable-next-line @next/next/no-img-element -- 크게 보기만 원본을 받는다(비공개 서명 주소) */}
+          <img src={p.slides[open].full} alt={`${open + 1}장 원본`} className="max-h-[88vh] w-auto rounded-lg object-contain" onClick={(e) => e.stopPropagation()} />
+          <div className="absolute inset-x-0 bottom-4 flex items-center justify-center gap-3 text-sm text-white" onClick={(e) => e.stopPropagation()}>
+            <Button size="sm" variant="secondary" onClick={() => show(open - 1)} disabled={open === 0} aria-label="앞 장">
+              <ChevronLeft className="size-4" />
+            </Button>
+            <span className="tabular-nums">
+              {open + 1} / {n}
+            </span>
+            <Button size="sm" variant="secondary" onClick={() => show(open + 1)} disabled={open === n - 1} aria-label="다음 장">
+              <ChevronRight className="size-4" />
+            </Button>
+          </div>
+          <Button size="sm" variant="secondary" className="absolute right-4 top-4" onClick={() => setOpen(null)} aria-label="닫기">
+            <X className="size-4" />
+          </Button>
+        </div>
+      )}
+    </Card>
+  );
+}

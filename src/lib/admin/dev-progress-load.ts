@@ -61,7 +61,7 @@ export const DEV_PROGRESS_HREF = "/admin/dev-progress";
 /** 관리자 개편 뒤 손으로 적용하는 마이그레이션과 그게 없으면 막히는 화면. 표가 있는지(select limit 1)로 적용을 본다. */
 export const MIGRATION_PROBES: { no: string; table: string; screen: string; effect: string; href: string }[] = [
   // effect: 그 표가 없을 때 화면이 실제로 어떻게 되는지(각 화면의 적용 전 안내와 같은 사실).
-  { no: "0084", table: "card_news_episode", screen: "카드뉴스", effect: "카드뉴스 편과 게시 달력의 편이 안 읽혀요", href: "/admin/tasks/card-news" },
+  { no: "0084", table: "card_news_episode", screen: "카드뉴스", effect: "카드뉴스 편과 게시 달력의 편이 안 읽혀요", href: "/admin/content" },
   { no: "0085", table: "bot_heartbeat", screen: "자동화", effect: "봇과 워커 실행 기록이 비어요", href: "/admin/automation" },
   { no: "0086", table: "card_news_approval", screen: "게시 승인", effect: "게시 달력의 승인 칸이 기록 없음으로 보이고 승인을 남기지 못해요", href: "/admin/content" },
   { no: "0087", table: "sales_deal", screen: "수익과 B2B", effect: "영업 건이 기록 없음으로 보이고 넣지 못해요", href: "/admin/revenue" },

@@ -21,6 +21,8 @@ const h = vi.hoisted(() => ({
   upserts: [] as Record<string, unknown>[],
   signed: [] as { paths: string[]; expiresIn: number; opts?: unknown }[],
   signError: null as { message: string } | null,
+  /** 이 경로는 항목 error로 돌려준다(없는 썸네일). */
+  missing: new Set<string>(),
 }));
 
 function builder() {
@@ -61,7 +63,10 @@ const storage = {
     createSignedUrls: async (paths: string[], expiresIn: number, opts?: unknown) => {
       h.signed.push({ paths, expiresIn, opts });
       if (h.signError) return { data: null, error: h.signError };
-      return { data: paths.map((p) => ({ path: p, signedUrl: `https://s/${p}?token=t`, error: null })), error: null };
+      return {
+        data: paths.map((p) => (h.missing.has(p) ? { path: p, signedUrl: "", error: "Object not found" } : { path: p, signedUrl: `https://s/${p}?token=t`, error: null })),
+        error: null,
+      };
     },
   }),
 };
@@ -87,6 +92,7 @@ beforeEach(() => {
   h.upserts = [];
   h.signed = [];
   h.signError = null;
+  h.missing = new Set();
 });
 
 describe("카드뉴스 승인 저장소(Supabase)", () => {
@@ -166,5 +172,32 @@ describe("카드뉴스 미리보기(0090)", () => {
   it("버킷이 없어 서명에 실패하면 던진다(화면이 받아 이유로 보임)", async () => {
     h.signError = { message: "Bucket not found" };
     await expect(getCardNewsApprovalStore().signSlides(["e/1/01.jpg"])).rejects.toThrow("Bucket not found");
+  });
+});
+
+describe("카드뉴스 뷰 서명 주소(2026-12-13, egress 한도)", () => {
+  it("장마다 썸네일과 원본 주소를 주고, 같은 경로는 다시 서명하지 않아 주소가 같다(브라우저 캐시)", async () => {
+    const store = getCardNewsApprovalStore();
+    const a = await store.signPreview(["v1/t/01.jpg", "v1/t/02.jpg"]);
+    expect(a).toEqual([
+      { thumb: "https://s/v1/t/thumb/01.jpg?token=t", full: "https://s/v1/t/01.jpg?token=t" },
+      { thumb: "https://s/v1/t/thumb/02.jpg?token=t", full: "https://s/v1/t/02.jpg?token=t" },
+    ]);
+    expect(h.signed).toHaveLength(1);
+    expect(h.signed[0].expiresIn).toBe(12 * 3600);
+    const b = await store.signPreview(["v1/t/01.jpg", "v1/t/02.jpg"]);
+    expect(b).toEqual(a);
+    expect(h.signed).toHaveLength(1);
+  });
+
+  it("썸네일이 없는 예전 미리보기는 원본 주소를 썸네일로 쓴다", async () => {
+    h.missing = new Set(["v2/t/thumb/01.jpg"]);
+    const [s] = await getCardNewsApprovalStore().signPreview(["v2/t/01.jpg"]);
+    expect(s).toEqual({ thumb: "https://s/v2/t/01.jpg?token=t", full: "https://s/v2/t/01.jpg?token=t" });
+  });
+
+  it("원본을 못 찾으면 던진다(화면이 이유로 보이고 승인을 끈다)", async () => {
+    h.missing = new Set(["v3/t/01.jpg"]);
+    await expect(getCardNewsApprovalStore().signPreview(["v3/t/01.jpg"])).rejects.toThrow("v3/t/01.jpg");
   });
 });

@@ -28,7 +28,7 @@ import { prepareCarousel, publishCarousel, type PublishConfig } from "@/lib/inst
 import { runPublishCli } from "@/lib/instagram/publish-cli";
 import { createTokenStore, loadIgToken } from "@/lib/instagram/token";
 import { loadPublishGate } from "@/lib/instagram/permission-gate";
-import { PREVIEW_BUCKET, PREVIEW_SOURCE } from "@/lib/card-news/approval";
+import { PREVIEW_BUCKET, PREVIEW_SOURCE, THUMB_WIDTH } from "@/lib/card-news/approval";
 
 // Next 밖이라 .env를 직접 읽는다(없으면 조용히 넘어간다 — 드라이런은 env가 필요 없다).
 try {
@@ -36,8 +36,13 @@ try {
 } catch {
   /* .env 없음 */
 }
+// 요청 밖에서 돈다. 이게 없으면 --episode의 편 찾기(getExhibitionIdBySlug)가 Next cookies()를 불러
+// "cookies was called outside a request scope"로 멈춘다(2026-12-13 홈테이블데코 드라이런에서 겪음). card-news.ts와 같은 자세.
+process.env.ROAM_WORKER = "1";
 
 const BUCKET = "ig-publish";
+/** 미리보기 장은 경로에 만든 시각이 들어가 바뀌지 않는다. 브라우저가 오래 들고 있게 한다(Supabase egress 한도, 2026-12-13). */
+const PREVIEW_CACHE_SECONDS = String(365 * 24 * 3600);
 
 function need(name: string, value: string | undefined): string {
   if (!value) throw new Error(`${name}가 설정되지 않았어요 (.env 또는 셸 환경변수)`);
@@ -80,7 +85,9 @@ async function uploadPreview(path: string, bytes: Uint8Array, contentType: strin
     previewBucketReady = true;
   }
   // 경로에 만든 시각이 들어가 겹치지 않는다. 겹치면(같은 초에 두 번) 덮어쓰지 않고 멈춘다.
-  const { error } = await supabase.storage.from(PREVIEW_BUCKET).upload(path, bytes, { contentType, upsert: false });
+  const { error } = await supabase.storage
+    .from(PREVIEW_BUCKET)
+    .upload(path, bytes, { contentType, upsert: false, cacheControl: PREVIEW_CACHE_SECONDS });
   if (error) throw new Error(`미리보기 업로드 실패 ${path}: ${error.message}`);
   return path;
 }
@@ -179,6 +186,11 @@ const code = await runPublishCli(process.argv.slice(2), {
   preview: {
     now: () => new Date().toISOString(),
     upload: uploadPreview,
+    // 관리자 썸네일. sharp는 next가 이미 깔아 두는 것을 devDependency로 밝혀 쓴다(Ted 맥에서만 도는 CLI).
+    thumbnail: async (bytes) => {
+      const { default: sharp } = await import("sharp");
+      return new Uint8Array(await sharp(bytes).resize({ width: THUMB_WIDTH, withoutEnlargement: true }).jpeg({ quality: 78, mozjpeg: true }).toBuffer());
+    },
     save: async (ref, row) => {
       const { getRepository } = await import("@/lib/repositories");
       const { findEpisode } = await import("@/lib/card-news/posted");
