@@ -5,14 +5,12 @@ import { clsx } from "clsx";
 import Link from "next/link";
 import { Check, ChevronRight, RefreshCw } from "lucide-react";
 import { RomiAvatar } from "@/components/v2/romi-avatar";
-import { ChoiceChip } from "@/components/v2/choice-chip";
 import { BottomSheet } from "@/components/map-v2/bottom-sheet";
 import { hasRealBlurb } from "@/lib/booth/blurb";
 import { boothAbout } from "@/lib/booth/about";
 import { entryCopy } from "@/lib/copy/map-entry";
 import { label } from "@/lib/copy/v1";
 import { MOOD_PHOTO_COUNT, MOOD_PICK_COUNT, canRefreshMood, refreshMood } from "@/lib/onboarding/fair-entry";
-import type { VerdictValue } from "@/lib/stores/visit";
 import type { BoothListItem } from "@/lib/types";
 
 /** 온보딩 단계 막대(1-02 첫 칸, 1-04 둘째 칸까지). 세 칸. */
@@ -38,7 +36,7 @@ export interface EntryAction {
 }
 
 /**
- * 지도 아래 로미 카드, 로미가 왼쪽에 있는 생김새(Figma 1-04, 1-09, 1-10, 11-04~11-06).
+ * 지도 아래 로미 카드, 로미가 왼쪽에 있는 생김새(Figma 1-04, 1-09, 1-10, 11-04, UI 29).
  * 로미는 묻는 사람이라 말 옆에 선다. 동작은 아래 두 칸(같은 무게) 또는 자식으로 받는다.
  */
 export function EntryCard({
@@ -47,6 +45,8 @@ export function EntryCard({
   top,
   topRight,
   actions,
+  primary,
+  quiet,
   children,
 }: {
   title: string;
@@ -56,6 +56,9 @@ export function EntryCard({
   /** 맨 위 줄 오른쪽 또는 제목 줄 오른쪽 글자 동작("나중에 할게요", "닫기") */
   topRight?: EntryAction;
   actions?: EntryAction[];
+  /** UI/로미 물음 카드 "동작"(Figma 3002:4392, UI 29 E3-1, E5-1): 브랜드 단추 하나 + 오른쪽 닫는 말. */
+  primary?: EntryAction;
+  quiet?: EntryAction;
   children?: ReactNode;
 }) {
   const right = topRight && (
@@ -88,6 +91,26 @@ export function EntryCard({
         {!top && right}
       </div>
       {children}
+      {primary && (
+        <div className="flex items-center gap-v2-x1">
+          <button
+            type="button"
+            onClick={primary.onClick}
+            className="flex min-h-v2-x10 min-w-0 flex-1 items-center justify-center rounded-v2-r2 px-v2-x4 py-v2-x2-5 text-v2-t4 font-v2-bold text-v2-fg-on-brand-solid bg-v2-bg-brand-solid active:bg-v2-bg-brand-solid-pressed"
+          >
+            {primary.label}
+          </button>
+          {quiet && (
+            <button
+              type="button"
+              onClick={quiet.onClick}
+              className="flex min-h-v2-x9 shrink-0 items-center justify-center rounded-v2-r2 px-v2-x3-5 py-v2-x2 text-v2-t4 font-v2-bold text-v2-fg-neutral-muted active:bg-v2-bg-transparent-pressed"
+            >
+              {quiet.label}
+            </button>
+          )}
+        </div>
+      )}
       {actions && actions.length > 0 && (
         <div className="flex gap-v2-x2">
           {actions.map((a, i) => (
@@ -449,37 +472,6 @@ export function FirstPickPreviewSheet({
         </div>
       </div>
     </BottomSheet>
-  );
-}
-
-const VERDICTS: VerdictValue[] = ["good", "ok", "bad"];
-
-/** 11-04, 11-05 M4: 끝난 박람회 지도에서 다녀오신 곳을 한 곳씩 묻는다. 칩을 누르면 다음 곳으로. */
-export function VerdictAskMapCard({
-  name,
-  place,
-  onPick,
-  onLater,
-}: {
-  name: string;
-  place?: string;
-  onPick: (v: VerdictValue) => void;
-  onLater: () => void;
-}) {
-  return (
-    <EntryCard
-      title={entryCopy.howWas(name)}
-      sub={place ? entryCopy.visitedBefore(place) : entryCopy.visitedBeforeNoPlace}
-      topRight={{ label: entryCopy.later, onClick: onLater }}
-    >
-      <div className="flex flex-wrap gap-v2-x2">
-        {VERDICTS.map((v) => (
-          <ChoiceChip key={v} on={false} onClick={() => onPick(v)}>
-            {label.verdict[v]}
-          </ChoiceChip>
-        ))}
-      </div>
-    </EntryCard>
   );
 }
 
