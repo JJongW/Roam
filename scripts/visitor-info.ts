@@ -15,15 +15,18 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { config as loadEnv } from "dotenv";
 
-function findEnvPath(): string {
+function findEnvPath(): string | null {
   const local = resolve(".env");
   if (existsSync(local)) return local;
   const common = execFileSync("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], { encoding: "utf8" }).trim();
   const main = join(dirname(common), ".env");
   if (existsSync(main)) return main;
+  // GitHub Actions: .env 없이 Secrets가 환경 변수로 들어온다.
+  if (process.env.NEXT_PUBLIC_SUPABASE_URL) return null;
   throw new Error(".env를 찾지 못했어요(이 체크아웃과 본 체크아웃 모두)");
 }
-loadEnv({ path: findEnvPath(), quiet: true });
+const envPath = findEnvPath();
+if (envPath) loadEnv({ path: envPath, quiet: true });
 process.env.ROAM_WORKER = "1";
 
 const argv = process.argv.slice(2).filter((a) => a !== "--");

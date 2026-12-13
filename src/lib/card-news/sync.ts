@@ -5,7 +5,7 @@
 //  - participantId 없이 이름만 적힌 브랜드는 그 박람회 출전 표기 이름(flatName)으로 찾는다. 하나로 안 정해지면 쓰지 않고 알린다.
 import { flatName } from "@/lib/exhibitor/identity";
 import type { Repository } from "@/lib/repositories/types";
-import type { CardNewsBrandPatch, CardNewsEpisode, CardNewsEpisodePatch } from "@/lib/types";
+import type { CardNewsBrandPatch, CardNewsEpisode, CardNewsEpisodePatch, CardNewsStatus } from "@/lib/types";
 import type { CardNewsFile, CardNewsFileBrand, CardNewsFileEpisode } from "./schema";
 
 export interface FieldDiff {
@@ -180,6 +180,26 @@ export function hasWrites(plan: CardNewsSyncPlan): boolean {
 function show(v: unknown): string {
   if (v === null || v === undefined) return "(비어 있음)";
   return typeof v === "string" ? v : JSON.stringify(v);
+}
+
+const STATUS_RANK: Record<Exclude<CardNewsStatus, "held">, number> = { planning: 0, making: 1, brand_review: 2, ready: 3, scheduled: 4, posted: 5 };
+
+/**
+ * 상태를 뒤로 돌리는 편. 사람 없이 쓸 때(--yes, GitHub Actions) 이게 하나라도 있으면 쓰지 않는다.
+ * DB가 올림이나 보류인데 다른 값으로 바꾸거나, 앞 단계로 돌리는 것. 새로 만드는 편과 보류로 바꾸는 것은 막지 않는다.
+ */
+export function statusRollbacks(plan: CardNewsSyncPlan): { no: number; from: CardNewsStatus; to: CardNewsStatus }[] {
+  const out: { no: number; from: CardNewsStatus; to: CardNewsStatus }[] = [];
+  for (const e of plan.episodes) {
+    if (e.kind !== "update") continue;
+    const d = e.diffs.find((x) => x.field === "status");
+    if (!d) continue;
+    const from = d.from as CardNewsStatus;
+    const to = d.to as CardNewsStatus;
+    if (to === "held") continue;
+    if (from === "held" || from === "posted" || STATUS_RANK[to] < STATUS_RANK[from]) out.push({ no: e.no, from, to });
+  }
+  return out;
 }
 
 /** 드라이런과 --apply가 같이 찍는 계획 줄. */

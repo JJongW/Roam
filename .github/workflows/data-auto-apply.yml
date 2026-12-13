@@ -1,0 +1,116 @@
+# 데이터 파일 자동 적용. 근거: docs/decisions/2026-12-13_데이터-파일-자동-적용.md
+# data/card-news, data/visitor-info가 바뀌어 dev(또는 main)에 들어오면 바뀐 파일만 드라이런 → 요약 → 적용.
+# 운영 Supabase는 하나라 dev 머지에서 바로 운영에 쓴다. main에서는 dev에 이미 들어간 변경(dev 머지 때 적용)은 건너뛰고 main에 바로 들어온 것만 쓴다.
+# 지우기는 없다(card-news, visitor-info 스크립트 모두 파일에 없는 행을 지우지 않는다). intake는 사람이 /admin/intake에서 한다.
+name: data-auto-apply
+
+on:
+  push:
+    branches: [dev, main]
+    paths:
+      - "data/card-news/**"
+      - "data/visitor-info/**"
+  workflow_dispatch:
+    inputs:
+      files:
+        description: "적용할 파일(공백으로 구분). 비우면 data/card-news, data/visitor-info 전부"
+        required: false
+        default: ""
+      mode:
+        description: "apply = 드라이런 뒤 운영에 씀, dry-run = 읽기만"
+        type: choice
+        options: [apply, dry-run]
+        default: apply
+
+permissions:
+  contents: read
+
+# 같은 운영 DB에 쓰므로 한 번에 하나만. 도는 중인 것은 끊지 않는다.
+concurrency:
+  group: data-auto-apply
+  cancel-in-progress: false
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: 바뀐 파일 고르기
+        id: pick
+        env:
+          EVENT: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          BEFORE: ${{ github.event.before }}
+          INPUT_FILES: ${{ inputs.files }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT" == "workflow_dispatch" ]]; then
+            if [[ -n "$INPUT_FILES" ]]; then
+              files="$INPUT_FILES"
+            else
+              shopt -s nullglob
+              all=(data/card-news/*.json data/visitor-info/*.json)
+              files="${all[*]}"
+            fi
+          else
+            base="$BEFORE"
+            if [[ -z "$base" || "$base" =~ ^0+$ ]] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then base="HEAD~1"; fi
+            files="$(git diff --name-only --diff-filter=AMR "$base" HEAD -- 'data/card-news/*.json' 'data/visitor-info/*.json' | tr '\n' ' ')"
+            if [[ "$REF_NAME" == "main" ]]; then
+              kept=""
+              for f in $files; do
+                # 이 파일을 마지막으로 바꾼 커밋이 이미 dev에 있으면 dev 머지 때 적용됐다(dev가 더 새 값일 수도 있어 옛 값으로 되돌리지 않는다).
+                c="$(git log -1 --format=%H HEAD -- "$f")"
+                if git merge-base --is-ancestor "$c" origin/dev; then echo "- $f: dev에 이미 있어 건너뜀"; else kept="$kept $f"; fi
+              done
+              files="$kept"
+            fi
+          fi
+          echo "대상: ${files:-(없음)}"
+          echo "files=$files" >> "$GITHUB_OUTPUT"
+          {
+            echo "# 데이터 파일 자동 적용 ($EVENT, $REF_NAME)"
+            echo
+            echo "대상: \`${files:-(없음)}\`"
+            echo
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: 비밀값 확인
+        if: steps.pick.outputs.files != ''
+        run: |
+          missing=""
+          for k in NEXT_PUBLIC_SUPABASE_URL NEXT_PUBLIC_SUPABASE_ANON_KEY SUPABASE_SERVICE_ROLE_KEY; do
+            [[ -n "${!k:-}" ]] || missing="$missing $k"
+          done
+          if [[ -n "$missing" ]]; then
+            echo "::error::GitHub Secrets가 비었어요:$missing"
+            echo "**GitHub Secrets가 비었어요:$missing**" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+
+      - uses: actions/setup-node@v4
+        if: steps.pick.outputs.files != ''
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: 의존성
+        if: steps.pick.outputs.files != ''
+        run: npm ci --no-audit --no-fund
+
+      - name: 드라이런 뒤 적용
+        if: steps.pick.outputs.files != ''
+        env:
+          MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || 'apply' }}
+          FILES: ${{ steps.pick.outputs.files }}
+        run: |
+          # shellcheck disable=SC2086
+          bash scripts/data-auto-apply.sh "$MODE" $FILES

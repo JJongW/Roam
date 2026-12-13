@@ -6,7 +6,7 @@ import type { CardNewsEpisode } from "@/lib/types";
 import { nextAction, summarizeEpisodes, fromKstInput, toKstInput, formatKst } from "./model";
 import { findEpisode, markEpisodePosted } from "./posted";
 import { cardNewsEpisodeActionSchema, cardNewsFileSchema, parseEpisodeRef, type CardNewsFile } from "./schema";
-import { applyCardNewsSync, formatCardNewsPlan, hasWrites, planCardNewsSync, resolveParticipantByName } from "./sync";
+import { applyCardNewsSync, formatCardNewsPlan, hasWrites, planCardNewsSync, resolveParticipantByName, statusRollbacks } from "./sync";
 
 type GlobalStore = { __roamStore?: { exhibitorGraph: { participants: { id: string; exhibitorId: string; exhibitionId: string; displayName: string }[] }; cardNewsEpisodes?: unknown[]; cardNewsBrands?: unknown[] } };
 
@@ -144,6 +144,34 @@ describe("파일 ↔ DB 맞추기(mock)", () => {
     // 같은 순간을 다른 시간대로 적어도 같다고 본다.
     const same = file(fair.id, "x", [{ no: 2, title: "둘째", status: "posted", postedAt: "2026-11-30T11:03:00Z" }]);
     expect(hasWrites(planCardNewsSync(same, eps, participants))).toBe(false);
+  });
+
+  it("사람 없이 쓸 때 막을 상태 되돌리기를 찾는다", async () => {
+    const { repo, fair, participants } = ctx;
+    await repo.upsertCardNewsEpisode(fair.id, 1, { title: "올림", status: "posted" });
+    await repo.upsertCardNewsEpisode(fair.id, 2, { title: "보류", status: "held" });
+    await repo.upsertCardNewsEpisode(fair.id, 3, { title: "준비", status: "ready" });
+    await repo.upsertCardNewsEpisode(fair.id, 4, { title: "기획", status: "planning" });
+    const cur = await repo.listCardNewsEpisodes({ exhibitionId: fair.id });
+    const back = file(fair.id, "x", [
+      { no: 1, title: "올림", status: "scheduled" },
+      { no: 2, title: "보류", status: "ready" },
+      { no: 3, title: "준비", status: "making" },
+      { no: 4, title: "기획", status: "ready" },
+      { no: 5, title: "새 편", status: "planning" },
+    ]);
+    expect(statusRollbacks(planCardNewsSync(back, cur, participants))).toEqual([
+      { no: 1, from: "posted", to: "scheduled" },
+      { no: 2, from: "held", to: "ready" },
+      { no: 3, from: "ready", to: "making" },
+    ]);
+    // 앞으로 가기, 보류로 바꾸기, 같은 상태는 막지 않는다.
+    const ok = file(fair.id, "x", [
+      { no: 1, title: "올림", status: "posted", note: "메모" },
+      { no: 3, title: "준비", status: "held" },
+      { no: 4, title: "기획", status: "scheduled" },
+    ]);
+    expect(statusRollbacks(planCardNewsSync(ok, cur, participants))).toEqual([]);
   });
 
   it("다른 박람회 출전 id는 쓰지 않는다", async () => {
