@@ -2,9 +2,18 @@
 //
 // 결정(11-11): 추적 없음, GPS 없음. 지금 자리는 "근처에 보이는 부스 이름"으로 묻고 선은 한 번만 그린다.
 // 헷갈리면 다시 묻는다. 여러 곳을 한 번에 잇지 않고 다음 한 곳씩.
-// 선은 부스 칸 사이 통로로만 간다(`aisleRoute`). 도착 부스가 있는 홀 바닥 밖은 막는다(벽을 뚫지 않게).
+// 선은 부스 칸 사이 통로로만 간다(`guidePath`, iOS와 같은 규칙 2026-12-13). 도착 부스가 있는 홀 바닥 밖은 막는다(벽을 뚫지 않게).
 // 기기에서 계산하고 메모리에만 둔다. 길을 못 찾으면 null이고 화면은 자리만 표시한다.
-import { aisleRoute, type RoutePt, type RouteRect } from "@/lib/aisle-route";
+import {
+  boxOfRect,
+  guideCellSize,
+  guidePath,
+  MIN_ARRIVAL_WIDTH_M,
+  WIDE_AISLE_M,
+  type RouteBox,
+  type RoutePt,
+  type RouteRect,
+} from "@/lib/aisle-route";
 import type { Floorplan, FloorplanHall } from "@/lib/floorplans";
 
 export interface RouteBooth {
@@ -64,13 +73,16 @@ export function nearestEntrance(fp: Floorplan, to: RouteRect): RoutePt | undefin
 }
 
 /**
- * 출발 칸에서 도착 칸까지 통로를 따라가는 선. `fromCode`가 없으면 도착 칸에서 가장 가까운 출입구에서.
- * 못 그리면 null.
+ * 출발 칸에서 도착 칸까지 통로를 따라가는 선(iOS `RouteGuide.path` 와 같은 규칙, 2026-12-13).
+ * 4방향 직각, 꺾임 벌점, 구간마다 통로 가운데(폭 6m 이하), 끝은 도착 부스 면 가운데 앞 통로.
+ * `fromCode`가 없으면 도착 칸에서 가장 가까운 출입구에서(홀 안쪽으로 곧게 들어간 뒤 꺾는다).
+ * `unitsPerMeter`(장소 축척)가 없으면 도착 면 폭은 거르지 않고 가운데 옮기기 상한은 8칸이다(iOS와 같음). 못 그리면 null.
  */
 export function routePath(
   fp: Floorplan,
   fromCode: string | undefined,
   toCode: string | undefined,
+  unitsPerMeter?: number,
 ): RoutePt[] | null {
   const to = cellOf(fp, toCode);
   if (!to) return null;
@@ -80,29 +92,31 @@ export function routePath(
   const hall = hallOfCell(fp, to);
   // 다른 홀에서 출발하면 홀 하나로 가두지 않는다(건물 안 통로 전체, 없으면 막지 않음).
   const sameHall = !from || hallOfCell(fp, from) === hall;
-  const interior =
-    hall && sameHall
-      ? [{ x: hall.x + hall.w / 2, y: hall.y + hall.h / 2, w: hall.w + 16, h: hall.h + 16 }]
-      : fp.interior;
+  const oneHall = hall && sameHall;
+  const area: RouteBox = oneHall
+    ? { x0: hall.x - 8, y0: hall.y - 8, x1: hall.x + hall.w + 8, y1: hall.y + hall.h + 8 }
+    : { x0: 0, y0: 0, x1: fp.width, y1: fp.height };
+  const hallShape: RouteBox[] | undefined = oneHall
+    ? [{ x0: hall.x, y0: hall.y, x1: hall.x + hall.w, y1: hall.y + hall.h }]
+    : fp.interior?.length
+      ? fp.interior.map(boxOfRect)
+      : undefined;
   const obstacles = fp.booths
-    .filter((b) => b.code !== toCode && b.code !== fromCode)
-    .filter((b) => !hall || !sameHall || inHall(hall, b))
-    .map((b) => ({ x: b.x, y: b.y, w: b.w, h: b.h }));
-  const pts = aisleRoute([start, { x: to.x, y: to.y }], obstacles, fp.width, fp.height, interior);
-  // 선은 부스 앞 통로에서 멈춘다. 칸 안으로 들어간 끝점은 걷는다(칸은 둘레를 둘러 표시한다).
-  const inside = (p: RoutePt) =>
-    Math.abs(p.x - to.x) < to.w / 2 && Math.abs(p.y - to.y) < to.h / 2;
-  let tail: RoutePt | undefined;
-  while (pts.length > 2 && inside(pts[pts.length - 1])) tail = pts.pop();
-  // 칸으로 들어가던 마지막 꺾임을 칸 테두리에서 끊는다(선이 칸 바로 앞까지 온다).
-  const last = pts[pts.length - 1];
-  if (tail && last) {
-    if (Math.abs(tail.x - last.x) < 1)
-      pts.push({ x: last.x, y: last.y > to.y ? to.y + to.h / 2 : to.y - to.h / 2 });
-    else if (Math.abs(tail.y - last.y) < 1)
-      pts.push({ x: last.x > to.x ? to.x + to.w / 2 : to.x - to.w / 2, y: last.y });
-  }
-  return pts.length >= 2 ? pts : null;
+    .filter((b) => !oneHall || inHall(hall, b))
+    .map((b) => boxOfRect(b));
+  const upm = unitsPerMeter && unitsPerMeter > 0 ? unitsPerMeter : undefined;
+  return guidePath({
+    area,
+    obstacles,
+    hallShape,
+    from: { x: start.x, y: start.y },
+    fromRect: from ? boxOfRect(from) : undefined,
+    to: { x: to.x, y: to.y },
+    toRect: boxOfRect(to),
+    cell: guideCellSize(fp.booths.map((b) => Math.min(b.w, b.h)), area),
+    minArrivalWidth: upm ? upm * MIN_ARRIVAL_WIDTH_M : undefined,
+    wideAisle: upm ? upm * WIDE_AISLE_M : undefined,
+  });
 }
 
 function segDistance(p: RoutePt, a: RoutePt, b: RoutePt): number {

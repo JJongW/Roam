@@ -97,7 +97,7 @@ import {
 import { dayOf } from "@/lib/exhibition/visitor-info";
 import { ROMI_LINES } from "@/lib/romi/romi-lines.generated";
 import { BackButton } from "@/components/v2/back-button";
-import { FLOORPLANS } from "@/lib/floorplans";
+import { FLOORPLANS, VENUE_OF } from "@/lib/floorplans";
 import { boothHallLabel, hallForBooth } from "@/lib/floorplan/hall-of";
 import { boothPreviewOf, useBoothPreviewStore } from "@/lib/stores/booth-preview";
 import { previewMovesCamera } from "@/components/map-v2/preview-focus";
@@ -209,6 +209,8 @@ export function FairMapScreen({
 }) {
   const slug = detail.exhibition.slug;
   const floorplan = FLOORPLANS[slug];
+  // 길 안내 선의 미터 기준(도착 면 2m, 통로 가운데 6m). 장소 위에 합성한 도면만 있다(API `scale`과 같은 값).
+  const unitsPerMeter = VENUE_OF[slug]?.unitsPerMeter;
   const router = useRouter();
   const mapRef = useRef<MapHandle>(null);
   const hydrated = useHydrated();
@@ -1004,7 +1006,7 @@ export function FairMapScreen({
       boothId: startId ?? undefined,
       props: { result: startId ? "found" : "dont_know", attempt },
     });
-    const path = routePath(floorplan, from?.code, target.code) ?? [];
+    const path = routePath(floorplan, from?.code, target.code, unitsPerMeter) ?? [];
     const exclude = new Set(
       [startId, r.targetId, r.finalId].filter((x): x is string => !!x),
     );
@@ -1036,7 +1038,7 @@ export function FairMapScreen({
     const stop = boothById.get(route.onTheWayId);
     if (!stop) return;
     const from = route.startId ? boothById.get(route.startId) : undefined;
-    const path = routePath(floorplan, from?.code, stop.code) ?? [];
+    const path = routePath(floorplan, from?.code, stop.code, unitsPerMeter) ?? [];
     track("route_just_go", {
       ...routeCtx(SCREEN.routeDrawn),
       boothId: stop.id,
