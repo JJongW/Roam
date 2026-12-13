@@ -75,7 +75,7 @@ framer-motion · zustand · Zod · Supabase(Postgres) · Google Gemini(@google/g
   브랜드가 쓴 그대로 쓰고 잡담이 섞이면 review(`2026-12-09_받은-답장-칸-소개-글.md`). 빈 소개는 `brand-intro:retidy --slug`가 주최 측 소개나 저작 요약으로 쓴다.
   `docs/decisions/2026-12-04_부스-소개와-사진-받은-자료-먼저.md`.
 - **관람 안내(0102, 2026-12-10 Ted)**: 운영 시간, 입장료, 다시 들어오기(`reentry`)는 `exhibition.visitor_info`, 모양과 계약은 `lib/exhibition/visitor-info.ts` 하나(null = 모름, days에 없는 날 = 모름이지 휴관 아님, 짐작으로 채우지 않음).
-  공개는 상세의 `exhibition.visitorInfo`와 `GET /api/exhibitions/[slug]/visitor-info`, 관리자 `/admin/exhibitions/[id]/visitor-info`, 데이터 `data/visitor-info/<slug>.json` → `npm run visitor-info`(`--apply`는 Ted). `docs/decisions/2026-12-10_관람-안내-데이터.md`.
+  공개는 상세의 `exhibition.visitorInfo`와 `GET /api/exhibitions/[slug]/visitor-info`, 관리자 `/admin/exhibitions/[id]/visitor-info`, 데이터 `data/visitor-info/<slug>.json` → `npm run visitor-info`(dev나 main에 머지되면 Actions `data-auto-apply`가 드라이런 뒤 적용, 손으로 `--apply`는 Ted). `docs/decisions/2026-12-10_관람-안내-데이터.md`.
 - **부스/이벤트**: `Booth`(code 자연키, kind exhibitor|facility, tags=카테고리 slug, aliases 공동입점), `BoothEvent`.
 - **참가사(행사를 넘는 브랜드)**: `exhibitor` ← `exhibition_participant`(회차별 표기 이름) ← `booth_participant`.
   인스타나 웹 도메인이 겹치면 자동 연결, **이름만 같으면 사람이 확인**(`/admin/brands/links`).
@@ -119,7 +119,7 @@ framer-motion · zustand · Zod · Supabase(Postgres) · Google Gemini(@google/g
   달력토끼 `npm run tokki -- --slot|--poll --dry-run`: 할 일 표 `ops_task`(0079), 틀은 DB `ops_template`(0081, 어드민 `/admin/tasks/templates`).
   새 박람회 추천안은 **제안**(`status=proposed`, `ops_fair_plan`)이고 [고른 것 확정] 뒤에야 open이 돼 알림에 실린다. 제안 규칙은 `lib/tokki/plan.ts` 한 곳(슬랙 버튼, 맥 스레드, 어드민이 같이 쓴다).
   스레드 답장 문법은 `lib/tokki/reply.ts`(결정적, LLM 금지), 어드민 `/admin/tasks`(달력). `docs/decisions/2026-12-02_달력토끼-일정과-할-일.md`.
-  카드뉴스 편(0084)은 `/admin/tasks/card-news`. 원천은 `data/card-news/<slug>.json`(card-news.v1, 헤더가 고침)이고 `npm run card-news -- --file <파일>`(드라이런 기본, `--apply`는 Ted만)로 맞춘다.
+  카드뉴스 편(0084)은 `/admin/tasks/card-news`. 원천은 `data/card-news/<slug>.json`(card-news.v1, 헤더가 고침)이고 `npm run card-news -- --file <파일>`(드라이런 기본, `--apply`는 Ted만)로 맞춘다. dev나 main에 머지되면 Actions `data-auto-apply`가 바뀐 파일만 드라이런 뒤 `--apply --yes`(상태 되돌리는 편이 있으면 실패). intake는 자동 아님. `docs/decisions/2026-12-13_데이터-파일-자동-적용.md`.
   파일에 적은 칸만 맞추고 편을 지우지 않는다. `ig:publish --episode <slug>:<번호>`는 실제 게시 뒤에만 올림으로 표시한다. `docs/decisions/2026-12-03_카드뉴스-편-관리.md`.
   회차 원고에서 편 넣기는 `npm run card-news:runs -- --fair <slug>`(Roam-design runs를 읽기만, 드라이런 기본, `--apply`는 Ted만). DB에 있는 편은 원고든 data 파일이든 덮지 않는다(빈 칸만, 상태는 앞으로만, 브랜드 줄은 새로 만들기만). 시각 미정 편은 승인 막음. 시각 없는 제안은 `planned_tentative`(0100)로 달력에 "시각 미정". `docs/decisions/2026-12-09_회차-원고에서-편-넣기.md`.
   편의 검사 기록 `card_news_check`(0092): `ig:publish --episode`가 `--check`, `--preview`, `--publish`일 때 허락 문, 드라이런, 미리보기, 게시를 남기고(기본 드라이런은 안 씀),
