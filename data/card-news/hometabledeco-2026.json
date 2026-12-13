@@ -9,7 +9,7 @@
       "status": "ready",
       "slideCount": 9,
       "exportDir": "/Volumes/One Touch/작업 폴더/Roam/card-news/hometabledeco-2026-01/export",
-      "note": "처음 계획은 12-11(금) 19:00이었고 Ted가 12-14부터 올림. 올릴 시각은 아직 정하지 않음. 원고 ep01-copy.md",
+      "note": "처음 계획은 12-11(금) 19:00. 12-13 Ted가 12-14(일) 11:00로 정함. 원고 ep01-copy.md",
       "brands": [
         {
           "participantId": "xpt_er0hwrkjmxcz9x2o",
@@ -59,7 +59,8 @@
           "confirm": "confirmed",
           "note": "행사 소개 편. 게시 전 시안 공유 약속 없음(허락만)"
         }
-      ]
+      ],
+      "plannedAt": "2026-12-14T11:00:00+09:00"
     },
     {
       "no": 2,
