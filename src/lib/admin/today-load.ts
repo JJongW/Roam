@@ -1,5 +1,6 @@
 import "server-only";
 import type { Repository } from "@/lib/repositories/types";
+import { withRunMemo } from "@/lib/repositories/read-memo";
 import type { BoothListItem, Exhibition } from "@/lib/types";
 import { loadContactBoard } from "@/lib/brands/board-load";
 import { funnel, type BoardRow } from "@/lib/brands/board";
@@ -57,7 +58,7 @@ export interface AdminToday {
  * 홈이 이미 읽은 것(행사 목록, 행사별 부스 목록)은 받아서 다시 읽지 않는다.
  */
 export async function loadAdminToday(
-  repo: Repository,
+  baseRepo: Repository,
   input: {
     exhibitions: Exhibition[];
     boothsByFair: Map<string, BoothListItem[]>;
@@ -68,6 +69,8 @@ export async function loadAdminToday(
     boards?: Map<string, BoardRow[]>;
   },
 ): Promise<AdminToday> {
+  // 행사마다 브랜드 그래프와 부스 목록을 다시 읽지 않게 이 한 번 동안만 같은 읽기를 묶는다(read-memo.ts).
+  const repo = withRunMemo(baseRepo);
   const { exhibitions, boothsByFair, today, floorplanSlugs } = input;
   const repoFiles = input.repoFiles === undefined ? readRepoFiles() : input.repoFiles;
   const notEnded = exhibitions.filter((e) => e.endDate >= today);

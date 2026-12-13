@@ -1,0 +1,654 @@
+{
+  "version": "card-news.v1",
+  "exhibitionId": "exh_hometabledeco_2026",
+  "slug": "hometabledeco-2026",
+  "episodes": [
+    {
+      "no": 1,
+      "title": "행사 소개",
+      "status": "ready",
+      "slideCount": 9,
+      "exportDir": "/Volumes/One Touch/작업 폴더/Roam/card-news/hometabledeco-2026-01/export",
+      "note": "처음 계획은 12-11(금) 19:00. 12-13 Ted가 12-14(일) 11:00로 정함. 원고 ep01-copy.md",
+      "brands": [
+        {
+          "participantId": "xpt_er0hwrkjmxcz9x2o",
+          "name": "이재",
+          "confirm": "confirmed",
+          "note": "카드 이름 이재도자기. 행사 소개 편. 게시 전 시안 공유 약속 없음(허락만)"
+        },
+        {
+          "participantId": "xpt_nrb1nqt7mxcz9x2o",
+          "name": "운도세라믹",
+          "confirm": "confirmed",
+          "note": "행사 소개 편. 게시 전 시안 공유 약속 없음(허락만)"
+        },
+        {
+          "participantId": "xpt_hlnye80bmxcz9x2o",
+          "name": "신유빈",
+          "confirm": "confirmed",
+          "note": "카드 이름 오콧(OKOT). 행사 소개 편. 게시 전 시안 공유 약속 없음(허락만)"
+        },
+        {
+          "participantId": "xpt_catyss9rmxcz9x2o",
+          "name": "진아현",
+          "confirm": "confirmed",
+          "note": "카드 이름 트리트(Treete). 행사 소개 편. 게시 전 시안 공유 약속 없음(허락만)"
+        },
+        {
+          "participantId": "xpt_63rjcdb4mxcz9x2o",
+          "name": "스토프 나겔X아세르",
+          "confirm": "confirmed",
+          "note": "행사 소개 편. 게시 전 시안 공유 약속 없음(허락만)"
+        },
+        {
+          "participantId": "xpt_ovodihi2mxcz9x2o",
+          "name": "홉티미스트",
+          "confirm": "confirmed",
+          "note": "행사 소개 편. 게시 전 시안 공유 약속 없음(허락만)"
+        },
+        {
+          "participantId": "xpt_x8vsic6qmxcz9x2o",
+          "name": "보니",
+          "confirm": "confirmed",
+          "note": "행사 소개 편. 게시 전 시안 공유 약속 없음(허락만)"
+        },
+        {
+          "participantId": "xpt_rzdhzj6imxcz9x2o",
+          "name": "아티타",
+          "confirm": "confirmed",
+          "note": "행사 소개 편. 게시 전 시안 공유 약속 없음(허락만)"
+        }
+      ],
+      "plannedAt": "2026-12-14T11:00:00+09:00"
+    },
+    {
+      "no": 2,
+      "title": "도자기 그릇과 공방 1",
+      "status": "brand_review",
+      "slideCount": 9,
+      "note": "원고 ep02-copy.md. 7곳 모두 확답",
+      "brands": [
+        {
+          "participantId": "xpt_er0hwrkjmxcz9x2o",
+          "name": "이재",
+          "slideNo": 2,
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_nrb1nqt7mxcz9x2o",
+          "name": "운도세라믹",
+          "slideNo": 3,
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_qotbff5nmxcz9x2o",
+          "name": "두와",
+          "slideNo": 4,
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_vdsf6ngrmxcz9x2o",
+          "name": "소록",
+          "slideNo": 5,
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_2ou92p6cmxcz9x2o",
+          "name": "혜화요",
+          "slideNo": 6,
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_4sus5r9rmxcz9x2o",
+          "name": "흙내가마",
+          "slideNo": 7,
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_hlnye80bmxcz9x2o",
+          "name": "신유빈",
+          "slideNo": 8,
+          "confirm": "confirmed",
+          "note": "카드 이름 OKOT"
+        }
+      ]
+    },
+    {
+      "no": 3,
+      "title": "도자기 그릇과 공방 2",
+      "status": "brand_review",
+      "slideCount": 9,
+      "note": "원고 ep02-copy.md(나눈 표시). 라인플로우 고친 장 확답 기다림",
+      "brands": [
+        {
+          "participantId": "xpt_hevggc74mxcz9x2o",
+          "name": "온이포터리",
+          "slideNo": 2,
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_z3n0bbkymxcz9x2o",
+          "name": "라인플로우",
+          "slideNo": 3,
+          "confirm": "sent",
+          "note": "12-09 16:42 고친 장(사진 위로) 다시 보냄, 확답 기록 없음"
+        },
+        {
+          "participantId": "xpt_n4myw57pmxcz9x2o",
+          "name": "연서 세라믹스",
+          "slideNo": 4,
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_n0i8sp22mxcz9x2o",
+          "name": "이자가",
+          "slideNo": 5,
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_xlf0x55xmxcz9x2n",
+          "name": "수다 도자기",
+          "slideNo": 6,
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_dn1txszamxcz9x2o",
+          "name": "콥데사니",
+          "slideNo": 7,
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_tv7sufwpmxcz9x2o",
+          "name": "믹송",
+          "slideNo": 8,
+          "confirm": "confirmed"
+        }
+      ]
+    },
+    {
+      "no": 4,
+      "title": "연말 식탁과 한 잔",
+      "status": "brand_review",
+      "slideCount": 10,
+      "note": "원고 ep0405-cards-final.md, ep0405-caption-a.txt. 로우커피스탠드 고친 장 확답 기다림",
+      "brands": [
+        {
+          "participantId": "xpt_f4juf1f8mxcz9x2n",
+          "name": "미노항 코리아",
+          "slideNo": 2,
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_dpqf4648mxcz9x2o",
+          "name": "보겐",
+          "slideNo": 3,
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_yli06hkdmxcz9x2o",
+          "name": "베르녹스",
+          "slideNo": 4,
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_mb894jvnmxcz9x2o",
+          "name": "김경민",
+          "slideNo": 5,
+          "confirm": "confirmed",
+          "note": "카드 이름 Thamia's General Store"
+        },
+        {
+          "participantId": "xpt_7wvzwlytmxcz9x2o",
+          "name": "헬레닉와인",
+          "slideNo": 6,
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_a7wvhdkfmxcz9x2o",
+          "name": "GAN.MING.TEA",
+          "slideNo": 7,
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_uh40baztmxcz9x2n",
+          "name": "SNW Lifestyle Haus",
+          "slideNo": 8,
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_w0q9pswtmxcz9x2o",
+          "name": "로우커피스탠드",
+          "slideNo": 9,
+          "confirm": "sent",
+          "note": "fix-queue 7 고친 장(매장 사진) 12-11 보냄, 확답 기다림"
+        }
+      ]
+    },
+    {
+      "no": 5,
+      "title": "연말 선물 고르기 좋은 브랜드",
+      "status": "brand_review",
+      "slideCount": 9,
+      "note": "원고 ep0405-cards-final.md, ep0405-caption-b.txt. 7곳 모두 확답",
+      "brands": [
+        {
+          "participantId": "xpt_5c24c7wtmxcz9x2o",
+          "name": "라우디",
+          "slideNo": 2,
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_bz5uavqemxcz9x2o",
+          "name": "에이미조",
+          "slideNo": 3,
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_xdksu73vmxcz9x2n",
+          "name": "꽁떼르씨엘",
+          "slideNo": 4,
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_tks6auz1mxcz9x2o",
+          "name": "울리스",
+          "slideNo": 5,
+          "confirm": "confirmed",
+          "note": "게시되면 링크 알리기 약속"
+        },
+        {
+          "participantId": "xpt_0i2oszdjmxcz9x2n",
+          "name": "힐란드",
+          "slideNo": 6,
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_37o0xbmymxcz9x2o",
+          "name": "후니팟",
+          "slideNo": 7,
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_1rwhjnr9mxcz9x2o",
+          "name": "피그랩",
+          "slideNo": 8,
+          "confirm": "confirmed"
+        }
+      ]
+    },
+    {
+      "no": 6,
+      "title": "가구",
+      "status": "brand_review",
+      "slideCount": 10,
+      "note": "원고 ep0607-cards-final.md, ep0607-caption-a.txt. 8곳 모두 확답(토크래프트 12-13)",
+      "brands": [
+        {
+          "participantId": "xpt_nh5v9dcxmxcz9x2o",
+          "name": "공디",
+          "slideNo": 2,
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_j6m97idrmxcz9x2o",
+          "name": "인어피스",
+          "slideNo": 3,
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_pb6euq8hmxcz9x2o",
+          "name": "쏘랩",
+          "slideNo": 4,
+          "confirm": "confirmed",
+          "note": "카드 이름 쏘랩소파"
+        },
+        {
+          "participantId": "xpt_05zdseycmxcz9x2n",
+          "name": "라인테이스트",
+          "slideNo": 5,
+          "confirm": "confirmed",
+          "note": "카드 이름 모아보"
+        },
+        {
+          "participantId": "xpt_bbfjmp43mxcz9x2o",
+          "name": "우드아뜰리에",
+          "slideNo": 6,
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_dzf47meomxcz9x2n",
+          "name": "하라체어",
+          "slideNo": 7,
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_lv1qudj3mxcz9x2o",
+          "name": "김태인",
+          "slideNo": 8,
+          "confirm": "confirmed",
+          "note": "카드 이름 토크래프트"
+        },
+        {
+          "participantId": "xpt_nqzybh8emxcz9x2o",
+          "name": "윤경식, 진민지",
+          "slideNo": 9,
+          "confirm": "confirmed",
+          "note": "카드 이름 오늑"
+        }
+      ]
+    },
+    {
+      "no": 7,
+      "title": "조명부터 화병까지",
+      "status": "brand_review",
+      "slideCount": 9,
+      "note": "원고 ep0607-cards-final.md, ep0607-caption-b.txt. 7곳 모두 확답",
+      "brands": [
+        {
+          "participantId": "xpt_5ily2xe5mxcz9x2o",
+          "name": "보 바트레",
+          "slideNo": 2,
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_7a9viw7amxcz9x2n",
+          "name": "김봉환",
+          "slideNo": 3,
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_dsg64pgkmxcz9x2o",
+          "name": "김유진, 박현재, 배가흔, 손승오, 조형훈",
+          "slideNo": 4,
+          "confirm": "confirmed",
+          "note": "카드 이름 ELEV"
+        },
+        {
+          "participantId": "xpt_fbd5dfw8mxcz9x2o",
+          "name": "듀체른",
+          "slideNo": 5,
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_9romol7xmxcz9x2n",
+          "name": "정다온",
+          "slideNo": 6,
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_catyss9rmxcz9x2o",
+          "name": "진아현",
+          "slideNo": 7,
+          "confirm": "confirmed",
+          "note": "카드 이름 Treete"
+        },
+        {
+          "participantId": "xpt_swpnor4omxcz9x2o",
+          "name": "이민기, 김정은",
+          "slideNo": 8,
+          "confirm": "confirmed",
+          "note": "카드 이름 콜트"
+        }
+      ]
+    },
+    {
+      "no": 8,
+      "title": "향과 꽃과 화병",
+      "status": "brand_review",
+      "slideCount": 9,
+      "note": "원고 ep0809-cards-final.md, ep0809-caption-a.txt. 샌더스 고친 장 확답 기다림",
+      "brands": [
+        {
+          "participantId": "xpt_g114ijfrmxcz9x2o",
+          "name": "에센티아",
+          "slideNo": 2,
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_en6f0tztmxcz9x2o",
+          "name": "92센트",
+          "slideNo": 3,
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_qkvl217gmxcz9x2o",
+          "name": "케일린여",
+          "slideNo": 4,
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_ec21nkqnmxcz9x2o",
+          "name": "라피네르",
+          "slideNo": 5,
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_nr1se2q9mxcz9x2o",
+          "name": "샌더스",
+          "slideNo": 6,
+          "confirm": "sent",
+          "note": "fix-queue 14 고친 장(제품 이름표) 12-11 보냄, 확답 기다림"
+        },
+        {
+          "participantId": "xpt_ojipi52emxcz9x2o",
+          "name": "박해성",
+          "slideNo": 7,
+          "confirm": "confirmed",
+          "note": "카드 이름 글리스 스튜디오"
+        },
+        {
+          "participantId": "xpt_vjjqjrxamxcz9x2n",
+          "name": "아일렉스 스튜디오",
+          "slideNo": 8,
+          "confirm": "confirmed"
+        }
+      ]
+    },
+    {
+      "no": 9,
+      "title": "집 꾸밈 오브제",
+      "status": "brand_review",
+      "slideCount": 10,
+      "note": "원고 ep0809-cards-final.md, ep0809-caption-b.txt. 스토프 나겔X아세르 확답 기다림",
+      "brands": [
+        {
+          "participantId": "xpt_ovodihi2mxcz9x2o",
+          "name": "홉티미스트",
+          "slideNo": 2,
+          "confirm": "confirmed",
+          "note": "게시되면 공유 약속"
+        },
+        {
+          "participantId": "xpt_z5fpxgk3mxcz9x2o",
+          "name": "분트",
+          "slideNo": 3,
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_982cukevmxcz9x2o",
+          "name": "블루발코니",
+          "slideNo": 4,
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_5i5e65wfmxcz9x2o",
+          "name": "소프트블랑",
+          "slideNo": 5,
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_x8vsic6qmxcz9x2o",
+          "name": "보니",
+          "slideNo": 6,
+          "confirm": "confirmed",
+          "note": "올라가는 날 정해지면 알리기 약속"
+        },
+        {
+          "participantId": "xpt_rzdhzj6imxcz9x2o",
+          "name": "아티타",
+          "slideNo": 7,
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_hpogvh8cmxcz9x2o",
+          "name": "트리저브",
+          "slideNo": 8,
+          "confirm": "confirmed",
+          "note": "카드 이름 트리저브(벨라가든)"
+        },
+        {
+          "participantId": "xpt_63rjcdb4mxcz9x2o",
+          "name": "스토프 나겔X아세르",
+          "slideNo": 9,
+          "confirm": "sent",
+          "note": "12-09 19:33 미리보기 보냄, 확답 기록 없음"
+        }
+      ]
+    },
+    {
+      "no": 10,
+      "title": "연말을 채울 여섯 곳",
+      "status": "brand_review",
+      "slideCount": 8,
+      "note": "원고 ep10-copy.md. 담오 사진 교체 기다림",
+      "brands": [
+        {
+          "participantId": "xpt_42ag4z3hmxcz9x2o",
+          "name": "비카부카",
+          "slideNo": 2,
+          "confirm": "confirmed",
+          "note": "게시 후 알리기 약속"
+        },
+        {
+          "participantId": "xpt_c0i5ohq7mxcz9x2o",
+          "name": "라이프더화원",
+          "slideNo": 3,
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_itchdvnxmxcz9x2o",
+          "name": "굿인터내셔널",
+          "slideNo": 4,
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_zqolulabmxcz9x2o",
+          "name": "담오",
+          "slideNo": 5,
+          "confirm": "waiting_photo",
+          "note": "고친 장(CH142, 달항아리 디퓨저) 뒤 오방색 달항아리 사진으로 바꾸고 싶다고 함(12-09), 우너프분재샵 자료와 함께 기다림"
+        },
+        {
+          "participantId": "xpt_iei3wm32mxcz9x2o",
+          "name": "친환경뷰티리빙 에센시에르",
+          "slideNo": 6,
+          "confirm": "confirmed",
+          "note": "카드 이름 에센시에르"
+        },
+        {
+          "participantId": "xpt_706qiah7mxcz9x2n",
+          "name": "소프트데이",
+          "slideNo": 7,
+          "confirm": "confirmed"
+        }
+      ]
+    },
+    {
+      "no": 11,
+      "title": "모이는 대로 1(확답 순)",
+      "status": "making",
+      "note": "12-12 Ted 결정 확답 순 6곳(episode-plan.md 11편 나누기). 원고 ep11-copy.md. 표지, 마지막 장, 캡션은 아직",
+      "brands": [
+        {
+          "participantId": "xpt_8fso72cumxcz9x2o",
+          "name": "스튜디오 딥스",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_vnvzh0mimxcz9x2o",
+          "name": "썬양의 자연주의",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_cpxd1nrtmxcz9x2o",
+          "name": "엘라다이닝",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_0mc47qfumxcz9x2o",
+          "name": "박세연",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_98w6tbh1mxcz9x2n",
+          "name": "구구공",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_fnvu5qkumxcz9x2o",
+          "name": "리브올린",
+          "confirm": "confirmed"
+        }
+      ]
+    },
+    {
+      "no": 12,
+      "title": "모이는 대로 2(확답 순)",
+      "status": "making",
+      "note": "12-12 Ted 결정 확답 순 6곳(episode-plan.md 11편 나누기). 원고 ep11-copy.md. 표지, 마지막 장, 캡션은 아직",
+      "brands": [
+        {
+          "participantId": "xpt_w6sw1jr4mxcz9x2o",
+          "name": "하이라 스튜디오",
+          "confirm": "confirmed",
+          "note": "카드 이름 HYRA Studio"
+        },
+        {
+          "participantId": "xpt_zgpnw8atmxcz9x2o",
+          "name": "오르카홈",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_uvo9aw0emxcz9x2o",
+          "name": "마리슈타이거",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_d5c4ivd9mxcz9x2o",
+          "name": "김희윤",
+          "confirm": "confirmed",
+          "note": "카드 이름 거무스레"
+        },
+        {
+          "participantId": "xpt_hit9r12fmxcz9x2o",
+          "name": "글라씨스튜디오",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_7z5qkxmlmxcz9x2o",
+          "name": "흑유재",
+          "confirm": "confirmed"
+        }
+      ]
+    },
+    {
+      "no": 13,
+      "title": "모이는 대로 3(쌓는 중)",
+      "status": "making",
+      "note": "episode-plan.md 13편(쌓는 중). 정해진 곳은 테이블레시피, 윤현빈. 후보: 베딩카페, 아카라라이프, 크리트 웍스(확답 기다림), 숨히어, 소백. 6곳이 차면 닫음",
+      "brands": [
+        {
+          "participantId": "xpt_itaj9vtlmxcz9x2o",
+          "name": "테이블레시피",
+          "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_l9f2wp3lmxcz9x2o",
+          "name": "윤현빈",
+          "confirm": "confirmed"
+        }
+      ]
+    }
+  ]
+}
