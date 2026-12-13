@@ -48,6 +48,7 @@
     "brand-received": "vite-node -c worker/vite.config.ts scripts/brand-received.ts --",
     "brand-fix": "vite-node -c worker/vite.config.ts scripts/brand-fix.ts --",
     "booth-fix": "vite-node -c worker/vite.config.ts scripts/booth-fix.ts --",
+    "booth-summary:short": "vite-node -c worker/vite.config.ts scripts/booth-short-summary.ts --",
     "card-news": "vite-node -c worker/vite.config.ts scripts/card-news.ts --",
     "card-news:check": "vite-node -c worker/vite.config.ts scripts/card-news-check.ts --",
     "card-news:runs": "vite-node -c worker/vite.config.ts scripts/card-news-runs.ts --",

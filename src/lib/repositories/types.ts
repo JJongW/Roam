@@ -26,6 +26,8 @@ import type {
   VocFeedback,
   VocStatus,
   Booth,
+  BoothShortSummary,
+  BoothShortSummaryPatch,
   BoothListItem,
   BoothDetail,
   BoothEvent,
@@ -360,6 +362,20 @@ export interface Repository {
   /** 부스 → 대표(primary) 참가와 브랜드. 배정 없는 부스는 빠진다. 브랜드 이름은 같은 조회의 조인으로 붙고,
    *  못 읽으면 키가 없다. 실패는 throw. */
   listPrimaryBrandLinks(boothIds: string[]): Promise<Record<string, PrimaryBrandLink>>;
+  /**
+   * 부스 짧은 요약 줄(0104 booth_short_summary). 줄이 없는 부스는 빠진다.
+   * 표가 없으면(0104 적용 전) MissingTableError를 던진다 — 부스 API는 잡아서 분류 이름으로 물러서고, 관리자 화면은 알린다.
+   */
+  listBoothShortSummaries(boothIds: string[]): Promise<BoothShortSummary[]>;
+  /**
+   * 짧은 요약 한 줄 쓰기(없으면 만든다). undefined인 칸은 그대로 둔다. 바뀐 칸은 change_log(entity booth_short_summary)에 남긴다.
+   * 쓰는 곳은 어드민 API와 스크립트(scripts/booth-short-summary.ts --apply)뿐이다.
+   */
+  saveBoothShortSummary(
+    boothId: string,
+    patch: BoothShortSummaryPatch,
+    audit: AuditContext,
+  ): Promise<BoothShortSummary>;
 
   listEnrichmentCandidates(opts?: {
     exhibitionId?: string;
