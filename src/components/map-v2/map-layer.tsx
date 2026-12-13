@@ -38,13 +38,14 @@ import type { BoothListItem } from "@/lib/types";
  * - 내 칸(UI 22 A + 내 부스 강조, 2026-11-24 Ted): 하트를 남긴 칸은 map-booth-mine으로 칠하고
  *   그 위 이름, 하트는 map-label-mine, map-heart-mine. 고른 칸과 편의시설 칸은 그대로.
  *   라이트 값은 보통 칸과 거의 같고 다크에서만 갈린다(Roam-design docs/decisions/2026-11-24_다크-지도-내-부스-강조.md).
- * - 다녀온 칸(UI 26-F4, 2026-11-27 Ted): 칸을 map-booth-visited 초록 면으로 칠한다. 체크 아이콘과 테두리는 쓰지 않고
+ * - 다녀온 칸(UI 26-F4 방식, 색은 UI 30-11 2026-12-13 Ted): 칸을 map-booth-visited 면(메인 컬러 아주 옅은 틴트)으로 칠한다. 체크 아이콘과 테두리는 쓰지 않고
  *   칸 위에 아이콘을 올리지 않는다. 하트도 남겼으면 하트를 숨기지 않고 하트 칸 자리에 map-heart-mine으로, 이름은
  *   map-label-mine으로 그린다(UI/지도/다녀온 칸 3002:4574, 3411:31726). 하트는 칸 크기와 상관없이 오른쪽 위에 짧은 변 ×
  *   ratio.map-booth-heart-corner(0.3), 이름은 왼쪽 위에서 시작해 하트를 덮지 않게 둔다(visited-heart-name.ts, 번호 줄 없음,
  *   글자 크기는 다른 칸과 같은 규칙, iOS `VisitedHeartName`과 같은 순서). 고른 칸은 map-booth-selected가 앞서고 하트는 흰색
  *   (map-label-selected)이다. 다녀온 사실은 카드 알약이 보여 준다.
- *   끝난 박람회(F-B)에서도 같은 초록이다(Roam-design docs/decisions/2026-11-27_지도-다녀온-칸-초록-면-발자국.md).
+ *   끝난 박람회(F-B)에서도 같은 면이다(방식 Roam-design docs/decisions/2026-11-27_지도-다녀온-칸-초록-면-발자국.md,
+ *   색 Roam-design docs/decisions/2026-12-13_지도-다녀온-칸-메인-옅은-틴트.md).
  * - 선 굵기와 둥글기는 v2 토큰의 px 값(V2_PX, tokens.css에서 기계로 뽑은 값)을 도면 단위로 쓴다.
  * - 글자 크기는 칸 크기에 맞춘다(booth-label.ts, iOS BoothLabel과 같은 규칙). 도면 단위가
  *   화면 px이 아니라서 t2(12) 같은 고정 크기를 쓰면 큰 도면에선 점, 작은 도면에선 넘친다.
@@ -294,7 +295,7 @@ const BoothCell = memo(function BoothCell({
   const lcw = swap ? g.h : g.w;
   const lch = swap ? g.w : g.h;
   // 내 칸: 하트를 남긴 칸과 다녀온 칸(UI 22). 고른 칸과 편의시설 칸은 아니다(iOS `isMine`과 같다).
-  // 다녀온 칸은 초록 면(UI 26-F4), 하트만 남긴 칸은 map-booth-mine. 이름과 하트 색은 둘 다 내 칸 색이다.
+  // 다녀온 칸은 map-booth-visited 면(UI 30-11), 하트만 남긴 칸은 map-booth-mine. 이름과 하트 색은 둘 다 내 칸 색이다.
   const mine = !isSel && !facility && (hearted || visited);
   const fill = isSel
     ? C("map-booth-selected")

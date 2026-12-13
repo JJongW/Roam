@@ -3,7 +3,7 @@ import { render } from "@testing-library/react";
 import { MiniMap } from "./mini-map";
 import type { Floorplan } from "@/lib/floorplans";
 
-/** 작은 다녀온 칸 = 초록 면 + 번호, 하트도 남겼으면 오른쪽 위 하트(UI/지도/작은 다녀온 칸 3411:31744, 2026-11-27). */
+/** 작은 다녀온 칸 = map-booth-visited 면(UI 30-11) + 번호, 하트도 남겼으면 오른쪽 위 하트(UI/지도/작은 다녀온 칸 3411:31744, 2026-11-27). */
 const C = (name: string) => `var(--roam-v2-color-${name})`;
 
 const floorplan = {
