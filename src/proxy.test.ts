@@ -105,10 +105,10 @@ describe("proxy() 게이트", () => {
     expect(proxy(req("/fairs")).status).toBe(200);
   });
 
-  it("마이페이지와 하트 목록, 설정은 로그인 없이 열고 계정 화면은 로그인으로 보낸다", () => {
-    for (const p of ["/me", "/me/hearts", "/me/hearts/sif-2026", "/me/settings"])
+  it("마이페이지와 하트 목록, 하트 남긴 브랜드, 설정은 로그인 없이 열고 계정 화면은 로그인으로 보낸다", () => {
+    for (const p of ["/me", "/me/hearts", "/me/hearts/sif-2026", "/me/settings", "/me/brands"])
       expect(proxy(req(p)).status).toBe(200);
-    for (const p of ["/me/brands", "/me/profile", "/me/profile/nickname", "/me/delete"])
+    for (const p of ["/me/profile", "/me/profile/nickname", "/me/delete"])
       expect(proxy(req(p)).status).toBe(307);
   });
 });

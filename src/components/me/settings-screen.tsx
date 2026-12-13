@@ -29,7 +29,7 @@ import { GroupLabel, InfoRow, MePage, PageTitle } from "./me-ui";
  * 15-01 설정. 웹에 있는 것만 둔다.
  * - 빼 둔 것: 알림(13-09, 웹은 푸시를 보내지 않는다), 지도 보기와 홀 이름 보기, 위치 권한(iOS 기기 설정),
  *   기록 내보내기(웹에 내보내기가 없다), 버전(앱 버전).
- * - 로그인 전에는 프로필, 하트 남긴 브랜드(계정 목록), 계정 묶음을 두지 않는다.
+ * - 로그인 전에는 프로필, 계정 묶음을 두지 않는다. 하트 남긴 브랜드는 이 브라우저의 하트로 연다(12-13).
  */
 export function SettingsScreen() {
   const router = useRouter();
@@ -75,14 +75,14 @@ export function SettingsScreen() {
       )}
 
       <GroupLabel>{label.myRecords}</GroupLabel>
-      {user && (
-        <InfoRow
-          icon={Heart}
-          title={label.heartedBrands}
-          value={brandCount > 0 ? label.placesStat(brandCount) : undefined}
-          href="/me/brands"
-        />
-      )}
+      {/* 로그인 전에도 이 브라우저의 하트로 연다(12-13 Ted). 숫자는 브랜드 하트 저장소만 센다(로그인 전 부스 하트의
+          브랜드는 14-10을 열어야 알 수 있어 여기서 부스 상세를 부르지 않는다). */}
+      <InfoRow
+        icon={Heart}
+        title={label.heartedBrands}
+        value={user && brandCount > 0 ? label.placesStat(brandCount) : undefined}
+        href="/me/brands"
+      />
       <InfoRow
         icon={Footprints}
         title={label.visited}

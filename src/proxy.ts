@@ -40,7 +40,8 @@ const EXEMPT_PREFIXES = ["/login", "/auth", "/admin"];
  * `/visited`는 "다녀왔어요" 목록(UI 6-10)이다. 기록은 이 기기에 먼저 남고 로그인 전에는 기기 것만
  * 보여 준다(화면 설계서 6-10 상태, "로그인 없이 모두 할 수 있어요").
  * `/me`, `/me/hearts`, `/me/settings`는 마이페이지(UI 14-01, 14-02)와 설정이다. 로그인 전에도 이 브라우저의
- * 하트를 보여 준다. 프로필, 닉네임, 계정 삭제, 하트 남긴 브랜드(계정 목록)는 여기 없어 로그인으로 보낸다.
+ * 하트를 보여 준다. `/me/brands`(UI 14-10)도 로그인 전에는 이 브라우저의 하트로 보여 준다(2026-12-13 Ted).
+ * 프로필, 닉네임, 계정 삭제는 여기 없어 로그인으로 보낸다.
  * `/fairs`는 박람회 전체(UI 20-02)다. 홈과 같은 공개 목록이라 계정 벽이 없다.
  */
 export const PUBLIC_PATHS = [
@@ -54,6 +55,7 @@ export const PUBLIC_PATHS = [
   "/me",
   "/me/hearts",
   "/me/settings",
+  "/me/brands",
 ];
 /** 정확한 패턴 매치 — 하위 경로(메모장·커뮤니티 등)는 자동으로 안 걸린다. */
 export const PUBLIC_PATH_PATTERNS = [
