@@ -29,7 +29,7 @@ export async function GET(_req: Request, { params }: Ctx) {
   // 소개 우선순위(2026-12-04 Ted): 브랜드가 보내 준 소개(brandIntro.source "brand_sent", 쓴 그대로) > Roam이 다시 쓴 소개("roam").
   // 사진: 브랜드가 보내 준 허락 사진을 booth.images 앞에 붙이고 몇 장인지 booth.brandPhotoCount로 알린다(lib/brands/booth-photos.ts).
   const [[withIds], brandIntro] = await Promise.all([
-    withBrandIds(repo, [detail.booth], { names: true }),
+    withBrandIds(repo, [detail.booth]),
     brandIntroForBooth(repo, id),
   ]);
   const [booth] = await withBrandPhotos(repo, [withIds]);

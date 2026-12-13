@@ -54,7 +54,7 @@ export default async function BoothDetailPage({ params, searchParams }: Props) {
     // 같은 브랜드의 다른 행사 출전(참가사 연결). 실패해도 페이지는 뜬다.
     repo.boothAppearances(booth.id).catch(() => []),
     // 대표 브랜드 id와 이름(UI 19 브랜드 줄, #191). 실패하면 id 없이 와서 브랜드 줄만 안 그린다.
-    withBrandIds(repo, [{ id: booth.id }], { names: true }),
+    withBrandIds(repo, [{ id: booth.id }]),
     // 사진 순서(2026-12-04 Ted): 브랜드가 보내 준 허락 사진 먼저, 주최 측 사진 뒤(lib/brands/booth-photos.ts).
     withBrandPhotos(repo, [{ id: booth.id, images: booth.images }]),
   ]);

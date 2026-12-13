@@ -157,7 +157,7 @@ import {
   searchTaxonomy,
   type TaxonomySearchOpts,
 } from "@/lib/tags/review";
-import type { TagCandidateResult, TagVerdictResult } from "@/lib/repositories/types";
+import type { PrimaryBrandLink, TagCandidateResult, TagVerdictResult } from "@/lib/repositories/types";
 import type { ExhibitorPlan, Ref } from "@/lib/exhibitor/plan";
 import { exhibitionIdFor } from "@/lib/exhibition/id";
 import { applyNoteInput, heartOf, type NoteState } from "@/lib/notes/apply";
@@ -2389,22 +2389,25 @@ export class SupabaseRepository implements Repository {
     return mapProfileField(wrote(res, "프로필 칸 저장") as Row);
   }
 
-  async listPrimaryBrandLinks(
-    boothIds: string[],
-  ): Promise<Record<string, { exhibitorId: string; participantId: string }>> {
+  async listPrimaryBrandLinks(boothIds: string[]): Promise<Record<string, PrimaryBrandLink>> {
     const db = createServiceClient();
+    // 브랜드 이름은 같은 문장 안의 조인으로 읽는다(2026-12-13) — 목록 500곳에도 조회가 늘지 않는다.
     const rows = await inChunks<Row>(boothIds, "부스 대표 브랜드", (slice) =>
       db
         .from("booth_participant")
-        .select("booth_id, participant_id, participant:participant_id(exhibitor_id)")
+        .select("booth_id, participant_id, participant:participant_id(exhibitor_id, exhibitor:exhibitor_id(canonical_name))")
         .eq("role", "primary")
         .in("booth_id", slice),
     );
-    const out: Record<string, { exhibitorId: string; participantId: string }> = {};
+    const out: Record<string, PrimaryBrandLink> = {};
     for (const r of rows) {
-      const exhibitorId = optStr(((r.participant ?? null) as Row | null)?.exhibitor_id);
+      const participant = (r.participant ?? null) as Row | null;
+      const exhibitorId = optStr(participant?.exhibitor_id);
       if (!exhibitorId) continue;
-      out[str(r.booth_id)] = { exhibitorId, participantId: str(r.participant_id) };
+      const link: PrimaryBrandLink = { exhibitorId, participantId: str(r.participant_id) };
+      const name = optStr(((participant?.exhibitor ?? null) as Row | null)?.canonical_name);
+      if (name) link.exhibitorName = name;
+      out[str(r.booth_id)] = link;
     }
     return out;
   }
