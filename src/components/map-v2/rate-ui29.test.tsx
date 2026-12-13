@@ -43,7 +43,7 @@ describe("E5 하나만 꼽기(UI 29-05)", () => {
   it("안 골랐으면 단추가 꺼져 있고, 고르면 이름을 받는다. 꼽으면 verdict=좋았어요", async () => {
     const onPicked = vi.fn();
     render(<PickOneScreen slug="f" items={items} onBack={() => {}} onLater={() => {}} onPicked={onPicked} />);
-    expect(screen.getByRole("button", { name: "꼽기" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "한 곳 고르기" })).toBeDisabled();
     await userEvent.click(screen.getByRole("radio", { name: /꽃잠/ }));
     await userEvent.type(screen.getByPlaceholderText("어떤 점이 좋았는지 한 줄"), "색이 좋았어요");
     await userEvent.click(screen.getByRole("button", { name: "꽃잠 꼽기" }));

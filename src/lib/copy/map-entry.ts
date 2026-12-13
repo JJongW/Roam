@@ -85,8 +85,8 @@ export const entryCopy = {
   pickOneMemoLabel: "한 줄 남겨도 돼요 (안 써도 괜찮아요)",
   pickOneMemoPlaceholder: "어떤 점이 좋았는지 한 줄",
   pickOneDo: (name: string) => `${name} 꼽기`,
-  /** E5-2 아무것도 안 골랐을 때 흐린 단추. Figma에 글이 없어 이름 없이 "꼽기"만 쓴다. */
-  pickOneDoEmpty: "꼽기",
+  /** E5-2 아무것도 안 골랐을 때 흐린 단추(헤더 결정, 브랜드 검토 통과, iOS #322와 같다). */
+  pickOneDoEmpty: "한 곳 고르기",
   /** E5-3 */
   pickOneDone: (name: string) => `‘${name}’, 이번에 꼽으신 곳이에요`,
   pickOneSavedMemo: "메모와 함께 다녀온 기록에 남겼어요",

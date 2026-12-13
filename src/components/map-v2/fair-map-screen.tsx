@@ -720,10 +720,11 @@ export function FairMapScreen({
     }
   };
 
-  /** UI 29 E5: 회고("오늘은 여기까지")를 닫으면 한 번 묻는다. 다녀온 곳이 없거나 이번 박람회에 이미 꼽았으면 묻지 않는다. */
+  /** UI 29 E5: 회고("오늘은 여기까지")를 닫으면 한 번 묻는다. 다녀온 곳이 2곳 이상일 때만(1곳이면 꼽기가 질문이 안 된다, iOS #322와 같다).
+   *  이번 박람회에 이미 꼽았으면 묻지 않는다. */
   const afterRecap = () => {
     setSheet(null);
-    if (!isOpenDay || rateState.pickedId || visitedList.length === 0) return;
+    if (!isOpenDay || rateState.pickedId || visitedList.length < 2) return;
     setPickOne({ step: "card" });
   };
 
