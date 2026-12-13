@@ -17,7 +17,7 @@
 ## 작업 규칙
 - 화면 작업은 Figma를 따른다. **Figma에 없는 화면이나 흐름은 만들지 말고 보고하라.**
 - 비밀값(`.env` 등)은 열거나 출력하지 않는다.
-- 디자인 값은 Roam-design 토큰(v2)에서만 받는다(아래 "디자인 시스템 v2").
+- 디자인 값은 Roam-design 토큰(v2)에서만 받는다(아래 "디자인 시스템 v2"). 자체 색과 글꼴을 고르게 하는 디자인 스킬(옛 `frontend-design`)은 쓰지 않는다(2026-11-21 Ted 결정).
 - 문구와 브랜드 판단은 `../Roam-design/docs/brand/00_brand-rules.md`를 따른다. 여기에 옮겨 적지 않는다.
 
 ## 제품 방향 (2026-07 기준. 브랜드 규칙과 어긋나면 브랜드 규칙)
@@ -66,19 +66,14 @@ framer-motion · zustand · Zod · Supabase(Postgres) · Google Gemini(@google/g
   `listExhibitions`/`getExhibition` 기본은 올린 행사만이고 관리자, 워커, 스크립트만 `includeUnpublished: true`, `listExhibitionsCached("admin"|"visitor")`.
   `openExhibitionIds`는 올림 + 지도 있음. 방문객 문은 `lib/exhibition/open-gate.ts`(안 올림 404, 지도 없음 409). 올리기는 `/admin/exhibitions`(승인자, change_log).
   0101 전에는 칸이 없어 예전처럼 다 보인다. `docs/decisions/2026-12-09_행사는-Ted가-올려야-보임.md`.
-- **부스 소개와 사진 순서(2026-12-04 Ted)**: 소개는 브랜드가 보내 준 글(intro 칸 artist_confirmed + 출처 `brand-sent:`, 쓴 그대로) >
-  Roam이 다시 쓴 소개(게이트 통과) > 저작 요약 > 원문(`lib/brands/intro.ts` `pickBoothIntro`, API `brandIntro.source`). 사진은 브랜드 허락 사진
-  (photos 칸 reviewed + 그 회차 허락 sent-photo/account-photo)을 `booth.images` 앞에 붙인다(`lib/brands/booth-photos.ts`, 키 `brandPhotoCount`).
-  받은 자료 인입 `npm run brand-received`(scan → 드라이런 → `--apply`는 Ted). 가져온 사진(소개.md "가져온 사진" + "공식 페이지 원문")은
-  `mode: service-only`로 사진(원본 주소 source)과 Roam 부스 요약(reviewed, 말투 게이트)만 쓰고 participant_permission은 안 쓴다
-  (`docs/decisions/2026-12-09_가져온-사진-서비스만.md`). 주최 측 번호 없는 폴더는 소개 칸 제목이 없으면 `## 받은 답장` 안의 소개 덩어리 하나만
-  브랜드가 쓴 그대로 쓰고 잡담이 섞이면 review(`2026-12-09_받은-답장-칸-소개-글.md`). 빈 소개는 `brand-intro:retidy --slug`가 주최 측 소개나 저작 요약으로 쓴다.
-  `docs/decisions/2026-12-04_부스-소개와-사진-받은-자료-먼저.md`.
-- **관람 안내(0102, 2026-12-10 Ted)**: 운영 시간, 입장료, 다시 들어오기(`reentry`)는 `exhibition.visitor_info`, 모양과 계약은 `lib/exhibition/visitor-info.ts` 하나(null = 모름, days에 없는 날 = 모름이지 휴관 아님, 짐작으로 채우지 않음).
-  공개는 상세의 `exhibition.visitorInfo`와 `GET /api/exhibitions/[slug]/visitor-info`, 관리자 `/admin/exhibitions/[id]/visitor-info`, 데이터 `data/visitor-info/<slug>.json` → `npm run visitor-info`(`--apply`는 Ted). `docs/decisions/2026-12-10_관람-안내-데이터.md`.
-- **부스 짧은 요약(0104, 2026-12-11 Ted 16번)**: 부스 API(목록, 상세)가 `booth.shortLine { text, kind: "summary" | "tags" }`를 붙인다(`lib/booth/short-lines.ts`).
-  고르기와 규칙 검사는 `lib/booth/short-summary.ts` 한 곳(숨김이나 검사에 걸리면 태그 한 줄). 표는 `booth_short_summary`이고 `booth_enrichment.summary`(저작 요약)와 다르다.
-  만들기 `npm run booth-summary:short -- --slug <slug>`(드라이런, Gemini) → `--apply --plan <파일>`은 Ted. 보기와 고치기 `/admin/enrichment?view=summary`. `docs/decisions/2026-12-12_부스-짧은-요약.md`.
+- **부스 소개와 사진 순서(2026-12-04 Ted)**: 소개는 브랜드가 보내 준 글(쓴 그대로) > Roam이 다시 쓴 소개(게이트 통과) > 저작 요약 > 원문, 고르기는 `lib/brands/intro.ts` `pickBoothIntro` 한 곳.
+  사진은 브랜드 허락 사진을 `booth.images` 앞에 붙인다(`lib/brands/booth-photos.ts`). 받은 자료 인입 `npm run brand-received`의 `--apply`는 Ted.
+  가져온 사진은 `mode: service-only`로 participant_permission을 쓰지 않는다. 받은 답장에 잡담이 섞이면 review로 둔다. 빈 소개 채우기는 `brand-intro:retidy --slug`.
+  세부: `docs/decisions/2026-12-04_부스-소개와-사진-받은-자료-먼저.md`, `2026-12-09_가져온-사진-서비스만.md`, `2026-12-09_받은-답장-칸-소개-글.md`.
+- **관람 안내(0102, 2026-12-10 Ted)**: `exhibition.visitor_info`, 모양과 계약은 `lib/exhibition/visitor-info.ts` 하나(null = 모름, days에 없는 날 = 모름이지 휴관 아님, 짐작으로 채우지 않음).
+  공개는 `GET /api/exhibitions/[slug]/visitor-info`, 관리자 `/admin/exhibitions/[id]/visitor-info`, 데이터 `data/visitor-info/<slug>.json` → `npm run visitor-info`(`--apply`는 Ted). `docs/decisions/2026-12-10_관람-안내-데이터.md`.
+- **부스 짧은 요약(0104, 2026-12-11 Ted 16번)**: 부스 API가 `booth.shortLine { text, kind: "summary" | "tags" }`를 붙인다(`lib/booth/short-lines.ts`). 고르기와 규칙 검사는 `lib/booth/short-summary.ts` 한 곳.
+  표 `booth_short_summary`는 `booth_enrichment.summary`(저작 요약)와 다르다. `npm run booth-summary:short`의 `--apply`는 Ted. `docs/decisions/2026-12-12_부스-짧은-요약.md`.
 - **부스/이벤트**: `Booth`(code 자연키, kind exhibitor|facility, tags=카테고리 slug, aliases 공동입점), `BoothEvent`.
 - **참가사(행사를 넘는 브랜드)**: `exhibitor` ← `exhibition_participant`(회차별 표기 이름) ← `booth_participant`.
   인스타나 웹 도메인이 겹치면 자동 연결, **이름만 같으면 사람이 확인**(`/admin/brands/links`).
@@ -94,87 +89,52 @@ framer-motion · zustand · Zod · Supabase(Postgres) · Google Gemini(@google/g
 - **커뮤니티는 웹에서 뺐다.** API(`/api/exhibitions/[slug]/community`·`/api/community/*`)와 `community_post`
   테이블은 iOS가 써서 남겨 둔다 — iOS에서도 빼면 그때 정리.
 - 웹 푸시(FCM)는 키 미설정이라 비활성. iOS APNs 토큰은 `push_device`(0067).
-- **브랜드 알림(iOS APNs)**: Vercel Cron `/api/cron/brand-appear`(매일 한국 10시대)가 새 참가 × 브랜드 하트를 골라
-  `notification_log`(0071)에 넣고, 한국 10~20시에만 사용자마다 하루 한 번 묶어 보낸다. 한 줄 = (사용자, 브랜드, 박람회),
-  `dedupe_key` unique라 다시 알리지 않는다. 기기가 없거나 브랜드 알림을 꺼도(muted, 11-19 Ted) 줄은 남아 알림함(`/api/me/notifications`)에 보인다.
-  푸시 userInfo의 kind는 **"brand"**(iOS `PushLanding`)라 설정 이름 "brand_appear"와 다르다. APNs 키가 없으면 보내지 않고 queued로 둔다.
-  드라이런 `npm run brand-appear:dry-run -- --days 30`(운영 읽기만). `docs/decisions/2026-11-19_브랜드-알림-서버.md`.
-  브랜드 알림 대상은 `user_id`가 있는 토큰뿐(2026-11-17).
-- **새 글 알림(0103, 2026-12-10 Ted)**: 아티클 승인(관리자 화면, 슬랙 [승인]) 라우트가 응답 뒤 `after()`로 `lib/notifications/new-article.ts`를 부른다.
-  kind `new_article`, 기기 있는 사람 × 직접 켠 사람, 같은 글 한 번, 하루 한 번, 한국 10~20시 밖이면 brand-appear cron이 다음 날 보낸다. 알림함에는 싣지 않는다.
-  설정 키 `new_article`(**기본 꺼짐**, 켠 사람만, 정보통신망법 제50조 사전 동의, Ted 12-10, `lib/notifications/prefs.ts`), 푸시 userInfo kind는 **"article"** + `articleId`. 드라이런 `npm run new-article:dry-run -- --article <id>`. `docs/decisions/2026-12-10_새-글-알림.md`.
+- **브랜드 알림(iOS APNs)**: Vercel Cron `/api/cron/brand-appear`가 새 참가 × 브랜드 하트를 `notification_log`(0071)에 넣고 한국 10~20시에만 사용자마다 하루 한 번 묶어 보낸다.
+  `dedupe_key` unique라 다시 알리지 않는다. 기기가 없거나 꺼도 줄은 남아 알림함에 보이고, APNs 키가 없으면 보내지 않고 queued로 둔다. 대상은 `user_id`가 있는 토큰뿐(2026-11-17).
+  푸시 userInfo의 kind는 **"brand"**(iOS `PushLanding`)라 설정 이름 "brand_appear"와 다르다. 드라이런 `npm run brand-appear:dry-run -- --days 30`(운영 읽기만).
+  세부: `docs/decisions/2026-11-19_브랜드-알림-서버.md`.
+- **새 글 알림(0103, 2026-12-10 Ted)**: 아티클 승인 라우트가 응답 뒤 `lib/notifications/new-article.ts`를 부른다. 알림함에는 싣지 않는다.
+  설정 키 `new_article`은 **기본 꺼짐**(켠 사람만, 정보통신망법 제50조 사전 동의, `lib/notifications/prefs.ts`). 푸시 kind는 **"article"**. 보내는 조건과 드라이런: `docs/decisions/2026-12-10_새-글-알림.md`.
 - **부스 노트 규칙은 `lib/notes/apply.ts` 한 곳**: 다녀왔어요(`visited_at`)는 평가와 따로, 하트는
   `hearted_at` + 옛 interest(must·curious=하트)를 함께 맞춘다. 브랜드 하트는 `brand_heart`(0068).
   부스 하트가 바뀌면 노트 PUT이 대표 브랜드의 브랜드 하트도 맞춘다(`lib/brands/follow.ts`, UI 23): 남기면 `source=booth`로 생기고,
   빼면 그 브랜드의 다른 부스 하트가 없을 때 booth 줄만 지운다. 직접 남긴 `source=direct`는 지우지 않는다(0074).
 - **앱 이벤트**: `POST /api/analytics/events`가 iOS 묶음(`events[]`, `type='app'` + `name`)도 받는다(0066).
   위치, 메모, 회고 글은 속성에서 지운다(`lib/analytics/app-events.ts`). 설계 `docs/decisions/2026-11-17_ios-기반-api.md`.
-- **슬랙 봇 다섯(새 워크스페이스, 2026-12-02)**: 봇 이름 → env 이름은 `src/lib/slack/bots.ts`, 보내기는 `src/lib/slack/client.ts`(맥 launchd에서만).
-  메시지마다 `username`(한글 이름)과 `icon_url`(`https://roam.ai.kr/slack-bots/{bot}.png`, 레포 `public/slack-bots/{bot}.png`가 있을 때만)을 붙인다(`chat:write.customize` 필요).
-  버튼 주소 `/api/slack/interactions` 하나를 옛 앱과 토끼, 펭귄, 비버가 같이 쓰고, 맞은 서명 비밀값으로 앱을 가른다.
-  점검비버 `npm run beaver -- --dry-run`. 문장은 틀에 사실만(LLM 금지). `docs/decisions/2026-12-02_슬랙-봇-다섯과-점검비버.md`.
-  우편펭귄은 대화 봇이라 예외로 Vercel에서 돈다: `/api/slack/events`(Events API, 응답 뒤 `after()`로 처리, event_id 선점 `slack_event_seen` 0080),
-  명령은 `lib/penguin/commands.ts`(결정적)이고 맥이 꺼져 있어도 Vercel에서 끝난다.
-  명령으로 안 읽힌 말(초안 스레드 밖)은 대화로 읽는다(12-02 Ted, 1-A 대체): `job`에 `penguin_chat`으로 넣고 맥 워커가 같은 `claude -p`로 의도 JSON을 고른다(`lib/penguin/{intent,chat}.ts`).
-  번호는 코드가 목록에 맞추고(없으면 되묻기), 자연어로 읽은 상태 바꾸기는 [네] [아니요] 확인 뒤에만 실행한다(`button.ts` `handlePenguinConfirm`). 답장 **초안**과 고칠 지시만 Claude를 쓰는데, **API 키가 아니라 Ted 맥의 `claude -p`(구독)**다(12-02 Ted):
-  Vercel은 `job` 표(0052)에 `penguin_draft`로 넣고 "초안 쓰는 중이에요"만 답한다. 맥 `worker/penguin.ts`(launchd `kr.roam.penguin`, 15초)가 집어 `lib/penguin/claude.ts`로 쓴다.
-  `claude` 플래그(도구 0, MCP 0, 빈 임시 폴더, stdin, 비밀값 없는 env)를 느슨하게 하지 않는다 — 브랜드가 보낸 글이 프롬프트에 들어간다. 보내기는 Aside가 한다(펭귄이 브랜드에 보내는 길 없음).
-  Aside 형식 `docs/slack/aside-penguin.md`, 아침 한 통 cron `/api/cron/penguin-morning`. `docs/decisions/2026-12-02_우편펭귄-대화.md`.
-  아티클 [승인] [반려]는 누르면 그 버튼 줄이 [되돌리기]로 바뀌고, 되돌리면 draft로 돌아온다(`lib/articles/button.ts`, 누가 언제는 `change_log` entity `article`). `docs/decisions/2026-12-02_아티클-결정-되돌리기.md`.
-  달력토끼 `npm run tokki -- --slot|--poll --dry-run`: 할 일 표 `ops_task`(0079), 틀은 DB `ops_template`(0081, 어드민 `/admin/tasks/templates`).
-  새 박람회 추천안은 **제안**(`status=proposed`, `ops_fair_plan`)이고 [고른 것 확정] 뒤에야 open이 돼 알림에 실린다. 제안 규칙은 `lib/tokki/plan.ts` 한 곳(슬랙 버튼, 맥 스레드, 어드민이 같이 쓴다).
-  스레드 답장 문법은 `lib/tokki/reply.ts`(결정적, LLM 금지), 어드민 `/admin/tasks`(달력). `docs/decisions/2026-12-02_달력토끼-일정과-할-일.md`.
-  카드뉴스 편(0084)과 게시 승인은 `/admin/content` 한 화면(2026-12-13 다시 짬, 옛 `/admin/tasks/card-news`는 넘김): 위에 편성 달력, 아래 편마다 실제 장(썸네일 띠, 누르면 원본), 캡션 전문, 올릴 시각, 브랜드마다 확답과 허락 문 칩, 결론 한 줄과 승인 버튼 하나. 상태를 손으로 고치는 칸은 없다(`lib/card-news/review.ts`, `docs/decisions/2026-12-13_카드뉴스-뷰-장과-판단.md`). 원천은 `data/card-news/<slug>.json`(card-news.v1, 헤더가 고침)이고 `npm run card-news -- --file <파일>`(드라이런 기본, `--apply`는 Ted만)로 맞춘다.
-  파일에 적은 칸만 맞추고 편을 지우지 않는다. `ig:publish --episode <slug>:<번호>`는 실제 게시 뒤에만 올림으로 표시한다. `docs/decisions/2026-12-03_카드뉴스-편-관리.md`.
-  회차 원고에서 편 넣기는 `npm run card-news:runs -- --fair <slug>`(Roam-design runs를 읽기만, 드라이런 기본, `--apply`는 Ted만). DB에 있는 편은 원고든 data 파일이든 덮지 않는다(빈 칸만, 상태는 앞으로만, 브랜드 줄은 새로 만들기만). 시각 미정 편은 승인 막음. 시각 없는 제안은 `planned_tentative`(0100)로 달력에 "시각 미정". `docs/decisions/2026-12-09_회차-원고에서-편-넣기.md`.
-  편의 검사 기록 `card_news_check`(0092): `ig:publish --episode`가 `--check`, `--preview`, `--publish`일 때 허락 문, 드라이런, 미리보기, 게시를 남기고(기본 드라이런은 안 씀),
-  윤문, 문구 검사, 브랜드 검토는 `npm run card-news:check -- --episode <slug>:<번호> --step <단계> --exit-code $?`로 넣는다. `docs/decisions/2026-12-08_회차-검사-기록과-인스타-선-그래프.md`.
-  `card-news:check`는 덧붙이기 기록만이라 `--apply` 규칙의 예외로 바로 쓴다(찍기만은 `--dry-run`). 근거는 같은 결정 문서.
-  소식참새 `npm run chamsae -- --dry-run [--since 2026-12-01]`: 하루 한 번(21시) 세 레포 머지 PR, 새 결정 문서, 인계 현황, TestFlight를 #소식에.
-  **허용한 출처만 읽는다**(`lib/chamsae/github.ts`의 `allowedContentPath`, DB와 `docs/outreach/` 금지). `docs/decisions/2026-12-02_소식참새-하루-소식.md`.
-  지표부엉이 `npm run owl -- --dry-run [--date 2026-12-01] [--mock]`: 매일 9시 어제 지표(웹, iOS 나눠서, 기기=anon_id)와 끝난 박람회 회차 요약을 #지표에.
-  운영 DB는 읽기만(`listAppEventStats`, `listAccountsCreated`). 예외는 0094 두 표: 끝난 행사 분석 문장(`metric_analysis`, 맥 `claude -p`, 근거 숫자 없는 문장은 저장 전에 거름)과
-  나빠짐 바로 알림 기록(`metric_alert_sent`, `--watch` 30분마다, 같은 경고 하루 한 번). 나빠짐 기준은 `lib/admin/metric-thresholds.ts` 한 곳(관리자에서 바꿈),
-  `docs/decisions/2026-12-08_지표-분석-문장과-나빠짐-알림.md`. 웹과 iOS가 실제로 보내는 이벤트 이름은 `lib/owl/events.ts`에 고정하고
-  **웹에 `track()`을 더하면 `WEB_EVENTS`도 같이 고친다**(`owl.test.ts`가 `src/`를 훑어 대조). `docs/decisions/2026-12-02_지표부엉이-하루-지표.md`.
-  결정으로 넘어온 것(`decision_inbox`, 0096): VOC와 지표 경고의 "결정으로 넘기기"는 `SendToDecisionButton` 하나로, 닫기(정함, 안 함)는 승인자만(`isApproverActor`). 문서로 옮기기는 헤더가 손으로 하고 표시만 남긴다. `docs/decisions/2026-12-09_결정으로-넘어온-것.md`.
-- **취향 태그(0083)**: 태그 데이터베이스 원천은 Roam-design `taxonomy/`(what.json, form/*.json만, manifest는 버전만)이고 `taxonomy_tag`는 사본이다(`npm run taxonomy:load`, 기본 드라이런, `--apply`는 Ted만).
-  뿌리 깊이 1, `selectable=false`는 붙일 수 없다. 근거는 인용 구절, 사진, 주최 측 분류(브랜드 태그에만, 확신 0.5 이하).
-  `brand_tag`/`asset_tag`의 source는 처음 낸 쪽, 사람 판단은 verdict와 reviewed_by에 둔다. 아님은 지우지 않고 `tag_review_log`에 덧붙인다.
-  바꾸기는 그 줄의 replacement_tag_id가 실제 태그다(`lib/tags/review.ts` `effectiveTagId`). 검토 화면 `/admin/tags/review`는 B안(12-02 Ted).
-  `docs/decisions/2026-12-02_취향-태그-데이터.md`.
-  자동 태깅은 맥 `npm run autotag`(기본 드라이런, `--enqueue --apply`로 잡, launchd `kr.roam.autotag`가 `--worker --apply`)이고 펭귄과 같은 `claude -p` 안전 플래그다.
-  목록은 서비스가 결정적으로 좁히고(`lib/tags/autotag/narrow.ts`) 모델은 그 안에서만 고른다. 근거 구절은 소개 원문에 그대로 있어야 받는다. "무엇" 태그를 못 찾으면 주최 측 분류 씨앗을 확신 0.4로 붙인다(근거 organizer_category). `docs/decisions/2026-12-03_취향-태그-자동-태깅.md`.
-  박람회에만 맞는 규칙(분류 씨앗)은 `lib/tags/autotag/adapters/<slug>.ts`에만 둔다. 핵심(narrow, run, prompt, validate)에 박람회 id, slug, 분류 이름을 넣지 않는다.
-  품질 재기 `npm run tags:quality`(운영 읽기만), 정답 묶음 `data/tag-gold/gold-v1.json`(여러 박람회, `npm run tags:gold`), 평가 `npm run autotag -- --eval --gold ... --holdout ...`.
-  규칙이나 프롬프트 바꿈은 떼어 둔 박람회가 나빠지지 않을 때만 받는다. 한 박람회에서만 배우지 않는다(12-03 Ted). `docs/decisions/2026-12-03_태그-학습-고리.md`.
-- **인스타 댓글 자동 DM**: `/api/instagram/webhook`(서명 검증 → 키워드 매칭 → Private Reply). 규칙 원천은
-  Roam-design `docs/content/instagram/comment-dm-rules.json`이고 여기엔 고정 커밋 사본 `src/lib/instagram/dm-rules.generated.json`만 둔다
-  (손으로 고치지 않음, `npm run dm-rules:sync -- --commit <sha>`, `dm-rules:check`). 규칙은 `mediaIds`나 캡션 글 `captionIncludes`(모두 들어 있어야 함)로 게시물을 고르고,
-  둘 다 빈 규칙은 건너뛴다(모든 게시물에 반응하는 규칙 없음, `docs/decisions/2026-11-30_댓글-DM-규칙-Roam-design에서-받기.md`).
-  캡션은 웹훅이 Graph API로 읽어 10분 메모리 캐시(`caption.ts`)에 두고, 읽기에 실패하면 보내지 않는다(`docs/decisions/2026-12-02_댓글-DM-캡션으로-게시물-고르기.md`). 웹훅 재전송 중복 방지는 `ig_comment_dm`(0058)에 댓글 ID로 선점 —
-  실패는 재시도 안 함. 설정·Meta 제약 `docs/decisions/2026-10-14_instagram-comment-auto-dm.md`.
-  토큰(60일)은 cron `/api/cron/ig-token-refresh`가 7일마다 갱신해 `ig_token`(0059)에 두고,
-  웹훅·게시 CLI는 `ig_token` > env 순으로 읽는다(`lib/instagram/token.ts`).
-  **VOC**: 웹훅은 우리 계정 것이 아닌 댓글 원문을 규칙과 상관없이 `ig_comment`(0097)에 다 넣는다(실패해도 DM은 그대로). 맥 `npm run voc -- --apply`
-  (launchd `kr.roam.voc`, 15분, 펭귄과 같은 `claude -p` 안전 플래그)가 질문과 불편만 원문 그대로 `voc_feedback`으로 옮기고, VOC 아닌 댓글은
-  `/api/cron/voc-cleanup`이 90일 뒤 지운다(`lib/voc/cleanup.ts`). `docs/decisions/2026-12-09_VOC-인스타-댓글-저장과-고르기.md`.
-  같은 워커가 펭귄 받은 글(`penguin_inbound`)의 서비스 칭찬과 불편 문장만(원문에서 찾은 것만) `brand_reply`로, 현황판에 없는 메일(`voc_mail`, Aside `[새 연락]`에서
-  브랜드 칸 없이 온 것)은 방문객 메일만 `mail`로 옮긴다(0098). 인스타 DM은 `/admin/voc`에 붙여 넣는다. 잘못 옮긴 줄은 "VOC에서 빼기"(removed_at, 앱 밖 출처는 뺀 지 90일 뒤 정리 크론이 지움). 답장은 최근 30일 것만 읽는다.
-  `docs/decisions/2026-12-09_VOC-브랜드-답장-메일-DM.md`.
-  마지막 단계는 AI 주제 붙이기: 주제(tags 첫 칸)가 빈 줄에만 넣고 `topic_checked_at`을 남긴다(사람이 붙인 주제는 덮지 않음). `/admin/voc`는 30건까지 받은함, 넘으면 주제 묶음(시안 B, `VocBoard`)이 먼저.
+- **슬랙 봇 다섯(새 워크스페이스, 2026-12-02)**: 봇 이름과 env 이름은 `src/lib/slack/bots.ts`, 보내기는 `src/lib/slack/client.ts`(맥 launchd에서만). 버튼 주소는 `/api/slack/interactions` 하나이고 서명 비밀값으로 앱을 가른다.
+  봇 문장은 틀에 사실만 채운다(LLM 금지). 점검비버 `npm run beaver -- --dry-run`. 세부: `docs/decisions/2026-12-02_슬랙-봇-다섯과-점검비버.md`.
+  - 우편펭귄: 예외로 Vercel에서 돈다(`/api/slack/events`). 명령은 `lib/penguin/commands.ts`(결정적), 명령 밖 말은 의도 JSON으로 읽는다(`lib/penguin/{intent,chat}.ts`). 번호는 코드가 목록에 맞추고(없으면 되묻기), 자연어로 읽은 상태 바꾸기는 [네] [아니요] 확인 뒤에만 실행한다.
+    초안은 **API 키가 아니라 Ted 맥의 `claude -p`(구독)**다(`job` 표 → `worker/penguin.ts`). `claude` 플래그(도구 0, MCP 0, 빈 임시 폴더, stdin, 비밀값 없는 env)를 느슨하게 하지 않는다 — 브랜드가 보낸 글이 프롬프트에 들어간다.
+    펭귄이 브랜드에 보내는 길은 없다(보내기는 Aside). 세부: `docs/decisions/2026-12-02_우편펭귄-대화.md`, Aside 형식 `docs/slack/aside-penguin.md`.
+  - 아티클 [승인] [반려]는 [되돌리기]로 draft로 돌린다(`lib/articles/button.ts`). `docs/decisions/2026-12-02_아티클-결정-되돌리기.md`.
+  - 달력토끼 `npm run tokki -- --slot|--poll --dry-run`: 할 일 `ops_task`, 틀 `ops_template`. 새 박람회 추천안은 **제안**(`status=proposed`)이고 [고른 것 확정] 뒤에야 알림에 실린다.
+    제안 규칙은 `lib/tokki/plan.ts` 한 곳, 스레드 답장 문법은 `lib/tokki/reply.ts`(결정적, LLM 금지). `docs/decisions/2026-12-02_달력토끼-일정과-할-일.md`.
+  - 카드뉴스 편(0084)과 게시 승인은 `/admin/content` 한 화면이고 상태를 손으로 고치는 칸은 없다(`lib/card-news/review.ts`, `docs/decisions/2026-12-13_카드뉴스-뷰-장과-판단.md`).
+    원천은 `data/card-news/<slug>.json`(헤더가 고침), `npm run card-news -- --file <파일>`(드라이런 기본, `--apply`는 Ted만). 파일에 적은 칸만 맞추고 편을 지우지 않는다.
+    `ig:publish --episode <slug>:<번호>`는 실제 게시 뒤에만 올림으로 표시한다. `docs/decisions/2026-12-03_카드뉴스-편-관리.md`.
+    회차 원고에서 편 넣기 `npm run card-news:runs -- --fair <slug>`(`--apply`는 Ted만): DB에 있는 편은 덮지 않는다(빈 칸만, 상태는 앞으로만, 브랜드 줄은 새로 만들기만). 시각 미정 편은 승인 막음. `docs/decisions/2026-12-09_회차-원고에서-편-넣기.md`.
+    검사 기록 `card_news_check`(0092)는 `npm run card-news:check -- --episode <slug>:<번호> --step <단계> --exit-code $?`. 덧붙이기 기록만이라 `--apply` 규칙의 예외로 바로 쓴다. `docs/decisions/2026-12-08_회차-검사-기록과-인스타-선-그래프.md`.
+  - 소식참새 `npm run chamsae -- --dry-run [--since 2026-12-01]`: **허용한 출처만 읽는다**(`lib/chamsae/github.ts`의 `allowedContentPath`, DB와 `docs/outreach/` 금지). `docs/decisions/2026-12-02_소식참새-하루-소식.md`.
+  - 지표부엉이 `npm run owl -- --dry-run [--date 2026-12-01] [--mock]`: 운영 DB는 읽기만. 예외는 0094 두 표(`metric_analysis`, `metric_alert_sent`). 분석 문장은 근거 숫자가 없으면 저장 전에 거른다. 나빠짐 기준은 `lib/admin/metric-thresholds.ts` 한 곳.
+    **웹에 `track()`을 더하면 `lib/owl/events.ts`의 `WEB_EVENTS`도 같이 고친다**(`owl.test.ts`가 대조). `docs/decisions/2026-12-02_지표부엉이-하루-지표.md`, `2026-12-08_지표-분석-문장과-나빠짐-알림.md`.
+  - 결정으로 넘어온 것(`decision_inbox`, 0096): 넘기기는 `SendToDecisionButton` 하나, 닫기는 승인자만(`isApproverActor`), 문서로 옮기기는 헤더가 손으로. `docs/decisions/2026-12-09_결정으로-넘어온-것.md`.
+- **취향 태그(0083)**: 원천은 Roam-design `taxonomy/`이고 `taxonomy_tag`는 사본이다(`npm run taxonomy:load`, `--apply`는 Ted만). 뿌리 깊이 1, `selectable=false`는 붙일 수 없다.
+  근거는 인용 구절, 사진, 주최 측 분류(브랜드 태그에만, 확신 0.5 이하). `brand_tag`/`asset_tag`의 source는 처음 낸 쪽이다.
+  사람 판단은 verdict와 reviewed_by에 두고, 아님은 지우지 않고 `tag_review_log`에 덧붙인다. 바꾸기의 실제 태그는 `lib/tags/review.ts` `effectiveTagId`. `docs/decisions/2026-12-02_취향-태그-데이터.md`.
+  자동 태깅 `npm run autotag`(기본 드라이런)은 펭귄과 같은 `claude -p` 안전 플래그다. 목록은 서비스가 결정적으로 좁히고(`lib/tags/autotag/narrow.ts`) 모델은 그 안에서만 고른다. 근거 구절은 소개 원문에 그대로 있어야 받는다. "무엇" 태그를 못 찾으면 주최 측 분류 씨앗을 확신 0.4로 붙인다. `docs/decisions/2026-12-03_취향-태그-자동-태깅.md`.
+  박람회에만 맞는 규칙은 `lib/tags/autotag/adapters/<slug>.ts`에만 둔다. 핵심(narrow, run, prompt, validate)에 박람회 id, slug, 분류 이름을 넣지 않는다.
+  규칙이나 프롬프트 바꿈은 떼어 둔 박람회가 나빠지지 않을 때만 받는다. 한 박람회에서만 배우지 않는다(12-03 Ted). 평가 `npm run autotag -- --eval --gold ... --holdout ...`, 세부 `docs/decisions/2026-12-03_태그-학습-고리.md`.
+- **인스타 댓글 자동 DM**: `/api/instagram/webhook`. 규칙 원천은 Roam-design `docs/content/instagram/comment-dm-rules.json`이고 여기엔 고정 커밋 사본 `src/lib/instagram/dm-rules.generated.json`만 둔다
+  (손으로 고치지 않음, `npm run dm-rules:sync -- --commit <sha>`, `dm-rules:check`). `mediaIds`와 `captionIncludes`가 둘 다 빈 규칙은 건너뛴다. 캡션 읽기에 실패하면 보내지 않는다.
+  중복 방지는 `ig_comment_dm`(0058) 선점이고 실패는 재시도 안 함. 토큰은 `ig_token` > env 순(`lib/instagram/token.ts`).
+  세부: `docs/decisions/2026-11-30_댓글-DM-규칙-Roam-design에서-받기.md`, `2026-12-02_댓글-DM-캡션으로-게시물-고르기.md`, `2026-10-14_instagram-comment-auto-dm.md`.
+  **VOC**: 웹훅은 남의 댓글 원문을 `ig_comment`(0097)에 다 넣고(실패해도 DM은 그대로), 맥 `npm run voc`가 질문과 불편만 원문 그대로 `voc_feedback`으로 옮긴다(펭귄과 같은 `claude -p` 안전 플래그).
+  사람이 붙인 주제는 덮지 않는다. 세부: `docs/decisions/2026-12-09_VOC-인스타-댓글-저장과-고르기.md`, `2026-12-09_VOC-브랜드-답장-메일-DM.md`.
 - **인스타 카드뉴스 자동 게시**: `npm run ig:publish -- --dir <JPG 폴더> --caption <캡션.txt> (--brands <브랜드.json> | --no-brands) [--check | --publish]`
-  — **허락 문**: 게시물에 나온 브랜드를 `publish-brands.v1` 파일(출전 id와 용도)로 밝히거나, 없으면 `--no-brands`.
-  허락 기록(participant_permission granted/partial + 맞는 allowed_use), 연락 금지, 내려 달라는 요청을 읽어 걸리면
-  드라이런부터 멈춘다(`src/lib/instagram/permission-gate.ts`, 읽기만). 기본 드라이런, `--check`는 게시 직전(캐러셀 FINISHED)까지만 실제 API 확인, `--publish`면 공개 버킷 `ig-publish`에
-  올리고 캐러셀 게시(`src/lib/instagram/publish.ts`). `instagram_business_content_publish` 권한 필요.
-  `docs/decisions/2026-10-14_instagram-auto-publish.md`.
-  `--episode`가 있으면 공개 버킷 키는 `episode/<slug>-<번호>/<날짜>/NN.jpg`다. 게시 뒤 사진 정리는 Vercel Cron `/api/cron/storage-cleanup`(한국 새벽 3시 30분, 500개 상한)과
-  `npm run storage:cleanup`(기본 드라이런, `--apply`)이고 규칙은 `lib/card-news/storage-cleanup.ts` 하나다: posted 7일 지난 편의 사진, 편을 모르는 사진은 30일.
-  편, 미리보기, 승인 줄은 지우지 않는다. `docs/decisions/2026-12-08_카드뉴스-사진-정리.md`.
-  **승인 미리보기** `--preview --episode <slug>:<번호>`: 인스타 API 없이 20장까지, 비공개 버킷 `card-preview`에 올리고(장마다 가로 270px 썸네일 `thumb/NN.jpg`도, 캐시 1년) `card_news_preview`에
-  장 지문과 허락 문 결과를 남긴다(0090). `--publish`는 그 편에 미리보기가 있으면 관리자 승인과 지문이 맞아야 한다(다르면 멈춤). 미리보기나 `--episode`가 없으면
-  `REQUIRE_APPROVAL = false`인 동안 경고와 `approval: "none"`을 남기고 예전처럼 올린다(운영 준비가 끝나면 Ted 결정으로 true).
+  — **허락 문**이 필수다(`publish-brands.v1` 파일 또는 `--no-brands`). 허락 기록, 연락 금지, 내려 달라는 요청에 걸리면
+  드라이런부터 멈춘다(`src/lib/instagram/permission-gate.ts`). 기본 드라이런, `--check`는 게시 직전까지, `--publish`가 실제 게시(`src/lib/instagram/publish.ts`). `docs/decisions/2026-10-14_instagram-auto-publish.md`.
+  사진 정리 규칙은 `lib/card-news/storage-cleanup.ts` 하나이고 편, 미리보기, 승인 줄은 지우지 않는다. `docs/decisions/2026-12-08_카드뉴스-사진-정리.md`.
+  **승인 미리보기** `--preview --episode <slug>:<번호>`가 있으면 `--publish`는 관리자 승인과 장 지문이 맞아야 한다(다르면 멈춤). 미리보기가 없으면 `REQUIRE_APPROVAL = false`인 동안 경고와 `approval: "none"`을 남기고 올린다(true로 바꾸는 건 Ted 결정).
   `docs/decisions/2026-12-08_관리자-개편-게시-미리보기.md`.
 
 ## LLM 사용 + 속도 규칙
