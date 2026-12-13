@@ -1,0 +1,1629 @@
+{
+  "version": 1,
+  "exhibitionSlug": "hometabledeco-2026",
+  "booths": [
+    {
+      "code": "CA100",
+      "name": "피아바",
+      "hall": "코엑스 C홀",
+      "category": "TOTAL LIVING & INTERIOR",
+      "categorySlug": "htd-total-living-interior",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/fiaba_official/",
+      "websiteUrl": "https://fiaba.co.kr/",
+      "aliases": [
+        "FIABA"
+      ]
+    },
+    {
+      "code": "CA105",
+      "name": "스피라드 서울 | Spiorad Seoul",
+      "hall": "코엑스 C홀",
+      "category": "TOTAL LIVING & INTERIOR",
+      "categorySlug": "htd-total-living-interior",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/spiorad.seoul/",
+      "websiteUrl": "https://spiorad.kr/",
+      "aliases": [
+        "SPIORAD SEOUL"
+      ]
+    },
+    {
+      "code": "CA106",
+      "name": "공디",
+      "hall": "코엑스 C홀",
+      "category": "TOTAL LIVING & INTERIOR",
+      "categorySlug": "htd-total-living-interior",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/gongdi_official/",
+      "websiteUrl": "https://gongdi.co.kr/",
+      "aliases": [
+        "GONGDI"
+      ]
+    },
+    {
+      "code": "CA110",
+      "name": "오레주로",
+      "hall": "코엑스 C홀",
+      "category": "TOTAL LIVING & INTERIOR",
+      "categorySlug": "htd-total-living-interior",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/orezuro/",
+      "websiteUrl": "https://www.orezuro.com/",
+      "aliases": [
+        "OREZURO"
+      ]
+    },
+    {
+      "code": "CA113",
+      "name": "보 바트레",
+      "hall": "코엑스 C홀",
+      "category": "TOTAL LIVING & INTERIOR",
+      "categorySlug": "htd-total-living-interior",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/official_bo_battre/",
+      "websiteUrl": "https://www.bobattre.co.kr/",
+      "aliases": [
+        "BO BÄTTRE"
+      ]
+    },
+    {
+      "code": "CA114",
+      "name": "인어피스",
+      "hall": "코엑스 C홀",
+      "category": "TOTAL LIVING & INTERIOR",
+      "categorySlug": "htd-total-living-interior",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/in_a_piece/",
+      "websiteUrl": "https://www.inapiece.co.kr/",
+      "aliases": [
+        "IN A PIECE"
+      ]
+    },
+    {
+      "code": "CA116",
+      "name": "에이비엠티",
+      "hall": "코엑스 C홀",
+      "category": "TOTAL LIVING & INTERIOR",
+      "categorySlug": "htd-total-living-interior",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/abmt_official/",
+      "websiteUrl": "https://abmt.me/",
+      "aliases": [
+        "ABMT"
+      ]
+    },
+    {
+      "code": "CA118",
+      "name": "우드아뜰리에",
+      "hall": "코엑스 C홀",
+      "category": "TOTAL LIVING & INTERIOR",
+      "categorySlug": "htd-total-living-interior",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/woodateliershop/",
+      "websiteUrl": "https://smartstore.naver.com/woodatelierhome",
+      "aliases": [
+        "WOOD ATELIER"
+      ]
+    },
+    {
+      "code": "CB130",
+      "name": "하우스 오브 세그먼트",
+      "hall": "코엑스 C홀",
+      "category": "TOTAL LIVING & INTERIOR",
+      "categorySlug": "htd-total-living-interior",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/segment0/",
+      "websiteUrl": "https://segment.kr/index.html",
+      "aliases": [
+        "SEGMENT"
+      ]
+    },
+    {
+      "code": "CB140",
+      "name": "르비드",
+      "hall": "코엑스 C홀",
+      "category": "TOTAL LIVING & INTERIOR",
+      "categorySlug": "htd-total-living-interior",
+      "kind": "exhibitor",
+      "aliases": [
+        "LEVIDE"
+      ]
+    },
+    {
+      "code": "CB150",
+      "name": "그레이코데",
+      "hall": "코엑스 C홀",
+      "category": "TOTAL LIVING & INTERIOR",
+      "categorySlug": "htd-total-living-interior",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/graykode_official/",
+      "websiteUrl": "https://graykode.com/",
+      "aliases": [
+        "GRAY KODE"
+      ]
+    },
+    {
+      "code": "CB160",
+      "name": "심지전문서적",
+      "hall": "코엑스 C홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/simjibook/",
+      "websiteUrl": "https://simjibook.com/",
+      "aliases": [
+        "SIMJI"
+      ]
+    },
+    {
+      "code": "CC100",
+      "name": "피아바",
+      "hall": "코엑스 C홀",
+      "category": "TOTAL LIVING & INTERIOR",
+      "categorySlug": "htd-total-living-interior",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/fiaba_official/",
+      "websiteUrl": "https://fiaba.co.kr/",
+      "aliases": [
+        "FIABA"
+      ]
+    },
+    {
+      "code": "CC120",
+      "name": "세레스홈",
+      "hall": "코엑스 C홀",
+      "category": "TOTAL LIVING & INTERIOR",
+      "categorySlug": "htd-total-living-interior",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/cereshome.co.kr/",
+      "websiteUrl": "https://cereshome.co.kr/",
+      "aliases": [
+        "CERES HOME"
+      ]
+    },
+    {
+      "code": "CC130",
+      "name": "위키노",
+      "hall": "코엑스 C홀",
+      "category": "TOTAL LIVING & INTERIOR",
+      "categorySlug": "htd-total-living-interior",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/wekino/",
+      "websiteUrl": "https://www.wekino.co.kr/",
+      "aliases": [
+        "WEKINO"
+      ]
+    },
+    {
+      "code": "CC140",
+      "name": "이노메싸",
+      "hall": "코엑스 C홀",
+      "category": "TOTAL LIVING & INTERIOR",
+      "categorySlug": "htd-total-living-interior",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/innometsa/",
+      "websiteUrl": "https://www.innometsa.com/",
+      "aliases": [
+        "INNOMETSA CHRISTMAS"
+      ]
+    },
+    {
+      "code": "CC150",
+      "name": "쏘랩",
+      "hall": "코엑스 C홀",
+      "category": "TOTAL LIVING & INTERIOR",
+      "categorySlug": "htd-total-living-interior",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/solab_official/",
+      "websiteUrl": "https://solab.kr/",
+      "aliases": [
+        "SOLAB"
+      ]
+    },
+    {
+      "code": "CC160",
+      "name": "더닷",
+      "hall": "코엑스 C홀",
+      "category": "TOTAL LIVING & INTERIOR",
+      "categorySlug": "htd-total-living-interior",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/the_dot_space/",
+      "websiteUrl": "https://thedotdesign.kr/",
+      "aliases": [
+        "THE DOT"
+      ]
+    },
+    {
+      "code": "CD100",
+      "name": "이스턴에디션",
+      "hall": "코엑스 C홀",
+      "category": "TOTAL LIVING & INTERIOR",
+      "categorySlug": "htd-total-living-interior",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/easternedition/",
+      "websiteUrl": "https://eastern-edition.com/",
+      "aliases": [
+        "EASTERN EDITION"
+      ]
+    },
+    {
+      "code": "CD120",
+      "name": "디엘로",
+      "hall": "코엑스 C홀",
+      "category": "TOTAL LIVING & INTERIOR",
+      "categorySlug": "htd-total-living-interior",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/deello_official/",
+      "websiteUrl": "https://www.deello.co.kr/",
+      "aliases": [
+        "DEELLO"
+      ]
+    },
+    {
+      "code": "CD130",
+      "name": "라인테이스트",
+      "hall": "코엑스 C홀",
+      "category": "TOTAL LIVING & INTERIOR",
+      "categorySlug": "htd-total-living-interior",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/moabo_official/",
+      "websiteUrl": "https://linetaste.com/",
+      "aliases": [
+        "DAVIDE GROPPI MOABO BY LINETASTE"
+      ]
+    },
+    {
+      "code": "CD140",
+      "name": "이노메싸",
+      "hall": "코엑스 C홀",
+      "category": "TOTAL LIVING & INTERIOR",
+      "categorySlug": "htd-total-living-interior",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/innometsa/",
+      "websiteUrl": "https://www.innometsa.com/",
+      "aliases": [
+        "OUTDOOR, BYON, AMABRO, AVLOT BY INNOMETSA"
+      ]
+    },
+    {
+      "code": "CD150",
+      "name": "엠마슬립코리아",
+      "hall": "코엑스 C홀",
+      "category": "TOTAL LIVING & INTERIOR",
+      "categorySlug": "htd-total-living-interior",
+      "kind": "exhibitor",
+      "aliases": [
+        "EMMA"
+      ]
+    },
+    {
+      "code": "CD160",
+      "name": "로우리트 콜렉티브",
+      "hall": "코엑스 C홀",
+      "category": "TOTAL LIVING & INTERIOR",
+      "categorySlug": "htd-total-living-interior",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/lowlit.co/",
+      "websiteUrl": "https://lowlit.co/",
+      "aliases": [
+        "LOWLIT"
+      ]
+    },
+    {
+      "code": "CD163",
+      "name": "스튜디오 딥스",
+      "hall": "코엑스 C홀",
+      "category": "TOTAL LIVING & INTERIOR",
+      "categorySlug": "htd-total-living-interior",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/studiodibs/",
+      "websiteUrl": "https://www.studiodibs.com/",
+      "aliases": [
+        "STUDIO DIBS"
+      ]
+    },
+    {
+      "code": "CE100",
+      "name": "에클랏 코리아",
+      "hall": "코엑스 C홀",
+      "category": "TOTAL LIVING & INTERIOR",
+      "categorySlug": "htd-total-living-interior",
+      "kind": "exhibitor",
+      "aliases": [
+        "소백",
+        "오더매터",
+        "ECLAT SOBACK ORDER MATTER"
+      ]
+    },
+    {
+      "code": "CE120",
+      "name": "아카라라이프",
+      "hall": "코엑스 C홀",
+      "category": "TOTAL LIVING & INTERIOR",
+      "categorySlug": "htd-total-living-interior",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/aqaralife.official/",
+      "websiteUrl": "https://aqaralife.kr/",
+      "aliases": [
+        "AQARALIFE"
+      ]
+    },
+    {
+      "code": "CE130",
+      "name": "풀티",
+      "hall": "코엑스 C홀",
+      "category": "TOTAL LIVING & INTERIOR",
+      "categorySlug": "htd-total-living-interior",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/fullty_official/",
+      "websiteUrl": "https://www.fullty.com/",
+      "aliases": [
+        "FULLTY"
+      ]
+    },
+    {
+      "code": "CE140",
+      "name": "키코디자인",
+      "hall": "코엑스 C홀",
+      "category": "TOTAL LIVING & INTERIOR",
+      "categorySlug": "htd-total-living-interior",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/kikodesign1/",
+      "websiteUrl": "https://kikodesign.co.kr/",
+      "aliases": [
+        "KIKO"
+      ]
+    },
+    {
+      "code": "CE150",
+      "name": "링크플레이스",
+      "hall": "코엑스 C홀",
+      "category": "TOTAL LIVING & INTERIOR",
+      "categorySlug": "htd-total-living-interior",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/linkplace/",
+      "websiteUrl": "https://www.linkplace.co.kr/",
+      "aliases": [
+        "INNOVATIIN LIVING ,GUBI, ETHNICRAFT, TOLV NATADORA, MARMO BY LINK PLACE"
+      ]
+    },
+    {
+      "code": "CE160",
+      "name": "코코모이",
+      "hall": "코엑스 C홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/cocomoi_official/",
+      "websiteUrl": "https://smartstore.naver.com/cocomoi",
+      "aliases": [
+        "COCOMOI"
+      ]
+    },
+    {
+      "code": "CF100",
+      "name": "리빙센스",
+      "hall": "코엑스 C홀",
+      "category": "TOTAL LIVING & INTERIOR",
+      "categorySlug": "htd-total-living-interior",
+      "kind": "exhibitor",
+      "aliases": [
+        "LIVING SENSE"
+      ]
+    },
+    {
+      "code": "CF120",
+      "name": "TREND FEATURE RE:FOUND 'BEYOND OBJECT'",
+      "hall": "코엑스 C홀",
+      "category": "주최 기획",
+      "categorySlug": "htd-organizer-program",
+      "kind": "facility",
+      "aliases": [
+        "어나더디스튜디오",
+        "크리트",
+        "써브텍스트",
+        "디자인나날",
+        "한국실내건축가협회",
+        "사이트레스"
+      ]
+    },
+    {
+      "code": "CF140",
+      "name": "비믹스",
+      "hall": "코엑스 C홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/bmix_studio/",
+      "websiteUrl": "http://bmixx.com/",
+      "aliases": [
+        "BMIX"
+      ]
+    },
+    {
+      "code": "CF141",
+      "name": "이승석우드워커스",
+      "hall": "코엑스 C홀",
+      "category": "TOTAL LIVING & INTERIOR",
+      "categorySlug": "htd-total-living-interior",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/leewoodworkers/",
+      "websiteUrl": "https://www.leeconcept.co.kr/",
+      "aliases": [
+        "LEE WOOD WORKERS"
+      ]
+    },
+    {
+      "code": "CF150",
+      "name": "리버로우",
+      "hall": "코엑스 C홀",
+      "category": "TOTAL LIVING & INTERIOR",
+      "categorySlug": "htd-total-living-interior",
+      "kind": "exhibitor",
+      "aliases": [
+        "REVERAW"
+      ]
+    },
+    {
+      "code": "CF151",
+      "name": "오드트레인",
+      "hall": "코엑스 C홀",
+      "category": "TOTAL LIVING & INTERIOR",
+      "categorySlug": "htd-total-living-interior",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/odd.train/",
+      "websiteUrl": "https://oddtrain.com/",
+      "aliases": [
+        "ODDTRAIN"
+      ]
+    },
+    {
+      "code": "CF162",
+      "name": "듀체른",
+      "hall": "코엑스 C홀",
+      "category": "TOTAL LIVING & INTERIOR",
+      "categorySlug": "htd-total-living-interior",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/duzern_official/",
+      "websiteUrl": "https://smartstore.naver.com/duzern/best?cp=1",
+      "aliases": [
+        "DUZERN"
+      ]
+    },
+    {
+      "code": "CG100",
+      "name": "달앤",
+      "hall": "코엑스 C홀",
+      "category": "TOTAL LIVING & INTERIOR",
+      "categorySlug": "htd-total-living-interior",
+      "kind": "exhibitor",
+      "websiteUrl": "http://www.dallnschole.com/",
+      "aliases": [
+        "DALL&"
+      ]
+    },
+    {
+      "code": "CG110",
+      "name": "Ministry of Trade of Republic of Indonesia",
+      "hall": "코엑스 C홀",
+      "category": "TOTAL LIVING & INTERIOR",
+      "categorySlug": "htd-total-living-interior",
+      "kind": "exhibitor",
+      "aliases": [
+        "INDORISAKTI",
+        "CV. PANDANUS INTERNUSA",
+        "CV BALI BAKTI ANGGARA",
+        "CV FABER INSTRUMENTS INDONESIA",
+        "CV INDO LIVING UTAMA",
+        "CV NARALIA GROUP INDONESIA",
+        "APIKMEN TANDANGGAWE SEMPURNO",
+        "PT TAMAN HAYAT INDONESIA",
+        "INDONESIA"
+      ]
+    },
+    {
+      "code": "CG120",
+      "name": "가리모쿠",
+      "hall": "코엑스 C홀",
+      "category": "TOTAL LIVING & INTERIOR",
+      "categorySlug": "htd-total-living-interior",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/karimoku_by_remod/",
+      "websiteUrl": "https://remod.co.kr/",
+      "aliases": [
+        "KARIMOKU by REMOD"
+      ]
+    },
+    {
+      "code": "CG130",
+      "name": "클리프",
+      "hall": "코엑스 C홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "websiteUrl": "https://klif.co.kr/index.html",
+      "aliases": [
+        "KLIF"
+      ]
+    },
+    {
+      "code": "CG131",
+      "name": "KOSID",
+      "hall": "코엑스 C홀",
+      "kind": "exhibitor"
+    },
+    {
+      "code": "CG140",
+      "name": "콤마씨",
+      "hall": "코엑스 C홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "websiteUrl": "https://comma-c.com/",
+      "aliases": [
+        "COMMA C"
+      ]
+    },
+    {
+      "code": "CG143",
+      "name": "아키랩(월간 건축문화, BOB매거진)",
+      "hall": "코엑스 C홀",
+      "category": "TOTAL LIVING & INTERIOR",
+      "categorySlug": "htd-total-living-interior",
+      "kind": "exhibitor",
+      "aliases": [
+        "ARCHILAB"
+      ]
+    },
+    {
+      "code": "CG144",
+      "name": "에이미조",
+      "hall": "코엑스 C홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/amy.c_official/",
+      "websiteUrl": "https://amyc.art/",
+      "aliases": [
+        "AMY.C"
+      ]
+    },
+    {
+      "code": "CG145",
+      "name": "보니",
+      "hall": "코엑스 C홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/bonee.days/",
+      "aliases": [
+        "BON'EE"
+      ]
+    },
+    {
+      "code": "CG150",
+      "name": "우드노트",
+      "hall": "코엑스 C홀",
+      "category": "TOTAL LIVING & INTERIOR",
+      "categorySlug": "htd-total-living-interior",
+      "kind": "exhibitor",
+      "aliases": [
+        "WOOD KNOT"
+      ]
+    },
+    {
+      "code": "CG152",
+      "name": "미소목소",
+      "hall": "코엑스 C홀",
+      "category": "TOTAL LIVING & INTERIOR",
+      "categorySlug": "htd-total-living-interior",
+      "kind": "exhibitor",
+      "aliases": [
+        "MISO MOKSO"
+      ]
+    },
+    {
+      "code": "CG153",
+      "name": "디앤엠우드워킹",
+      "hall": "코엑스 C홀",
+      "category": "TOTAL LIVING & INTERIOR",
+      "categorySlug": "htd-total-living-interior",
+      "kind": "exhibitor",
+      "aliases": [
+        "D&M WOODWORKING"
+      ]
+    },
+    {
+      "code": "CG160",
+      "name": "한",
+      "hall": "코엑스 C홀",
+      "category": "TOTAL LIVING & INTERIOR",
+      "categorySlug": "htd-total-living-interior",
+      "kind": "exhibitor",
+      "aliases": [
+        "HAN"
+      ]
+    },
+    {
+      "code": "CG161",
+      "name": "스위트홈 싱크대 로봇청소기장",
+      "hall": "코엑스 C홀",
+      "kind": "exhibitor",
+      "aliases": [
+        "SWEET HOME"
+      ]
+    },
+    {
+      "code": "CG162",
+      "name": "포커스 온 우드",
+      "hall": "코엑스 C홀",
+      "category": "TOTAL LIVING & INTERIOR",
+      "categorySlug": "htd-total-living-interior",
+      "kind": "exhibitor",
+      "aliases": [
+        "FOCUS ON WOOD"
+      ]
+    },
+    {
+      "code": "CG163",
+      "name": "경기대진테크노파크",
+      "hall": "코엑스 C홀",
+      "category": "TOTAL LIVING & INTERIOR",
+      "categorySlug": "htd-total-living-interior",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/gfds_furniture/",
+      "websiteUrl": "https://www.gdtp.or.kr/",
+      "aliases": [
+        "GDTP"
+      ]
+    },
+    {
+      "code": "CH100",
+      "name": "홉티미스트",
+      "hall": "코엑스 C홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/hoptimistkorea/",
+      "websiteUrl": "https://smartstore.naver.com/roomcopenhagen/",
+      "aliases": [
+        "HOPTIMIST"
+      ]
+    },
+    {
+      "code": "CH110",
+      "name": "템퍼",
+      "hall": "코엑스 C홀",
+      "category": "TOTAL LIVING & INTERIOR",
+      "categorySlug": "htd-total-living-interior",
+      "kind": "exhibitor",
+      "websiteUrl": "https://kr.tempur.com/",
+      "aliases": [
+        "TEMPUR"
+      ]
+    },
+    {
+      "code": "CH120",
+      "name": "해튼",
+      "hall": "코엑스 C홀",
+      "kind": "exhibitor",
+      "aliases": [
+        "HATTON"
+      ]
+    },
+    {
+      "code": "CH121",
+      "name": "아네즈",
+      "hall": "코엑스 C홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/anezscent/",
+      "aliases": [
+        "ANEZSCENT"
+      ]
+    },
+    {
+      "code": "CH123",
+      "name": "숨히어",
+      "hall": "코엑스 C홀",
+      "kind": "exhibitor",
+      "aliases": [
+        "SOOMHERE"
+      ]
+    },
+    {
+      "code": "CH130",
+      "name": "루센트",
+      "hall": "코엑스 C홀",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/luovo_official/",
+      "websiteUrl": "https://luovo.co.kr/",
+      "aliases": [
+        "EUNHAK KIM STUDIO"
+      ]
+    },
+    {
+      "code": "CH142",
+      "name": "담오",
+      "hall": "코엑스 C홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "websiteUrl": "https://www.damobags.com/",
+      "aliases": [
+        "DAMO"
+      ]
+    },
+    {
+      "code": "CH150",
+      "name": "반비우드웍스",
+      "hall": "코엑스 C홀",
+      "category": "TOTAL LIVING & INTERIOR",
+      "categorySlug": "htd-total-living-interior",
+      "kind": "exhibitor",
+      "aliases": [
+        "VANVI WOODWORKS"
+      ]
+    },
+    {
+      "code": "CH152",
+      "name": "밸루드",
+      "hall": "코엑스 C홀",
+      "category": "TOTAL LIVING & INTERIOR",
+      "categorySlug": "htd-total-living-interior",
+      "kind": "exhibitor",
+      "aliases": [
+        "VALOOD"
+      ]
+    },
+    {
+      "code": "CH160",
+      "name": "우가사공작소",
+      "hall": "코엑스 C홀",
+      "category": "TOTAL LIVING & INTERIOR",
+      "categorySlug": "htd-total-living-interior",
+      "kind": "exhibitor",
+      "aliases": [
+        "WOOCASA"
+      ]
+    },
+    {
+      "code": "CI100",
+      "name": "홍콩무역발전국: NAKAM, ditto ditto, LJ HOME, FrankenChang, Honesty, Römer & Bechtel, T STAMP, WCL, CAMEL, Zentury, Bombol",
+      "hall": "코엑스 C홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "websiteUrl": "https://korean.hktdc.com/",
+      "aliases": [
+        "HKTDC"
+      ]
+    },
+    {
+      "code": "CI101",
+      "name": "에이치엘디와이에스",
+      "hall": "코엑스 C홀",
+      "category": "TOTAL LIVING & INTERIOR",
+      "categorySlug": "htd-total-living-interior",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/shop_hldys/",
+      "websiteUrl": "https://smartstore.naver.com/hldys",
+      "aliases": [
+        "HLDYS"
+      ]
+    },
+    {
+      "code": "CI103",
+      "name": "SNW Lifestyle Haus",
+      "hall": "코엑스 C홀",
+      "category": "KITCHEN & TABLEWARE",
+      "categorySlug": "htd-kitchen-tableware",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/sinoway.tw/",
+      "websiteUrl": "http://sinowaytw.com/",
+      "aliases": [
+        "SNW"
+      ]
+    },
+    {
+      "code": "CI104",
+      "name": "KNIK 크닉",
+      "hall": "코엑스 C홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/studio_knik/",
+      "websiteUrl": "https://studioknik.com/",
+      "aliases": [
+        "KNIK"
+      ]
+    },
+    {
+      "code": "CI105",
+      "name": "소프트블랑",
+      "hall": "코엑스 C홀",
+      "category": "TOTAL LIVING & INTERIOR",
+      "categorySlug": "htd-total-living-interior",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/soft.blanc/",
+      "websiteUrl": "https://smartstore.naver.com/softblanc",
+      "aliases": [
+        "SOFTBLANC"
+      ]
+    },
+    {
+      "code": "CI110",
+      "name": "리을 라이팅",
+      "hall": "코엑스 C홀",
+      "category": "TOTAL LIVING & INTERIOR",
+      "categorySlug": "htd-total-living-interior",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/studiorieul/",
+      "websiteUrl": "https://rieullighting.com/",
+      "aliases": [
+        "RIEUL LIGHTING"
+      ]
+    },
+    {
+      "code": "CI111",
+      "name": "심도마도",
+      "hall": "코엑스 C홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/ximdomado/",
+      "websiteUrl": "https://ximdomado.com/",
+      "aliases": [
+        "XIM DOAMDO"
+      ]
+    },
+    {
+      "code": "CI113",
+      "name": "일렁일렁",
+      "hall": "코엑스 C홀",
+      "category": "TOTAL LIVING & INTERIOR",
+      "categorySlug": "htd-total-living-interior",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/illung_illung_/",
+      "websiteUrl": "https://www.kirataste.com/",
+      "aliases": [
+        "ILLUNG ILLUNG"
+      ]
+    },
+    {
+      "code": "CI114",
+      "name": "풀밭",
+      "hall": "코엑스 C홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "aliases": [
+        "PUL BAT"
+      ]
+    },
+    {
+      "code": "CI115",
+      "name": "샌더스",
+      "hall": "코엑스 C홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/sanders.official/",
+      "websiteUrl": "http://www.sanders.co.kr/",
+      "aliases": [
+        "SANDERS"
+      ]
+    },
+    {
+      "code": "CI120",
+      "name": "정지윤",
+      "hall": "코엑스 C홀",
+      "category": "TOTAL LIVING & INTERIOR",
+      "categorySlug": "htd-total-living-interior",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/jungjiyun.room/",
+      "aliases": [
+        "JUNG JIYUN"
+      ]
+    },
+    {
+      "code": "CI121",
+      "name": "EYELA",
+      "hall": "코엑스 C홀",
+      "kind": "exhibitor"
+    },
+    {
+      "code": "CI124",
+      "name": "치키",
+      "hall": "코엑스 C홀",
+      "category": "ART LIVING & CRAFT",
+      "categorySlug": "htd-art-living-craft",
+      "kind": "exhibitor",
+      "aliases": [
+        "CHIKI"
+      ]
+    },
+    {
+      "code": "CI125",
+      "name": "스토프 나겔X아세르",
+      "hall": "코엑스 C홀",
+      "category": "TOTAL LIVING & INTERIOR",
+      "categorySlug": "htd-total-living-interior",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/hacer_korea/",
+      "aliases": [
+        "STOFF NAGEL X HACER"
+      ]
+    },
+    {
+      "code": "CI130",
+      "name": "로우커피스탠드",
+      "hall": "코엑스 C홀",
+      "kind": "exhibitor",
+      "aliases": [
+        "RAW COFFE STAND"
+      ]
+    },
+    {
+      "code": "CI150",
+      "name": "감",
+      "hall": "코엑스 C홀",
+      "kind": "exhibitor",
+      "websiteUrl": "https://www.gamn.co.kr/index.html",
+      "aliases": [
+        "GAMN"
+      ]
+    },
+    {
+      "code": "CI152",
+      "name": "온나취",
+      "hall": "코엑스 C홀",
+      "kind": "exhibitor",
+      "aliases": [
+        "히로락",
+        "ONNA CH"
+      ]
+    },
+    {
+      "code": "CI153",
+      "name": "BLOON PARIS",
+      "hall": "코엑스 C홀",
+      "kind": "exhibitor"
+    },
+    {
+      "code": "CI154",
+      "name": "레브릭스",
+      "hall": "코엑스 C홀",
+      "category": "TOTAL LIVING & INTERIOR",
+      "categorySlug": "htd-total-living-interior",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/rebrix_official/",
+      "websiteUrl": "https://rebrix.co.kr/",
+      "aliases": [
+        "REBRIX"
+      ]
+    },
+    {
+      "code": "CI160",
+      "name": "해송공예",
+      "hall": "코엑스 C홀",
+      "category": "TOTAL LIVING & INTERIOR",
+      "categorySlug": "htd-total-living-interior",
+      "kind": "exhibitor",
+      "websiteUrl": "http://www.heasong.co.kr/",
+      "aliases": [
+        "MOONJAEPIL"
+      ]
+    },
+    {
+      "code": "CJ001",
+      "name": "갤러리포인트",
+      "hall": "코엑스 C홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "aliases": [
+        "GALLERY POINT"
+      ]
+    },
+    {
+      "code": "CJ100",
+      "name": "김주현",
+      "hall": "코엑스 C홀",
+      "category": "TOTAL LIVING & INTERIOR",
+      "categorySlug": "htd-total-living-interior",
+      "kind": "exhibitor",
+      "aliases": [
+        "KIM JOOHYUN"
+      ]
+    },
+    {
+      "code": "CJ101",
+      "name": "이서하",
+      "hall": "코엑스 C홀",
+      "category": "KITCHEN & TABLEWARE",
+      "categorySlug": "htd-kitchen-tableware",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/isseo.crft/",
+      "aliases": [
+        "LEE SEOHA"
+      ]
+    },
+    {
+      "code": "CJ102",
+      "name": "신유빈",
+      "hall": "코엑스 C홀",
+      "category": "KITCHEN & TABLEWARE",
+      "categorySlug": "htd-kitchen-tableware",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/okot.living/",
+      "websiteUrl": "https://okot.shop/",
+      "aliases": [
+        "SHIN YOOBIN"
+      ]
+    },
+    {
+      "code": "CJ103",
+      "name": "이민기, 김정은",
+      "hall": "코엑스 C홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/colt_kr/",
+      "aliases": [
+        "LEE MINGIE, KIM JUNGEUN"
+      ]
+    },
+    {
+      "code": "CJ104",
+      "name": "김희윤",
+      "hall": "코엑스 C홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/geomusre_official/",
+      "websiteUrl": "https://geomusre.com/",
+      "aliases": [
+        "KIM HUIYUN"
+      ]
+    },
+    {
+      "code": "CJ105",
+      "name": "김제이미, 김시안, 차지윤",
+      "hall": "코엑스 C홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "aliases": [
+        "모어바이브",
+        "KIM JAMIE, KIM CYAN, CHA JIYUN"
+      ]
+    },
+    {
+      "code": "CJ110",
+      "name": "NC VOTE",
+      "hall": "코엑스 C홀",
+      "kind": "exhibitor"
+    },
+    {
+      "code": "CJ112",
+      "name": "박해성",
+      "hall": "코엑스 C홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/glice.studio/",
+      "aliases": [
+        "PARK HAESUNG"
+      ]
+    },
+    {
+      "code": "CJ113",
+      "name": "허정우, 최수아",
+      "hall": "코엑스 C홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/geoli_official/",
+      "aliases": [
+        "HEO JUNGWOO, CHOI SOOA"
+      ]
+    },
+    {
+      "code": "CJ114",
+      "name": "김태인",
+      "hall": "코엑스 C홀",
+      "category": "TOTAL LIVING & INTERIOR",
+      "categorySlug": "htd-total-living-interior",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/talkraft_official/",
+      "aliases": [
+        "KIM TAEIN"
+      ]
+    },
+    {
+      "code": "CJ115",
+      "name": "조등우",
+      "hall": "코엑스 C홀",
+      "category": "TOTAL LIVING & INTERIOR",
+      "categorySlug": "htd-total-living-interior",
+      "kind": "exhibitor",
+      "aliases": [
+        "CHO DEUNGWOO"
+      ]
+    },
+    {
+      "code": "CJ120",
+      "name": "김수현, 신소희, 양유진",
+      "hall": "코엑스 C홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/treee.studio_/",
+      "aliases": [
+        "KIM SOOHYUN, SHIN SOHEE, YANG YUJIN"
+      ]
+    },
+    {
+      "code": "CJ121",
+      "name": "김강민",
+      "hall": "코엑스 C홀",
+      "category": "TOTAL LIVING & INTERIOR",
+      "categorySlug": "htd-total-living-interior",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/potato__kimkang/",
+      "aliases": [
+        "KIM KANGMIN"
+      ]
+    },
+    {
+      "code": "CJ122",
+      "name": "박세연",
+      "hall": "코엑스 C홀",
+      "category": "TOTAL LIVING & INTERIOR",
+      "categorySlug": "htd-total-living-interior",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/Carpenter_park.s/",
+      "aliases": [
+        "PARK SEYEON"
+      ]
+    },
+    {
+      "code": "CJ123",
+      "name": "김영음, 김영원",
+      "hall": "코엑스 C홀",
+      "category": "TOTAL LIVING & INTERIOR",
+      "categorySlug": "htd-total-living-interior",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/kailo_official_/",
+      "websiteUrl": "https://kailo.co.kr/",
+      "aliases": [
+        "KIM YOUNGEUM, KIM YOUNGWON"
+      ]
+    },
+    {
+      "code": "CJ124",
+      "name": "윤경식, 진민지",
+      "hall": "코엑스 C홀",
+      "category": "TOTAL LIVING & INTERIOR",
+      "categorySlug": "htd-total-living-interior",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/onheuk.official/",
+      "websiteUrl": "https://onheuk.kr/",
+      "aliases": [
+        "YOON KYUNGSIK, JIN MINJI"
+      ]
+    },
+    {
+      "code": "CJ125",
+      "name": "김유진, 박현재, 배가흔, 손승오, 조형훈",
+      "hall": "코엑스 C홀",
+      "category": "TOTAL LIVING & INTERIOR",
+      "categorySlug": "htd-total-living-interior",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/elev_projects/",
+      "websiteUrl": "https://muddy-band-3dfb.bagh73757.workers.dev/?utm_source=ig&utm_medium=social&utm_content=link_in_bio&fbclid=PAZXh0bgNh",
+      "aliases": [
+        "KIM YUJIN 외4인"
+      ]
+    },
+    {
+      "code": "CJ130",
+      "name": "감",
+      "hall": "코엑스 C홀",
+      "kind": "exhibitor",
+      "websiteUrl": "https://www.gamn.co.kr/index.html",
+      "aliases": [
+        "H SOCIAL SALON, RE:STYLING by GAMN"
+      ]
+    },
+    {
+      "code": "CJ150",
+      "name": "힐링스토리",
+      "hall": "코엑스 C홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/alle_aroma/",
+      "websiteUrl": "https://www.healingstory.co.kr/",
+      "aliases": [
+        "OCHIK"
+      ]
+    },
+    {
+      "code": "CJ151",
+      "name": "하라체어",
+      "hall": "코엑스 C홀",
+      "category": "TOTAL LIVING & INTERIOR",
+      "categorySlug": "htd-total-living-interior",
+      "kind": "exhibitor",
+      "websiteUrl": "http://shop.harachair.co.kr/",
+      "aliases": [
+        "HARA CHAIR"
+      ]
+    },
+    {
+      "code": "CJ152",
+      "name": "티퓨저",
+      "hall": "코엑스 C홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/kitschik_official/",
+      "aliases": [
+        "TEAFUSER"
+      ]
+    },
+    {
+      "code": "CJ160",
+      "name": "디자인코리아데코",
+      "hall": "코엑스 C홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "aliases": [
+        "DECO JOURNAL"
+      ]
+    },
+    {
+      "code": "CJ163",
+      "name": "대림목공예",
+      "hall": "코엑스 C홀",
+      "category": "ART LIVING & CRAFT",
+      "categorySlug": "htd-art-living-craft",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/daelim_woodcraft/",
+      "websiteUrl": "https://dl.co.kr/",
+      "aliases": [
+        "DAELIM"
+      ]
+    },
+    {
+      "code": "CK100",
+      "name": "갤러리 그레이스",
+      "hall": "코엑스 C홀",
+      "category": "ART LIVING & CRAFT",
+      "categorySlug": "htd-art-living-craft",
+      "kind": "exhibitor",
+      "aliases": [
+        "GALLERY GRACE"
+      ]
+    },
+    {
+      "code": "CK101",
+      "name": "김경민",
+      "hall": "코엑스 C홀",
+      "category": "KITCHEN & TABLEWARE",
+      "categorySlug": "htd-kitchen-tableware",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/thamias.official/",
+      "websiteUrl": "https://thamias.store/",
+      "aliases": [
+        "KIM KYUNGMIN"
+      ]
+    },
+    {
+      "code": "CK103",
+      "name": "함채윤",
+      "hall": "코엑스 C홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/gloopie.official/",
+      "websiteUrl": "https://www.gloopie.co.kr/",
+      "aliases": [
+        "HAM CHAEYOON"
+      ]
+    },
+    {
+      "code": "CK110",
+      "name": "갤러리엔필드",
+      "hall": "코엑스 C홀",
+      "category": "ART LIVING & CRAFT",
+      "categorySlug": "htd-art-living-craft",
+      "kind": "exhibitor",
+      "aliases": [
+        "N FIELD"
+      ]
+    },
+    {
+      "code": "CK111",
+      "name": "박소영",
+      "hall": "코엑스 C홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/soyoung_sj/",
+      "websiteUrl": "https://parksoyoung.kr/",
+      "aliases": [
+        "PARK SOYOUNG"
+      ]
+    },
+    {
+      "code": "CK113",
+      "name": "윤현빈",
+      "hall": "코엑스 C홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/vinnie.ceramics/",
+      "aliases": [
+        "YOON HYUNBIN"
+      ]
+    },
+    {
+      "code": "CK114",
+      "name": "세이야파인 아트",
+      "hall": "코엑스 C홀",
+      "kind": "exhibitor",
+      "aliases": [
+        "SEIYA"
+      ]
+    },
+    {
+      "code": "CK115",
+      "name": "정다온",
+      "hall": "코엑스 C홀",
+      "category": "TOTAL LIVING & INTERIOR",
+      "categorySlug": "htd-total-living-interior",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/onoobakery/",
+      "aliases": [
+        "JEUNG DAON"
+      ]
+    },
+    {
+      "code": "CK117",
+      "name": "진아현",
+      "hall": "코엑스 C홀",
+      "category": "TOTAL LIVING & INTERIOR",
+      "categorySlug": "htd-total-living-interior",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/my_treete/",
+      "aliases": [
+        "JIN AHYUN"
+      ]
+    },
+    {
+      "code": "CK120",
+      "name": "빌로이아트",
+      "hall": "코엑스 C홀",
+      "category": "ART LIVING & CRAFT",
+      "categorySlug": "htd-art-living-craft",
+      "kind": "exhibitor",
+      "aliases": [
+        "BILLOWY ART"
+      ]
+    },
+    {
+      "code": "CK121",
+      "name": "장지수",
+      "hall": "코엑스 C홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/ltl_workshop/",
+      "websiteUrl": "https://www.ltl-workshop.co.kr/",
+      "aliases": [
+        "JANG JEESU"
+      ]
+    },
+    {
+      "code": "CK123",
+      "name": "김봉환",
+      "hall": "코엑스 C홀",
+      "category": "TOTAL LIVING & INTERIOR",
+      "categorySlug": "htd-total-living-interior",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/kimbonghwan3816/",
+      "websiteUrl": "https://kimbonghwan3816.artspoon.io/ko",
+      "aliases": [
+        "KIM BONGHWAN"
+      ]
+    },
+    {
+      "code": "CK125",
+      "name": "이민규",
+      "hall": "코엑스 C홀",
+      "category": "TOTAL LIVING & INTERIOR",
+      "categorySlug": "htd-total-living-interior",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/leemuseum/",
+      "aliases": [
+        "LEE MINGYU"
+      ]
+    },
+    {
+      "code": "CK127",
+      "name": "윤철호",
+      "hall": "코엑스 C홀",
+      "category": "TOTAL LIVING & INTERIOR",
+      "categorySlug": "htd-total-living-interior",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/orde.kr/",
+      "aliases": [
+        "YUN CHULHO"
+      ]
+    },
+    {
+      "code": "CK130",
+      "name": "갤러리엘",
+      "hall": "코엑스 C홀",
+      "category": "ART LIVING & CRAFT",
+      "categorySlug": "htd-art-living-craft",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/l.gallery0153/",
+      "websiteUrl": "http://www.galleryl.net/",
+      "aliases": [
+        "GALLERY L"
+      ]
+    },
+    {
+      "code": "CK131",
+      "name": "XINYANG YONGHAOXUAN FURNITURE",
+      "hall": "코엑스 C홀",
+      "category": "TOTAL LIVING & INTERIOR",
+      "categorySlug": "htd-total-living-interior",
+      "kind": "exhibitor",
+      "websiteUrl": "http://www.yhxsofa.com/",
+      "aliases": [
+        "XINGYANG"
+      ]
+    },
+    {
+      "code": "CK150",
+      "name": "성주그림상사",
+      "hall": "코엑스 C홀",
+      "category": "ART LIVING & CRAFT",
+      "categorySlug": "htd-art-living-craft",
+      "kind": "exhibitor",
+      "aliases": [
+        "SUNG JU"
+      ]
+    },
+    {
+      "code": "CK151",
+      "name": "돈덴디자인",
+      "hall": "코엑스 C홀",
+      "category": "TOTAL LIVING & INTERIOR",
+      "categorySlug": "htd-total-living-interior",
+      "kind": "exhibitor",
+      "aliases": [
+        "DON DEN"
+      ]
+    },
+    {
+      "code": "CK160",
+      "name": "발롱드파리",
+      "hall": "코엑스 C홀",
+      "category": "TOTAL LIVING & INTERIOR",
+      "categorySlug": "htd-total-living-interior",
+      "kind": "exhibitor",
+      "aliases": [
+        "BALON DE PARIS"
+      ]
+    },
+    {
+      "code": "CK161",
+      "name": "이온스파",
+      "hall": "코엑스 C홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "aliases": [
+        "IONSPA"
+      ]
+    },
+    {
+      "code": "CL100",
+      "name": "끌레브",
+      "hall": "코엑스 C홀",
+      "category": "ART LIVING & CRAFT",
+      "categorySlug": "htd-art-living-craft",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/art_claev/",
+      "aliases": [
+        "CLEVE"
+      ]
+    },
+    {
+      "code": "CL102",
+      "name": "묵지아트",
+      "hall": "코엑스 C홀",
+      "category": "ART LIVING & CRAFT",
+      "categorySlug": "htd-art-living-craft",
+      "kind": "exhibitor",
+      "websiteUrl": "https://www.aqaralife.kr/",
+      "aliases": [
+        "MOOKJI ART"
+      ]
+    },
+    {
+      "code": "CL105",
+      "name": "더 갤러리 경",
+      "hall": "코엑스 C홀",
+      "kind": "exhibitor",
+      "aliases": [
+        "THE GALLERY KYUNG"
+      ]
+    },
+    {
+      "code": "CL107",
+      "name": "이영미미술",
+      "hall": "코엑스 C홀",
+      "kind": "exhibitor",
+      "aliases": [
+        "LEE YOUNG MI"
+      ]
+    },
+    {
+      "code": "CL111",
+      "name": "WIZARTS",
+      "hall": "코엑스 C홀",
+      "kind": "exhibitor"
+    },
+    {
+      "code": "CL114",
+      "name": "갤러리통큰",
+      "hall": "코엑스 C홀",
+      "category": "ART LIVING & CRAFT",
+      "categorySlug": "htd-art-living-craft",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/gallery_tongkeun/",
+      "aliases": [
+        "GALLERY TONGKEUN"
+      ]
+    },
+    {
+      "code": "CL116",
+      "name": "진파인아트",
+      "hall": "코엑스 C홀",
+      "category": "ART LIVING & CRAFT",
+      "categorySlug": "htd-art-living-craft",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/chinfinearts/",
+      "aliases": [
+        "CHIN FINE ART"
+      ]
+    },
+    {
+      "code": "CL119",
+      "name": "디에스피 이노베이션",
+      "hall": "코엑스 C홀",
+      "category": "KITCHEN & TABLEWARE",
+      "categorySlug": "htd-kitchen-tableware",
+      "kind": "exhibitor",
+      "aliases": [
+        "VERNOX"
+      ]
+    },
+    {
+      "code": "CL160",
+      "name": "ZERO",
+      "hall": "코엑스 C홀",
+      "kind": "exhibitor"
+    }
+  ]
+}
