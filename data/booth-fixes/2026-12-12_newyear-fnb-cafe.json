@@ -1,0 +1,14 @@
+{
+  "version": "booth-fix.v1",
+  "exhibitionSlug": "newyear-store-2026",
+  "note": "2026-12-12 Ted 결정. 시설 칸 FNB는 실제로 카페라 이름을 카페로 바꾼다. 앱과 웹의 편의시설 칩이 이름으로 가르므로 카페 칩에 잡힌다",
+  "ops": [
+    {
+      "op": "renameFacility",
+      "key": "newyear-fnb-cafe",
+      "code": "FNB",
+      "from": "F&B",
+      "to": "카페"
+    }
+  ]
+}
