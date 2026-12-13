@@ -90,6 +90,11 @@ export interface CliDeps {
   preview?: {
     now(): string;
     upload(path: string, bytes: Uint8Array, contentType: string): Promise<string>;
+    /**
+     * 관리자 썸네일(가로 THUMB_WIDTH px, lib/card-news/approval.ts)을 만든다. 있으면 장마다 `<폴더>/thumb/NN.jpg`로 같이 올린다(2026-12-13, Supabase egress 한도).
+     * 관리자 화면은 썸네일만 받고 원본은 크게 볼 때만 받는다. 없으면 썸네일 없이 올리고 화면은 원본을 쓴다.
+     */
+    thumbnail?(bytes: Uint8Array): Promise<Uint8Array>;
     save(
       ref: string,
       row: { slidePaths: string[]; caption: string; preparedAt: string; slideSha256: string[]; gateResult: PreviewGateResult },
@@ -407,11 +412,13 @@ async function makePreview(
   const slideSha256 = files.map((f) => sha256Hex(f.bytes));
   const slidePaths: string[] = [];
   for (const [i, f] of files.entries()) {
-    slidePaths.push(await deps.preview.upload(`${folder}/${String(i + 1).padStart(2, "0")}.jpg`, f.bytes, "image/jpeg"));
+    const name = `${String(i + 1).padStart(2, "0")}.jpg`;
+    slidePaths.push(await deps.preview.upload(`${folder}/${name}`, f.bytes, "image/jpeg"));
+    if (deps.preview.thumbnail) await deps.preview.upload(`${folder}/thumb/${name}`, await deps.preview.thumbnail(f.bytes), "image/jpeg");
   }
   // Aside가 내려받을 캡션도 같은 폴더에 둔다. 승인 화면은 DB의 caption을 보여 준다(같은 글이다).
   await deps.preview.upload(`${folder}/caption.txt`, new TextEncoder().encode(caption), "text/plain; charset=utf-8");
-  out(`비공개 저장소에 ${slidePaths.length}장과 캡션을 올렸어요 (${folder}/)`);
+  out(`비공개 저장소에 ${slidePaths.length}장${deps.preview.thumbnail ? "과 썸네일," : "과"} 캡션을 올렸어요 (${folder}/)`);
 
   const gateResult: PreviewGateResult = {
     checkedAt: preparedAt,
@@ -429,7 +436,7 @@ async function makePreview(
     out(`! 허락 문에 걸린 곳이 ${gate.problems.length}건이라 관리자 승인 버튼은 꺼져 있어요`);
     for (const e of gate.problems) out(`  ! ${e}`);
   } else {
-    out("관리자 > 콘텐츠에서 장을 다 넘겨 보고 캡션을 끝까지 읽은 뒤 승인해 주세요. 인스타에는 아무것도 올리지 않았어요.");
+    out("관리자 > 카드뉴스에서 장을 다 보고 캡션을 끝까지 읽은 뒤 승인해 주세요. 인스타에는 아무것도 올리지 않았어요.");
   }
   return 0;
 }

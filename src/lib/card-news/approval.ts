@@ -1,4 +1,4 @@
-// 카드뉴스 게시 승인 판정(0086, 관리자 > 콘텐츠). 순수 — 화면(버튼 켜기)과 승인 API(다시 확인)가 같은 함수를 쓴다.
+// 카드뉴스 게시 승인 판정(0086, 관리자 > 카드뉴스 /admin/content). 순수 — 화면(버튼 켜기)과 승인 API(다시 확인)가 같은 함수를 쓴다.
 //
 // 결정(2026-12-07 PRD 인터뷰 10): 카드 장 미리보기와 캡션 전문을 다 봐야 승인 버튼이 켜진다. 승인은 누가, 언제,
 // 어느 시각으로 승인했는지를 남길 뿐이고 게시하지 않는다. 실제 게시는 지금처럼 npm run ig:publish가 한다.
@@ -41,6 +41,19 @@ export const PREVIEW_MAX_SLIDES = 20;
 export const PREVIEW_BUCKET = "card-preview";
 /** 미리보기 줄의 source. */
 export const PREVIEW_SOURCE = "publish-preview";
+
+/**
+ * 관리자 썸네일 가로 폭(px). 화면의 썸네일은 가로 135px 정도라 2배 화면에 맞춘다(2026-12-13, Supabase egress 한도).
+ * ig:publish --preview가 장마다 `<폴더>/thumb/NN.jpg`로 같이 올린다. 원본은 크게 볼 때만 받는다.
+ */
+export const THUMB_WIDTH = 270;
+
+/** 장 경로 → 같은 폴더의 썸네일 경로. 예전 http 주소는 썸네일이 없어 그대로 돌려준다. */
+export function thumbPathOf(path: string): string {
+  if (/^https?:/.test(path)) return path;
+  const i = path.lastIndexOf("/");
+  return i < 0 ? `thumb/${path}` : `${path.slice(0, i)}/thumb/${path.slice(i + 1)}`;
+}
 
 export interface CardNewsApproval {
   id: string;
@@ -110,12 +123,15 @@ export function gateSummary(g: PreviewGateResult | null | undefined): string {
  * 승인을 막는 이유(해요체). 막을 게 없으면 null. seen을 주면 다 봤는지도 본다(화면의 본 장 수와 캡션 끝까지 읽음).
  */
 export function approveBlock(
-  ep: Pick<CardNewsEpisode, "status" | "postedAt" | "plannedAt" | "plannedTentative">,
+  ep: Pick<CardNewsEpisode, "status" | "postedAt" | "plannedAt" | "plannedTentative"> & { brands?: Pick<CardNewsEpisode["brands"][number], "name" | "participantId" | "confirm">[] },
   preview: CardNewsPreview | null | undefined,
   seen?: { slides: number; caption: boolean },
 ): string | null {
   if (isPostedEpisode(ep)) return "이미 올린 편이에요";
   if (!APPROVABLE_STATUSES.includes(ep.status)) return "아직 제안 단계라 승인할 게 없어요";
+  // 편에 나오는 브랜드가 모두 확답해야 올린다(2026-12-13 카드뉴스 뷰). 브랜드 목록을 안 준 호출(예전 시험)은 건너뛴다.
+  const unconfirmed = (ep.brands ?? []).filter((b) => b.confirm !== "confirmed");
+  if (unconfirmed.length) return `확답이 없는 브랜드가 있어요(${unconfirmed.map((b) => b.name || b.participantId).join(", ")})`;
   if (!ep.plannedAt) return "올릴 시각 기록이 없어요";
   // 달력 자리용 임시 시각(0100, 편성표 제안의 12:00)으로는 승인하지 않는다.
   if (ep.plannedTentative) return "올릴 시각을 먼저 정해 주세요";
@@ -147,7 +163,7 @@ export function approvedForPublish(
   if (!preview) return { ok: "none" };
   if (!preview.slideSha256 || preview.slideSha256.length !== preview.slideUrls.length)
     return { ok: false, reason: "미리보기에 장 지문이 없어요. --preview로 다시 만들고 관리자에서 승인해 주세요" };
-  if (!approval) return { ok: false, reason: "관리자 승인 기록이 없어요. 관리자 > 콘텐츠에서 장과 캡션을 다 보고 승인해 주세요" };
+  if (!approval) return { ok: false, reason: "관리자 승인 기록이 없어요. 관리자 > 카드뉴스에서 장과 캡션을 다 보고 승인해 주세요" };
   const stale = staleReason(approval, ep, preview);
   if (stale) return { ok: false, reason: `승인한 뒤 바뀐 게 있어요. ${STALE_LABEL[stale]}` };
   return { ok: true, slideSha256: preview.slideSha256, captionSha256: approval.captionSha256 };

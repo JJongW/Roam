@@ -119,7 +119,7 @@ framer-motion · zustand · Zod · Supabase(Postgres) · Google Gemini(@google/g
   달력토끼 `npm run tokki -- --slot|--poll --dry-run`: 할 일 표 `ops_task`(0079), 틀은 DB `ops_template`(0081, 어드민 `/admin/tasks/templates`).
   새 박람회 추천안은 **제안**(`status=proposed`, `ops_fair_plan`)이고 [고른 것 확정] 뒤에야 open이 돼 알림에 실린다. 제안 규칙은 `lib/tokki/plan.ts` 한 곳(슬랙 버튼, 맥 스레드, 어드민이 같이 쓴다).
   스레드 답장 문법은 `lib/tokki/reply.ts`(결정적, LLM 금지), 어드민 `/admin/tasks`(달력). `docs/decisions/2026-12-02_달력토끼-일정과-할-일.md`.
-  카드뉴스 편(0084)은 `/admin/tasks/card-news`. 원천은 `data/card-news/<slug>.json`(card-news.v1, 헤더가 고침)이고 `npm run card-news -- --file <파일>`(드라이런 기본, `--apply`는 Ted만)로 맞춘다.
+  카드뉴스 편(0084)과 게시 승인은 `/admin/content` 한 화면(2026-12-13 다시 짬, 옛 `/admin/tasks/card-news`는 넘김): 위에 편성 달력, 아래 편마다 실제 장(썸네일 띠, 누르면 원본), 캡션 전문, 올릴 시각, 브랜드마다 확답과 허락 문 칩, 결론 한 줄과 승인 버튼 하나. 상태를 손으로 고치는 칸은 없다(`lib/card-news/review.ts`, `docs/decisions/2026-12-13_카드뉴스-뷰-장과-판단.md`). 원천은 `data/card-news/<slug>.json`(card-news.v1, 헤더가 고침)이고 `npm run card-news -- --file <파일>`(드라이런 기본, `--apply`는 Ted만)로 맞춘다.
   파일에 적은 칸만 맞추고 편을 지우지 않는다. `ig:publish --episode <slug>:<번호>`는 실제 게시 뒤에만 올림으로 표시한다. `docs/decisions/2026-12-03_카드뉴스-편-관리.md`.
   회차 원고에서 편 넣기는 `npm run card-news:runs -- --fair <slug>`(Roam-design runs를 읽기만, 드라이런 기본, `--apply`는 Ted만). DB에 있는 편은 원고든 data 파일이든 덮지 않는다(빈 칸만, 상태는 앞으로만, 브랜드 줄은 새로 만들기만). 시각 미정 편은 승인 막음. 시각 없는 제안은 `planned_tentative`(0100)로 달력에 "시각 미정". `docs/decisions/2026-12-09_회차-원고에서-편-넣기.md`.
   편의 검사 기록 `card_news_check`(0092): `ig:publish --episode`가 `--check`, `--preview`, `--publish`일 때 허락 문, 드라이런, 미리보기, 게시를 남기고(기본 드라이런은 안 씀),
@@ -167,7 +167,7 @@ framer-motion · zustand · Zod · Supabase(Postgres) · Google Gemini(@google/g
   `--episode`가 있으면 공개 버킷 키는 `episode/<slug>-<번호>/<날짜>/NN.jpg`다. 게시 뒤 사진 정리는 Vercel Cron `/api/cron/storage-cleanup`(한국 새벽 3시 30분, 500개 상한)과
   `npm run storage:cleanup`(기본 드라이런, `--apply`)이고 규칙은 `lib/card-news/storage-cleanup.ts` 하나다: posted 7일 지난 편의 사진, 편을 모르는 사진은 30일.
   편, 미리보기, 승인 줄은 지우지 않는다. `docs/decisions/2026-12-08_카드뉴스-사진-정리.md`.
-  **승인 미리보기** `--preview --episode <slug>:<번호>`: 인스타 API 없이 20장까지, 비공개 버킷 `card-preview`에 올리고 `card_news_preview`에
+  **승인 미리보기** `--preview --episode <slug>:<번호>`: 인스타 API 없이 20장까지, 비공개 버킷 `card-preview`에 올리고(장마다 가로 270px 썸네일 `thumb/NN.jpg`도, 캐시 1년) `card_news_preview`에
   장 지문과 허락 문 결과를 남긴다(0090). `--publish`는 그 편에 미리보기가 있으면 관리자 승인과 지문이 맞아야 한다(다르면 멈춤). 미리보기나 `--episode`가 없으면
   `REQUIRE_APPROVAL = false`인 동안 경고와 `approval: "none"`을 남기고 예전처럼 올린다(운영 준비가 끝나면 Ted 결정으로 true).
   `docs/decisions/2026-12-08_관리자-개편-게시-미리보기.md`.

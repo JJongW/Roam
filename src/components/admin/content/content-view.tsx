@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { Card } from "@/components/ui/card";
 import type { ScheduleWarning } from "@/lib/admin/fair-schedule";
 import {
   EPISODE_STATE_LABEL,
@@ -12,19 +11,18 @@ import {
   type CalendarItem,
   type CalendarShow,
   type PerfRow,
-  type StepRow,
 } from "@/lib/card-news/calendar";
 import { cn } from "@/lib/utils";
 
-// 관리자 > 콘텐츠(2026-12-07 PRD 인터뷰 10, 시안 A 게시 달력).
+// 관리자 > 카드뉴스(/admin/content). 처음 판은 2026-12-07 PRD 인터뷰 10 시안 A 게시 달력, 2026-12-13 판단 칸을 아래에 붙이며 다시 짬.
 // 시안: Roam-design docs/decisions/assets/2026-12-07_admin-콘텐츠-비교.html 시안 A. 시안의 예시 숫자는 쓰지 않는다.
 // 색은 관리자가 쓰는 토큰(primary, success, destructive, warning, secondary, muted)만. 왼쪽 세로 강조 막대는 쓰지 않는다.
 
+/** 달과 거르기 주소. 편을 누르면 같은 화면 아래 그 편의 판단 칸(#ep-<id>)으로 내려간다. */
 export function contentHref(q: { month: string; show: CalendarShow; ep?: string | null }): string {
   const p = new URLSearchParams({ month: q.month });
   if (q.show !== "all") p.set("show", q.show);
-  if (q.ep) p.set("ep", q.ep);
-  return `/admin/content?${p.toString()}`;
+  return `/admin/content?${p.toString()}${q.ep ? `#ep-${q.ep}` : ""}`;
 }
 
 /** 화면 머리: 제목, 한 줄 설명, 오른쪽 위 이번 주 게시 막대(편 날짜 기준). */
@@ -32,9 +30,9 @@ export function ContentHeader({ week }: { week: { from: string; to: string; tota
   return (
     <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
       <div>
-        <h1 className="text-3xl font-extrabold">콘텐츠</h1>
+        <h1 className="text-3xl font-extrabold">카드뉴스</h1>
         <p className="mt-1.5 text-sm text-muted-foreground">
-          행사 일정에 맞춰 카드뉴스와 아티클을 언제 올릴지 보고, 게시를 승인하고, 올린 뒤 성과를 봐요.
+          올리기 전에 편마다 실제 장과 캡션, 올릴 시각, 브랜드 확답과 허락 문을 보고 지금 올려도 되는지 승인해요.
         </p>
       </div>
       <div className="grid gap-1.5 sm:min-w-60 sm:justify-items-end" aria-label="이번 주 게시">
@@ -225,50 +223,6 @@ export function ContentCalendar({
         ))}
       </div>
     </div>
-  );
-}
-
-const STEP_DOT: Record<StepRow["state"], string> = {
-  done: "border-success bg-success",
-  fail: "border-destructive bg-destructive",
-  now: "border-[5px] border-primary",
-  gap: "border-border",
-  todo: "border-border",
-};
-const STEP_TEXT: Record<StepRow["state"], string> = {
-  done: "text-success",
-  fail: "font-bold text-destructive",
-  now: "font-bold text-primary",
-  gap: "text-warning",
-  todo: "text-muted-foreground",
-};
-
-/** 회차 단계와 어디에 기록이 남나. */
-export function EpisodeSteps({ name, steps, checkError }: { name: string; steps: StepRow[]; checkError?: string | null }) {
-  return (
-    <Card className="grid gap-3 p-5" aria-label="회차 단계">
-      <div className="flex items-baseline justify-between gap-3">
-        <h2 className="text-base font-bold">{name} 단계</h2>
-        <span className="text-xs text-muted-foreground">어디에 기록이 남나</span>
-      </div>
-      <ol>
-        {steps.map((s, i) => (
-          <li key={s.label} className={cn("grid grid-cols-[20px_1fr_auto] items-center gap-x-2 py-1.5 text-xs", i > 0 && "border-t border-border")}>
-            <span className={cn("size-4 rounded-full border-2", STEP_DOT[s.state])} />
-            <span>{s.label}</span>
-            <span className={cn("text-right text-[11px]", STEP_TEXT[s.state])}>{s.status}</span>
-            {s.note && <span className="col-start-2 col-end-4 text-[11px] text-muted-foreground">{s.note}</span>}
-          </li>
-        ))}
-      </ol>
-      {checkError ? (
-        <p className="text-[11px] text-muted-foreground">검사 기록을 읽지 못해 검사 칸은 기록 없음으로 보여요. 마이그레이션 0092를 적용했는지 확인해 주세요.</p>
-      ) : (
-        <p className="text-[11px] text-muted-foreground">
-          드라이런, 허락 문, 미리보기는 ig:publish가 남기고, 윤문, 문구 검사, 브랜드 검토는 npm run card-news:check로 들어와요.
-        </p>
-      )}
-    </Card>
   );
 }
 

@@ -4,7 +4,8 @@ import "server-only";
 // 메모리(키 없음, 시험)와 Supabase 두 가지만 둔다. 쓰기 실패는 던진다(빈 값으로 위장하지 않는다).
 import { hasSupabase } from "@/lib/env";
 import { createServiceClient } from "@/lib/supabase/server";
-import { PREVIEW_BUCKET, type CardNewsApproval, type CardNewsPreview, type PreviewGateResult } from "./approval";
+import { devFixtureBase } from "./dev-fixture-base";
+import { PREVIEW_BUCKET, thumbPathOf, type CardNewsApproval, type CardNewsPreview, type PreviewGateResult } from "./approval";
 
 export interface CardNewsApprovalStore {
   /** 편들의 미리보기. 없는 편은 빠진다. */
@@ -26,7 +27,17 @@ export interface CardNewsApprovalStore {
    * download를 주면 내려받기용 주소(파일 이름 붙음)를 만든다.
    */
   signSlides(paths: string[], opts?: { expiresIn?: number; download?: boolean }): Promise<string[]>;
+  /**
+   * 카드뉴스 뷰용. 장마다 썸네일(`thumb/NN.jpg`)과 원본 서명 주소. 썸네일이 없는 예전 미리보기는 원본 주소를 썸네일로 쓴다.
+   * 같은 경로는 한동안 같은 주소를 돌려줘 브라우저 캐시가 맞게 한다(Supabase egress 한도, 2026-12-13). 원본 서명에 실패하면 던진다.
+   */
+  signPreview(paths: string[]): Promise<{ thumb: string; full: string }[]>;
 }
+
+/** 카드뉴스 뷰 서명 주소가 살아 있는 시간(초). 주소를 다시 쓰는 동안(아래) 브라우저 캐시가 맞는다. */
+export const VIEW_SIGNED_TTL = 12 * 3600;
+/** 남은 시간이 이보다 적으면 새로 서명한다. 화면을 열어 둔 채 넘겨 보는 시간보다 넉넉히. */
+const VIEW_SIGNED_MIN_LEFT = 2 * 3600;
 
 /** 서명 주소가 살아 있는 시간(초). 승인 화면을 열어 두고 다 넘겨 볼 만큼만. */
 export const SIGNED_URL_TTL = 15 * 60;
@@ -34,7 +45,9 @@ export const SIGNED_URL_TTL = 15 * 60;
 const sameKey = (x: Pick<CardNewsApproval, "episodeId" | "plannedAt" | "previewPreparedAt">, y: typeof x) =>
   x.episodeId === y.episodeId && Date.parse(x.plannedAt) === Date.parse(y.plannedAt) && Date.parse(x.previewPreparedAt) === Date.parse(y.previewPreparedAt);
 
-export function createMemoryApprovalStore(seed: { previews?: CardNewsPreview[]; signError?: string } = {}): CardNewsApprovalStore & {
+export function createMemoryApprovalStore(
+  seed: { previews?: CardNewsPreview[]; signError?: string; /** 로컬 화면 확인용(dev-fixture.ts): 버킷 경로 대신 이 주소 아래 파일을 준다. */ publicBase?: string } = {},
+): CardNewsApprovalStore & {
   previews: CardNewsPreview[];
   approvals: CardNewsApproval[];
 } {
@@ -67,6 +80,11 @@ export function createMemoryApprovalStore(seed: { previews?: CardNewsPreview[]; 
     async signSlides(paths, opts) {
       if (seed.signError) throw new Error(seed.signError);
       return paths.map((x) => (/^https?:/.test(x) ? x : `signed:${opts?.download ? "dl:" : ""}${x}`));
+    },
+    async signPreview(paths) {
+      if (seed.signError) throw new Error(seed.signError);
+      const sign = (x: string) => (/^https?:/.test(x) ? x : seed.publicBase ? `${seed.publicBase}/${x}` : `signed:${x}`);
+      return paths.map((x) => ({ thumb: sign(thumbPathOf(x)), full: sign(x) }));
     },
   };
 }
@@ -123,6 +141,9 @@ const MISSING_COLUMN = new Set(["42703", "PGRST204"]);
 function fail(what: string, error: { message: string }): never {
   throw new Error(`[card-news] ${what} 실패: ${error.message}`);
 }
+
+// 서버 인스턴스 하나 안에서 같은 경로의 서명 주소를 다시 쓴다(주소가 같아야 브라우저 캐시가 맞는다).
+const viewSigned = new Map<string, { url: string; until: number }>();
 
 function supabaseStore(): CardNewsApprovalStore {
   const db = () => createServiceClient();
@@ -220,6 +241,28 @@ function supabaseStore(): CardNewsApprovalStore {
       });
       return out;
     },
+    async signPreview(paths) {
+      const now = Date.now();
+      const fresh = (p: string) => {
+        const hit = viewSigned.get(p);
+        return hit && hit.until - now > VIEW_SIGNED_MIN_LEFT * 1000 ? hit.url : null;
+      };
+      const wanted = [...new Set(paths.flatMap((p) => (/^https?:/.test(p) ? [] : [p, thumbPathOf(p)])))].filter((p) => !fresh(p));
+      if (wanted.length) {
+        const { data, error } = await db().storage.from(PREVIEW_BUCKET).createSignedUrls(wanted, VIEW_SIGNED_TTL);
+        if (error || !data) fail("카드 장 주소 만들기", error ?? { message: "주소가 없어요" });
+        // 없는 썸네일(예전 미리보기)은 항목마다 error로 온다. 기억하지 않고 원본으로 대신한다.
+        data.forEach((d, k) => {
+          if (!d.error && d.signedUrl) viewSigned.set(wanted[k], { url: d.signedUrl, until: now + VIEW_SIGNED_TTL * 1000 });
+        });
+      }
+      return paths.map((p) => {
+        if (/^https?:/.test(p)) return { thumb: p, full: p };
+        const full = fresh(p);
+        if (!full) fail("카드 장 주소 만들기", { message: `${p}: 주소가 없어요` });
+        return { thumb: fresh(thumbPathOf(p)) ?? full, full };
+      });
+    },
   };
 }
 
@@ -228,6 +271,6 @@ const g = globalThis as unknown as { __roamCardNewsApprovals?: ReturnType<typeof
 
 export function getCardNewsApprovalStore(): CardNewsApprovalStore {
   if (hasSupabase) return supabaseStore();
-  g.__roamCardNewsApprovals ??= createMemoryApprovalStore();
+  g.__roamCardNewsApprovals ??= createMemoryApprovalStore({ publicBase: devFixtureBase() ?? undefined });
   return g.__roamCardNewsApprovals;
 }
