@@ -55,6 +55,14 @@ import {
 } from "@/lib/onboarding/fair-entry";
 import { brightOnly, verdictCandidate } from "@/lib/map/ended-map";
 import {
+  daysAfterEnd,
+  readRateState,
+  swipeDeck,
+  visitedHere,
+  type RateState,
+} from "@/lib/rating/ui29";
+import { PickOneScreen, SwipeDeckScreen, type RateItem } from "@/components/map-v2/rate-ui29";
+import {
   heartedOnTheWay,
   nextStop,
   routePath,
@@ -120,6 +128,9 @@ const AMENITY_ICON: Record<AmenityId, typeof Bath> = {
  * 열리기 전(UI 10): 찾기 줄 아래 "12월 11일에 열려요" 알약, 로미 알약 "아직 열리기 전이에요, 미리 둘러봐요",
  *   부스 카드에 다녀왔어요 알약 없음(10-02), 로미 시트 설명 줄이 여는 날(10-03).
  * 끝난 박람회(UI 11): "11월 9일에 끝났어요" 알약, 남기신 곳만 밝게(F-B, 없으면 F-A), 다녀오신 곳 평가 묻기(M4) → 고마워요(11-06).
+ * 평가 경험(UI 29, 2026-12-13 Ted): 여는 날 회고("오늘은 여기까지") 뒤 E5 "하나만 꼽는다면요?", 끝난 박람회 지도에서
+ *   E3 넘기며 고르기. E3가 M4와 같은 자리(로미 카드)라 E3를 먼저 둔다. M4는 지우지 않았다(헤더에 보고, 닿는 경우는 거의 없다).
+ *   지도는 움직이지 않는다(묻는 화면은 지도 위를 덮을 뿐 카메라를 건드리지 않는다).
  */
 
 /** UI 9 길 안내 한 번. 메모리에만 있다(추적 없음, iOS RouteSession과 같은 단계). */
@@ -290,6 +301,17 @@ export function FairMapScreen({
   // UI 11 M4: 이번에 연 동안 "나중에 할게요"를 눌렀는지, 다 남긴 뒤 고마워요(11-06)를 보이는지.
   const [verdictLater, setVerdictLater] = useState(false);
   const [verdictThanks, setVerdictThanks] = useState(false);
+  // UI 29 E5(당일 꼽기)와 E3(나중 넘기기). 저장은 verdict와 memo뿐, 이 브라우저에는 넘긴 곳과 꼽았는지만(lib/rating/ui29.ts).
+  const [rateState, setRateState] = useState<RateState>({ passed: [], pickedId: null });
+  const [pickOne, setPickOne] = useState<
+    | { step: "card" | "screen" }
+    | { step: "done"; name: string; withMemo: boolean }
+    | null
+  >(null);
+  const [swipe, setSwipe] = useState<
+    { step: "screen"; items: RateItem[] } | { step: "done"; count: number } | null
+  >(null);
+  const [swipeLater, setSwipeLater] = useState(false);
   const decided = useRef(false);
   // 8-04 로미가 고른 곳: 고르신 사진의 부스와 같은 분류(확인된 이유만). 하트 남긴 곳과 "이건 아니에요"는 뺀다.
   const morePicks = useMemo(
@@ -382,10 +404,33 @@ export function FairMapScreen({
     if (picksOn) return new Set([...morePicks.map((p) => p.boothId), ...heartIds]);
     return null;
   }, [amenity, amenityMatches, endedBright, picksOn, morePicks, heartIds]);
+  const passedSet = useMemo(() => new Set(rateState.passed), [rateState.passed]);
+  // E3 넘길 곳(UI 29-03). 끝난 박람회에서 다녀왔고 평가가 없고 전에 넘긴 적 없는 곳.
+  const deck = useMemo(
+    () => (isEnded && hydrated && !swipeLater ? swipeDeck(booths, records, passedSet) : []),
+    [isEnded, hydrated, swipeLater, booths, records, passedSet],
+  );
+  // M4: E3에서 위로 넘기거나 "기억이 안 나요"로 지나간 곳은 다시 묻지 않는다.
   const verdictBooth = useMemo(
     () =>
-      isEnded && hydrated && !verdictLater ? verdictCandidate(booths, records) : null,
-    [isEnded, hydrated, verdictLater, booths, records],
+      isEnded && hydrated && !verdictLater && !swipeLater && !swipe
+        ? verdictCandidate(
+            booths.filter((b) => !passedSet.has(b.id)),
+            records,
+          )
+        : null,
+    [isEnded, hydrated, verdictLater, swipeLater, swipe, booths, records, passedSet],
+  );
+  const rateItem = (b: BoothListItem): RateItem => ({
+    id: b.id,
+    name: b.name,
+    place: label.hallNumber(hallOf(b), b.code) || undefined,
+    image: b.images?.find(Boolean),
+  });
+  // E5 목록: 이 박람회에서 다녀온 곳 전부(평가가 있어도 꼽을 수 있다).
+  const visitedList = useMemo(
+    () => (hydrated ? visitedHere(booths, records) : []),
+    [hydrated, booths, records],
   );
 
   const selected = selectedId
@@ -470,9 +515,16 @@ export function FairMapScreen({
       );
       track("prefair_view", { ...ctx, screen: SCREEN.prefair, props: { days_to_open: days, count: heartsHere } });
     }
+    setRateState(readRateState(slug));
     if (isEnded) {
       const anyLeft = brightOnly(booths, recs) !== null;
       track("screen_view", { ...ctx, screen: anyLeft ? SCREEN.endedMap : SCREEN.endedMapEmpty });
+      // W-25 끝난 지도 열기(끝난 날부터 며칠 뒤인지).
+      track("ended_map_open", {
+        ...ctx,
+        screen: anyLeft ? SCREEN.endedMap : SCREEN.endedMapEmpty,
+        props: { days_after_end: daysAfterEnd(detail.exhibition.endDate, today) },
+      });
     }
     const next = updateFairState(slug, (s) => ({
       ...s,
@@ -667,6 +719,45 @@ export function FairMapScreen({
       track("verdict_all_done", { screen: SCREEN.verdictThanks, exhibitionSlug: slug });
     }
   };
+
+  /** UI 29 E5: 회고("오늘은 여기까지")를 닫으면 한 번 묻는다. 다녀온 곳이 없거나 이번 박람회에 이미 꼽았으면 묻지 않는다. */
+  const afterRecap = () => {
+    setSheet(null);
+    if (!isOpenDay || rateState.pickedId || visitedList.length === 0) return;
+    setPickOne({ step: "card" });
+  };
+
+  // 묻는 카드가 보이면 한 번씩 센다(W-24). 같은 카드가 다시 그려져도 다시 세지 않는다.
+  const shownRef = useRef<string | null>(null);
+  const showingAsk = pickOne?.step === "card" ? "pick_one" : !swipe && deck.length > 0 ? "swipe" : null;
+  useEffect(() => {
+    if (!showingAsk || shownRef.current === showingAsk) return;
+    shownRef.current = showingAsk;
+    const pick = showingAsk === "pick_one";
+    track("rate_prompt_shown", {
+      screen: pick ? SCREEN.pickOneCard : SCREEN.swipeCard,
+      exhibitionSlug: slug,
+      props: {
+        surface: pick ? "recap" : "ended_map",
+        mode: showingAsk,
+        count: pick ? visitedList.length : deck.length,
+      },
+    });
+  }, [showingAsk, slug, visitedList.length, deck.length]);
+
+  const rateLater = (mode: "pick_one" | "swipe", index?: number) =>
+    track("rate_prompt_later", {
+      screen:
+        mode === "pick_one"
+          ? index === undefined ? SCREEN.pickOneCard : SCREEN.pickOneScreen
+          : index === undefined ? SCREEN.swipeCard : SCREEN.swipeScreen,
+      exhibitionSlug: slug,
+      props: {
+        surface: mode === "pick_one" ? "recap" : "ended_map",
+        mode,
+        ...(index === undefined ? {} : { index }),
+      },
+    });
 
   const select = (id: string, from: "map" | "search") => {
     setSelectedId(id || null);
@@ -1171,6 +1262,37 @@ export function FairMapScreen({
         },
       ]}
     />
+  ) : pickOne?.step === "card" ? (
+    // UI 29-05 E5-1(당일, 회고 뒤)
+    <EntryCard
+      title={entryCopy.pickOneAsk}
+      sub={entryCopy.pickOneCount(visitedList.length)}
+      primary={{
+        label: entryCopy.pickOneStart,
+        onClick: () => setPickOne({ step: "screen" }),
+      }}
+      quiet={{
+        label: entryCopy.later,
+        onClick: () => {
+          setPickOne(null);
+          rateLater("pick_one");
+        },
+      }}
+    />
+  ) : pickOne?.step === "done" ? (
+    // UI 29-05 E5-3. 꼽은 곳을 지도에 따로 칠하지 않는다.
+    <EntryCard
+      title={entryCopy.pickOneDone(pickOne.name)}
+      sub={pickOne.withMemo ? entryCopy.pickOneSavedMemo : entryCopy.pickOneSaved}
+      topRight={{ label: entryCopy.close, onClick: () => setPickOne(null) }}
+    />
+  ) : swipe?.step === "done" ? (
+    // UI 29-03 E3-3
+    <EntryCard
+      title={entryCopy.swipeDone(swipe.count)}
+      sub={entryCopy.swipeDoneSub}
+      topRight={{ label: entryCopy.close, onClick: () => setSwipe(null) }}
+    />
   ) : verdictThanks ? (
     <EntryCard
       title={entryCopy.thanksLeft}
@@ -1195,6 +1317,23 @@ export function FairMapScreen({
         { label: entryCopy.turnOnMap, onClick: () => setPicksOnMap(true) },
       ]}
       trailing={{ label: label.close, onClick: () => setPicksLine(false) }}
+    />
+  ) : !swipe && deck.length > 0 ? (
+    // UI 29-03 E3-1(나중, 끝난 박람회 지도)
+    <EntryCard
+      title={entryCopy.swipeAsk}
+      sub={entryCopy.swipeCount(deck.length)}
+      primary={{
+        label: entryCopy.swipeStart,
+        onClick: () => setSwipe({ step: "screen", items: deck.map(rateItem) }),
+      }}
+      quiet={{
+        label: entryCopy.later,
+        onClick: () => {
+          setSwipeLater(true);
+          rateLater("swipe");
+        },
+      }}
     />
   ) : verdictBooth ? (
     <VerdictAskMapCard
@@ -1674,7 +1813,46 @@ export function FairMapScreen({
           stats={fairStats}
           signedIn={signedIn}
           onFeedback={() => setSheet("feedback-recap")}
-          onClose={() => setSheet(null)}
+          onClose={afterRecap}
+        />
+      )}
+      {pickOne?.step === "screen" && (
+        <PickOneScreen
+          slug={slug}
+          items={visitedList.map(rateItem)}
+          onBack={() => setPickOne({ step: "card" })}
+          onLater={() => {
+            setPickOne(null);
+            rateLater("pick_one", 0);
+          }}
+          onPicked={(it, withMemo) => {
+            setRateState(readRateState(slug));
+            setPickOne({ step: "done", name: it.name, withMemo });
+          }}
+        />
+      )}
+      {swipe?.step === "screen" && (
+        <SwipeDeckScreen
+          slug={slug}
+          items={swipe.items}
+          onLater={(index) => {
+            // 넘긴 곳까지만 남는다. 이번에 연 동안은 다시 묻지 않는다(M4 "나중에 할게요"와 같다).
+            setRateState(readRateState(slug));
+            setSwipe(null);
+            setSwipeLater(true);
+            rateLater("swipe", index);
+          }}
+          onDone={(count, lastUndo) => {
+            setRateState(readRateState(slug));
+            setSwipe({ step: "done", count });
+            showToast({
+              ...lastUndo,
+              onAction: () => {
+                lastUndo.onAction?.();
+                setRateState(readRateState(slug));
+              },
+            });
+          }}
         />
       )}
       {(sheet === "feedback-romi" || sheet === "feedback-recap") && (
@@ -1682,7 +1860,7 @@ export function FairMapScreen({
           entry={sheet === "feedback-romi" ? "romi" : "recap"}
           exhibitionSlug={slug}
           screen={sheet === "feedback-romi" ? SCREEN.romiSheet : SCREEN.recapSaved}
-          onClose={() => setSheet(null)}
+          onClose={() => (sheet === "feedback-recap" ? afterRecap() : setSheet(null))}
         />
       )}
       {route && (route.step === "pickTarget" || route.step === "askStart") && (

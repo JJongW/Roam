@@ -47,6 +47,8 @@ export function EntryCard({
   top,
   topRight,
   actions,
+  primary,
+  quiet,
   children,
 }: {
   title: string;
@@ -56,6 +58,9 @@ export function EntryCard({
   /** 맨 위 줄 오른쪽 또는 제목 줄 오른쪽 글자 동작("나중에 할게요", "닫기") */
   topRight?: EntryAction;
   actions?: EntryAction[];
+  /** UI/로미 물음 카드 "동작"(Figma 3002:4392, UI 29 E3-1, E5-1): 브랜드 단추 하나 + 오른쪽 닫는 말. */
+  primary?: EntryAction;
+  quiet?: EntryAction;
   children?: ReactNode;
 }) {
   const right = topRight && (
@@ -88,6 +93,26 @@ export function EntryCard({
         {!top && right}
       </div>
       {children}
+      {primary && (
+        <div className="flex items-center gap-v2-x1">
+          <button
+            type="button"
+            onClick={primary.onClick}
+            className="flex min-h-v2-x10 min-w-0 flex-1 items-center justify-center rounded-v2-r2 px-v2-x4 py-v2-x2-5 text-v2-t4 font-v2-bold text-v2-fg-on-brand-solid bg-v2-bg-brand-solid active:bg-v2-bg-brand-solid-pressed"
+          >
+            {primary.label}
+          </button>
+          {quiet && (
+            <button
+              type="button"
+              onClick={quiet.onClick}
+              className="flex min-h-v2-x9 shrink-0 items-center justify-center rounded-v2-r2 px-v2-x3-5 py-v2-x2 text-v2-t4 font-v2-bold text-v2-fg-neutral-muted active:bg-v2-bg-transparent-pressed"
+            >
+              {quiet.label}
+            </button>
+          )}
+        </div>
+      )}
       {actions && actions.length > 0 && (
         <div className="flex gap-v2-x2">
           {actions.map((a, i) => (

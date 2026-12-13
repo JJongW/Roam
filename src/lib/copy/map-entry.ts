@@ -76,6 +76,34 @@ export const entryCopy = {
   thanksLeft: "남겨 주셔서 고마워요",
   seeInMyPage: "마이페이지에서 다시 볼 수 있어요",
   close: "닫기",
+  // UI 29 평가 경험(2026-12-13 Ted). Figma 29-05 E5, 29-03 E3 "새로 쓴 사용자 문구" 노트 그대로.
+  /** E5-1, E5-2 */
+  pickOneAsk: "이번 박람회에서 하나만 꼽는다면요?",
+  pickOneCount: (n: number) => `다녀오신 ${n}곳 중 한 곳만 골라요`,
+  pickOneStart: "한 곳 고르기",
+  pickOneSub: "다녀오신 곳 중 한 곳만 골라요.",
+  pickOneMemoLabel: "한 줄 남겨도 돼요 (안 써도 괜찮아요)",
+  pickOneMemoPlaceholder: "어떤 점이 좋았는지 한 줄",
+  pickOneDo: (name: string) => `${name} 꼽기`,
+  /** E5-2 아무것도 안 골랐을 때 흐린 단추. Figma에 글이 없어 이름 없이 "꼽기"만 쓴다. */
+  pickOneDoEmpty: "꼽기",
+  /** E5-3 */
+  pickOneDone: (name: string) => `‘${name}’, 이번에 꼽으신 곳이에요`,
+  pickOneSavedMemo: "메모와 함께 다녀온 기록에 남겼어요",
+  pickOneSaved: "다녀온 기록에 남겼어요",
+  /** E3-1 */
+  swipeAsk: "다녀오신 곳을 한 장씩 넘겨 볼까요?",
+  swipeCount: (n: number) => `${n}곳이에요. 넘기거나 단추를 눌러요`,
+  swipeStart: "넘겨 보기",
+  /** E3-2 */
+  swipeUpHint: "위로 넘기면 남기지 않고 건너뛰어요",
+  forgot: "기억이 안 나요",
+  /** E3-3 */
+  swipeDone: (n: number) => `${n}곳을 다 넘겼어요`,
+  swipeDoneSub: "고른 것은 다녀온 기록에서 바꿀 수 있어요",
+  // E3 잘못 넘김 되돌리기 스낵바(헤더 지시: 기존 스낵바 되돌리기 방식). Figma 29-03에는 없는 문구다.
+  swipeLeft: (name: string, v: string) => `‘${name}’에 ${v}를 남겼어요`,
+  swipePassed: (name: string) => `‘${name}’, 남기지 않고 넘겼어요`,
 } as const;
 
 /** "2026-12-11" → "12월 11일". 시간대를 타지 않게 문자열로만 읽는다. */

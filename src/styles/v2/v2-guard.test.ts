@@ -95,6 +95,8 @@ export const V2_FILES = [
   "src/components/v2/line-input.tsx",
   // UI 1 첫 진입, 10 열리기 전, 11 끝난 박람회 지도
   "src/components/map-v2/entry-cards.tsx",
+  // UI 29 평가 경험(E5 꼽기, E3 넘기기)
+  "src/components/map-v2/rate-ui29.tsx",
   "src/components/map-v2/today-sheet.tsx",
   "src/components/booth-v2/left-section.tsx",
   "src/components/booth-v2/verdict-band.tsx",
