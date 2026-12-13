@@ -34,7 +34,6 @@ import {
   FirstPickPreviewSheet,
   MoodSheet,
   StepBars,
-  VerdictAskMapCard,
 } from "@/components/map-v2/entry-cards";
 import { entryCopy, monthDayKo } from "@/lib/copy/map-entry";
 import {
@@ -53,7 +52,7 @@ import {
   type FairOnboardingState,
   type FirstPick,
 } from "@/lib/onboarding/fair-entry";
-import { brightOnly, verdictCandidate } from "@/lib/map/ended-map";
+import { brightOnly } from "@/lib/map/ended-map";
 import {
   daysAfterEnd,
   readRateState,
@@ -94,7 +93,6 @@ import {
   isVisited,
   pushNote,
   useVisitStore,
-  type VerdictValue,
 } from "@/lib/stores/visit";
 import { TodaySheet, isToday } from "@/components/map-v2/today-sheet";
 import { restoreRecord } from "@/components/booth-v2/booth-actions";
@@ -133,9 +131,9 @@ const AMENITY_ICON: Record<AmenityId, typeof Bath> = {
  * - 다른 날 다시 열면 하트가 있으면 1-09, 사진을 건너뛰셨으면 한 번만 1-10.
  * 열리기 전(UI 10): 찾기 줄 아래 "12월 11일에 열려요" 알약, 로미 알약 "아직 열리기 전이에요, 미리 둘러봐요",
  *   부스 카드에 다녀왔어요 알약 없음(10-02), 로미 시트 설명 줄이 여는 날(10-03).
- * 끝난 박람회(UI 11): "11월 9일에 끝났어요" 알약, 남기신 곳만 밝게(F-B, 없으면 F-A), 다녀오신 곳 평가 묻기(M4) → 고마워요(11-06).
+ * 끝난 박람회(UI 11): "11월 9일에 끝났어요" 알약, 남기신 곳만 밝게(F-B, 없으면 F-A), 다녀오신 곳 평가는 UI 29(E3, E6)가 맡는다.
  * 평가 경험(UI 29, 2026-12-13 Ted): 여는 날 회고("오늘은 여기까지") 뒤 E5 "하나만 꼽는다면요?", 끝난 박람회 지도에서
- *   E3 넘기며 고르기, E3가 끝났거나 넘길 곳이 없으면 E6 알림 없는 판(하트 남기기). E3가 M4와 같은 자리(로미 카드)라 E3를 먼저 둔다. M4는 지우지 않았다(헤더에 보고, 닿는 경우는 거의 없다).
+ *   E3 넘기며 고르기, E3가 끝났거나 넘길 곳이 없으면 E6 알림 없는 판(하트 남기기). 끝난 지도의 M4(11-05 한 곳씩, 11-06 고마워요)는 12-13 Ted 결정으로 지웠다. 그 자리는 E3와 E6만 남는다.
  *   지도는 움직이지 않는다(묻는 화면은 지도 위를 덮을 뿐 카메라를 건드리지 않는다).
  */
 
@@ -304,9 +302,6 @@ export function FairMapScreen({
   // UI 8-06 "제가 고른 곳은 목록에 담아 뒀어요" 줄, 8-07 고른 곳을 지도에 켰는지(오늘만, K-C).
   const [picksLine, setPicksLine] = useState(false);
   const [picksOn, setPicksOn] = useState(false);
-  // UI 11 M4: 이번에 연 동안 "나중에 할게요"를 눌렀는지, 다 남긴 뒤 고마워요(11-06)를 보이는지.
-  const [verdictLater, setVerdictLater] = useState(false);
-  const [verdictThanks, setVerdictThanks] = useState(false);
   // UI 29 E5(당일 꼽기)와 E3(나중 넘기기). 저장은 verdict와 memo뿐, 이 브라우저에는 넘긴 곳과 꼽았는지만(lib/rating/ui29.ts).
   const [rateState, setRateState] = useState<RateState>({ passed: [], pickedId: null, heartAsked: false });
   const [pickOne, setPickOne] = useState<
@@ -419,17 +414,6 @@ export function FairMapScreen({
   const deck = useMemo(
     () => (isEnded && hydrated && !swipeLater ? swipeDeck(booths, records, passedSet) : []),
     [isEnded, hydrated, swipeLater, booths, records, passedSet],
-  );
-  // M4: E3에서 위로 넘기거나 "기억이 안 나요"로 지나간 곳은 다시 묻지 않는다.
-  const verdictBooth = useMemo(
-    () =>
-      isEnded && hydrated && !verdictLater && !swipeLater && !swipe
-        ? verdictCandidate(
-            booths.filter((b) => !passedSet.has(b.id)),
-            records,
-          )
-        : null,
-    [isEnded, hydrated, verdictLater, swipeLater, swipe, booths, records, passedSet],
   );
   const rateItem = (b: BoothListItem): RateItem => ({
     id: b.id,
@@ -712,22 +696,6 @@ export function FairMapScreen({
     // 시트에서 왔으면 지금 띠는 아직 시트 위까지다. 시트가 닫혀 띠가 카드 위로 돌아갈 때 엔진이 다음 곳을 새 띠에 다시 맞추게 둔다.
     const nextId = picks[next].boothId;
     focusIds([nextId], 2.5, [], from === "preview" ? { keepWhileSelected: nextId } : undefined);
-  };
-
-  /** M4 칩. 다 남기면 고마워요(11-06). */
-  const pickVerdict = (boothId: string, v: VerdictValue) => {
-    useVisitStore.getState().setVerdict(boothId, v);
-    void pushNote(boothId, { verdict: true, visited: true });
-    track("verdict_pick", {
-      screen: SCREEN.verdictAsk,
-      exhibitionSlug: slug,
-      boothId,
-      props: { value: v },
-    });
-    if (!verdictCandidate(booths, useVisitStore.getState().records)) {
-      setVerdictThanks(true);
-      track("verdict_all_done", { screen: SCREEN.verdictThanks, exhibitionSlug: slug });
-    }
   };
 
   /** UI 29 E5: 회고("오늘은 여기까지")를 닫으면 한 번 묻는다. 다녀온 곳이 2곳 이상일 때만(1곳이면 꼽기가 질문이 안 된다, iOS #322와 같다).
@@ -1322,12 +1290,6 @@ export function FairMapScreen({
       sub={entryCopy.swipeDoneSub}
       topRight={{ label: entryCopy.close, onClick: () => setSwipe(null) }}
     />
-  ) : verdictThanks ? (
-    <EntryCard
-      title={entryCopy.thanksLeft}
-      sub={entryCopy.seeInMyPage}
-      topRight={{ label: entryCopy.close, onClick: () => setVerdictThanks(false) }}
-    />
   ) : picksOn && morePicks.length > 0 ? (
     // 8-07 고른 곳을 지도에 켰을 때. 끄면 지도엔 다시 하트만.
     <RomiCard
@@ -1386,17 +1348,6 @@ export function FairMapScreen({
           markHeartAsked();
           rateLater("notify");
         },
-      }}
-    />
-  ) : verdictBooth ? (
-    <VerdictAskMapCard
-      key={verdictBooth.id}
-      name={verdictBooth.name}
-      place={label.hallNumber(hallOf(verdictBooth), verdictBooth.code) || undefined}
-      onPick={(v) => pickVerdict(verdictBooth.id, v)}
-      onLater={() => {
-        setVerdictLater(true);
-        track("verdict_later", { screen: SCREEN.verdictAsk, exhibitionSlug: slug });
       }}
     />
   ) : null;
@@ -1910,7 +1861,7 @@ export function FairMapScreen({
           slug={slug}
           items={swipe.items}
           onLater={(index) => {
-            // 넘긴 곳까지만 남는다. 이번에 연 동안은 다시 묻지 않는다(M4 "나중에 할게요"와 같다).
+            // 넘긴 곳까지만 남는다. 이번에 연 동안은 다시 묻지 않는다.
             setRateState(readRateState(slug));
             setSwipe(null);
             setSwipeLater(true);

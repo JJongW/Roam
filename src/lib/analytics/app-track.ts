@@ -138,8 +138,6 @@ export const SCREEN = {
   prefair: "UI 10-01",
   prefairSheet: "UI 10-03",
   endedMap: "UI 11-04",
-  verdictAsk: "UI 11-05",
-  verdictThanks: "UI 11-06",
   endedMapEmpty: "UI 11-07",
   romiLeft: "UI 7-03",
   routeTarget: "UI 9-01",

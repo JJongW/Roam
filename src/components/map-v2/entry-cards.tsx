@@ -5,14 +5,12 @@ import { clsx } from "clsx";
 import Link from "next/link";
 import { Check, ChevronRight, RefreshCw } from "lucide-react";
 import { RomiAvatar } from "@/components/v2/romi-avatar";
-import { ChoiceChip } from "@/components/v2/choice-chip";
 import { BottomSheet } from "@/components/map-v2/bottom-sheet";
 import { hasRealBlurb } from "@/lib/booth/blurb";
 import { boothAbout } from "@/lib/booth/about";
 import { entryCopy } from "@/lib/copy/map-entry";
 import { label } from "@/lib/copy/v1";
 import { MOOD_PHOTO_COUNT, MOOD_PICK_COUNT, canRefreshMood, refreshMood } from "@/lib/onboarding/fair-entry";
-import type { VerdictValue } from "@/lib/stores/visit";
 import type { BoothListItem } from "@/lib/types";
 
 /** 온보딩 단계 막대(1-02 첫 칸, 1-04 둘째 칸까지). 세 칸. */
@@ -38,7 +36,7 @@ export interface EntryAction {
 }
 
 /**
- * 지도 아래 로미 카드, 로미가 왼쪽에 있는 생김새(Figma 1-04, 1-09, 1-10, 11-04~11-06).
+ * 지도 아래 로미 카드, 로미가 왼쪽에 있는 생김새(Figma 1-04, 1-09, 1-10, 11-04, UI 29).
  * 로미는 묻는 사람이라 말 옆에 선다. 동작은 아래 두 칸(같은 무게) 또는 자식으로 받는다.
  */
 export function EntryCard({
@@ -474,37 +472,6 @@ export function FirstPickPreviewSheet({
         </div>
       </div>
     </BottomSheet>
-  );
-}
-
-const VERDICTS: VerdictValue[] = ["good", "ok", "bad"];
-
-/** 11-04, 11-05 M4: 끝난 박람회 지도에서 다녀오신 곳을 한 곳씩 묻는다. 칩을 누르면 다음 곳으로. */
-export function VerdictAskMapCard({
-  name,
-  place,
-  onPick,
-  onLater,
-}: {
-  name: string;
-  place?: string;
-  onPick: (v: VerdictValue) => void;
-  onLater: () => void;
-}) {
-  return (
-    <EntryCard
-      title={entryCopy.howWas(name)}
-      sub={place ? entryCopy.visitedBefore(place) : entryCopy.visitedBeforeNoPlace}
-      topRight={{ label: entryCopy.later, onClick: onLater }}
-    >
-      <div className="flex flex-wrap gap-v2-x2">
-        {VERDICTS.map((v) => (
-          <ChoiceChip key={v} on={false} onClick={() => onPick(v)}>
-            {label.verdict[v]}
-          </ChoiceChip>
-        ))}
-      </div>
-    </EntryCard>
   );
 }
 

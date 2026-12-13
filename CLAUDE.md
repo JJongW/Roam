@@ -228,7 +228,7 @@ framer-motion · zustand · Zod · Supabase(Postgres) · Google Gemini(@google/g
 - 웹 이벤트 알림은 이 탭 안 브라우저 알림뿐이다(서버 푸시 아님). 문구가 서버 발송을 약속하지 않게 한다.
 - 뼈대 확인: 개발 서버에서 `?skeletonDelay=3000`(최대 10초, 프로덕션은 무시, `lib/dev/skeleton-delay.ts`).
 - 평가 경험 UI 29(2026-12-13): 여는 날 회고를 닫으면 E5 "하나만 꼽는다면요?"(꼽은 곳 verdict=good), 끝난 지도에서 E3 넘기며 고르기, 이어서 E6 알림 없는 판(다녀온 곳 하트, 같은 heart).
-  새 저장 칸 없음, 이 브라우저엔 넘긴 곳과 꼽은 곳만(`lib/rating/ui29.ts`). E3가 M4 자리를 먼저 쓴다. `docs/decisions/2026-12-13_UI29-평가-경험-웹.md`.
+  새 저장 칸 없음, 이 브라우저엔 넘긴 곳과 꼽은 곳만(`lib/rating/ui29.ts`). 끝난 지도 M4는 12-13에 지웠고 그 자리는 E3와 E6뿐. `docs/decisions/2026-12-13_UI29-평가-경험-웹.md`.
 - "다녀왔어요" 목록은 `/visited`(UI 6-10, 로그인 없이). 옛 `/exhibitions/[slug]/notes`는 여기로 넘긴다.
 - 뒤로가기(`components/v2/back-button.tsx`): 앱 안에서 왔으면 `router.back()`, 아니면 전시 홈으로 push.
 - **장소(venue)와 배치(layout)는 다르다.** 벽·입출구·화장실은 건물 속성이라 `src/lib/venues/<venue>.json`에

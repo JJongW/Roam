@@ -70,11 +70,6 @@ export const entryCopy = {
   prefairSheetBody: (md: string) => `${md}에 열려요. 남기신 하트는 제가 기억하고 있어요.`,
   // UI 11
   endedOn: (md: string) => `${md}에 끝났어요`,
-  howWas: (name: string) => `‘${name}’, 어떠셨어요?`,
-  visitedBefore: (place: string) => `${place},\n지난번에 다녀오신 곳이에요`,
-  visitedBeforeNoPlace: "지난번에 다녀오신 곳이에요",
-  thanksLeft: "남겨 주셔서 고마워요",
-  seeInMyPage: "마이페이지에서 다시 볼 수 있어요",
   close: "닫기",
   // UI 29 평가 경험(2026-12-13 Ted). Figma 29-05 E5, 29-03 E3 "새로 쓴 사용자 문구" 노트 그대로.
   /** E5-1, E5-2 */
