@@ -25,6 +25,7 @@ import { dirname, join } from "node:path";
 import { getRepository } from "@/lib/repositories";
 import { loadAdminToday } from "@/lib/admin/today-load";
 import { issueGroups } from "@/lib/admin/queues";
+import { withRunMemo } from "@/lib/repositories/read-memo";
 import { todayISO } from "@/lib/exhibition/current";
 import {
   articlesToSend,
@@ -112,8 +113,10 @@ async function main() {
   const today = todayISO();
   const { data: exhibitions } = await repo.listExhibitions({ limit: 100, includeUnpublished: true });
   // 다가오는 박람회 표(upcoming)는 보내지 않으니 부스 목록과 배치도 목록은 넘기지 않는다.
-  const view = await loadAdminToday(repo, { exhibitions, boothsByFair: new Map(), today, floorplanSlugs: new Set() });
-  const groups = await issueGroups(repo);
+  // 홈 칸과 오류 묶음이 같은 오류 로그, 브랜드 그래프, 부스 목록을 한 번씩만 읽게 한 회차 겉감을 같이 쓴다(read-memo.ts, 2026-12-13 egress).
+  const runRepo = withRunMemo(repo);
+  const view = await loadAdminToday(runRepo, { exhibitions, boothsByFair: new Map(), today, floorplanSlugs: new Set() });
+  const groups = await issueGroups(runRepo);
   const diff = diffAdminToday({
     items: view.items,
     issues: groups,
