@@ -15,6 +15,7 @@ vi.mock("@/lib/instagram/insights-server", () => ({ getInsightsStore: () => ig.s
 
 import { POST } from "./route";
 import { getRepository } from "@/lib/repositories";
+import { approvalIsCurrent, approvedForPublish, staleReason } from "@/lib/card-news/approval";
 
 const ctx = (id: string) => ({ params: Promise.resolve({ id }) });
 const post = (body: unknown) => new Request("http://localhost/x", { method: "POST", body: JSON.stringify(body), headers: { "content-type": "application/json" } });
@@ -92,5 +93,31 @@ describe("POST /api/admin/tasks/card-news/[id] action plan(시각 미정 풀기,
     const res = await POST(post({ action: "plan", plannedAt: "2026-12-10T19:00:00+09:00" }), ctx(e.id));
     expect(res.status).toBe(200);
     expect(await repo.getCardNewsEpisode(e.id)).toMatchObject({ plannedTentative: false, status: "scheduled" });
+  });
+
+  it("이미 올린 편은 올릴 시각을 바꾸지 않는다(409)", async () => {
+    const { repo, b } = await twoEpisodes();
+    const res = await POST(post({ action: "plan", plannedAt: "2026-12-14T15:00:00+09:00" }), ctx(b.id));
+    expect(res.status).toBe(409);
+    expect(await repo.getCardNewsEpisode(b.id)).toMatchObject({ status: "posted", plannedAt: null });
+    expect((await POST(post({ action: "plan", plannedAt: "2026-12-14T15:00:00+09:00" }), ctx("nope"))).status).toBe(404);
+  });
+
+  it("운영자가 아니면 401", async () => {
+    auth.admin = false;
+    expect((await POST(post({ action: "plan", plannedAt: "2026-12-14T15:00:00+09:00" }), ctx("x"))).status).toBe(401);
+  });
+
+  it("승인한 뒤 시각을 바꾸면 그 승인은 지금 것이 아니고 이유는 시각이다", async () => {
+    const { repo, a } = await twoEpisodes();
+    await repo.updateCardNewsEpisode(a.id, { plannedAt: "2026-12-14T02:00:00.000Z", status: "scheduled" });
+    const preview = { episodeId: a.id, slideUrls: ["a/01.jpg"], caption: "c", preparedBy: null, preparedAt: "2026-12-13T00:00:00.000Z", slideSha256: ["h"], source: "publish-preview", gateResult: null };
+    const approval = { id: "ap1", episodeId: a.id, approvedBy: "ted@example.com", approvedAt: "2026-12-13T01:00:00.000Z", plannedAt: "2026-12-14T02:00:00.000Z", slideCount: 1, captionSha256: "x", previewPreparedAt: preview.preparedAt };
+    expect(approvalIsCurrent(approval, (await repo.getCardNewsEpisode(a.id))!, preview)).toBe(true);
+    expect((await POST(post({ action: "plan", plannedAt: "2026-12-14T15:00:00+09:00" }), ctx(a.id))).status).toBe(200);
+    const after = (await repo.getCardNewsEpisode(a.id))!;
+    expect(approvalIsCurrent(approval, after, preview)).toBe(false);
+    expect(staleReason(approval, after, preview)).toBe("planned");
+    expect(approvedForPublish(after, preview, approval)).toMatchObject({ ok: false });
   });
 });

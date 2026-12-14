@@ -2,6 +2,8 @@
 // 규칙
 //  - 파일에 적힌 칸만 맞춘다. 적지 않은 칸(undefined)은 DB 값을 그대로 둔다.
 //  - 편과 브랜드 줄을 지우지 않는다. DB에만 있는 편은 "파일에 없음"으로 알리기만 한다.
+//  - 올릴 시각은 관리자(/admin/content)에서 정한다(2026-12-14). DB에 정한 시각(시각 미정 아님)이 있고 파일 시각이 다르면
+//    DB를 두고 알리기만 한다. 파일 시각은 DB가 비었거나 시각 미정일 때만 들어간다. 파일로 덮으려면 plannedFromFile.
 //  - participantId 없이 이름만 적힌 브랜드는 그 박람회 출전 표기 이름(flatName)으로 찾는다. 하나로 안 정해지면 쓰지 않고 알린다.
 import { flatName } from "@/lib/exhibitor/identity";
 import type { Repository } from "@/lib/repositories/types";
@@ -34,6 +36,13 @@ export interface EpisodePlan {
   unresolved: { name: string; reason: string }[];
   /** DB에만 있는 브랜드 줄(지우지 않는다). */
   brandsNotInFile: string[];
+  /** 관리자에서 정한 올릴 시각이 파일과 달라 DB를 둔 경우. 쓰지 않는다. */
+  plannedKept: { db: string; file: string | null } | null;
+}
+
+export interface CardNewsSyncOptions {
+  /** 관리자에서 정한 올릴 시각도 파일 값으로 덮는다(npm run card-news --planned-from-file). */
+  plannedFromFile?: boolean;
 }
 
 export interface CardNewsSyncPlan {
@@ -97,11 +106,25 @@ function planBrand(fb: CardNewsFileBrand, pid: string, cur: CardNewsEpisode | un
   return { participantId: pid, name: row.name || fb.name, kind: diffs.length ? "update" : "same", diffs, patch };
 }
 
-function planEpisode(fe: CardNewsFileEpisode, cur: CardNewsEpisode | undefined, participants: FairParticipant[]): EpisodePlan {
+function planEpisode(fe: CardNewsFileEpisode, cur: CardNewsEpisode | undefined, participants: FairParticipant[], opts: CardNewsSyncOptions): EpisodePlan {
   const want: CardNewsEpisodePatch = {};
   for (const f of EPISODE_FIELDS) {
     const v = fe[f];
     if (v !== undefined) (want as Record<string, unknown>)[f] = v;
+  }
+  // 관리자에서 정한 시각(DB에 있고 시각 미정 아님)은 파일이 되돌리지 않는다. 어느 쪽이 나중에 바뀌었는지 표에 기록이 없어,
+  // 정한 시각이 있으면 DB를 원천으로 본다. 파일이 같은 시각이면 아무것도 하지 않는다.
+  let plannedKept: EpisodePlan["plannedKept"] = null;
+  if (
+    !opts.plannedFromFile &&
+    want.plannedAt !== undefined &&
+    cur?.plannedAt &&
+    !cur.plannedTentative &&
+    !same("plannedAt", cur.plannedAt, want.plannedAt)
+  ) {
+    plannedKept = { db: cur.plannedAt, file: want.plannedAt };
+    delete want.plannedAt;
+    delete want.plannedTentative;
   }
   // 파일이 올릴 시각을 정했는데 임시 표시를 적지 않았으면, DB에 남은 "시각 미정"을 푼다(0100).
   if (want.plannedAt !== undefined && want.plannedTentative === undefined && cur?.plannedTentative) want.plannedTentative = false;
@@ -158,15 +181,21 @@ function planEpisode(fe: CardNewsFileEpisode, cur: CardNewsEpisode | undefined, 
     brands,
     unresolved,
     brandsNotInFile,
+    plannedKept,
   };
 }
 
 /** 파일과 DB의 이 박람회 편, 출전 목록으로 계획을 만든다. 쓰지 않는다. */
-export function planCardNewsSync(file: CardNewsFile, current: CardNewsEpisode[], participants: FairParticipant[]): CardNewsSyncPlan {
+export function planCardNewsSync(
+  file: CardNewsFile,
+  current: CardNewsEpisode[],
+  participants: FairParticipant[],
+  opts: CardNewsSyncOptions = {},
+): CardNewsSyncPlan {
   const mine = current.filter((e) => e.exhibitionId === file.exhibitionId);
   const episodes = [...file.episodes]
     .sort((a, b) => a.no - b.no)
-    .map((fe) => planEpisode(fe, mine.find((e) => e.no === fe.no), participants));
+    .map((fe) => planEpisode(fe, mine.find((e) => e.no === fe.no), participants, opts));
   const fileNos = new Set(file.episodes.map((e) => e.no));
   const notInFile = mine.filter((e) => !fileNos.has(e.no)).map((e) => ({ no: e.no, title: e.title }));
   return { exhibitionId: file.exhibitionId, episodes, notInFile };
@@ -189,6 +218,10 @@ export function formatCardNewsPlan(plan: CardNewsSyncPlan): string[] {
   for (const e of plan.episodes) {
     out.push(`${mark[e.kind]}  ${e.no}편 ${e.title}`);
     for (const d of e.diffs) out.push(`      ${d.field}: ${show(d.from)} → ${show(d.to)}`);
+    if (e.plannedKept)
+      out.push(
+        `      ! plannedAt: 관리자에서 정한 ${show(e.plannedKept.db)}를 두고 파일 값 ${show(e.plannedKept.file)}는 쓰지 않아요. 파일을 관리자 시각에 맞추거나, 파일로 덮으려면 --planned-from-file`,
+      );
     for (const b of e.brands) {
       if (b.kind === "same") continue;
       out.push(`      ${b.kind === "create" ? "+" : "~"} 브랜드 ${b.name}(${b.participantId}) ${b.diffs.map((d) => `${d.field} ${show(d.from)} → ${show(d.to)}`).join(", ")}`);

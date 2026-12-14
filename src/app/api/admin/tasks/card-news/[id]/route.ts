@@ -1,6 +1,7 @@
 import { fail, notFound, ok, parseBody, requireAdmin, withErrorBoundary } from "@/lib/api/http";
 import { getRepository } from "@/lib/repositories";
 import { cardNewsEpisodeActionSchema } from "@/lib/card-news/schema";
+import { isPostedEpisode } from "@/lib/card-news/approval";
 import { postViews } from "@/lib/instagram/insights";
 import { getInsightsStore } from "@/lib/instagram/insights-server";
 
@@ -48,8 +49,16 @@ export async function POST(req: Request, { params }: Ctx) {
       if (!episode) return notFound("편을 찾을 수 없어요");
       return ok({ episode });
     }
-    // 시각을 고르거나 지우면 "시각 미정"(0100)도 푼다. 0100 적용 전이면 이 칸이 true일 수 없어 보내지 않는다.
-    const untentative = a.action === "plan" && (await repo.getCardNewsEpisode(id))?.plannedTentative ? { plannedTentative: false } : {};
+    let untentative = {};
+    if (a.action === "plan") {
+      const ep = await repo.getCardNewsEpisode(id);
+      if (!ep) return notFound("편을 찾을 수 없어요");
+      // 올린 편의 올릴 시각을 바꾸면 상태가 올릴 시각 정함으로 되돌아간다. 올린 편은 막는다.
+      if (isPostedEpisode(ep)) return fail("CONFLICT", "이미 올린 편이라 올릴 시각을 바꿀 수 없어요");
+      // 시각을 고르거나 지우면 "시각 미정"(0100)도 푼다. 0100 적용 전이면 이 칸이 true일 수 없어 보내지 않는다.
+      // 승인은 승인한 올릴 시각을 품고 있어(0086 planned_at) 시각이 바뀌면 approvalIsCurrent가 저절로 풀린다. 여기서 승인 줄을 지우지 않는다.
+      if (ep.plannedTentative) untentative = { plannedTentative: false };
+    }
     const patch =
       a.action === "status"
         ? { status: a.status }
