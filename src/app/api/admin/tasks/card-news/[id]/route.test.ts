@@ -10,8 +10,8 @@ vi.mock("@/lib/api/http", async (importOriginal) => {
     getAdminActor: async () => "ted@example.com",
   };
 });
-const ig = vi.hoisted(() => ({ store: null as unknown }));
-vi.mock("@/lib/instagram/insights-server", () => ({ getInsightsStore: () => ig.store }));
+const ig = vi.hoisted(() => ({ store: null as unknown, graph: null as unknown }));
+vi.mock("@/lib/instagram/insights-server", () => ({ getInsightsStore: () => ig.store, getIgGraph: async () => ig.graph }));
 
 import { POST } from "./route";
 import { getRepository } from "@/lib/repositories";
@@ -44,6 +44,7 @@ beforeEach(() => {
   (globalThis as unknown as { __roamStore?: unknown }).__roamStore = undefined;
   auth.admin = true;
   ig.store = createMemoryInsightsStore({ snaps: [SNAP] });
+  ig.graph = null;
 });
 
 describe("POST /api/admin/tasks/card-news/[id] action media(인스타 게시물 잇기)", () => {
@@ -65,8 +66,11 @@ describe("POST /api/admin/tasks/card-news/[id] action media(인스타 게시물 
     expect(await repo.getCardNewsEpisode(b.id)).toMatchObject({ mediaId: SNAP.mediaId, postedAt: "2026-10-19T08:00:00.000Z" });
   });
 
-  it("수집 기록에 없는 게시물은 404, 다른 편과 이미 이어진 게시물은 409, 숫자가 아니면 400", async () => {
+  it("수집 기록에도 우리 계정에도 없는 게시물은 404, 다른 편과 이미 이어진 게시물은 409, 숫자가 아니면 400", async () => {
     const { a, b } = await twoEpisodes();
+    ig.graph = async () => {
+      throw new Error("Instagram API 400: Unsupported get request (code 100)");
+    };
     expect((await POST(post({ action: "media", mediaId: "99999999" }), ctx(a.id))).status).toBe(404);
     expect((await POST(post({ action: "media", mediaId: SNAP.mediaId }), ctx(b.id))).status).toBe(200);
     const conflict = await POST(post({ action: "media", mediaId: SNAP.mediaId }), ctx(a.id));
@@ -81,6 +85,49 @@ describe("POST /api/admin/tasks/card-news/[id] action media(인스타 게시물 
     await POST(post({ action: "media", mediaId: SNAP.mediaId }), ctx(a.id));
     expect((await POST(post({ action: "media", mediaId: null }), ctx(a.id))).status).toBe(200);
     expect(await repo.getCardNewsEpisode(a.id)).toMatchObject({ mediaId: null, permalink: null, status: "posted" });
+  });
+});
+
+describe("POST /api/admin/tasks/card-news/[id] action mediaRef(주소나 media id로 잇기, 2026-12-14)", () => {
+  it("수집한 게시물은 주소로도 잇는다", async () => {
+    const { repo, a } = await twoEpisodes();
+    const res = await POST(post({ action: "mediaRef", ref: `${SNAP.permalink}?igsh=abc` }), ctx(a.id));
+    expect(res.status).toBe(200);
+    expect(await repo.getCardNewsEpisode(a.id)).toMatchObject({ mediaId: SNAP.mediaId, status: "posted", postedAt: SNAP.postedAt });
+  });
+
+  it("수집 전 게시물은 Graph에서 찾아 잇고, 목록에 뜨게 기본 줄을 남긴다", async () => {
+    const { repo, a } = await twoEpisodes();
+    ig.graph = async (path: string) =>
+      path === "/me/media"
+        ? { data: [{ id: "17993887005110620", timestamp: "2026-12-14T10:00:05+0000", media_type: "CAROUSEL_ALBUM", permalink: "https://www.instagram.com/p/DSnew2/" }] }
+        : {};
+    const res = await POST(post({ action: "mediaRef", ref: "https://www.instagram.com/p/DSnew2/" }), ctx(a.id));
+    expect(res.status).toBe(200);
+    expect(await repo.getCardNewsEpisode(a.id)).toMatchObject({
+      mediaId: "17993887005110620",
+      permalink: "https://www.instagram.com/p/DSnew2/",
+      status: "posted",
+      postedAt: "2026-12-14T10:00:05.000Z",
+    });
+    expect((ig.store as ReturnType<typeof createMemoryInsightsStore>).snaps.some((s) => s.mediaId === "17993887005110620")).toBe(true);
+  });
+
+  it("목록의 media id도 수집 전이면 Graph로 확인한다", async () => {
+    const { repo, a } = await twoEpisodes();
+    ig.graph = async (path: string) => (path === "/18034081121919389" ? { id: "18034081121919389", timestamp: "2026-12-14T03:00:12+0000" } : {});
+    expect((await POST(post({ action: "media", mediaId: "18034081121919389" }), ctx(a.id))).status).toBe(200);
+    expect(await repo.getCardNewsEpisode(a.id)).toMatchObject({ mediaId: "18034081121919389" });
+  });
+
+  it("게시물 주소가 아니면 400, 토큰이 없으면 422로 이유를 돌려준다", async () => {
+    const { a } = await twoEpisodes();
+    const bad = await POST(post({ action: "mediaRef", ref: "https://www.instagram.com/withromi.con/" }), ctx(a.id));
+    expect(bad.status).toBe(400);
+    expect((await bad.json()).error.message).toContain("게시물 주소");
+    const noToken = await POST(post({ action: "mediaRef", ref: "https://www.instagram.com/p/DSnew2/" }), ctx(a.id));
+    expect(noToken.status).toBe(422);
+    expect((await noToken.json()).error.message).toContain("13시 30분");
   });
 });
 

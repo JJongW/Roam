@@ -238,7 +238,21 @@ const noRecord = <span className="text-muted-foreground">기록 없음</span>;
 const cell = (n: number | null | undefined) => (typeof n === "number" ? n : noRecord);
 
 /** 게시된 회차 성과. 도달, 저장, 팔로우는 이은 게시물의 마지막 읽기(지표 > 인스타와 같은 표). 게시물과 잇지 않은 편은 기록 없음. */
-export function PerfTable({ rows, numbers, readError }: { rows: PerfRow[]; numbers: Map<string, PerfNumbers>; readError?: string | null }) {
+export function PerfTable({
+  rows,
+  numbers,
+  readError,
+  linkSlot,
+}: {
+  rows: PerfRow[];
+  numbers: Map<string, PerfNumbers>;
+  readError?: string | null;
+  /**
+   * 올린 편의 인스타 게시물 잇기(고치기). 12-13 개편 뒤 잇기 칸이 올리지 않은 편에만 남아, "게시물 없이 올림 표시"한 편이나
+   * 잘못 이은 편은 고칠 곳이 없었다(2026-12-14).
+   */
+  linkSlot?: (row: PerfRow) => React.ReactNode;
+}) {
   return (
     <section aria-label="게시된 회차 성과" className="grid gap-2.5">
       <div className="flex flex-wrap items-baseline justify-between gap-3">
@@ -298,6 +312,12 @@ export function PerfTable({ rows, numbers, readError }: { rows: PerfRow[]; numbe
                       <a href={r.permalink} target="_blank" rel="noreferrer" className="ml-2 font-semibold text-primary hover:underline">
                         인스타에서 보기
                       </a>
+                    )}
+                    {linkSlot && (
+                      <details className="mt-1">
+                        <summary className="cursor-pointer font-semibold text-primary">{r.mediaId ? "잇기 고치기" : "게시물 잇기"}</summary>
+                        <div className="mt-2 w-80">{linkSlot(r)}</div>
+                      </details>
                     )}
                   </td>
                 </tr>

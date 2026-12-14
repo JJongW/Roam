@@ -2,8 +2,8 @@ import { fail, notFound, ok, parseBody, requireAdmin, withErrorBoundary } from "
 import { getRepository } from "@/lib/repositories";
 import { cardNewsEpisodeActionSchema } from "@/lib/card-news/schema";
 import { isPostedEpisode } from "@/lib/card-news/approval";
-import { postViews } from "@/lib/instagram/insights";
-import { getInsightsStore } from "@/lib/instagram/insights-server";
+import { findOwnPost, parseMediaRef, type MediaRef } from "@/lib/instagram/media-lookup";
+import { getIgGraph, getInsightsStore } from "@/lib/instagram/insights-server";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -28,21 +28,28 @@ export async function POST(req: Request, { params }: Ctx) {
       await repo.upsertCardNewsEpisodeBrand(id, a.participantId, { confirm: a.confirm });
       return ok({ episode: await repo.getCardNewsEpisode(id) });
     }
-    if (a.action === "media") {
+    if (a.action === "media" || a.action === "mediaRef") {
       const ep = await repo.getCardNewsEpisode(id);
       if (!ep) return notFound("편을 찾을 수 없어요");
-      if (a.mediaId === null) {
+      if (a.action === "media" && a.mediaId === null) {
         // 잘못 이은 게시물을 푼다. 주소도 그 게시물 것이라 같이 비운다. 올림 상태와 시각은 그대로 둔다.
         return ok({ episode: await repo.updateCardNewsEpisode(id, { mediaId: null, permalink: null }) });
       }
-      // 수집한 게시물만 이을 수 있다(고르는 목록과 같은 원천). 아무 숫자나 받지 않는다.
-      const post = postViews(await getInsightsStore().listMediaSnapshots({ mediaIds: [a.mediaId] }))[0];
-      if (!post) return notFound("수집한 인스타 게시물 기록에 없는 게시물이에요");
-      const other = (await repo.listCardNewsEpisodes()).find((e) => e.mediaId === a.mediaId && e.id !== id);
+      let ref: MediaRef | null;
+      if (a.action === "media") ref = { kind: "id", mediaId: a.mediaId! };
+      else {
+        ref = parseMediaRef(a.ref);
+        if (!ref) return fail("VALIDATION", "인스타 게시물 주소(https://www.instagram.com/p/…)나 숫자로 된 media id를 넣어 주세요");
+      }
+      // 우리 계정 게시물만 잇는다. 수집 표에 있으면 그대로, 없으면 Graph에서 찾아 기본 줄을 남긴다(수집 전 게시물). 아무 숫자나 받지 않는다.
+      const found = await findOwnPost({ ref, store: getInsightsStore(), graph: getIgGraph });
+      if (!found.ok) return fail(found.code, found.reason);
+      const post = found.post;
+      const other = (await repo.listCardNewsEpisodes()).find((e) => e.mediaId === post.mediaId && e.id !== id);
       if (other) return fail("CONFLICT", `이 게시물은 이미 다른 편(${other.no}편 ${other.title})과 이어져 있어요`);
       // 게시물이 있으니 올린 것은 사실이다. 아직 올림이 아니면 게시물의 올린 시각으로 올림 표시도 한다.
       const episode = await repo.updateCardNewsEpisode(id, {
-        mediaId: a.mediaId,
+        mediaId: post.mediaId,
         permalink: post.permalink ?? ep.permalink,
         ...(ep.status !== "posted" ? { status: "posted" as const, postedAt: ep.postedAt ?? post.postedAt } : {}),
       });

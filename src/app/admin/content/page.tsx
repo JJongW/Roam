@@ -22,7 +22,7 @@ import {
 } from "@/lib/card-news/calendar";
 import type { CardNewsEpisode } from "@/lib/types";
 import { EpisodeReview, type EpisodeReviewProps } from "@/components/admin/content/episode-review";
-import { type IgPostOption } from "@/components/admin/content/ig-link-card";
+import { IgLinkCard, type IgPostOption } from "@/components/admin/content/ig-link-card";
 import { postViews, type IgPostView } from "@/lib/instagram/insights";
 import { getInsightsStore } from "@/lib/instagram/insights-server";
 import { IG_VIEW_DAYS } from "@/lib/admin/ig-load";
@@ -235,7 +235,12 @@ export default async function AdminContentPage({ searchParams }: { searchParams:
         )}
       </section>
 
-      <PerfTable rows={perfRows(d.episodes, d.fairs)} numbers={perfNumbers} readError={d.igError} />
+      <PerfTable
+        rows={perfRows(d.episodes, d.fairs)}
+        numbers={perfNumbers}
+        readError={d.igError}
+        linkSlot={(r) => <IgLinkCard key={`ig-${r.id}-${r.mediaId ?? "none"}`} episodeId={r.id} linkedId={r.mediaId} options={igOptions(r.id)} readError={d.igError} />}
+      />
     </div>
   );
 }

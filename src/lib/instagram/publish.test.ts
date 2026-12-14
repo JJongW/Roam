@@ -17,7 +17,7 @@ function graph(statuses: string[] = ["FINISHED"]) {
     if (path.endsWith("/media_publish")) json = { id: "MEDIA1" };
     else if (path.endsWith("/media")) json = { id: body?.media_type === "CAROUSEL" ? "CAROUSEL1" : `ITEM${++n}` };
     else if (path.includes("fields=status_code")) json = { status_code: statuses.shift() ?? "FINISHED" };
-    else if (path.includes("fields=permalink")) json = { permalink: "https://www.instagram.com/p/abc/" };
+    else if (path.includes("fields=permalink")) json = { permalink: "https://www.instagram.com/p/abc/", timestamp: "2026-12-14T03:00:12+0000" };
     else json = {};
     return new Response(JSON.stringify(json), { status: 200 });
   });
@@ -46,7 +46,7 @@ describe("publishCarousel", () => {
   it("장별 컨테이너 → 캐러셀 → 상태 확인 → 게시 순으로 부른다", async () => {
     const { calls, fetchMock } = graph(["IN_PROGRESS", "FINISHED"]);
     const res = await publishCarousel({ imageUrls: ["u1", "u2"], caption: "캡션", locationId: "L1" }, cfg(fetchMock as unknown as typeof fetch));
-    expect(res).toEqual({ mediaId: "MEDIA1", permalink: "https://www.instagram.com/p/abc/" });
+    expect(res).toEqual({ mediaId: "MEDIA1", permalink: "https://www.instagram.com/p/abc/", timestamp: "2026-12-14T03:00:12+0000" });
     expect(calls.map((c) => `${c.method} ${c.path}`)).toEqual([
       "POST me/media",
       "POST me/media",
@@ -54,7 +54,7 @@ describe("publishCarousel", () => {
       "GET CAROUSEL1?fields=status_code",
       "GET CAROUSEL1?fields=status_code",
       "POST me/media_publish",
-      "GET MEDIA1?fields=permalink",
+      "GET MEDIA1?fields=permalink,timestamp",
     ]);
     expect(calls[0].body).toEqual({ image_url: "u1", is_carousel_item: true });
     expect(calls[2].body).toEqual({ media_type: "CAROUSEL", children: "ITEM1,ITEM2", caption: "캡션", location_id: "L1" });
@@ -560,5 +560,36 @@ describe("runPublishCli 검사 기록(0092, PRD 인터뷰 10)", () => {
     expect(await runPublishCli(["--dir", "d", "--caption", "c", "--no-brands", "--publish", "--yes", "--episode", EP], deps)).toBe(0);
     expect(deps.publish).toHaveBeenCalled();
     expect(lines.join("\n")).toContain("! 검사 기록을 남기지 못했어요(permission_gate): card_news_check 표가 없어요");
+  });
+});
+
+describe("runPublishCli 게시 직후 수집 표 기본 줄(2026-12-14)", () => {
+  const two = { "01.jpg": JPEG, "02.jpg": JPEG };
+
+  it("--episode 없이 올려도 기본 줄을 남기고, 잇기 목록에 바로 보인다고 알린다", async () => {
+    const recordPost = vi.fn(async () => ({ ok: true }) as const);
+    const { deps, lines } = cliDeps(two, { recordPost });
+    expect(await runPublishCli(["--dir", "d", "--caption", "c", "--publish", "--yes", "--no-brands"], deps)).toBe(0);
+    expect(recordPost).toHaveBeenCalledWith({ mediaId: "M", permalink: "https://www.instagram.com/p/x/", timestamp: undefined, caption: "캡션 #DDP" });
+    expect(lines.join("\n")).toContain("잇기 목록에 바로 보여요");
+  });
+
+  it("기본 줄 쓰기가 실패해도 게시는 성공이고, 주소로 잇는 길을 알린다", async () => {
+    const recordPost = vi.fn(async () => {
+      throw new Error("relation ig_media_snapshot does not exist");
+    });
+    const { deps, lines } = cliDeps(two, { recordPost });
+    expect(await runPublishCli(["--dir", "d", "--caption", "c", "--publish", "--yes", "--no-brands"], deps)).toBe(0);
+    const out = lines.join("\n");
+    expect(out).toContain("수집 표에 게시물 줄을 남기지 못했어요");
+    expect(out).toContain("https://www.instagram.com/p/x/를 넣어 이어 주세요");
+  });
+
+  it("드라이런과 --check는 기본 줄을 남기지 않는다", async () => {
+    const recordPost = vi.fn(async () => ({ ok: true }) as const);
+    const { deps } = cliDeps(two, { recordPost });
+    await runPublishCli(["--dir", "d", "--caption", "c", "--no-brands"], deps);
+    await runPublishCli(["--dir", "d", "--caption", "c", "--check", "--no-brands"], deps);
+    expect(recordPost).not.toHaveBeenCalled();
   });
 });
