@@ -22,12 +22,11 @@ describe("지도 아래 여백은 한 번만(12-12 Ted)", () => {
     expect(block).not.toContain("md:pb-");
   });
 
-  it("부스 카드나 편의시설 카드가 뜨면 아래 묶음이 pb-safe-x4(안전 영역 + 16)로 바뀐다(12-14 Ted)", () => {
+  it("부스 카드나 편의시설 카드가 떠도 아래 묶음은 안전 영역 + 8, 좌우 16 그대로다(12-14 Ted)", () => {
     const block = bottomBlock();
-    expect(block).toContain('(showCard || showFacilityCard) ? "pb-safe-x4" : "pb-safe-x2"');
-    expect(block).toContain("px-v2-x4");
-    const rule = css.match(/\.pb-safe-x4\s*\{([^}]*)\}/)?.[1] ?? "";
-    expect(rule).toContain("calc(env(safe-area-inset-bottom) + var(--roam-v2-spacing-x4))");
+    expect(block).toContain("px-v2-x4 pb-safe-x2");
+    expect(block).not.toContain("pb-safe-x4");
+    expect(css).not.toMatch(/\.pb-safe-x4\b/);
   });
 
   it("부스 카드, 시설 카드, 길 안내, 입구, 로미 칸은 아래 여백을 따로 주지 않는다", () => {
@@ -38,5 +37,16 @@ describe("지도 아래 여백은 한 번만(12-12 Ted)", () => {
     const rule = css.match(/\.pb-safe-x2\s*\{([^}]*)\}/)?.[1] ?? "";
     expect(rule).toContain("calc(env(safe-area-inset-bottom) + var(--roam-v2-spacing-x2))");
     expect(rule).not.toContain("max(");
+  });
+});
+
+// 12-14 Ted: 라이트에서 카드 면(bg/neutral-muted)과 지도 바닥이 거의 같아, 지도 위 두 카드에만 가장 옅은 테두리.
+describe("지도 위 부스 카드와 편의시설 카드 테두리(12-14 Ted)", () => {
+  const read = (f: string) => readFileSync(join(root, f), "utf8");
+  it.each([
+    "src/components/map-v2/booth-card.tsx",
+    "src/components/map-v2/facility-card.tsx",
+  ])("%s 면에 border border-v2-stroke-neutral-subtle", (f) => {
+    expect(read(f)).toMatch(/border border-v2-stroke-neutral-subtle bg-v2-bg-neutral-muted/);
   });
 });
