@@ -504,6 +504,8 @@ export function FairMapScreen({
     ? booths.find((b) => b.id === selectedId)
     : undefined;
   const showCard = selected && selected.kind !== "facility";
+  // 아래 묶음에 부스 카드나 편의시설 카드가 뜨는지. 뜨면 아래 여백이 안전 영역 + 16(12-14 Ted, iOS와 같음).
+  const showFacilityCard = !!facility && !!amenity && facility.spots.length > 0 && !answer;
 
   // 한 번만: 화면 보기, 지도 불러오기 결과(서버에서 받아 그렸으니 ok, 캐시 아님).
   useEffect(() => {
@@ -2064,10 +2066,14 @@ export function FairMapScreen({
       </div>
 
       {/* 아래: 부스 카드 또는 로미 줄. 아래 여백은 이 묶음 한 곳에서만 준다: 안전 영역 + 8(Figma 18-T).
-          카드 칸마다 8을 또 주면 안전 영역이 0이거나 넓은 화면에서 8 + 8로 두 번 들어간다(12-12 Ted). */}
+          카드 칸마다 8을 또 주면 안전 영역이 0이거나 넓은 화면에서 8 + 8로 두 번 들어간다(12-12 Ted).
+          부스 카드와 편의시설 카드가 뜰 때만 안전 영역 + 16(12-14 Ted, iOS와 같음). 좌우는 늘 16. */}
       <div
         ref={bottomRef}
-        className="pointer-events-none absolute inset-x-0 bottom-0 z-20 px-v2-x4 pb-safe-x2"
+        className={clsx(
+          "pointer-events-none absolute inset-x-0 bottom-0 z-20 px-v2-x4",
+          !q && (showCard || showFacilityCard) ? "pb-safe-x4" : "pb-safe-x2",
+        )}
       >
         <div className="w-full max-w-[var(--roam-v2-size-content-max-width)]">
           {q ? (
@@ -2109,7 +2115,7 @@ export function FairMapScreen({
               beforeOpen={isPrefair}
               className="w-full"
             />
-          ) : facility && amenity && facility.spots.length > 0 && !answer ? (
+          ) : showFacilityCard && facility && amenity ? (
             <div className="flex w-full flex-col">
               <FacilityCard
                 title={AMENITIES.find((a) => a.id === amenity)?.title ?? ""}

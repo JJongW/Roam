@@ -22,6 +22,14 @@ describe("지도 아래 여백은 한 번만(12-12 Ted)", () => {
     expect(block).not.toContain("md:pb-");
   });
 
+  it("부스 카드나 편의시설 카드가 뜨면 아래 묶음이 pb-safe-x4(안전 영역 + 16)로 바뀐다(12-14 Ted)", () => {
+    const block = bottomBlock();
+    expect(block).toContain('(showCard || showFacilityCard) ? "pb-safe-x4" : "pb-safe-x2"');
+    expect(block).toContain("px-v2-x4");
+    const rule = css.match(/\.pb-safe-x4\s*\{([^}]*)\}/)?.[1] ?? "";
+    expect(rule).toContain("calc(env(safe-area-inset-bottom) + var(--roam-v2-spacing-x4))");
+  });
+
   it("부스 카드, 시설 카드, 길 안내, 입구, 로미 칸은 아래 여백을 따로 주지 않는다", () => {
     expect(bottomBlock()).not.toContain("pb-v2-x2");
   });
