@@ -25,6 +25,8 @@ import { boothPreviewOf, useBoothPreviewStore } from "@/lib/stores/booth-preview
  * - 확인 알림(하트 뺀 뒤, 다녀왔어요 끈 뒤의 되돌리기)은 `onConfirm`으로 지도 화면 위 토스트에 맡긴다(2026-11-27 Ted).
  *   카드 위 아래 자리는 다음 부스를 누르는 자리라 비운다. 로그인 제안은 늘 화면 맨 위(5-03, 12-12 Ted A/B 접음)다.
  * - 둥글기는 카드 시험값 1(16). iOS V2Radius.card와 같다(Ted 확정 전, 미정).
+ * - 면은 27-01 A(그림자 없이 bg/neutral-muted)에 가장 옅은 테두리 1px(stroke/neutral-subtle). 라이트에서 면과 지도 바닥이
+ *   거의 같은 색이라 붙였다(12-14 Ted, iOS와 같음). 지도 위 이 카드와 편의시설 카드에만.
  */
 export function BoothCardV2({
   booth,
@@ -111,7 +113,7 @@ export function BoothCardV2({
       <PlacedSnackbar state={snack} onClose={s.closeSnack} />
       <section
         aria-label={booth.name}
-        className="pointer-events-auto relative mt-v2-x5 flex flex-col gap-v2-x3 rounded-[var(--roam-v2-trial-radius-card-1)] bg-v2-bg-neutral-muted p-v2-x4 pt-v2-x6"
+        className="pointer-events-auto relative mt-v2-x5 flex flex-col gap-v2-x3 rounded-[var(--roam-v2-trial-radius-card-1)] border border-v2-stroke-neutral-subtle bg-v2-bg-neutral-muted p-v2-x4 pt-v2-x6"
       >
         {!beforeOpen && (
           <VisitedPill
