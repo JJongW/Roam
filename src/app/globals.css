@@ -278,6 +278,11 @@
   .pb-safe-x2 {
     padding-bottom: calc(env(safe-area-inset-bottom) + var(--roam-v2-spacing-x2));
   }
+  /* 안전 영역 + 16. 지도 아래에 부스 카드나 편의시설 카드가 뜰 때만 쓴다(12-14 Ted, iOS와 같음). 로미 줄,
+     길 안내, 입구는 그대로 pb-safe-x2. */
+  .pb-safe-x4 {
+    padding-bottom: calc(env(safe-area-inset-bottom) + var(--roam-v2-spacing-x4));
+  }
   /* UI 16 오프라인 띠(O-C, components/common/offline-band.tsx)는 상태바 아래에 붙는다. 띠가 떠 있는
      동안 맨 위 바들(pt-safe)을 띠 높이만큼 내려 찾기 줄과 머리를 덮지 않게 한다. */
   .offline-band {
