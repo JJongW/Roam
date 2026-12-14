@@ -146,6 +146,42 @@ describe("파일 ↔ DB 맞추기(mock)", () => {
     expect(hasWrites(planCardNewsSync(same, eps, participants))).toBe(false);
   });
 
+  it("관리자에서 정한 올릴 시각은 파일이 되돌리지 않고 알리기만 한다", async () => {
+    const { repo, fair, participants } = ctx;
+    // 관리자에서 12-14 15:00으로 바꾼 편. 파일엔 예전 11:00이 남아 있다.
+    await repo.upsertCardNewsEpisode(fair.id, 1, { title: "행사 소개", status: "scheduled", plannedAt: "2026-12-14T06:00:00.000Z" });
+    const f = file(fair.id, "x", [{ no: 1, title: "행사 소개", status: "scheduled", plannedAt: "2026-12-14T11:00:00+09:00" }]);
+    const plan = planCardNewsSync(f, await repo.listCardNewsEpisodes({ exhibitionId: fair.id }), participants);
+    expect(plan.episodes[0].kind).toBe("same");
+    expect(plan.episodes[0].plannedKept).toEqual({ db: "2026-12-14T06:00:00.000Z", file: "2026-12-14T11:00:00+09:00" });
+    expect(hasWrites(plan)).toBe(false);
+    expect(formatCardNewsPlan(plan).join("\n")).toContain("--planned-from-file");
+    // 파일이 null로 비우려 해도 정한 시각은 둔다.
+    const cleared = file(fair.id, "x", [{ no: 1, title: "행사 소개", status: "scheduled", plannedAt: null }]);
+    expect(hasWrites(planCardNewsSync(cleared, await repo.listCardNewsEpisodes({ exhibitionId: fair.id }), participants))).toBe(false);
+    // 같은 시각이면 알리지도 않는다.
+    const sameAt = file(fair.id, "x", [{ no: 1, title: "행사 소개", status: "scheduled", plannedAt: "2026-12-14T15:00:00+09:00" }]);
+    expect(planCardNewsSync(sameAt, await repo.listCardNewsEpisodes({ exhibitionId: fair.id }), participants).episodes[0].plannedKept).toBeNull();
+    // --planned-from-file이면 파일로 덮는다.
+    const forced = planCardNewsSync(f, await repo.listCardNewsEpisodes({ exhibitionId: fair.id }), participants, { plannedFromFile: true });
+    expect(forced.episodes[0].diffs.map((d) => d.field)).toEqual(["plannedAt"]);
+    expect(forced.episodes[0].plannedKept).toBeNull();
+  });
+
+  it("DB 시각이 비었거나 시각 미정이면 파일 시각이 들어간다", async () => {
+    const { repo, fair, participants } = ctx;
+    await repo.upsertCardNewsEpisode(fair.id, 1, { title: "빈 시각", status: "ready" });
+    await repo.upsertCardNewsEpisode(fair.id, 2, { title: "제안", status: "planning", plannedAt: "2026-12-15T03:00:00.000Z", plannedTentative: true });
+    const f = file(fair.id, "x", [
+      { no: 1, title: "빈 시각", status: "ready", plannedAt: "2026-12-14T11:00:00+09:00" },
+      { no: 2, title: "제안", status: "planning", plannedAt: "2026-12-15T19:00:00+09:00" },
+    ]);
+    const plan = planCardNewsSync(f, await repo.listCardNewsEpisodes({ exhibitionId: fair.id }), participants);
+    expect(plan.episodes.map((e) => e.plannedKept)).toEqual([null, null]);
+    expect(plan.episodes[0].diffs.map((d) => d.field)).toEqual(["plannedAt"]);
+    expect(plan.episodes[1].diffs.map((d) => d.field)).toEqual(["plannedAt", "plannedTentative"]);
+  });
+
   it("다른 박람회 출전 id는 쓰지 않는다", async () => {
     const { repo, fair, participants } = ctx;
     const f = file(fair.id, "x", [{ no: 1, title: "a", status: "making", brands: [{ participantId: "xpt_남의것", name: "남", confirm: "sent" }] }]);
