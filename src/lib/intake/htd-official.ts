@@ -39,6 +39,37 @@ export const HTD_NOT_BRAND: { test: RegExp; why: string }[] = [
 /** 대표 브랜드가 이보다 많으면(국가관, 기관관) 다른 이름으로 넣지 않는다. 이름만 같음 후보가 쏟아진다. */
 const MAX_REPRESENTED_ALIASES = 3;
 
+/**
+ * 한 줄에 여러 참가 브랜드가 묶인 공동관. 대표 브랜드(representedBrands)를 각자 브랜드로 푼다.
+ * 대표 브랜드가 많은 줄이 다 공동관은 아니다(수입사가 파는 브랜드, 갤러리 작가도 같은 칸에 온다). 그래서 이름으로 고른 줄만 푼다.
+ * - 홍콩무역발전국: 디렉터리 이름과 소개에 참가 브랜드 11개가 적혀 있다. 이 브랜드들은 따로 줄이 없다.
+ * 인도네시아 무역부 줄은 풀지 않는다. 회사마다 따로 줄이 있고 대표 브랜드 표기가 그 줄 이름과 달라(Faber Manufakturing, Faber Instruments) 겹쳐 생긴다.
+ */
+export const HTD_PAVILIONS: { test: RegExp; why: string }[] = [{ test: /^홍콩무역발전국/, why: "홍콩관(홍콩무역발전국 공동관)" }];
+
+/** 공동관에서 푼 브랜드의 key 꼬리. 이름에서 영문 소문자와 숫자만 남긴다(Römer & Bechtel → romer-bechtel). */
+export function htdPavilionKeyTail(name: string): string {
+  return name
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9가-힣]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+/** 공동관 소개의 "• 이름: 설명" 줄에서 그 브랜드 줄을 찾는다. 대소문자는 가리지 않고, 줄 이름이 더 길면(Zentury Group) 그 이름을 돌려준다. */
+export function pickHtdPavilionLine(description: string | null | undefined, brand: string): { label: string; text: string } | null {
+  const want = brand.trim().toLowerCase();
+  for (const raw of (description ?? "").split(/\n/)) {
+    const m = /^\s*[•·\-*]\s*([^:]+?)\s*:\s*(.+?)\s*$/.exec(raw);
+    if (!m) continue;
+    const label = m[1].trim();
+    const l = label.toLowerCase();
+    if (l === want || l.startsWith(`${want} `)) return { label, text: m[2] };
+  }
+  return null;
+}
+
 /** "924535:1: TOTAL LIVING & INTERIOR > 제조사" → "TOTAL LIVING & INTERIOR > 제조사". */
 const facetLabel = (s: string) => s.replace(/^\d+:\d+:\s*/, "").replace(/ /g, " ").trim();
 
@@ -138,8 +169,9 @@ export function buildHtdBrandsFile(input: HtdBuildInput): {
     const intro = (r.exhibitorDescription ?? "").trim();
     const category = pickHtdCategory(r);
     const participationType = pickHtdParticipationType(r);
+    const key = `htd-${r.id.replace(/^exh-/, "").slice(0, 8)}`;
     brands.push({
-      key: `htd-${r.id.replace(/^exh-/, "").slice(0, 8)}`,
+      key,
       name,
       ...(company && company !== name ? { company: company.slice(0, 120) } : {}),
       ...(aliases.length ? { aliases } : {}),
@@ -157,6 +189,26 @@ export function buildHtdBrandsFile(input: HtdBuildInput): {
       ...(category ? { category } : {}),
       ...(participationType ? { participationType } : {}),
     });
+    if (HTD_PAVILIONS.some((p) => p.test.test(name)))
+      for (const member of rep) {
+        const line = pickHtdPavilionLine(r.exhibitorDescription, member);
+        const memberAliases = line && line.label !== member ? [line.label] : [];
+        brands.push({
+          key: `${key}-${htdPavilionKeyTail(member)}`,
+          name: member,
+          ...(memberAliases.length ? { aliases: memberAliases } : {}),
+          ...(line
+            ? {
+                intro: {
+                  text: `${line.label}: ${line.text}`.slice(0, 4000),
+                  status: "collected" as const,
+                  source: input.detailUrlFormat.replace("{0}", r.organisationGuid),
+                },
+              }
+            : {}),
+          ...(category ? { category } : {}),
+        });
+      }
   }
   const file: BrandsFile = {
     version: BRANDS_FILE_VERSION,
@@ -166,4 +218,30 @@ export function buildHtdBrandsFile(input: HtdBuildInput): {
   };
   brandsFileSchema.parse(file);
   return { file, excluded };
+}
+
+/**
+ * 지난 파일과 잇는다.
+ * - 같은 참가업체(key)가 디렉터리에서 이름을 바꿨으면 지난 이름을 aliases에 남긴다.
+ *   key가 같으니 새 브랜드로 생기지 않고, 지난 이름으로 적힌 부스(배치도 영문 이름 등)나 연락 기록도 이름으로 이어진다.
+ * - 지난 파일에 있었는데 이번 명단에 없는 줄은 지우지 않고 뒤에 그대로 둔다(kept). 빠진 이유는 사람이 확인한다.
+ */
+export function carryHtdPreviousNames(
+  file: BrandsFile,
+  prev: Pick<BrandsFile, "brands">,
+): { file: BrandsFile; renamed: { key: string; from: string; to: string }[]; kept: BrandsFileBrand[] } {
+  const prevByKey = new Map(prev.brands.map((b) => [b.key, b]));
+  const renamed: { key: string; from: string; to: string }[] = [];
+  const brands = file.brands.map((b) => {
+    const p = prevByKey.get(b.key);
+    if (!p || p.name === b.name) return b;
+    renamed.push({ key: b.key, from: p.name, to: b.name });
+    const aliases = [...new Set([...(b.aliases ?? []), p.name])].filter((x) => x !== b.name && x !== b.company).slice(0, 30);
+    return { ...b, aliases };
+  });
+  const now = new Set(brands.map((b) => b.key));
+  const kept = prev.brands.filter((b) => !now.has(b.key));
+  const next = { ...file, brands: [...brands, ...kept] };
+  brandsFileSchema.parse(next);
+  return { file: next, renamed, kept };
 }

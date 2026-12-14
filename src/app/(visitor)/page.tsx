@@ -61,17 +61,21 @@ export default async function HomePage() {
         // 값은 위에서 우리가 만든 리터럴이라 사용자 입력이 섞이지 않는다.
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
-      <header className="flex items-center gap-v2-x2-5 pl-v2-x4 pr-v2-x1-5 pt-safe">
-        {/* 27-04 A(12-12 Ted): 머리 문장은 늘 자리를 차지하지 않고, 열 때 머리 가운데 끈으로 3초 보였다 사라진다. */}
-        <div className="relative flex min-h-v2-x14 flex-1 items-center gap-v2-x2-5">
-          <RomiAvatar size="md" />
+      <header className="pt-safe">
+        {/* 27-04 A(12-12 Ted): 머리 문장은 늘 자리를 차지하지 않고, 열 때 화면 가운데 끈으로 3초 보였다 사라진다.
+            끈의 기준(relative)은 머리 줄 전체다. 좌우 여백이 패딩이라 끈의 left-1/2가 화면 폭의 가운데가 된다
+            (Figma 27-04 A-1 끈 x 73, 너비 256, 화면 402: 좌우 73). 로미 칸만 기준으로 두면 종과 마이페이지 폭만큼 왼쪽으로 쏠린다. */}
+        <div className="relative flex min-h-v2-x14 items-center gap-v2-x2-5 pl-v2-x4 pr-v2-x1-5">
+          <div className="flex flex-1 items-center">
+            <RomiAvatar size="md" />
+          </div>
+          {/* 18-01A 알림함 종(로그인한 분만), 마이페이지(웹은 하단 탭 대신 머리에 둔다). */}
+          {user && <InboxBell />}
+          <MyPageLink />
           <HomeHeadBand
             text={failed ? homeCopy.homeFailed : homeHeadline(groups)}
           />
         </div>
-        {/* 18-01A 알림함 종(로그인한 분만), 마이페이지(웹은 하단 탭 대신 머리에 둔다). */}
-        {user && <InboxBell />}
-        <MyPageLink />
       </header>
 
       <div className="flex-1 pb-v2-x10 pt-v2-x4">
