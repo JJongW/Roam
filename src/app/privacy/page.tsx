@@ -79,10 +79,10 @@ export default function PrivacyPage() {
         <div className="space-y-10">
           <Section no="1" title="서비스 소개">
             <p>
-              Roam(이하 &ldquo;서비스&rdquo;)은 박람회와 페어 방문객을 위한 모바일
-              관람 안내 서비스입니다. 이용자가 관심 있는 부스를 발견하고, 행사장
-              지도에서 위치를 확인하고, 자신의 관람 기록을 남길 수 있도록
-              돕습니다.
+              Roam(이하 &ldquo;서비스&rdquo;)은 박람회와 페어에서 관심 가는 부스를
+              찾도록 돕는 부스 탐색 서비스입니다. 이용자가 관심 있는 부스를
+              발견하고, 행사장 지도에서 위치를 확인하고, 다녀온 기록을 남길 수
+              있도록 돕습니다.
             </p>
             <p>
               서비스는 웹에서 Google 계정으로 로그인(Google OAuth)하고, iOS
@@ -169,6 +169,11 @@ export default function PrivacyPage() {
                 사용)
               </li>
               <li>서비스 내 검색어</li>
+              <li>
+                &ldquo;의견 보내기&rdquo;로 보낸 글(버전, 보낸 화면,
+                박람회, 기기 식별자와 함께 저장하며, 로그인한 경우 계정과
+                연결)
+              </li>
             </ul>
 
             <p className="pt-2 font-semibold text-foreground">
@@ -181,8 +186,10 @@ export default function PrivacyPage() {
                 기기, 브라우저 정보)
               </li>
               <li>
-                앱 설치마다 만드는 무작위 식별자(광고 식별자가 아니며, 이용
-                기록을 묶는 데만 사용)
+                기기나 브라우저마다 만드는 무작위 식별자(광고 식별자가 아니며,
+                이용 기록과 보낸 의견을 묶는 데만 사용. iOS 앱은 기기의 키체인에
+                두어 앱을 지웠다 다시 설치해도 유지되고, 계정을 삭제하면 새로
+                만듦)
               </li>
               <li>알림을 허용한 경우 알림 발송용 기기 토큰</li>
             </ul>
@@ -484,10 +491,10 @@ export default function PrivacyPage() {
 
           <Section no="1" title="About the Service">
             <p>
-              Roam (the &ldquo;Service&rdquo;) is a mobile guide for visitors to
-              exhibitions and trade fairs. It helps visitors discover booths,
-              locate them on a venue floor plan, and keep a personal record of
-              what they saw.
+              Roam (the &ldquo;Service&rdquo;) is a booth discovery service that
+              helps visitors at fairs and trade shows find the booths they care
+              about. It helps visitors discover booths, locate them on a venue
+              floor plan, and keep a record of the booths they visited.
             </p>
             <p>
               On the web you sign in with a Google Account via Google OAuth, and
@@ -578,6 +585,11 @@ export default function PrivacyPage() {
                 activity (used to personalize recommendations)
               </li>
               <li>Search queries made within the Service</li>
+              <li>
+                Messages you send with &ldquo;의견 보내기&rdquo; (Send feedback)
+                (stored with the version, screen, fair, and device
+                identifier, and linked to your account if you are signed in)
+              </li>
             </ul>
 
             <p className="pt-2 font-semibold text-foreground">
@@ -590,8 +602,11 @@ export default function PrivacyPage() {
                 viewed, coarse device and browser information)
               </li>
               <li>
-                A random identifier created for each app install (not an
-                advertising identifier; used only to group usage records)
+                A random identifier created for each device or browser (not an
+                advertising identifier; used only to group usage records and
+                feedback you send. The iOS app keeps it in the device Keychain,
+                so it persists if you reinstall the app, and replaces it when you
+                delete your account)
               </li>
               <li>
                 A device push token, if you allow notifications
@@ -728,7 +743,7 @@ export default function PrivacyPage() {
                 [
                   "Google (Gemini API)",
                   "Generating booth and community summaries",
-                  "Exhibition and booth information and related text",
+                  "Fair and booth information and related text",
                 ],
                 [
                   "Google (Firebase Cloud Messaging)",

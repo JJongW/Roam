@@ -16,7 +16,7 @@ import { BackButton } from "@/components/v2/back-button";
 import { hasNavigatedInApp, previousPathname } from "@/components/common/nav-tracker";
 import { cameFromMap, openMapWithoutStacking } from "@/lib/nav/open-map";
 import { HeartButton } from "@/components/v2/heart-button";
-import { Snackbar } from "@/components/v2/snackbar";
+import { PlacedSnackbar } from "@/components/v2/snackbar";
 import { useBoothSignals } from "@/components/booth-v2/booth-actions";
 import { LeftSection } from "@/components/booth-v2/left-section";
 import { VerdictBand } from "@/components/booth-v2/verdict-band";
@@ -245,13 +245,18 @@ export function BoothDetailV2({
           )
         )}
 
+        {/* 27-11 A(12-12 Ted): 이벤트는 브랜드 소개 바로 아래. 0건이면 칸이 없다. */}
+        <EventsSection events={events} />
+
         <ul className="flex flex-col pb-v2-x2 pt-v2-x4">
-          {where && (
+          {/* 27-10(12-12 Ted): 홀과 부스 번호는 이름 아래 한 번만. 위치 줄은 번호를 빼고 "지도에서 보기"만 남긴다.
+              Figma 위치 줄의 "출입구에서 걸어서 2분쯤"은 웹에 걸음 시간 계산이 없어 비운다.
+              웹 아래 바에는 "지도에서 보기"가 없어(하트, 다녀왔어요, 길 안내) 위치 줄의 것이 지도로 가는 하나뿐이다. */}
+          {where && mapHref && (
             <InfoRow
               icon={MapPin}
               title={label.location}
-              sub={where}
-              action={mapHref ? label.showOnMap : undefined}
+              action={label.showOnMap}
               href={mapHref}
               onClick={(e) => {
                 track("booth_show_on_map", {
@@ -302,7 +307,6 @@ export function BoothDetailV2({
           exhibitionSlug={exhibitionSlug}
           show={s.show}
         />
-        <EventsSection events={events} show={s.show} />
         <WelcomeKitSection kit={welcomeKit} />
         <AppearancesSection items={appearances} />
         <AliasesSection names={aliases} />
@@ -322,7 +326,7 @@ export function BoothDetailV2({
       {/* 아래 고정 바 */}
       <div className="fixed inset-x-0 bottom-0 z-20 mx-auto w-full max-w-[var(--roam-v2-size-content-max-width)]">
         <div className="mx-auto w-full px-v2-x4 pb-v2-x2">
-          <Snackbar state={s.snack} onClose={s.closeSnack} />
+          <PlacedSnackbar state={s.snack} onClose={s.closeSnack} />
         </div>
         <div className="border-t border-v2-stroke-neutral-muted bg-v2-bg-layer-floating pb-safe">
           <div className="mx-auto flex w-full items-center gap-v2-x2 px-v2-x4 pt-v2-x3">

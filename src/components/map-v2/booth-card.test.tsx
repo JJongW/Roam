@@ -11,6 +11,12 @@ vi.mock("@/lib/stores/visit", async (orig) => {
   return { ...mod, pushNote: vi.fn(async () => {}) };
 });
 
+const trackSpy = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/analytics/app-track", async (orig) => {
+  const mod = await orig<typeof import("@/lib/analytics/app-track")>();
+  return { ...mod, track: trackSpy };
+});
+
 const booth = {
   id: "b1",
   name: "디어더스레드",
@@ -59,5 +65,30 @@ describe("지도 부스 카드 확인 알림(2026-11-27 Ted, 위 토스트)", ()
     render(<BoothCardV2 booth={booth} categories={[]} exhibitionSlug="sdf" />);
     await userEvent.click(screen.getByRole("button", { name: new RegExp(label.visited) }));
     expect(screen.getByRole("status").textContent).toContain(booth.name);
+  });
+});
+
+describe("로그인 제안은 늘 위(5-03, 12-12 Ted AB-1 접음)", () => {
+  it("처음 하트를 남기면 화면 맨 위에 뜨고, 기록에 variant 없이 iOS와 같은 placement snackbar_top을 싣는다", async () => {
+    trackSpy.mockClear();
+    window.localStorage.setItem("roam.ab.loginPromptPosition", "bottom");
+    const { container } = render(
+      <BoothCardV2 booth={booth} categories={[]} exhibitionSlug="sdf" />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: label.heartAdd }));
+    const bar = screen.getByRole("status");
+    expect(bar.textContent).toContain(system.loginPrompt);
+    // 카드 안(아래 자리)이 아니라 body 맨 위로 옮겨 그린다. 기기에 남은 옛 A/B 값은 읽지 않는다.
+    expect(container.contains(bar)).toBe(false);
+    expect((bar.closest(".fixed") as HTMLElement).className).toContain("top-0");
+
+    const shown = trackSpy.mock.calls.find((c) => c[0] === "login_prompt_shown");
+    expect(shown?.[1]).toMatchObject({ screen: "UI 5-03", props: { placement: "snackbar_top", source: "heart_snackbar" } });
+    expect(shown?.[1].props).not.toHaveProperty("variant");
+
+    await userEvent.click(screen.getByRole("button", { name: label.login }));
+    const tap = trackSpy.mock.calls.find((c) => c[0] === "login_prompt_tap");
+    expect(tap?.[1]).toMatchObject({ screen: "UI 5-03", props: { placement: "snackbar_top", source: "heart_snackbar" } });
+    expect(tap?.[1].props).not.toHaveProperty("variant");
   });
 });

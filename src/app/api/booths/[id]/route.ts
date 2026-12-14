@@ -11,6 +11,7 @@ import { boothPatchInputSchema } from "@/lib/schemas";
 import { brandIntroForBooth } from "@/lib/brands/intro";
 import { withBrandIds } from "@/lib/booth/brand-ids";
 import { withBrandPhotos } from "@/lib/brands/booth-photos";
+import { withShortLines } from "@/lib/booth/short-lines";
 import { gateFairById } from "@/lib/exhibition/open-gate";
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -32,7 +33,9 @@ export async function GET(_req: Request, { params }: Ctx) {
     withBrandIds(repo, [detail.booth]),
     brandIntroForBooth(repo, id),
   ]);
-  const [booth] = await withBrandPhotos(repo, [withIds]);
+  // 짧은 설명 한 줄(12-11 Ted 16번): booth.shortLine { text, kind: "summary" | "tags" }. 목록 응답과 같은 값(lib/booth/short-lines.ts).
+  const [withPhotos] = await withBrandPhotos(repo, [withIds]);
+  const [booth] = await withShortLines(repo, [withPhotos], { categories: [detail.category] });
   return ok({ ...detail, booth, brandIntro });
 }
 

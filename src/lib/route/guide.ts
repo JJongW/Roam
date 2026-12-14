@@ -86,6 +86,20 @@ export function routePath(
 ): RoutePt[] | null {
   const to = cellOf(fp, toCode);
   if (!to) return null;
+  return routePathTo(fp, fromCode, to, toCode, unitsPerMeter);
+}
+
+/**
+ * 도착이 부스 칸이 아닐 때(7-05 편의시설 표식처럼 점 하나)도 같은 규칙으로 긋는다. 점은 작은 칸(4)으로 본다
+ * (iOS `routeTarget`의 표식 칸과 같음). `toCode`는 도착 칸을 장애물에서 빼는 데만 쓴다.
+ */
+export function routePathTo(
+  fp: Floorplan,
+  fromCode: string | undefined,
+  to: RouteRect,
+  toCode?: string,
+  unitsPerMeter?: number,
+): RoutePt[] | null {
   const from = cellOf(fp, fromCode);
   const start: RoutePt | undefined = from ?? nearestEntrance(fp, to);
   if (!start) return null;

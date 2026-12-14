@@ -51,3 +51,13 @@ export function euroRo(word: string): string {
 export function iGa(word: string): string {
   return hasFinalConsonant(word) ? "이" : "가";
 }
+
+/** "카페" → "는", "화장실" → "은". 조사만 돌려준다. */
+export function eunNeun(word: string): string {
+  return hasFinalConsonant(word) ? "은" : "는";
+}
+
+/** "카페" → "를", "화장실" → "을". 조사만 돌려준다. */
+export function eulReul(word: string): string {
+  return hasFinalConsonant(word) ? "을" : "를";
+}

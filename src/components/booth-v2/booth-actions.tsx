@@ -103,6 +103,8 @@ export function useBoothSignals({
       show({
         message: system.loginPrompt,
         actionLabel: label.login,
+        // 어느 화면에서 뜨든 화면 맨 위(5-03, 12-12 Ted).
+        top: true,
         // 지금 화면 위에 로그인 시트(5-04)를 띄운다(11-20 Ted, 페이지 이동 대신).
         onAction: () => useAuthStore.getState().openLogin("heart_snackbar"),
       });

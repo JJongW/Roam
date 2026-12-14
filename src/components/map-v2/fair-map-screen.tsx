@@ -72,8 +72,12 @@ import {
   heartedOnTheWay,
   nextStop,
   routePath,
+  routePathTo,
   type RouteBooth,
 } from "@/lib/route/guide";
+import { facilityAnswer, type FacilitySpot } from "@/lib/route/facility-answer";
+import { facilitySpots, type FacilityCardSpot } from "@/lib/route/facility-spots";
+import { FacilityCard } from "@/components/map-v2/facility-card";
 import type { RoutePt } from "@/lib/aisle-route";
 import { exhibitionStatus } from "@/lib/exhibition/status";
 import { todayISO } from "@/lib/exhibition/current";
@@ -111,7 +115,7 @@ import {
 } from "@/lib/stores/visit";
 import { TodaySheet, isToday } from "@/components/map-v2/today-sheet";
 import { restoreRecord, saveMemo } from "@/components/booth-v2/booth-actions";
-import { Snackbar, type SnackbarState } from "@/components/v2/snackbar";
+import { TopSnackbar, type SnackbarState } from "@/components/v2/snackbar";
 import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { AMENITIES, label, romi, system, type AmenityId } from "@/lib/copy/v1";
 import { SCREEN, track } from "@/lib/analytics/app-track";
@@ -191,6 +195,8 @@ interface RouteSession {
   nextId?: string;
   source: string;
   attempt: number;
+  /** 7-05 편의시설 "같이 가요". 목적지가 부스가 아니라 그 편의시설 자리다(iOS `RouteFacility`). */
+  facility?: { title: string } & FacilitySpot;
 }
 export function FairMapScreen({
   detail,
@@ -286,13 +292,24 @@ export function FairMapScreen({
   const [sheet, setSheet] = useState<"romi" | "recap" | "feedback-romi" | "feedback-recap" | null>(null);
   const [route, setRoute] = useState<RouteSession | null>(null);
   const [arrivedId, setArrivedId] = useState<string | null>(null);
+  // 7-05 지도 위 로미 줄 답. 편의시설 답이면 "같이 가요" 목적지(facility)를 같이 든다.
+  // 27-08 A 편의시설 칩 카드: 켤 때 한 번 잰 가까운 순 목록과 지금 보이는 곳.
+  const [facility, setFacility] = useState<{
+    spots: FacilityCardSpot[];
+    index: number;
+  } | null>(null);
   const [answer, setAnswer] = useState<{
     title: string;
-    boothId?: string;
-    /** 28-01d 지금 어디 답 뒤 덧붙이는 한 줄과 그 길. */
     sub?: string;
+    boothId?: string;
+    /** 28-01d 지금 어디 답 뒤 덧붙이는 한 줄의 길(근처 하트). 있으면 그 단추와 닫기만(iOS `nearbyHeartId`). */
     action?: RomiCardAction;
+    facility?: { title: string } & FacilitySpot;
+    /** 이 답이 떠 있는 동안 엔진이 답 상자를 새 띠에 다시 맞추는 열쇠(`keepWhile`). 지도를 옮긴 답에만. */
+    keepKey?: string;
   } | null>(null);
+  // 답마다 새 열쇠(같은 시설을 다시 물어도 새 답으로 본다).
+  const answerSeq = useRef(0);
   const signedIn = useAuthStore((s) => !!s.user);
   const today = useMemo(() => todayISO(), []);
   const phase = useMemo(
@@ -304,17 +321,13 @@ export function FairMapScreen({
   const isEnded = phase === "ended";
   const canRoute = isOpenDay && !!floorplan;
   const routeOnArrival = !!initialRoute && !!initialFocusId && canRoute;
-  const [snack, setSnack] = useState<SnackbarState | null>(null);
-  const closeSnack = useCallback(() => setSnack(null), []);
-  // 지도 위 토스트(2026-11-27 Ted): 부스 카드에서 생긴 확인 알림(6-03 다녀왔어요 켠 뒤, 6-06 끈 뒤, 5-08 하트 뺀 뒤)은
-  // 찾기 띠 바로 아래 8에 뜬다. 아래는 다음 부스를 고르고 다녀왔어요를 누르는 자리라 비운다. 새 알림은 앞 알림을 바꾼다.
+  // 지도 위 토스트(2026-11-27 Ted 아래를 비움 → 12-12 Ted "최상단에 검색창 가려도 되니까"): 이 화면의 확인 알림은
+  // 모두 화면 맨 위, 안전 영역 바로 아래 한 자리(TopSnackbar)에 뜬다. 부스 카드(6-03 다녀왔어요 켠 뒤, 6-06 끈 뒤,
+  // 5-08 하트 뺀 뒤)와 오늘 다녀온 곳 시트(6-06)가 같은 자리를 쓴다. 한 번에 하나(섹션 33), 새 알림은 앞 알림을 바꾼다.
   const [toast, setToast] = useState<SnackbarState | null>(null);
   const closeToast = useCallback(() => setToast(null), []);
   const showToast = useCallback(
-    (x: Omit<SnackbarState, "key">) => {
-      setSnack(null); // 한 번에 하나(섹션 33)
-      setToast({ ...x, key: Date.now() });
-    },
+    (x: Omit<SnackbarState, "key">) => setToast({ ...x, key: Date.now() }),
     [],
   );
 
@@ -491,6 +504,8 @@ export function FairMapScreen({
     ? booths.find((b) => b.id === selectedId)
     : undefined;
   const showCard = selected && selected.kind !== "facility";
+  // 아래 묶음에 부스 카드나 편의시설 카드가 뜨는지. 뜨면 아래 여백이 안전 영역 + 16(12-14 Ted, iOS와 같음).
+  const showFacilityCard = !!facility && !!amenity && facility.spots.length > 0 && !answer;
 
   // 한 번만: 화면 보기, 지도 불러오기 결과(서버에서 받아 그렸으니 ok, 캐시 아님).
   useEffect(() => {
@@ -840,16 +855,6 @@ export function FairMapScreen({
     }
   };
 
-  // 편의시설 표식은 홀 끝과 끝에 흩어져 있다. 다 담으려 줄이면 지도가 점이 되니, 지금 보는 곳에서
-  // 가장 가까운 한 곳을 비춘다("가장 가까운 화장실").
-  const nearestFirst = (pts: { x: number; y: number }[]) => {
-    const c = mapRef.current?.viewCenter();
-    if (!c || pts.length < 2) return pts;
-    const d = (p: { x: number; y: number }) =>
-      (p.x - c.x) ** 2 + (p.y - c.y) ** 2;
-    return [pts.reduce((a, b) => (d(b) < d(a) ? b : a))];
-  };
-
   const focusIds = (
     ids: string[],
     context = 0.3,
@@ -997,6 +1002,7 @@ export function FairMapScreen({
 
   /** 9-02 답으로 선을 한 번 그린다. null은 "잘 모르겠어요"(출입구에서). */
   const drawRoute = (r: RouteSession, startId: string | null) => {
+    if (r.facility) return drawFacilityRoute(r, startId);
     const target = boothById.get(r.targetId ?? "");
     if (!target || !floorplan) return;
     const from = startId ? boothById.get(startId) : undefined;
@@ -1033,6 +1039,66 @@ export function FairMapScreen({
     focusIds([target.id, ...(startId ? [startId] : [])], 0.3, path);
   };
 
+  /**
+   * 7-05 편의시설 "같이 가요"(iOS `startFacilityRoute`). 9-02 지금 자리 묻기부터. 사용자가 누른 단추라 이때부터
+   * 선을 그리며 지도가 움직인다(11-27: 지도는 사용자가 가라고 할 때만 움직인다).
+   */
+  // `from`: 로미 답(7-05)은 "romi_facility", 편의시설 칩 카드(27-08 A)는 "facility_card"(iOS와 같은 값).
+  const startFacilityRoute = (
+    f: { title: string } & FacilitySpot,
+    from: "romi_facility" | "facility_card" = "romi_facility",
+  ) => {
+    track("route_start", {
+      ...routeCtx(SCREEN.map),
+      boothId: f.boothId,
+      props: { from },
+    });
+    setSheet(null);
+    setAnswer(null);
+    setAmenity(null);
+    setFacility(null);
+    setToast(null);
+    setArrivedId(null);
+    setSelectedId(null);
+    setRoute({
+      step: "askStart",
+      targetId: f.boothId,
+      path: [],
+      source: from,
+      attempt: 0,
+      facility: f,
+    });
+  };
+
+  /** 편의시설로 가는 선. 들렀다 가기는 묻지 않는다(되돌아갈 "원래 곳"이 부스가 아니다, iOS와 같음). */
+  const drawFacilityRoute = (r: RouteSession, startId: string | null) => {
+    const f = r.facility;
+    if (!f || !floorplan) return;
+    const from = startId ? boothById.get(startId) : undefined;
+    const attempt = r.attempt + 1;
+    track("nearby_answer", {
+      ...routeCtx(SCREEN.routeNearby),
+      boothId: startId ?? undefined,
+      props: { result: startId ? "found" : "dont_know", attempt },
+    });
+    const cellCode = f.boothId ? boothById.get(f.boothId)?.code : undefined;
+    const to = (cellCode && floorplan.booths.find((b) => b.code === cellCode)) || {
+      x: f.point.x,
+      y: f.point.y,
+      w: 4,
+      h: 4,
+    };
+    const path = routePathTo(floorplan, from?.code, to, cellCode, unitsPerMeter) ?? [];
+    setRoute({ ...r, step: "drawn", startId: startId ?? undefined, path, onTheWayId: undefined, attempt });
+    setSelectedId(null);
+    track("route_line_drawn", {
+      ...routeCtx(SCREEN.routeDrawn),
+      boothId: f.boothId,
+      props: { ok: path.length > 0, count: path.length },
+    });
+    focusIds([...(f.boothId ? [f.boothId] : []), ...(startId ? [startId] : [])], 0.3, [...path, f.point]);
+  };
+
   const routeStopBy = () => {
     if (!route?.onTheWayId || !floorplan) return;
     const stop = boothById.get(route.onTheWayId);
@@ -1067,6 +1133,11 @@ export function FairMapScreen({
 
   /** 9-06 도착. 다녀왔어요는 켜지 않는다(도착과 방문 기록은 다른 신호, 브랜드 규칙 §4). */
   const routeArrived = () => {
+    // 7-05 편의시설: 부스 카드를 열지 않고 도착 기록(booth_arrive)도 남기지 않는다(iOS와 같음, 12-08 헤더 결정).
+    if (route?.facility) {
+      setRoute(null);
+      return;
+    }
     if (!route?.targetId || !floorplan) return;
     const target = boothById.get(route.targetId);
     if (!target) return;
@@ -1141,15 +1212,16 @@ export function FairMapScreen({
         heartIds={heartIds}
         visitedIds={visitedIds}
         highlightIds={highlightIds}
+        markerOn={amenity === "toilet" || amenity === "entrance" ? amenity : null}
         route={routeOverlay}
       />
     ),
-    [heartIds, visitedIds, highlightIds, routeOverlay],
+    [heartIds, visitedIds, highlightIds, routeOverlay, amenity],
   );
 
   const routeCard = (() => {
     if (!route) return null;
-    const target = nameOf(route.targetId);
+    const target = route.facility?.title ?? nameOf(route.targetId);
     const end: RomiCardAction = { label: label.endGuide, onClick: endRoute };
     const other: RomiCardAction = {
       label: label.otherBoothFront,
@@ -1222,16 +1294,94 @@ export function FairMapScreen({
     }
   })();
 
-  // 편의시설 칩과 로미 시트 칩이 같은 동작을 한다(가장 가까운 한 곳을 비춘다).
-  const pickAmenity = (next: AmenityId | null) => {
-    setAmenity(next);
-    if (next)
-      focusIds(
-        amenityMatches.get(next) ?? [],
-        0.3,
-        nearestFirst(amenityPoints.get(next) ?? []),
-        { atFit: true },
-      );
+  /** 다녀왔어요로 알려 주신 지금 자리(방금 도착한 부스 칸). 7-05 답과 27-08 카드가 가까운 곳을 고를 때 쓴다. */
+  const knownSpot = () => {
+    const arrived = arrivedId ? boothById.get(arrivedId) : undefined;
+    const c = arrived?.code
+      ? floorplan?.booths.find((b) => b.code === arrived.code)
+      : undefined;
+    return c ? { x: c.x + c.w / 2, y: c.y + c.h / 2 } : undefined;
+  };
+
+  /**
+   * UI 27-08 A(12-12 Ted, 25-16 A를 대신함. iOS `toggleAmenity`). 칩을 켜면 칩 테두리가 브랜드 색, 그 시설 표식에
+   * 브랜드 테두리, 아래에 가까운 곳 작은 카드(출입구에서 가까운 순, "1 / N"). 같은 칩이나 카드 X로 거둔다.
+   * 지도는 움직이지 않는다(11-27). "길 안내"를 눌렀을 때만 선을 그리며 움직인다.
+   */
+  const toggleFacility = (id: AmenityId) => {
+    track("map_control", {
+      screen: SCREEN.map,
+      exhibitionSlug: slug,
+      props: { control: `amenity_${id}`, on: amenity !== id },
+    });
+    if (amenity === id) return closeFacility();
+    setAnswer(null);
+    setSelectedId(null);
+    setAmenity(id);
+    setFacility({
+      index: 0,
+      spots: floorplan
+        ? facilitySpots({
+            floorplan,
+            booths,
+            points: amenityPoints.get(id) ?? [],
+            boothIds: amenityMatches.get(id) ?? [],
+            entrances: amenityPoints.get("entrance") ?? [],
+            hall,
+            from: knownSpot(),
+            unitsPerMeter: VENUE_OF[slug]?.unitsPerMeter,
+          })
+        : [],
+    });
+  };
+  const closeFacility = () => {
+    setAmenity(null);
+    setFacility(null);
+  };
+
+  /**
+   * 7-05 편의시설 답(Figma 3003:11377, iOS `RomiAsk.facility`). 로미 시트에서 "카페 어디예요?"처럼 물었을 때만.
+   * 그 시설 칸과 표식을 밝히고 아래 로미 줄에 자리와 "같이 가요"를 둔다(지도 위 칩은 27-08 A 카드).
+   * 물은 건 사용자가 시킨 일이라 지도가 답에 든 자리 전부가 보이게 다가간다(12-12 Ted, iOS `applyAnswer`).
+   * 이미 더 가까이 보고 있으면 배율은 두고 가운데만 옮긴다. 홀이 여럿이면 첫 자리의 홀로 넘어간다.
+   * 칩 카드(27-08 A)는 그대로 움직이지 않는다. 선은 "같이 가요"를 눌렀을 때만 그린다.
+   */
+  const answerFacility = (id: AmenityId) => {
+    const title = AMENITIES.find((a) => a.id === id)?.title ?? "";
+    const from = knownSpot();
+    const a = floorplan
+      ? facilityAnswer({
+          title,
+          floorplan,
+          booths,
+          points: amenityPoints.get(id) ?? [],
+          boothIds: amenityMatches.get(id) ?? [],
+          hall,
+          from,
+          copy: { near: romi.facilityNear, count: romi.facilityCount },
+        })
+      : null;
+    setSelectedId(null);
+    setFacility(null);
+    setAmenity(id);
+    if (!a) {
+      setAnswer({ title: romi.facilityNear(title) });
+      return;
+    }
+    const keepKey = `facility-${++answerSeq.current}`;
+    setAnswer({
+      title: a.title,
+      sub: a.body,
+      facility: { title, ...a.goal },
+      keepKey,
+    });
+    if (floorplan && floorplan.halls.length > 1 && a.hall) setHall(a.hall);
+    // 시트가 닫히고 답 줄이 뜨면 아래 띠가 바뀐다. 엔진이 진행 중인 이동의 목표만 바꿔 한 번에 끝낸다(keepWhile).
+    mapRef.current?.focusRect(a.focus, { keepCloser: true, keepWhile: keepKey });
+  };
+  const closeAnswer = () => {
+    setAnswer(null);
+    setAmenity(null);
   };
 
   const fairStats = useMemo(() => {
@@ -1716,6 +1866,7 @@ export function FairMapScreen({
         exhibitionSlug={slug}
         viewportClassName="inset-0"
         selectedId={selectedId ?? (pickBooth ? pickBooth.id : null)}
+        keepKey={answer?.keepKey ?? null}
         safeInsets={mapInsets}
         onSelect={(id) => select(id, "map")}
         renderLayer={renderMapLayer}
@@ -1789,13 +1940,14 @@ export function FairMapScreen({
                     type="button"
                     aria-pressed={on}
                     onClick={() => {
-                      setAnswer(null);
-                      pickAmenity(on ? null : a.id);
+                      // UI 27-08 A(12-12 Ted): 칩을 켜면 아래 작은 시설 카드. 카메라는 그대로 둔다(11-27).
+                      // 지도 위 시설 표식을 직접 누르는 길(27-08 C)은 고르지 않은 안이라 만들지 않는다.
+                      toggleFacility(a.id);
                     }}
                     className={clsx(
                       "flex shrink-0 items-center gap-v2-x1 rounded-v2-pill border px-v2-x2-5 py-v2-x1-5 text-v2-t4 font-v2-medium shadow-v2-s2",
                       on
-                        ? "border-v2-stroke-brand-weak bg-v2-bg-brand-weak text-v2-fg-brand"
+                        ? "border-v2-stroke-brand-solid bg-v2-bg-brand-weak text-v2-fg-brand"
                         : "border-v2-stroke-neutral-muted bg-v2-bg-layer-floating text-v2-fg-neutral",
                     )}
                   >
@@ -1857,13 +2009,6 @@ export function FairMapScreen({
           )}
         </div>
 
-        {/* 확인 알림 토스트: 띠(topRef) 바로 아래 gap 8. 지도 크기(insets)는 띠만 재므로 바뀌지 않는다. */}
-        <Snackbar
-          state={toast}
-          onClose={closeToast}
-          className="w-full max-w-[var(--roam-v2-size-content-max-width)]"
-        />
-
         {q && results.length > 0 && (
           <SearchResults
             results={results}
@@ -1877,6 +2022,7 @@ export function FairMapScreen({
               });
               setQuery("");
               setAmenity(null);
+              setFacility(null);
               // 시설 칸은 카드가 없으니 고르지 않고 지도만 그 칸으로 다가간다(iOS focusOnResult).
               if (!isCardResult(b)) {
                 setSelectedId(null);
@@ -1919,16 +2065,21 @@ export function FairMapScreen({
         ))}
       </div>
 
-      {/* 아래: 부스 카드 또는 로미 줄 */}
+      {/* 아래: 부스 카드 또는 로미 줄. 아래 여백은 이 묶음 한 곳에서만 준다: 안전 영역 + 8(Figma 18-T).
+          카드 칸마다 8을 또 주면 안전 영역이 0이거나 넓은 화면에서 8 + 8로 두 번 들어간다(12-12 Ted).
+          부스 카드와 편의시설 카드가 뜰 때만 안전 영역 + 16(12-14 Ted, iOS와 같음). 좌우는 늘 16. */}
       <div
         ref={bottomRef}
-        className="pointer-events-none absolute inset-x-0 bottom-0 z-20 px-v2-x4 pb-safe md:pb-v2-x2"
+        className={clsx(
+          "pointer-events-none absolute inset-x-0 bottom-0 z-20 px-v2-x4",
+          !q && (showCard || showFacilityCard) ? "pb-safe-x4" : "pb-safe-x2",
+        )}
       >
         <div className="w-full max-w-[var(--roam-v2-size-content-max-width)]">
           {q ? (
             // 28-08c 찾기 결과가 없으면 로미가 아래 로미 줄 자리에서 말한다. 결과가 있으면 위 목록만.
             results.length === 0 ? (
-              <div className="flex w-full flex-col pb-v2-x2">
+              <div className="flex w-full flex-col">
                 <SearchEmptyLine query={query.trim()} onClear={() => setQuery("")} />
               </div>
             ) : null
@@ -1962,29 +2113,74 @@ export function FairMapScreen({
               )}
               exhibitionSlug={slug}
               beforeOpen={isPrefair}
-              className="w-full pb-v2-x2"
+              className="w-full"
             />
+          ) : showFacilityCard && facility && amenity ? (
+            <div className="flex w-full flex-col">
+              <FacilityCard
+                title={AMENITIES.find((a) => a.id === amenity)?.title ?? ""}
+                icon={AMENITY_ICON[amenity]}
+                spots={facility.spots}
+                index={facility.index}
+                onIndex={(index) => setFacility({ ...facility, index })}
+                onClose={closeFacility}
+                onRoute={
+                  canRoute
+                    ? (s) =>
+                        startFacilityRoute(
+                          {
+                            title: AMENITIES.find((a) => a.id === amenity)?.title ?? "",
+                            point: s.point,
+                            boothId: s.boothId,
+                            hall: s.hall,
+                          },
+                          "facility_card",
+                        )
+                    : undefined
+                }
+              />
+            </div>
           ) : routeCard ? (
-            <div className="flex w-full flex-col pb-v2-x2">{routeCard}</div>
+            <div className="flex w-full flex-col">{routeCard}</div>
           ) : !answer && entryNode ? (
-            <div className="flex w-full flex-col pb-v2-x2">{entryNode}</div>
+            <div className="flex w-full flex-col">{entryNode}</div>
           ) : answer ? (
-            <div className="flex w-full flex-col pb-v2-x2">
+            <div className="flex w-full flex-col">
+              {/* Figma 7-05 UI/로미 줄: 테두리 단추 "같이 가요", "다른 것 묻기"와 오른쪽 끝 "괜찮아요"(iOS romiOverlay).
+                  "같이 가요"는 길 안내가 되는 날(열린 날, 배치도 있음)에 갈 자리가 있는 편의시설 답에만. */}
               <RomiCard
                 title={answer.title}
                 sub={answer.sub}
-                actions={answer.action ? [answer.action] : []}
-                trailing={{
-                  label: label.close,
-                  onClick: () => {
-                    setAnswer(null);
-                    setAmenity(null);
-                  },
-                }}
+                {...(answer.action
+                  ? {
+                      // 28-01d: 근처 하트 길 단추와 닫기만(iOS romiOverlay nearbyHeartId).
+                      actions: [answer.action],
+                      trailing: { label: label.close, onClick: closeAnswer },
+                    }
+                  : {
+                      actions: [
+                        ...(answer.facility && canRoute
+                          ? [{ label: label.goTogether, onClick: () => startFacilityRoute(answer.facility!) }]
+                          : []),
+                        {
+                          label: label.askOther,
+                          onClick: () => {
+                            closeAnswer();
+                            track("romi_sheet_open", {
+                              screen: SCREEN.map,
+                              exhibitionSlug: slug,
+                              props: { from: "answer" },
+                            });
+                            setSheet("romi");
+                          },
+                        },
+                      ],
+                      trailing: { label: label.noThanks, onClick: closeAnswer },
+                    })}
               />
             </div>
           ) : say?.kind === "record" ? (
-            <div className="flex w-full flex-col pb-v2-x2">
+            <div className="flex w-full flex-col">
               <VisitRecordCard
                 key={say.key}
                 title={say.pick.text}
@@ -2014,7 +2210,7 @@ export function FairMapScreen({
               />
             </div>
           ) : say?.kind === "line" ? (
-            <div className="flex w-full flex-col pb-v2-x2">
+            <div className="flex w-full flex-col">
               <RomiCard
                 key={say.key}
                 {...splitRomiLine(say.pick)}
@@ -2036,8 +2232,7 @@ export function FairMapScreen({
               />
             </div>
           ) : (
-            <div className="flex w-full flex-col items-center gap-v2-x2 pb-v2-x2">
-              <Snackbar state={snack} onClose={closeSnack} className="w-full" />
+            <div className="flex w-full flex-col items-center gap-v2-x2">
               <RomiPill
                 text={romiLine}
                 hint={pillHint}
@@ -2064,15 +2259,15 @@ export function FairMapScreen({
           )}
         </div>
       </div>
+      {/* 확인 알림 토스트: 화면 맨 위 안전 영역 바로 아래(오프라인 띠가 있으면 띠 바로 아래). 찾기 줄을 덮어도 된다(12-12 Ted).
+          body로 옮겨 그리니 지도 크기(insets)와 찾기 줄 자리는 바뀌지 않는다. */}
+      <TopSnackbar state={toast} onClose={closeToast} />
       {todayOpen && (
         <TodaySheet
           booths={todayBooths}
           exhibitionSlug={slug}
           onClose={() => setTodayOpen(false)}
-          show={(x) => {
-            setToast(null);
-            setSnack({ ...x, key: Date.now() });
-          }}
+          show={showToast}
         />
       )}
       {pickPreview && pickBooth && currentPick && (
@@ -2114,18 +2309,13 @@ export function FairMapScreen({
           onRoute={(id) => startRoute(id, "romi_sheet")}
           onFacility={(id) => {
             setSheet(null);
-            setSelectedId(null);
-            pickAmenity(id);
-            const title = AMENITIES.find((a) => a.id === id)?.title ?? "";
-            const input = romiInput({ facility: title });
-            const pick = romiPick("facility-found", input);
-            if (pick) romiShown(pick, input);
-            setAnswer({ title: pick?.text ?? romi.facilityMarked(title) });
+            answerFacility(id);
           }}
           onWhereFound={(b) => {
             setSheet(null);
             setSelectedId(null);
             setAmenity(null);
+            setFacility(null);
             const place = label.hallNumber(hallOf(b), b.code);
             const whereInput = romiInput({ booth: b.name, place }, ["userToldNearby"]);
             const where = romiPick("where-found", whereInput);

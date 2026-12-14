@@ -61,6 +61,6 @@ export function abVariant<T extends string>(key: string, variants: readonly T[])
 export const AB = {
   /** 11-01 H-B(홈에 지난주 다녀오신 박람회 줄) / 11-02 H-C(박람회 전체에서만). 11-11 Ted: 반응으로 고른다. */
   endedFairEntry: { key: "endedFairEntry", variants: ["h_b", "h_c"] as const },
-  /** 5-03 로그인 제안 위치 위 / 아래. Ted는 위를 선호, 로그인 탭 비율로 고른다. */
-  loginPromptPosition: { key: "loginPromptPosition", variants: ["top", "bottom"] as const },
+  // loginPromptPosition(AB-1, 5-02 아래 / 5-03 위)은 12-12 Ted가 위로 정하며 접었다. 기기에 남은
+  // `roam.ab.loginPromptPosition` 값은 더 읽지 않는다. 같은 키로 새 실험을 열지 않는다.
 } as const;

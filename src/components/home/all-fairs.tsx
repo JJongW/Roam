@@ -6,6 +6,7 @@ import { FairRow, FairSection } from "@/components/home/fair-row";
 import { useMyRecords } from "@/components/me/use-my-records";
 import type { FairEntry, FairGroups } from "@/lib/exhibition/fair-groups";
 import { homeCopy } from "@/lib/copy/home";
+import { COMING_SOON_ID } from "@/components/home/all-fairs-anchor";
 import { AB, abVariant } from "@/lib/ab/variant";
 import { SCREEN, track } from "@/lib/analytics/app-track";
 import type { MeFair } from "@/lib/me/view";
@@ -69,7 +70,11 @@ export function AllFairs({
         <FairSection title={homeCopy.openNow} empty={groups.open.length === 0}>
           {groups.open.map(row)}
         </FairSection>
-        <FairSection title={homeCopy.comingSoon} empty={groups.upcoming.length === 0}>
+        <FairSection
+          id={COMING_SOON_ID}
+          title={homeCopy.comingSoon}
+          empty={groups.upcoming.length === 0}
+        >
           {groups.upcoming.map(row)}
         </FairSection>
         {withLeft.length > 0 ? (

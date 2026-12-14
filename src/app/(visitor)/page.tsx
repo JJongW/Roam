@@ -4,6 +4,7 @@ import { MyPageLink } from "@/components/me/my-page-link";
 import { LegalLinks } from "@/components/common/legal-links";
 import { LanguageSwitch } from "@/components/i18n/language-switch";
 import { HomeBody } from "@/components/home/home-body";
+import { HomeHeadBand } from "@/components/home/home-head-band";
 import { QueuedSnackbar } from "@/components/v2/snackbar";
 import { getI18n } from "@/lib/i18n/server";
 import { getCurrentUser } from "@/lib/api/session";
@@ -21,7 +22,8 @@ export const metadata = {
 /**
  * UI 20-01 홈(Figma 3230:21580, 11-20 Ted).
  *
- * 머리는 로미와 한 줄("오늘은 한 곳이 열려 있어요" / "다음 박람회는 12월 4일에 열려요"), 아래는 박람회 줄.
+ * 머리는 로미와 종. 한 줄("오늘은 한 곳이 열려 있어요" / "다음 박람회는 12월 4일에 열려요")은 열 때 끈으로 3초 보인다(27-04 A).
+ * 아래는 박람회 줄.
  * 박람회를 고르면 바로 지도다(지도 먼저, 브랜드 규칙 §4). 옛 홈의 가치 매치 추천("이런 성향이라 추천")은
  * 지웠다 — 로미는 동행자이고 온보딩 몇 개로 취향을 정하지 않는다(§3, §5).
  *
@@ -60,11 +62,12 @@ export default async function HomePage() {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
       <header className="flex items-center gap-v2-x2-5 pl-v2-x4 pr-v2-x1-5 pt-safe">
-        <div className="flex min-h-v2-x14 flex-1 items-center gap-v2-x2-5">
+        {/* 27-04 A(12-12 Ted): 머리 문장은 늘 자리를 차지하지 않고, 열 때 머리 가운데 끈으로 3초 보였다 사라진다. */}
+        <div className="relative flex min-h-v2-x14 flex-1 items-center gap-v2-x2-5">
           <RomiAvatar size="md" />
-          <h1 className="text-v2-t7 font-v2-bold tracking-v2-card-title text-v2-fg-neutral">
-            {failed ? homeCopy.homeFailed : homeHeadline(groups)}
-          </h1>
+          <HomeHeadBand
+            text={failed ? homeCopy.homeFailed : homeHeadline(groups)}
+          />
         </div>
         {/* 18-01A 알림함 종(로그인한 분만), 마이페이지(웹은 하단 탭 대신 머리에 둔다). */}
         {user && <InboxBell />}

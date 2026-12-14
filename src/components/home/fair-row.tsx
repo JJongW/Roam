@@ -100,18 +100,25 @@ export function FairSection({
   title,
   children,
   empty,
+  id,
+  footer,
 }: {
   title: string;
   children: ReactNode;
   empty?: boolean;
+  /** 다른 화면에서 이 묶음 자리로 바로 열 때(홈 27-03 "전체 보기" → 20-02 곧 열려요). */
+  id?: string;
+  /** 줄들 바로 아래 붙는 것(27-03 "전체 보기"). */
+  footer?: ReactNode;
 }) {
   if (empty) return null;
   return (
-    <section className="flex flex-col gap-v2-x1">
+    <section id={id} className="flex flex-col gap-v2-x1">
       <h2 className="px-v2-x4 pb-v2-x1 text-v2-t4 font-v2-bold text-v2-fg-neutral">
         {title}
       </h2>
       <ul className="flex flex-col">{children}</ul>
+      {footer}
     </section>
   );
 }

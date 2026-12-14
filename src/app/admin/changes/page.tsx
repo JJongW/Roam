@@ -12,6 +12,7 @@ const SOURCE_LABEL: Record<string, string> = {
   admin: "직접 편집",
   drafter: "자동 초안",
   participant: "참가사 폼",
+  "script:booth-short-summary": "짧은 요약 스크립트",
 };
 
 const ENTITY_LABEL: Record<string, string> = {
@@ -22,6 +23,7 @@ const ENTITY_LABEL: Record<string, string> = {
   sales_deal: "영업 건",
   sales_deal_payment: "받은 돈",
   admin_role: "역할 표",
+  booth_short_summary: "부스 짧은 요약",
 };
 
 /** 역할 표 줄의 열쇠는 메일이라 가린 값만 보여요(설정 화면과 같은 가리기). */

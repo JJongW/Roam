@@ -4,6 +4,7 @@ import {
   groupFairs,
   homeHeadline,
   homeOthers,
+  homeUpcoming,
   monthDay,
   shortVenue,
   type FairEntry,
@@ -69,6 +70,31 @@ describe("homeOthers", () => {
     const o = homeOthers(g);
     expect(o.open.map((x) => x.fair.id)).toEqual(["o1"]);
     expect(o.ended.map((x) => x.fair.id)).toEqual(["x1", "x2"]);
+  });
+});
+
+describe("homeUpcoming (UI 27-03)", () => {
+  const up = (n: number) =>
+    groupFairs(
+      Array.from({ length: n }, (_, i) =>
+        e(
+          fair(
+            `u${i}`,
+            `2026-12-${String(10 - i).padStart(2, "0")}`,
+            "2026-12-20",
+          ),
+        ),
+      ),
+      TODAY,
+    );
+  it("여는 날이 빠른 세 곳까지만 보이고 넘치면 전체 보기를 붙인다", () => {
+    const u = homeUpcoming(up(5));
+    expect(u.shown.map((x) => x.fair.id)).toEqual(["u4", "u3", "u2"]);
+    expect(u.more).toBe(true);
+  });
+  it("세 곳 이하면 전체 보기를 붙이지 않는다", () => {
+    expect(homeUpcoming(up(3)).more).toBe(false);
+    expect(homeUpcoming(up(3)).shown).toHaveLength(3);
   });
 });
 

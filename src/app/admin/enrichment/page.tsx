@@ -8,11 +8,17 @@ import { exhibitionTrust, MAX_DRAFT_ROUNDS } from "@/lib/enrichment/review-polic
 import { enrichmentQueue, enrichmentQueueByFair } from "@/lib/admin/queues";
 import { DraftFairList } from "@/components/admin/draft-fair-list";
 import { adminPageGate } from "@/components/admin/admin-page-gate";
+import { EnrichmentViewTabs, ShortSummaryView } from "./short-summary-view";
 
-/** 검수 큐. 초안은 여기서 승인해야 booth_enrichment로 간다. */
-export default async function AdminEnrichmentPage() {
+/**
+ * 검수 큐. 초안은 여기서 승인해야 booth_enrichment로 간다.
+ * ?view=summary는 박람회별 부스 짧은 요약 목록(2026-12-11 Ted 16번 Q5: 보고, 고치고, 숨기기, short-summary-view.tsx).
+ */
+export default async function AdminEnrichmentPage({ searchParams }: { searchParams: Promise<{ view?: string }> }) {
   const blocked = await adminPageGate();
   if (blocked) return blocked;
+  const { view } = await searchParams;
+  if (view === "summary") return <ShortSummaryView />;
   const repo = await getRepository();
   const { exhibitions, exhibition } = await getAdminFairScope();
 
@@ -48,6 +54,7 @@ export default async function AdminEnrichmentPage() {
         exhibition={exhibition}
         description="자동 초안은 여기서 승인해야 부스에 반영돼요. 고친 내용은 변경 이력에 남아 다음 초안을 더 좋게 만들어요."
       />
+      <EnrichmentViewTabs current="queue" />
       <DraftFairList rows={byFair.rows} selectedId={exhibition?.id} />
       {exhibition && (
         <div className="rounded-2xl border border-border bg-card p-4">

@@ -7,7 +7,6 @@ import { RomiAvatar } from "@/components/v2/romi-avatar";
 import { BackButton } from "@/components/v2/back-button";
 import { Snackbar, useQueuedSnackbar } from "@/components/v2/snackbar";
 import { MiniMap } from "@/components/booth-v2/mini-map";
-import { InboxBell } from "@/components/inbox/inbox-bell";
 import { useAuthStore } from "@/lib/stores/auth";
 import { FLOORPLANS } from "@/lib/floorplans";
 import { dayKo, label, system } from "@/lib/copy/v1";
@@ -23,8 +22,6 @@ import {
   type MeFair,
 } from "@/lib/me/view";
 import { useMyRecords } from "./use-my-records";
-import { VerdictAskCard } from "@/components/home/verdict-ask";
-import { useEndedEntry } from "@/components/home/use-ended-entry";
 import {
   Card,
   FairGroupHead,
@@ -47,8 +44,6 @@ export function MyPage({ fairs, today }: { fairs: MeFair[]; today: string }) {
   const { snack, close, remove, show } = useHeartRemove(SCREEN.myPage);
   // 15-10 로그아웃하고 돌아오면 "로그아웃했어요"를 이 화면 스낵바로 띄운다.
   useQueuedSnackbar(show);
-  // 11-10 M6: 끝난 박람회 평가 묻기. 홈 M3과 같은 카드, 같은 "나중에 할게요" 기억.
-  const { ask, hideAsk } = useEndedEntry(fairs, today);
 
   const next = nextFair(fairs, today);
   const nextGroup = next ? hearts.find((g) => g.fair.id === next.id) : undefined;
@@ -77,10 +72,12 @@ export function MyPage({ fairs, today }: { fairs: MeFair[]; today: string }) {
           됐다. 하위 화면과 같은 뒤로 버튼(아이콘 왼쪽 16)을 두고, 바로 들어왔으면 홈으로 간다. */}
       <header className="flex h-v2-x11 items-center pl-v2-x1-5 pr-v2-x1-5 pt-safe">
         <BackButton fallbackHref="/" />
-        <h1 className="min-w-0 flex-1 truncate text-v2-t7 font-v2-bold tracking-v2-card-title">
+        {/* 27-07 A(12-12 Ted): 이름 28 굵게. 구역 머리 20, 박람회 머리 14, 부스 이름 16, 부스 번호 13 흐리게로 단계를 벌린다. */}
+        <h1 className="min-w-0 flex-1 truncate text-v2-t11 font-v2-bold tracking-v2-card-title">
           {user?.nickname ?? system.browsing}
         </h1>
-        {user && <InboxBell />}
+        {/* 종은 두지 않는다(12-11 Ted, iOS와 같이). Figma 14-01/14-03 머리의 종은 알림 설정 길이 설정과 겹쳐 뺐고,
+            웹 종이 가던 알림함은 홈 머리 종(18-01A)으로 간다. 마이페이지 종을 알림함으로 보내는 18-01B는 11-19 버린 안이다. */}
         <Link
           href="/me/settings"
           aria-label={label.settings}
@@ -94,37 +91,36 @@ export function MyPage({ fairs, today }: { fairs: MeFair[]; today: string }) {
         <p className="px-v2-x4 py-v2-x6 text-v2-t4 text-v2-fg-neutral-muted">{system.meLoading}</p>
       ) : (
         <>
-          {/* UI/로미 동행 줄(3003:4515). 사실 두 줄. */}
-          <div className="flex items-start gap-v2-x3 px-v2-x4 py-v2-x2">
-            <RomiAvatar size="md" />
-            <div className="flex min-w-0 flex-1 flex-col items-start gap-v2-x3">
-              <p className="whitespace-pre-line text-v2-t5 font-v2-medium">
-                {romiLine({
-                  next,
-                  today,
-                  heartsInNext: nextGroup?.rows.length ?? 0,
-                  heartCount,
-                  signedIn: !!user,
-                })}
-              </p>
-              {!user && (
-                <button
-                  type="button"
-                  // 지금 화면 위에 로그인 시트(5-04)를 띄운다(11-20 Ted, 페이지 이동 대신).
-                  onClick={() => useAuthStore.getState().openLogin("my_page")}
-                  className="flex h-v2-x10 items-center rounded-v2-r2 border border-v2-stroke-neutral-weak bg-v2-bg-layer-floating px-v2-x4 text-v2-t4 font-v2-bold active:bg-v2-bg-neutral-weak"
-                >
-                  {label.login}
-                </button>
-              )}
-            </div>
-          </div>
-
-          {ask && (
-            <div className="px-v2-x4 pb-v2-x3">
-              <VerdictAskCard group={ask} screen={SCREEN.myVerdict} onHide={hideAsk} />
+          {/* UI/로미 동행 줄(3003:4515). 사실 두 줄.
+              27-07 A(12-12 Ted): 로그인한 분께 다음 박람회 카드가 보일 때는 카드와 같은 말이라 뺀다. */}
+          {!(user && !empty && nextGroup) && (
+            <div className="flex items-start gap-v2-x3 px-v2-x4 py-v2-x2">
+              <RomiAvatar size="md" />
+              <div className="flex min-w-0 flex-1 flex-col items-start gap-v2-x3">
+                <p className="whitespace-pre-line text-v2-t5 font-v2-medium">
+                  {romiLine({
+                    next,
+                    today,
+                    heartsInNext: nextGroup?.rows.length ?? 0,
+                    heartCount,
+                    signedIn: !!user,
+                  })}
+                </p>
+                {!user && (
+                  <button
+                    type="button"
+                    // 지금 화면 위에 로그인 시트(5-04)를 띄운다(11-20 Ted, 페이지 이동 대신).
+                    onClick={() => useAuthStore.getState().openLogin("my_page")}
+                    className="flex h-v2-x10 items-center rounded-v2-r2 border border-v2-stroke-neutral-weak bg-v2-bg-layer-floating px-v2-x4 text-v2-t4 font-v2-bold active:bg-v2-bg-neutral-weak"
+                  >
+                    {label.login}
+                  </button>
+                )}
+              </div>
             </div>
           )}
+
+          {/* 11-10 M6 평가 묻기는 두지 않는다(12-11 Ted: "어떠셨어요"는 홈에서만, 마이페이지는 남긴 기록만, UI 27-07). */}
 
           {empty ? (
             <EmptyHearts next={next} today={today} />
@@ -137,6 +133,7 @@ export function MyPage({ fairs, today }: { fairs: MeFair[]; today: string }) {
               <SectionHead
                 title={label.heartedPlaces}
                 action={{ label: label.seeAll, href: "/me/hearts" }}
+                strong
               />
               {activeGroups.length > 0 && (
                 <div className="flex flex-col gap-v2-x3 px-v2-x4">
@@ -153,6 +150,7 @@ export function MyPage({ fairs, today }: { fairs: MeFair[]; today: string }) {
                             key={r.boothId}
                             name={r.name}
                             trailing={r.code}
+                            quietTrailing
                             href={`/booths/${r.boothId}`}
                             onRemove={() => remove(r, g.fair.slug)}
                           />
@@ -167,7 +165,7 @@ export function MyPage({ fairs, today }: { fairs: MeFair[]; today: string }) {
 
           {upcoming.length > 0 && (
             <>
-              <SectionHead title={label.upcomingFairs} />
+              <SectionHead title={label.upcomingFairs} strong />
               <div className="px-v2-x4">
                 <Card>
                   {upcoming.map((f) => (
@@ -188,7 +186,7 @@ export function MyPage({ fairs, today }: { fairs: MeFair[]; today: string }) {
 
           {visited.length > 0 && (
             <>
-              <SectionHead title={label.visited} />
+              <SectionHead title={label.visited} strong />
               <div className="px-v2-x4">
                 <Card>
                   {visited.map((g) => {
@@ -229,7 +227,7 @@ function NextFairCard({ group }: { group: FairGroup }) {
     <div className="px-v2-x4 pt-v2-x2">
       <Link
         href={`/me/hearts/${fair.slug}`}
-        className="flex flex-col gap-v2-x3 rounded-v2-r4 border border-v2-stroke-neutral-muted bg-v2-bg-layer-floating p-v2-x4 active:bg-v2-bg-neutral-weak"
+        className="flex flex-col gap-v2-x3 rounded-v2-r4 bg-v2-bg-neutral-muted p-v2-x4 active:bg-v2-bg-neutral-weak-pressed"
       >
         {fp && <MiniMap floorplan={fp} codes={codes} mode="heart" />}
         <div className="flex items-center gap-v2-x3">
@@ -257,7 +255,7 @@ function EmptyHearts({ next, today }: { next: MeFair | null; today: string }) {
   const on = new Set([1, 8, 12]);
   return (
     <div className="flex flex-col gap-v2-x4 px-v2-x4 pt-v2-x2">
-      <div className="flex flex-col gap-v2-x3 rounded-v2-r4 border border-v2-stroke-neutral-muted bg-v2-bg-layer-floating p-v2-x4">
+      <div className="flex flex-col gap-v2-x3 rounded-v2-r4 bg-v2-bg-neutral-muted p-v2-x4">
         <div aria-hidden className="grid grid-cols-5 gap-v2-x1-5 rounded-v2-r1 border-2 border-v2-stroke-neutral-weak bg-v2-bg-layer-default p-v2-x3">
           {Array.from({ length: 15 }, (_, i) => (
             <span

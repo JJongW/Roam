@@ -9,7 +9,7 @@
 // 알리는 글은 찍는다(2026-11-18 브랜드 검토).
 // 기능이 아직 없는 것은 약속하지 않는다(브랜드 규칙 §4 "확인되지 않았으면 된다고 약속하지 않는다").
 
-import { euroRo, iGa, iyeyo } from "./josa";
+import { eulReul, eunNeun, euroRo, iGa, iyeyo } from "./josa";
 
 export const romi = {
   /** 3-01 "A홀이에요, 같이 둘러봐요" */
@@ -32,8 +32,18 @@ export const romi = {
   whereFound: (name: string, place: string) =>
     place ? `‘${name}’ 근처시군요. ${iyeyo(place)}` : `‘${name}’ 근처시군요`,
   whereNotFound: "그 이름의 부스를 찾지 못했어요",
-  /** 7-05 장소 답(편의시설). 이 박람회 지도에 있는 것만 칩으로 묻는다. */
-  facilityMarked: (facility: string) => `${facility} 자리를 지도에 표시해 뒀어요`,
+  /**
+   * 7-05 장소 답(편의시설) 제목. "카페는 A홀, ‘하루종이’ 옆이에요". iOS `V1Copy.Romi.facilityNear`와 같은 문장.
+   * 홀은 홀이 여럿인 도면에서만 붙인다. 홀도 옆 부스도 모르면 "카페를 지도에 표시해 뒀어요".
+   */
+  facilityNear: (facility: string, hall?: string, near?: string) => {
+    const place = [hall, near ? `‘${near}’ 옆` : undefined].filter(Boolean).join(", ");
+    return place
+      ? `${facility}${eunNeun(facility)} ${iyeyo(place)}`
+      : `${facility}${eulReul(facility)} 지도에 표시해 뒀어요`;
+  },
+  /** 7-05 답 둘째 줄. iOS `facilityCount`와 같음. */
+  facilityCount: (n: number) => (n > 1 ? `지도에 ${n}곳 표시해 뒀어요.` : "지도에 표시해 뒀어요."),
   // UI 9 길 안내(11-11: 선은 한 번, 위치는 근처 부스 이름으로 묻기, 다음 한 곳씩)
   /** 9-01 */
   routeWhereTo: "어디로 가실까요?",
@@ -265,6 +275,10 @@ export const label = {
   /** 6-10 목록 제목. "다녀왔어요"는 버튼에만 쓴다. */
   visitedList: "다녀온 기록",
   events: "이벤트",
+  /** 27-11 A 부스 상세 브랜드 소개 아래 머리(헤더 제안 그대로, 12-12 Ted A) */
+  boothEvents: "이 부스 이벤트",
+  /** 지난 이벤트 줄(흐리게 그리고 화면 읽기에만 읽힌다) */
+  eventEnded: "끝남",
   standing: "상시",
   otherFairs: "다른 박람회에서 만난 곳",
   welcomeKit: "웰컴 키트",
@@ -305,6 +319,19 @@ export const label = {
   arrived: "도착했어요",
   goTogether: "같이 가요",
   noThanks: "괜찮아요",
+  /**
+   * UI 27-08 A(12-12 Ted) 편의시설 카드 아래 줄: "A홀, 출입구에서 걸어서 1분쯤". iOS `V1Copy.Label.facilitySub`.
+   * 홀이 하나면 홀 이름을 빼고, 축척이 없어 분을 모르면 걸음 말을 뺀다(숫자를 지어내지 않는다). 둘 다 없으면 줄이 없다.
+   * 걸음 말은 늘 "출입구에서"와 같이 쓴다(12-12 브랜드 검토).
+   */
+  facilitySub: (hall?: string, minutes?: number) => {
+    const parts = [hall, minutes ? `출입구에서 걸어서 ${minutes}분쯤` : undefined].filter(Boolean);
+    return parts.length ? parts.join(", ") : undefined;
+  },
+  /** 27-08 A 카드 넘김 "1 / 2" */
+  pageOf: (i: number, n: number) => `${i} / ${n}`,
+  /** 7-05 로미 줄 답의 둘째 단추. 로미 시트를 다시 연다(iOS `V1Copy.Label.askOther`). */
+  askOther: "다른 것 묻기",
   // UI 12
   // UI 8 둘러보기
   browse: "둘러보기",
