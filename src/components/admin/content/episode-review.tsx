@@ -6,16 +6,18 @@ import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { toast } from "sonner";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { api, ApiClientError } from "@/lib/api/client";
 import { GATE_LABEL, type BrandChip, type Verdict } from "@/lib/card-news/review";
 import { publishRoute } from "@/lib/card-news/approval";
 import { kstDay, kstTime } from "@/lib/card-news/calendar";
+import { fromKstInput } from "@/lib/card-news/model";
 import { IgLinkCard, type IgPostOption } from "@/components/admin/content/ig-link-card";
 import { cn } from "@/lib/utils";
 
 // 카드뉴스 뷰의 편 하나(2026-12-13 다시 짬). Ted가 "이 편을 지금 올려도 되나"를 한 칸에서 본다:
 // 실제 장 전부(가로로 넘기는 썸네일, 누르면 원본), 캡션 전문, 올릴 시각, 브랜드마다 확답과 허락 문 결과, 결론 한 줄과 승인 버튼 하나.
-// 상태를 손으로 고치는 칸은 없다. Ted가 직접 누를 일은 "앱으로 직접 올렸어요" 하나뿐이다.
+// 상태를 손으로 고치는 칸은 없다. Ted가 직접 누를 일은 올릴 시각 정하기(2026-12-14)와 "앱으로 직접 올렸어요"뿐이다.
 
 export interface EpisodeReviewProps {
   episodeId: string;
@@ -167,12 +169,13 @@ export function EpisodeReview(p: EpisodeReviewProps) {
           <span className="text-xs font-bold text-muted-foreground">{p.label}</span>
           <h3 className="text-lg font-bold">{p.title}</h3>
         </div>
-        <div className="text-right">
-          <span className="block text-xs text-muted-foreground">올릴 시각</span>
-          <strong className={cn("text-lg font-extrabold tabular-nums", !p.plannedAt || p.plannedTentative ? "text-destructive" : "")}>
-            {p.plannedAt ? (p.plannedTentative ? `${whenLong(p.plannedAt).split(" ")[0]} 제안, 시각 미정` : whenLong(p.plannedAt)) : "기록 없음"}
-          </strong>
-        </div>
+        <PlannedAtField
+          episodeId={p.episodeId}
+          plannedAt={p.plannedAt}
+          tentative={p.plannedTentative}
+          approved={!!p.approval}
+          editable={p.verdict.state !== "posted"}
+        />
       </div>
 
       <p className={cn("rounded-xl px-4 py-3 text-sm font-bold", VERDICT_TONE[p.verdict.state])} role="status">
@@ -342,5 +345,78 @@ export function EpisodeReview(p: EpisodeReviewProps) {
         </div>
       )}
     </Card>
+  );
+}
+
+/**
+ * 편 카드 오른쪽 위 "올릴 시각". 보기와 고치기(2026-12-14). 시각은 KST로 고르고 보인다.
+ * 저장은 편 고치기 API의 plan 동작이다(관리자 edit 권한, 시각 미정을 풀고 올릴 시각 정함으로).
+ * 승인은 승인한 올릴 시각을 품어서(0086) 시각을 바꾸면 그 승인은 지금 것이 아니게 되고 다시 승인해야 한다.
+ */
+function PlannedAtField(p: { episodeId: string; plannedAt: string | null; tentative: boolean; approved: boolean; editable: boolean }) {
+  const router = useRouter();
+  const [editing, setEditing] = useState(false);
+  const [day, setDay] = useState("");
+  const [time, setTime] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  function startEdit() {
+    setDay(p.plannedAt ? kstDay(p.plannedAt) : "");
+    // 시각 미정의 12:00은 자리값이라 시각 칸은 비워 둔다.
+    setTime(p.plannedAt && !p.tentative ? kstTime(p.plannedAt) : "");
+    setEditing(true);
+  }
+
+  const next = day && time ? fromKstInput(`${day}T${time}`) : null;
+  const unchanged = !!next && !!p.plannedAt && !p.tentative && Date.parse(next) === Date.parse(p.plannedAt);
+
+  async function save() {
+    if (!next || unchanged) return;
+    setSaving(true);
+    try {
+      await api.post(`/api/admin/tasks/card-news/${p.episodeId}`, { action: "plan", plannedAt: next });
+      toast.success(p.approved ? "올릴 시각을 바꿨어요. 시각이 바뀌어 다시 승인해 주세요" : "올릴 시각을 정했어요");
+      setEditing(false);
+      router.refresh();
+    } catch (e) {
+      toast.error(e instanceof ApiClientError ? e.error.message : "올릴 시각을 저장하지 못했어요");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (editing) {
+    return (
+      <div className="grid justify-items-end gap-1.5">
+        <span className="text-xs text-muted-foreground">올릴 시각(한국 시각)</span>
+        <div className="flex flex-wrap justify-end gap-1.5">
+          <Input type="date" className="w-auto" aria-label="올릴 날짜" value={day} onChange={(e) => setDay(e.target.value)} />
+          <Input type="time" className="w-auto" aria-label="올릴 시각" step={60} value={time} onChange={(e) => setTime(e.target.value)} />
+        </div>
+        {p.approved && <span className="text-xs font-semibold text-destructive">시각을 바꾸면 승인이 풀려요. 다시 승인해 주세요.</span>}
+        <div className="flex gap-1.5">
+          <Button size="sm" variant="ghost" onClick={() => setEditing(false)} disabled={saving}>
+            취소
+          </Button>
+          <Button size="sm" onClick={save} disabled={!next || unchanged || saving}>
+            저장
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="grid justify-items-end">
+      <span className="text-xs text-muted-foreground">올릴 시각</span>
+      <strong className={cn("text-lg font-extrabold tabular-nums", !p.plannedAt || p.tentative ? "text-destructive" : "")}>
+        {p.plannedAt ? (p.tentative ? `${whenLong(p.plannedAt).split(" ")[0]} 제안, 시각 미정` : whenLong(p.plannedAt)) : "기록 없음"}
+      </strong>
+      {p.editable && (
+        <button type="button" className="text-xs font-semibold text-primary hover:underline" onClick={startEdit}>
+          {p.plannedAt && !p.tentative ? "시각 바꾸기" : "시각 정하기"}
+        </button>
+      )}
+    </div>
   );
 }

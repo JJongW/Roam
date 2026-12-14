@@ -9,6 +9,9 @@
  * `ig-publish`에 올리고 Graph API로 게시한다. 결정 근거:
  * docs/decisions/2026-10-14_instagram-auto-publish.md
  *
+ * `--publish`가 끝나면 --episode와 상관없이 수집 표(ig_media_snapshot, 0088)에 숫자 없는 기본 줄을 남긴다. 관리자 > 콘텐츠의
+ * 인스타 게시물 잇기 목록에 다음 날 수집을 기다리지 않고 바로 뜨게 하려는 것(docs/decisions/2026-12-14_인스타-게시물-잇기-수집-전에도.md).
+ *
  * `--episode <박람회 slug>:<번호>`를 붙이면 실제 게시가 끝난 뒤 그 카드뉴스 편(0084)을 올림으로 표시한다.
  * 드라이런과 --check에선 편이 있는지 읽기만 한다. --check, --preview, --publish는 드라이런(--check), 허락 문, 미리보기 결과를
  * 그 편의 검사 기록(card_news_check, 0092)에 한 줄씩 남긴다. 기본 드라이런은 아무 데도 쓰지 않는다.
@@ -181,6 +184,22 @@ const code = await runPublishCli(process.argv.slice(2), {
         return { ok: false, reason: e instanceof Error ? e.message : String(e) };
       }
     },
+  },
+  // 게시 직후 수집 표(0088)에 숫자 없는 기본 줄. 관리자 잇기 목록에 바로 뜨게 한다. cron이 다른 fetched_at으로 숫자 줄을 쌓는다.
+  recordPost: async (post) => {
+    const { createSupabaseInsightsStore } = await import("@/lib/instagram/insights-store");
+    const { stubSnapshot } = await import("@/lib/instagram/insights");
+    const db = createClient(
+      need("NEXT_PUBLIC_SUPABASE_URL", process.env.NEXT_PUBLIC_SUPABASE_URL),
+      need("SUPABASE_SERVICE_ROLE_KEY", process.env.SUPABASE_SERVICE_ROLE_KEY),
+    );
+    const now = Date.now();
+    const row = stubSnapshot(
+      { id: post.mediaId, timestamp: post.timestamp ?? new Date(now).toISOString(), media_type: "CAROUSEL_ALBUM", permalink: post.permalink, caption: post.caption },
+      now,
+    );
+    await createSupabaseInsightsStore(db).addMediaSnapshots([row]);
+    return { ok: true };
   },
   // --preview. 인스타 API는 부르지 않는다. 비공개 버킷에 올리고 편의 미리보기 한 줄을 덮어쓴다.
   preview: {

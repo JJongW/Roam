@@ -59,7 +59,7 @@ export interface CliDeps {
   readText(path: string): Promise<string>;
   /** 공개 URL로 올리고 URL을 돌려준다. 드라이런에선 부르지 않는다. */
   upload(key: string, bytes: Uint8Array): Promise<string>;
-  publish(input: { imageUrls: string[]; caption: string; locationId?: string }): Promise<{ mediaId: string; permalink?: string }>;
+  publish(input: { imageUrls: string[]; caption: string; locationId?: string }): Promise<{ mediaId: string; permalink?: string; timestamp?: string }>;
   /** 게시 직전까지만(--check). 캐러셀 컨테이너가 FINISHED면 돌아온다. */
   prepare(input: { imageUrls: string[]; caption: string; locationId?: string }): Promise<{ creationId: string; itemCount: number }>;
   /** y/n 확인. --yes면 부르지 않는다. */
@@ -107,6 +107,11 @@ export interface CliDeps {
   checkLog?: {
     record(ref: string, entry: Omit<CheckEntry, "source">): Promise<{ ok: true } | { ok: false; reason: string }>;
   };
+  /**
+   * 게시 직후 수집 표(ig_media_snapshot, 0088)에 숫자 없는 기본 줄을 남긴다. --episode가 없어도 부른다 — 관리자 > 콘텐츠의
+   * 인스타 게시물 잇기 목록에 다음 날 수집을 기다리지 않고 바로 뜨게 하려는 것. 실패해도 게시는 끝났으니 경고만 찍는다.
+   */
+  recordPost?(post: { mediaId: string; permalink?: string; timestamp?: string; caption: string }): Promise<{ ok: true } | { ok: false; reason: string }>;
 }
 
 /**
@@ -316,13 +321,26 @@ export async function runPublishCli(argv: string[], deps: CliDeps): Promise<numb
   out(`게시했어요: ${res.permalink ?? `media ${res.mediaId}`}`);
   // 게시 결과 기록(한 줄 JSON). 승인 없이 올렸는지 나중에 찾을 수 있게 남긴다.
   out(`게시 기록: ${JSON.stringify({ mediaId: res.mediaId, episode: args.episode ?? null, approval })}`);
+  let listed = false;
+  if (deps.recordPost) {
+    const r = await deps.recordPost({ mediaId: res.mediaId, permalink: res.permalink, timestamp: res.timestamp, caption }).catch((e: unknown) => ({
+      ok: false as const,
+      reason: e instanceof Error ? e.message : String(e),
+    }));
+    listed = r.ok;
+    if (!r.ok) out(`! 수집 표에 게시물 줄을 남기지 못했어요: ${r.reason}. 관리자 잇기 칸에 media ${res.mediaId}나 게시물 주소를 넣어 이을 수 있어요`);
+  }
   if (args.episode !== undefined && deps.episode) {
     // 게시는 이미 됐다. 표시에 실패해도 게시를 실패로 돌리지 않고 어드민에서 누르라고 알린다.
     const marked = await deps.episode.markPosted(args.episode, res);
     out(marked.ok ? marked.line : `! 편을 올림으로 표시하지 못했어요: ${marked.reason}. 어드민 할 일 > 카드뉴스에서 눌러 주세요`);
   } else {
-    // 편 없이 올린 게시물은 성과가 행사에 붙지 않는다. 다음 수집(매일 13시 30분) 뒤 어드민에서 이을 수 있다.
-    out("--episode 없이 올려서 카드뉴스 편과 잇지 않았어요. 다음 날 수집 뒤 관리자 > 콘텐츠에서 편을 골라 인스타 게시물 잇기로 이어 주세요");
+    // 편 없이 올린 게시물은 성과가 행사에 붙지 않는다. 기본 줄을 남겼으면 바로, 아니면 주소나 media id로 어드민에서 잇는다.
+    out(
+      listed
+        ? "--episode 없이 올려서 카드뉴스 편과 잇지 않았어요. 관리자 > 콘텐츠에서 편의 인스타 게시물 잇기 목록에 바로 보여요"
+        : `--episode 없이 올려서 카드뉴스 편과 잇지 않았어요. 관리자 > 콘텐츠의 인스타 게시물 잇기에 ${res.permalink ?? `media ${res.mediaId}`}를 넣어 이어 주세요`,
+    );
   }
   return 0;
 }

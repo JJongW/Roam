@@ -86,6 +86,30 @@ export function captionHead(caption: string | null | undefined): string | null {
   return first.length > 60 ? `${first.slice(0, 59)}…` : first;
 }
 
+/** Graph가 주는 게시물 한 개(/me/media, /{media-id}의 fields). */
+export type IgMediaItem = { id: string; timestamp: string; media_type?: string; permalink?: string; caption?: string };
+
+/**
+ * 게시 직후(ig:publish --publish)나 수집 전 잇기에서 남기는 기본 줄. 숫자 칸은 비워 둔다(지어내지 않는다).
+ * 표의 키가 (media_id, fetched_at)이라 cron이 나중에 다른 fetched_at으로 숫자 줄을 쌓아도 겹치거나 덮지 않는다.
+ * 숫자가 없어 hasMetrics가 거짓이므로 24시간, 7일, 마지막 값 고르기에도 들어가지 않는다.
+ */
+export function stubSnapshot(item: IgMediaItem, nowMs: number): IgMediaSnapshot {
+  const posted = Date.parse(item.timestamp);
+  const postedMs = Number.isNaN(posted) ? nowMs : posted;
+  return {
+    mediaId: item.id,
+    fetchedAt: new Date(nowMs).toISOString(),
+    postedAt: new Date(postedMs).toISOString(),
+    mediaType: item.media_type ?? null,
+    permalink: item.permalink ?? null,
+    captionHead: captionHead(item.caption),
+    ageHours: Math.max(0, Math.round((nowMs - postedMs) / 36e5)),
+    metrics: {},
+    insightsError: null,
+  };
+}
+
 export type GraphGet = (path: string, params?: Record<string, string>) => Promise<unknown>;
 
 /**
@@ -123,8 +147,13 @@ export function needsRead(postedAt: string, lastFetchedAt: string | undefined, n
   return nowMs - Date.parse(lastFetchedAt) >= (WEEKLY_HOURS - 1) * 36e5;
 }
 
-type MediaItem = { id: string; timestamp: string; media_type?: string; permalink?: string; caption?: string };
-type MediaPage = { data?: MediaItem[]; paging?: { cursors?: { after?: string }; next?: string } };
+type MediaItem = IgMediaItem;
+export type MediaPage = { data?: MediaItem[]; paging?: { cursors?: { after?: string }; next?: string } };
+
+/** /me/media 한 번에 받는 수와 넘기는 쪽 수 상한. 수집과 주소로 찾기가 같이 쓴다. */
+export const MEDIA_PAGE_SIZE = 50;
+export const MEDIA_MAX_PAGES = MAX_PAGES;
+export const MEDIA_FIELDS = "id,timestamp,media_type,permalink,caption";
 
 export interface CollectResult {
   followers: number;
@@ -155,8 +184,8 @@ export async function collectInsights({
   let after: string | undefined;
   for (let page = 0; page < MAX_PAGES; page++) {
     const res = (await get("/me/media", {
-      fields: "id,timestamp,media_type,permalink,caption",
-      limit: "50",
+      fields: MEDIA_FIELDS,
+      limit: String(MEDIA_PAGE_SIZE),
       ...(after ? { after } : {}),
     })) as MediaPage;
     const data = res.data ?? [];
@@ -278,10 +307,17 @@ export function rowsFromSnapshotFile(raw: unknown, byPermalink: Map<string, stri
 /** 24시간 값은 게시 뒤 24~72시간, 7일 값은 168~216시간 사이 첫 읽기. 그 안에 읽은 게 없으면 없음(가까운 값으로 메우지 않는다). */
 export const POINT_WINDOW_HOURS = 48;
 
+/**
+ * 숫자가 하나라도 있는 읽기인가. 게시 직후나 잇기 때 남기는 기본 줄(stubSnapshot)은 숫자가 없어 24시간, 7일, 마지막 값으로 고르지 않는다.
+ */
+export function hasMetrics(s: IgMediaSnapshot): boolean {
+  return !s.insightsError && IG_METRICS.some((k) => typeof s.metrics[k] === "number");
+}
+
 export function pointAt(snaps: IgMediaSnapshot[], hours: number): IgMediaSnapshot | null {
   return (
     snaps
-      .filter((s) => !s.insightsError && s.ageHours >= hours && s.ageHours < hours + POINT_WINDOW_HOURS)
+      .filter((s) => hasMetrics(s) && s.ageHours >= hours && s.ageHours < hours + POINT_WINDOW_HOURS)
       .sort((a, b) => a.ageHours - b.ageHours)[0] ?? null
   );
 }
@@ -294,7 +330,7 @@ export interface IgPostView {
   captionHead: string | null;
   at24h: IgMediaSnapshot | null;
   at7d: IgMediaSnapshot | null;
-  /** 지표를 읽은 마지막 줄. */
+  /** 지표 숫자가 있는 마지막 줄(기본 줄과 실패 줄은 뺀다). */
   latest: IgMediaSnapshot | null;
   /** 마지막 읽기가 실패였으면 그 이유. */
   lastError: string | null;
@@ -308,7 +344,7 @@ export function postViews(snaps: IgMediaSnapshot[]): IgPostView[] {
     .map(([mediaId, list]) => {
       const sorted = [...list].sort((a, b) => a.fetchedAt.localeCompare(b.fetchedAt));
       const newest = sorted[sorted.length - 1];
-      const okRows = sorted.filter((s) => !s.insightsError);
+      const okRows = sorted.filter(hasMetrics);
       return {
         mediaId,
         postedAt: newest.postedAt,
