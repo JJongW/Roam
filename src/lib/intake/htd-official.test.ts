@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   buildHtdBrandsFile,
+  carryHtdPreviousNames,
+  htdPavilionKeyTail,
+  pickHtdPavilionLine,
   normalizeHtdInstagram,
   pickHtdCategory,
   pickHtdInstagram,
@@ -91,21 +94,89 @@ describe("buildHtdBrandsFile", () => {
       },
     });
   });
-  it("주최 시험 계정과 기획 공간은 빼고, 대표 브랜드가 많은 기관관은 다른 이름을 넣지 않는다", () => {
+  it("주최 시험 계정과 기획 공간은 빼고, 대표 브랜드가 많은 줄은 다른 이름을 넣지 않는다. 홍콩관만 브랜드로 푼다", () => {
     const { file, excluded } = buildHtdBrandsFile({
       ...base,
       details: new Map(),
       rows: [
         row({ id: "exh-1", exhibitorName: "홈테이블데코페어", companyName: "RX KOREA 테스트 계정" }),
         row({ id: "exh-2", exhibitorName: "홈·테이블데코페어 x 더 메종", companyName: "홈·테이블데코페어 x 더 메종" }),
-        row({ id: "exh-3", exhibitorName: "홍콩무역발전국", companyName: "HKTDC", representedBrands: ["A", "B", "C", "D"] }),
+        row({ id: "exh-3", exhibitorName: "홍콩무역발전국: A, B", companyName: "HKTDC", representedBrands: ["A", "B", "C", "D"] }),
         row({ id: "exh-4", exhibitorName: "하이브코리아", companyName: "하이브코리아", representedBrands: ["브루클린"] }),
+        row({ id: "exh-5", exhibitorName: "위켄즈", companyName: "위켄즈", representedBrands: ["Bitossi", "Kaan", "Nendo", "Vesta"] }),
       ],
     });
     expect(excluded.map((e) => e.why)).toEqual(["주최 측 시험 계정", "주최 측 기획 공간"]);
-    expect(file.brands.map((b) => [b.name, b.aliases])).toEqual([
-      ["홍콩무역발전국", undefined],
-      ["하이브코리아", ["브루클린"]],
+    expect(file.brands.map((b) => [b.key, b.name, b.aliases])).toEqual([
+      ["htd-3", "홍콩무역발전국: A, B", undefined],
+      ["htd-3-a", "A", undefined],
+      ["htd-3-b", "B", undefined],
+      ["htd-3-c", "C", undefined],
+      ["htd-3-d", "D", undefined],
+      ["htd-4", "하이브코리아", ["브루클린"]],
+      ["htd-5", "위켄즈", undefined],
+    ]);
+  });
+  it("홍콩관 브랜드는 공동관 소개의 그 브랜드 줄만 소개로, 분류는 공동관 것", () => {
+    const { file } = buildHtdBrandsFile({
+      ...base,
+      details: new Map(),
+      rows: [
+        row({
+          id: "exh-8e0dbbed-x",
+          organisationGuid: "org-hk",
+          exhibitorName: "홍콩무역발전국: Zentury, T STAMP, Bombol",
+          companyName: "HKTDC 홍콩무역발전국",
+          representedBrands: ["Zentury", "T STAMP", "Bombol"],
+          exhibitorDescription: "11개 브랜드\n• T Stamp: 셀프인킹 스탬프\n• Zentury Group: 본차이나 테이블웨어 세트\n상담을 지원합니다.",
+          exhibitorFilters: { 카테고리: { lvl0: ["1:1: HOMEDECO & LIFESTYLE"] } },
+        }),
+      ],
+    });
+    const [, zentury, tstamp, bombol] = file.brands;
+    expect(zentury).toEqual({
+      key: "htd-8e0dbbed-zentury",
+      name: "Zentury",
+      aliases: ["Zentury Group"],
+      intro: { text: "Zentury Group: 본차이나 테이블웨어 세트", status: "collected", source: "https://www.hometabledeco.com/x/directory_detail.org-hk.html" },
+      category: "HOMEDECO & LIFESTYLE",
+    });
+    expect(tstamp.aliases).toEqual(["T Stamp"]);
+    expect(tstamp.intro?.text).toBe("T Stamp: 셀프인킹 스탬프");
+    expect(bombol).toEqual({ key: "htd-8e0dbbed-bombol", name: "Bombol", category: "HOMEDECO & LIFESTYLE" });
+  });
+});
+
+describe("홍콩관 도우미", () => {
+  it("key 꼬리는 영문 소문자와 숫자", () => {
+    expect(htdPavilionKeyTail("Römer & Bechtel")).toBe("romer-bechtel");
+    expect(htdPavilionKeyTail("ditto ditto")).toBe("ditto-ditto");
+  });
+  it("소개 줄은 이름이 같거나 그 이름으로 시작할 때만", () => {
+    expect(pickHtdPavilionLine("• CAMEL: 보온병", "CAMEL")).toEqual({ label: "CAMEL", text: "보온병" });
+    expect(pickHtdPavilionLine("• CAMELIA: 꽃", "CAMEL")).toBeNull();
+    expect(pickHtdPavilionLine(null, "CAMEL")).toBeNull();
+  });
+});
+
+describe("carryHtdPreviousNames", () => {
+  const file = (brands: { key: string; name: string; aliases?: string[] }[]) => ({
+    version: "brands.v1" as const,
+    exhibitionSlug: "hometabledeco-2026",
+    source: { url: "https://www.hometabledeco.com/", collectedAt: "2026-12-14" },
+    brands,
+  });
+  it("같은 key가 이름을 바꾸면 지난 이름을 aliases에 남기고, 명단에서 빠진 줄은 지우지 않는다", () => {
+    const { file: next, renamed, kept } = carryHtdPreviousNames(
+      file([{ key: "htd-3d47e6c4", name: "디에스피 이노베이션", aliases: ["VERNOX"] }, { key: "htd-new", name: "새 브랜드" }]),
+      file([{ key: "htd-3d47e6c4", name: "베르녹스" }, { key: "htd-gone", name: "빠진 곳" }]),
+    );
+    expect(renamed).toEqual([{ key: "htd-3d47e6c4", from: "베르녹스", to: "디에스피 이노베이션" }]);
+    expect(kept.map((b) => b.key)).toEqual(["htd-gone"]);
+    expect(next.brands.map((b) => [b.key, b.aliases])).toEqual([
+      ["htd-3d47e6c4", ["VERNOX", "베르녹스"]],
+      ["htd-new", undefined],
+      ["htd-gone", undefined],
     ]);
   });
 });

@@ -3,7 +3,7 @@
   "exhibitionSlug": "hometabledeco-2026",
   "source": {
     "url": "https://www.hometabledeco.com/ko-kr/program/exhibitor_directory.html",
-    "collectedAt": "2026-12-02",
+    "collectedAt": "2026-12-14",
     "note": "홈테이블데코페어 2026 공식 참가업체 디렉터리(RX 위젯의 공개 Algolia 명단과 공개 상세). 소개는 업체가 디렉터리에 쓴 원문 그대로예요. 인스타와 웹사이트는 디렉터리에 적힌 것만 넣었어요. 부스 번호는 배치도 전 값이라 원본 기록(data/intake/_review/hometabledeco-2026.json)에만 남겼어요"
   },
   "brands": [
@@ -166,6 +166,10 @@
       "category": "TOTAL LIVING & INTERIOR"
     },
     {
+      "key": "htd-0ad00a00",
+      "name": "갤러리 아라"
+    },
+    {
       "key": "htd-0babc0b2",
       "name": "꽁떼르씨엘",
       "instagramUrl": "https://www.instagram.com/conte.de.leciel/",
@@ -187,6 +191,17 @@
         "text": "에르흐스 \n본사 : 주식회사 보리홈\n대표 : 박영미\n설립일 : 2016년 5월 2일\n주소 : 경기도 용인시 처인구 원삼면 죽양대로1626번길 58\n웹사이트 : www.erkhes.co.kr\n인스타그램 : https://www.instagram.com/erkhes_official/\n메인 아이템 : 캐시미어 100% 머플러‧장갑‧모자‧옷 등, 오가닉 100% 울 양말‧숄‧블랭킷 등",
         "status": "collected",
         "source": "https://www.hometabledeco.com/ko-kr/program/exhibitor_directory/directory_detail.org-26bf29de-6d5f-4293-8857-f29cdd15fe6a.html"
+      },
+      "category": "HOMEDECO & LIFESTYLE"
+    },
+    {
+      "key": "htd-0d2833ab",
+      "name": "갤러리포인트",
+      "instagramUrl": "https://www.instagram.com/point_by_gallerypoint/",
+      "intro": {
+        "text": "갤러리포인트는 국내 신진 작가들의 개성 있는 작품과 감각적인 아트상품을 소개하는 라이프스타일 갤러리입니다.\n\n다양한 젊은 작가들의 독창적인 시선과 색채, 개성이 담긴 일러스트 작품을 비롯해 포스터, 아트 프린트 등 일상 공간을 특별하게 만들어 주는 다양한 상품을 선보입니다. 또한 도자기 및 테이블웨어를 통해 예술이 일상 속에 자연스럽게 스며드는 경험을 제안합니다.\n\n갤러리포인트는 새로운 감각과 가능성을 지닌 젊은 작가들을 소개하고, 더 많은 사람들이 부담 없이 예술을 접하고 소장할 수 있는 기회를 만들어 가고자 합니다.\n\n작품을 감상하는 즐거움부터 나만의 공간을 꾸미는 즐거움까지, 갤러리포인트에서 예술과 일상이 만나는 특별한 순간을 경험해 보세요",
+        "status": "collected",
+        "source": "https://www.hometabledeco.com/ko-kr/program/exhibitor_directory/directory_detail.org-945b6b47-d67f-40df-a463-3fd137ea8d28.html"
       },
       "category": "HOMEDECO & LIFESTYLE"
     },
@@ -235,6 +250,10 @@
       },
       "category": "HOMEDECO & LIFESTYLE",
       "participationType": "개인(디자이너/작가)"
+    },
+    {
+      "key": "htd-0f33d5f8",
+      "name": "Xinle Huabao Plastic Products Co., Ltd."
     },
     {
       "key": "htd-10a59f5a",
@@ -737,9 +756,10 @@
       "key": "htd-27e1b1e6",
       "name": "템퍼",
       "company": "스마일갤러리",
-      "websiteUrl": "https://kr.tempur.com/",
+      "instagramUrl": "https://www.instagram.com/tempur_songpa/",
+      "websiteUrl": "https://blog.naver.com/tempur_songpa",
       "intro": {
-        "text": "TEMPUR®는 더 나은 수면을 지향합니다.\n이 목표는 오랜 기간의 연구에 걸쳐 NASA의 발명품을 템퍼의 소재로 완성시킨 스웨덴 과학자들에 의해서 시작된 것이며,\n템퍼사의 설립자로 하여금 템퍼의 소재를 전세계인들이 사용할 수 있는 매트리스로 만들게끔 한 원동력이 되었습니다.\n그리고 이는 오늘날의 우리가 수면의 방법을 끊임없이 변화시킬 새롭고 향상된 제품들을 창조하도록 이끄는 열정입니다.\nTEMPUR®는 제품의 품질관을 지향합니다.\n현재까지도 이 생산 기술은 손가락으로 꼽을 정도의 사람들만이 아는 극비의 공식으로 관리됩니다.\n최적의 상태로 제품의 품질을 일정하게 유지하기 위해 미국과 덴마크의 자사 공장에서만 생산되어지고 있습니다.\n우리는 자사의 제품 라인을 직접 관리하기 때문에 매트리스와 베개의 높은 품질을 보장합니다.\nTEMPUR®는 어떠한 경우에도 공정하고 정당한 방법을 지향합니다.\n우리는 전통적인 스프링 방식에서 완전히 벗어나 당시 알려지지 않았던 새로운 소재를 바탕으로 매트리스를 완성시켰습니다.\nTEMPUR®는 템퍼의 가격정책을 보장하기 위해 노력합니다.\n고객이 어디에서 제품을 구매하던 단지 저가격으로 인한 구매 입력을 받지 않도록 노력합니다.\n우리는",
+        "text": "좋은 잠을 넘어, 더 나은 삶의 휴식으로.\n템퍼(TEMPUR)는 NASA가 인정하고 우주재단에서 인증한, 유일한 매트리스 브랜드입니다.\n템퍼만의 혁신적인 소재는 신체의 굴곡에 따라 부드럽게 반응하며 몸 전체를 섬세하게 감싸고, 체압을 효과적으로 분산시켜 편안하고 안정적인 수면 환경을 제공합니다. 마치 무중력 상태에 있는 듯한 편안함으로 일상에 깊이 있는 휴식을 선사합니다. 매트리스와 베개를 비롯해 모션베드, 침대 프레임까지 다양한 제품 라인업을 통해 뛰어난 기능성과 세련된 디자인의 조화를 선보이며 침실을 단순한 수면 공간을 넘어 온전한 휴식과 여유를 누리는 프리미엄 라이프스타일 공간으로 완성합니다. 더 나은 휴식과 삶의 가치를 제안하는 브랜드 템퍼.\n이번 홈테이블데코페어에서 템퍼만의 독보적인 기술력과 차별화된 편안함 그리고 프리미엄 라이프스타일을 직접 경험해 보시기 바랍니다. 템퍼 코리아 인증 공식 매장, 템퍼 라운지 송파점에서 템퍼의 특별한 가치를 만나보세요.",
         "status": "collected",
         "source": "https://www.hometabledeco.com/ko-kr/program/exhibitor_directory/directory_detail.org-5c20424b-fa16-4e0d-aa12-b6732be7031c.html"
       },
@@ -896,6 +916,10 @@
       "category": "HOMEDECO & LIFESTYLE"
     },
     {
+      "key": "htd-34d5fd68",
+      "name": "HENGSHUI DAHAN TEXTILES CO.,LTD."
+    },
+    {
       "key": "htd-351e90a5",
       "name": "헬레닉와인",
       "company": "헬레닉셀러",
@@ -950,6 +974,9 @@
       "key": "htd-374372a0",
       "name": "비카부카",
       "company": "디바이포",
+      "aliases": [
+        "BIKABUKA"
+      ],
       "instagramUrl": "https://www.instagram.com/bikabuka.official/",
       "websiteUrl": "https://www.bikabuka.net/",
       "intro": {
@@ -1033,8 +1060,19 @@
     },
     {
       "key": "htd-3d47e6c4",
-      "name": "베르녹스",
+      "name": "디에스피 이노베이션",
       "company": "디에스피이노베이션",
+      "aliases": [
+        "VERNOX",
+        "베르녹스"
+      ],
+      "instagramUrl": "https://www.instagram.com/vernoxstory/",
+      "websiteUrl": "https://vernox.co.kr/shop/",
+      "intro": {
+        "text": "(주)디에스피이노베이션은 스테인리스 스틸 코팅 및 표면처리 전문 기업으로, ISO, IATF 16949 등 국제 품질인증을 획득하였으며 자동차·건축·가전·엘리베이터 등 다양한 산업군에 소재를 공급하고 있습니다.\n\n자사 테이블웨어 브랜드 베르녹스(VERNOX)는 POSCO 스테인리스 304 소재에 자체 PVD+NCC 특수코팅 기술을 적용합니다. PVD 코팅은 진공챔버에서 금속 표면에 티타늄을 증착해 다양한 색상과 내구성을 구현하며, NCC 코팅은 나노 세라믹 입자를 활용해 내지문, 생활방수, 이지클리닝 등의 기능성을 높입니다. 우수한 내식성과 내구성으로 장기간 사용이 가능하며, 모든 제품은 대한민국에서 생산됩니다.\n\n2023년 12월 CJ홈쇼핑 매출 약 7,000만 원, 국내 전시회 평균 매출 약 1,200만 원, 2021년 와디즈 펀딩 누적 매출 약 4,000만 원을 달성했습니다. 그랜드 하얏트, 파라다이스호텔, 파르나스 등 5성급 호텔 및 고급 레스토랑에서 사용되고 있으며, AK백화점, 더현대 Hi, CJ온스타일 등 국내 판매처와 아마존, Shopee 등 해외 이커머스 플랫폼을 통해 국내외 판로를 확대하고 있습니다.",
+        "status": "collected",
+        "source": "https://www.hometabledeco.com/ko-kr/program/exhibitor_directory/directory_detail.org-bf540692-4a9a-4ce1-9301-33b87983099d.html"
+      },
       "category": "KITCHEN & TABLEWARE"
     },
     {
@@ -1047,6 +1085,10 @@
         "source": "https://www.hometabledeco.com/ko-kr/program/exhibitor_directory/directory_detail.org-40092719-ab68-482a-8216-63dd9c3a0388.html"
       },
       "category": "ART LIVING & CRAFT"
+    },
+    {
+      "key": "htd-3e525320",
+      "name": "HEBEI JINWENDI TEXTILE CO.,LTD"
     },
     {
       "key": "htd-3ee3a17c",
@@ -1106,13 +1148,24 @@
     {
       "key": "htd-412916c0",
       "name": "Ministry of Trade of Republic of Indonesia",
-      "category": "HOMEDECO & LIFESTYLE"
+      "instagramUrl": "https://www.instagram.com/kemendag/",
+      "websiteUrl": "https://www.kemendag.go.id/",
+      "intro": {
+        "text": "The Ministry of Trade of the Republic of Indonesia is committed to promoting and strengthening Indonesia’s domestic and international trade. Through various trade promotion initiatives, the Ministry supports Indonesian businesses in enhancing their competitiveness and expanding their access to global markets.\n\nThe Ministry facilitates Indonesian companies’ participation in international trade fairs and exhibitions to showcase the quality, creativity, and diversity of Indonesian products, while creating business opportunities and fostering global partnerships.",
+        "status": "collected",
+        "source": "https://www.hometabledeco.com/ko-kr/program/exhibitor_directory/directory_detail.org-e18dd01a-bdb0-44c4-bf13-b4b42c2e998d.html"
+      },
+      "category": "TOTAL LIVING & INTERIOR"
     },
     {
       "key": "htd-418ae991",
       "name": "아네즈",
       "company": "오리진루틴",
+      "aliases": [
+        "아네즈 (ANEZ)"
+      ],
       "instagramUrl": "https://www.instagram.com/anezscent/",
+      "websiteUrl": "https://anez.co.kr/",
       "intro": {
         "text": "아네즈는 공간과 브랜드를 위한 천연 향 브랜딩 브랜드입니다.\n공간과 서비스가 고객에게 전하고 싶은 경험을 이해하고, 아로마테라피의 전문성과 천연 조향을 바탕으로 아로마 에센셜 오일과 천연 향료만을 사용해 공간만의 시그니처 향을 설계합니다. \n공간의 분위기와 서비스의 목적에 맞춰 향의 적용 방향까지 함께 제안합니다. \n\n— 당신의 공간을 기억하게 하는 향, 아네즈.",
         "status": "collected",
@@ -1193,6 +1246,10 @@
       "category": "KITCHEN & TABLEWARE"
     },
     {
+      "key": "htd-47eb3969",
+      "name": "주한인도대사관"
+    },
+    {
       "key": "htd-490162f9",
       "name": "오더매터",
       "category": "TOTAL LIVING & INTERIOR"
@@ -1236,6 +1293,10 @@
       "instagramUrl": "https://www.instagram.com/duzern_official/",
       "websiteUrl": "https://smartstore.naver.com/duzern/best?cp=1",
       "category": "TOTAL LIVING & INTERIOR"
+    },
+    {
+      "key": "htd-4ae67ff0",
+      "name": "INDORISAKTI"
     },
     {
       "key": "htd-4e790560",
@@ -1284,6 +1345,9 @@
       "key": "htd-4f74d5c4",
       "name": "위키노",
       "company": "비아인키노",
+      "aliases": [
+        "wekino"
+      ],
       "instagramUrl": "https://www.instagram.com/wekino/",
       "websiteUrl": "https://www.wekino.co.kr/",
       "intro": {
@@ -1327,6 +1391,21 @@
       "category": "HOMEDECO & LIFESTYLE"
     },
     {
+      "key": "htd-5125bbb9",
+      "name": "세이야파인 아트"
+    },
+    {
+      "key": "htd-51926551",
+      "name": "CV. PANDANUS INTERNUSA",
+      "instagramUrl": "https://www.instagram.com/pandanus_internusa/",
+      "websiteUrl": "http://www.pandanusinternusa.com/",
+      "intro": {
+        "text": "Pandanus, based in Yogyakarta, Indonesia, specialize in the production of home decor products from natural fibres. We work with a community of skilled artisans who work as a team and live as a family in transforming our sustainably sourced raw materials. Every one of them has skill acquired from crossing generations . Their handiwork is becoming known and appreciated by people all over the world. Established in 2003, we aim to be recognized as a leading company in the production of unique, quality, handmade items.",
+        "status": "collected",
+        "source": "https://www.hometabledeco.com/ko-kr/program/exhibitor_directory/directory_detail.org-0f8ec47b-d02c-44f7-9528-b5a4122dcec9.html"
+      }
+    },
+    {
       "key": "htd-5234e00b",
       "name": "SUN SHINE",
       "company": "SUN SHINE MULTIMEDIA CO., LTD.",
@@ -1365,6 +1444,10 @@
       "key": "htd-542dd688",
       "name": "NEO DECOR INDUSTRIAL CO., LTD.",
       "category": "HOMEDECO & LIFESTYLE"
+    },
+    {
+      "key": "htd-55a6069b",
+      "name": "Hebei Ruisong Import and Export Trade co.,Ltd."
     },
     {
       "key": "htd-56921b8f",
@@ -1572,6 +1655,10 @@
         "source": "https://www.hometabledeco.com/ko-kr/program/exhibitor_directory/directory_detail.org-5a87f0b4-9d14-44e4-b099-e4a58853e2f6.html"
       },
       "category": "KITCHEN & TABLEWARE"
+    },
+    {
+      "key": "htd-618b4ed6",
+      "name": "CV BALI BAKTI ANGGARA"
     },
     {
       "key": "htd-61d6f763",
@@ -1891,7 +1978,15 @@
       "key": "htd-78052677",
       "name": "이민기, 김정은",
       "company": "이민기",
+      "aliases": [
+        "COLT (콜트)"
+      ],
       "instagramUrl": "https://www.instagram.com/colt_kr/",
+      "intro": {
+        "text": "COLT는 단순한 오브제를 넘어, 가능성을 에너지로, 그 에너지를 디자인으로 변화시키는 브랜드입니다. 브랜드의 한계를 규정하지 않으며, 가능성을 믿고 더 아름다울 미래를 향해 계속해서 나아가겠습니다. 홈·테이블데코페어 2026 신진 디자이너 NEXT CREATORS에 참가합니다. 부스에서는 COLT의 오너먼트와 화분 신제품을 함께 선보일 예정입니다.",
+        "status": "collected",
+        "source": "https://www.hometabledeco.com/ko-kr/program/exhibitor_directory/directory_detail.org-92ea028b-11e1-456a-96be-2cb8505f20eb.html"
+      },
       "category": "HOMEDECO & LIFESTYLE",
       "participationType": "개인(디자이너/작가)"
     },
@@ -2119,6 +2214,10 @@
       "category": "HOMEDECO & LIFESTYLE"
     },
     {
+      "key": "htd-8c2370d1",
+      "name": "Tangshan Golden Ceramic Co., Ltd"
+    },
+    {
       "key": "htd-8c8374b9",
       "name": "로즈핸즈",
       "intro": {
@@ -2176,6 +2275,122 @@
       "category": "HOMEDECO & LIFESTYLE"
     },
     {
+      "key": "htd-8e0dbbed-nakam",
+      "name": "NAKAM",
+      "intro": {
+        "text": "NAKAM: 냉온 기능성 반려동물 하우스 및 쿨러·워머 제품",
+        "status": "collected",
+        "source": "https://www.hometabledeco.com/ko-kr/program/exhibitor_directory/directory_detail.org-da8203cc-8c54-47ec-b3d0-725fdfb00e8c.html"
+      },
+      "category": "HOMEDECO & LIFESTYLE"
+    },
+    {
+      "key": "htd-8e0dbbed-ditto-ditto",
+      "name": "ditto ditto",
+      "intro": {
+        "text": "ditto ditto: 핸드드로잉·레터프레스 카드, 문구, 에나멜 핀, 토트백",
+        "status": "collected",
+        "source": "https://www.hometabledeco.com/ko-kr/program/exhibitor_directory/directory_detail.org-da8203cc-8c54-47ec-b3d0-725fdfb00e8c.html"
+      },
+      "category": "HOMEDECO & LIFESTYLE"
+    },
+    {
+      "key": "htd-8e0dbbed-lj-home",
+      "name": "LJ HOME",
+      "intro": {
+        "text": "LJ HOME: 아이마스크 및 슬리퍼",
+        "status": "collected",
+        "source": "https://www.hometabledeco.com/ko-kr/program/exhibitor_directory/directory_detail.org-da8203cc-8c54-47ec-b3d0-725fdfb00e8c.html"
+      },
+      "category": "HOMEDECO & LIFESTYLE"
+    },
+    {
+      "key": "htd-8e0dbbed-frankenchang",
+      "name": "FrankenChang",
+      "intro": {
+        "text": "FrankenChang: 디자인 선물용품 및 생활잡화",
+        "status": "collected",
+        "source": "https://www.hometabledeco.com/ko-kr/program/exhibitor_directory/directory_detail.org-da8203cc-8c54-47ec-b3d0-725fdfb00e8c.html"
+      },
+      "category": "HOMEDECO & LIFESTYLE"
+    },
+    {
+      "key": "htd-8e0dbbed-honesty",
+      "name": "Honesty",
+      "intro": {
+        "text": "Honesty: 유리 주전자, 컵, 화병 등 유리 테이블·주방용품",
+        "status": "collected",
+        "source": "https://www.hometabledeco.com/ko-kr/program/exhibitor_directory/directory_detail.org-da8203cc-8c54-47ec-b3d0-725fdfb00e8c.html"
+      },
+      "category": "HOMEDECO & LIFESTYLE"
+    },
+    {
+      "key": "htd-8e0dbbed-romer-bechtel",
+      "name": "Römer & Bechtel",
+      "intro": {
+        "text": "Römer & Bechtel: 소금·후추 그라인더 및 시즈닝 용품",
+        "status": "collected",
+        "source": "https://www.hometabledeco.com/ko-kr/program/exhibitor_directory/directory_detail.org-da8203cc-8c54-47ec-b3d0-725fdfb00e8c.html"
+      },
+      "category": "HOMEDECO & LIFESTYLE"
+    },
+    {
+      "key": "htd-8e0dbbed-t-stamp",
+      "name": "T STAMP",
+      "aliases": [
+        "T Stamp"
+      ],
+      "intro": {
+        "text": "T Stamp: 셀프인킹·우드 스탬프 및 잉크패드",
+        "status": "collected",
+        "source": "https://www.hometabledeco.com/ko-kr/program/exhibitor_directory/directory_detail.org-da8203cc-8c54-47ec-b3d0-725fdfb00e8c.html"
+      },
+      "category": "HOMEDECO & LIFESTYLE"
+    },
+    {
+      "key": "htd-8e0dbbed-wcl",
+      "name": "WCL",
+      "intro": {
+        "text": "WCL: 포토앨범, 스크랩북, 문구 및 수납용품",
+        "status": "collected",
+        "source": "https://www.hometabledeco.com/ko-kr/program/exhibitor_directory/directory_detail.org-da8203cc-8c54-47ec-b3d0-725fdfb00e8c.html"
+      },
+      "category": "HOMEDECO & LIFESTYLE"
+    },
+    {
+      "key": "htd-8e0dbbed-camel",
+      "name": "CAMEL",
+      "intro": {
+        "text": "CAMEL: 진공 보온병, 텀블러, 푸드자 및 아이스버킷",
+        "status": "collected",
+        "source": "https://www.hometabledeco.com/ko-kr/program/exhibitor_directory/directory_detail.org-da8203cc-8c54-47ec-b3d0-725fdfb00e8c.html"
+      },
+      "category": "HOMEDECO & LIFESTYLE"
+    },
+    {
+      "key": "htd-8e0dbbed-zentury",
+      "name": "Zentury",
+      "aliases": [
+        "Zentury Group"
+      ],
+      "intro": {
+        "text": "Zentury Group: 파인 본차이나 및 도자기 테이블웨어 세트",
+        "status": "collected",
+        "source": "https://www.hometabledeco.com/ko-kr/program/exhibitor_directory/directory_detail.org-da8203cc-8c54-47ec-b3d0-725fdfb00e8c.html"
+      },
+      "category": "HOMEDECO & LIFESTYLE"
+    },
+    {
+      "key": "htd-8e0dbbed-bombol",
+      "name": "Bombol",
+      "intro": {
+        "text": "Bombol: 유아용 부스터 시트 및 어린이·성인용 가구",
+        "status": "collected",
+        "source": "https://www.hometabledeco.com/ko-kr/program/exhibitor_directory/directory_detail.org-da8203cc-8c54-47ec-b3d0-725fdfb00e8c.html"
+      },
+      "category": "HOMEDECO & LIFESTYLE"
+    },
+    {
       "key": "htd-8e67433d",
       "name": "아리아",
       "company": "아리아워크룸",
@@ -2222,6 +2437,10 @@
       "name": "산조상공회의소",
       "websiteUrl": "https://www.sanjo-cci.or.jp/",
       "category": "HOMEDECO & LIFESTYLE"
+    },
+    {
+      "key": "htd-918bd0b5",
+      "name": "HEBEI ZHONGSHI GARDEN ENGINEERING CO., LTD"
     },
     {
       "key": "htd-920140bd",
@@ -2464,6 +2683,10 @@
       "name": "한국여류도예가협회",
       "company": "마온세라브",
       "category": "KITCHEN & TABLEWARE"
+    },
+    {
+      "key": "htd-a11e1e70",
+      "name": "CV FABER INSTRUMENTS INDONESIA"
     },
     {
       "key": "htd-a1517bee",
@@ -2720,12 +2943,27 @@
       "category": "HOMEDECO & LIFESTYLE"
     },
     {
+      "key": "htd-b232d4d6",
+      "name": "BAODING YUGUANG TEXTILE CO.,LTD."
+    },
+    {
       "key": "htd-b2e0de24",
       "name": "아틱앤베이스",
       "company": "릴팡",
       "instagramUrl": "https://www.instagram.com/lilfant_official/",
       "websiteUrl": "https://lilfant.com/",
       "category": "HOMEDECO & LIFESTYLE"
+    },
+    {
+      "key": "htd-b36044b5",
+      "name": "CV INDO LIVING UTAMA",
+      "instagramUrl": "https://www.instagram.com/indo_living_utama/",
+      "intro": {
+        "text": "CV Indo Living Utama is an Indonesian manufacturer based in Yogyakarta, specializing in handcrafted homeware, kitchenware, baskets, and decorative items. We work with various natural materials, including wood and natural fibers, to create functional and decorative products that combine traditional craftsmanship with practical designs. We are committed to offering quality products for international markets.",
+        "status": "collected",
+        "source": "https://www.hometabledeco.com/ko-kr/program/exhibitor_directory/directory_detail.org-bacf00ce-e337-4277-a60d-06533a74e607.html"
+      },
+      "category": "TOTAL LIVING & INTERIOR"
     },
     {
       "key": "htd-b414453d",
@@ -2805,6 +3043,10 @@
       },
       "category": "HOMEDECO & LIFESTYLE",
       "participationType": "개인(디자이너/작가)"
+    },
+    {
+      "key": "htd-ba360169",
+      "name": "Shijiazhuang Dingrui Textiles Products Co., Ltd"
     },
     {
       "key": "htd-ba4bd46c",
@@ -3024,6 +3266,10 @@
       }
     },
     {
+      "key": "htd-cd375ac6",
+      "name": "Bazhou Maiba Hardware Products Co., Ltd."
+    },
+    {
       "key": "htd-cd726238",
       "name": "우드아뜰리에",
       "company": "대덕수입가구",
@@ -3122,6 +3368,10 @@
       "key": "htd-d5008b47",
       "name": "어반인",
       "category": "HOMEDECO & LIFESTYLE"
+    },
+    {
+      "key": "htd-d53abd13",
+      "name": "CV NARALIA GROUP INDONESIA"
     },
     {
       "key": "htd-d53df06d",
@@ -3236,6 +3486,10 @@
       "name": "믹스앤매치",
       "company": "에프엔비글로벌",
       "category": "HOMEDECO & LIFESTYLE"
+    },
+    {
+      "key": "htd-dfab7f56",
+      "name": "SHANGHAI WERI TEXTILE CO., LTD."
     },
     {
       "key": "htd-e0488787",
@@ -3381,6 +3635,10 @@
       "category": "KITCHEN & TABLEWARE"
     },
     {
+      "key": "htd-e811b6ae",
+      "name": "APIKMEN TANDANGGAWE SEMPURNO"
+    },
+    {
       "key": "htd-e8a66f87",
       "name": "맑은흙도예",
       "websiteUrl": "https://smartstore.naver.com/freshclay",
@@ -3411,6 +3669,10 @@
       }
     },
     {
+      "key": "htd-eb9ed0be",
+      "name": "PT TAMAN HAYAT INDONESIA"
+    },
+    {
       "key": "htd-efb0d82c",
       "name": "까사무띠",
       "company": "까사무띠코리아",
@@ -3422,6 +3684,10 @@
         "source": "https://www.hometabledeco.com/ko-kr/program/exhibitor_directory/directory_detail.org-fd19015d-175a-4483-9f16-be5a073d01e2.html"
       },
       "category": "KITCHEN & TABLEWARE"
+    },
+    {
+      "key": "htd-f0031749",
+      "name": "GAOYANG COUNTY RONGTIAN TEXTILES CO., LTD"
     },
     {
       "key": "htd-f0383bba",
@@ -3609,6 +3875,10 @@
       ],
       "instagramUrl": "https://www.instagram.com/doohwacft/",
       "category": "KITCHEN & TABLEWARE"
+    },
+    {
+      "key": "htd-fb98ad24",
+      "name": "더 갤러리 경"
     },
     {
       "key": "htd-fdae6411",

@@ -1,6 +1,6 @@
 {
  "source": "https://www.hometabledeco.com/ko-kr/program/exhibitor_directory.html",
- "collectedAt": "2026-12-02",
+ "collectedAt": "2026-12-14",
  "eventId": "evt-607cf22f-bc1c-4c45-a64f-f3fc906713f6",
  "eventEditionId": "eve-fdeb8e22-1963-47f1-aa0c-33dacfb8ac7a",
  "note": "brands.v1을 만든 원자료. 부스 번호(standReference)는 디렉터리 값 그대로예요(배치도 전, 형식이 섞여 있어요)",
@@ -362,6 +362,23 @@
    "description": "엠마(Emma)는 독일 프랑크푸르트에서 시작한 글로벌 슬립테크 브랜드입니다. 자체 수면 연구소의 연구를 바탕으로 매트리스, 토퍼, 베개 등 수면 제품을 설계합니다. 체형과 수면 자세에 맞춘 편안함을 찾는 고객은 물론, 온 가족의 숙면을 생각하는 고객을 위한 브랜드입니다. 100일 무료 체험과 10년 품질 보증으로 집에서 직접 경험해 보실 수 있습니다."
   },
   {
+   "key": "htd-0ad00a00",
+   "id": "exh-0ad00a00-21fb-4954-bedc-21d80d885662",
+   "organisationId": "org-40506213-c3bd-4252-8aee-8f0b46658d90",
+   "name": "갤러리 아라",
+   "company": "갤러리 아라",
+   "nameOther": [],
+   "standReference": "CL111",
+   "mainStandHolder": null,
+   "categories": [],
+   "representedBrands": [],
+   "websiteRaw": null,
+   "socialMedia": [],
+   "instagramUrl": null,
+   "websiteUrl": null,
+   "description": null
+  },
+  {
    "key": "htd-0babc0b2",
    "id": "exh-0babc0b2-c784-442c-8ca9-ad3a0761f45b",
    "organisationId": "org-2e5e99ec-9c09-4fd1-9d6b-c70929767847",
@@ -419,6 +436,33 @@
    "description": "에르흐스 \n본사 : 주식회사 보리홈\n대표 : 박영미\n설립일 : 2016년 5월 2일\n주소 : 경기도 용인시 처인구 원삼면 죽양대로1626번길 58\n웹사이트 : www.erkhes.co.kr\n인스타그램 : https://www.instagram.com/erkhes_official/\n메인 아이템 : 캐시미어 100% 머플러‧장갑‧모자‧옷 등, 오가닉 100% 울 양말‧숄‧블랭킷 등 \n"
   },
   {
+   "key": "htd-0d2833ab",
+   "id": "exh-0d2833ab-f87c-4f0a-96d0-8ceeae5c3a0e",
+   "organisationId": "org-945b6b47-d67f-40df-a463-3fd137ea8d28",
+   "name": "갤러리포인트",
+   "company": "갤러리포인트",
+   "nameOther": [
+    "갤러리포인트"
+   ],
+   "standReference": "CJ001",
+   "mainStandHolder": null,
+   "categories": [
+    "924552:9: HOMEDECO & LIFESTYLE > 기타 ",
+    "924570:9: ART LIVING & CRAFT > 기타 "
+   ],
+   "representedBrands": [],
+   "websiteRaw": null,
+   "socialMedia": [
+    {
+     "url": "https://www.instagram.com/point_by_gallerypoint?dmpr=MW1qamt1ZWlyNWh2cA%3D%3D&utm_source=qr",
+     "name": "INSTAGRAM"
+    }
+   ],
+   "instagramUrl": "https://www.instagram.com/point_by_gallerypoint/",
+   "websiteUrl": null,
+   "description": "갤러리포인트는 국내 신진 작가들의 개성 있는 작품과 감각적인 아트상품을 소개하는 라이프스타일 갤러리입니다.\n\n다양한 젊은 작가들의 독창적인 시선과 색채, 개성이 담긴 일러스트 작품을 비롯해 포스터, 아트 프린트 등 일상 공간을 특별하게 만들어 주는 다양한 상품을 선보입니다. 또한 도자기 및 테이블웨어를 통해 예술이 일상 속에 자연스럽게 스며드는 경험을 제안합니다.\n\n갤러리포인트는 새로운 감각과 가능성을 지닌 젊은 작가들을 소개하고, 더 많은 사람들이 부담 없이 예술을 접하고 소장할 수 있는 기회를 만들어 가고자 합니다.\n\n작품을 감상하는 즐거움부터 나만의 공간을 꾸미는 즐거움까지, 갤러리포인트에서 예술과 일상이 만나는 특별한 순간을 경험해 보세요"
+  },
+  {
    "key": "htd-0d94d83c",
    "id": "exh-0d94d83c-9144-41c3-8a6e-a66256cbfd79",
    "organisationId": "org-f5ff68af-204b-4542-a51c-cb6838428b80",
@@ -456,7 +500,7 @@
    "name": "소르나",
    "company": "소르나",
    "nameOther": [],
-   "standReference": "DI153",
+   "standReference": "DI155",
    "mainStandHolder": null,
    "categories": [
     "924545:2: HOMEDECO & LIFESTYLE > 해외브랜드수입",
@@ -504,6 +548,23 @@
    "instagramUrl": "https://www.instagram.com/beoc.kr/",
    "websiteUrl": "https://smartstore.naver.com/vivid_stone",
    "description": "비옥(Studio Beoc)은 한국의 아름다움을 유려한 곡선으로 담아내는 생활자기 브랜드입니다.\n\n비옥한 이 땅의 흙으로 빚어낸 그릇에는 우리 산과 들의 완만한 능선, 자연의 여백, 한국적인 조형미가 담겨 있습니다.\n\n전통의 아름다움을 현대적인 감각으로 재해석하며, 시간이 흘러도 변하지 않는 아름다움과 일상에 자연스럽게 스며드는 가치를 추구합니다.\n\n한 점의 그릇이 식탁의 풍경을 바꾸고, 소소한 일상이 더욱 풍요로워지기를 바랍니다.\n\n일상을 비옥하게, Studio Beoc."
+  },
+  {
+   "key": "htd-0f33d5f8",
+   "id": "exh-0f33d5f8-a4fc-4ecb-9352-e3f3f0a8a760",
+   "organisationId": "org-42eb2159-79e5-4bd5-a37d-2a78c35b7211",
+   "name": "Xinle Huabao Plastic Products Co., Ltd.",
+   "company": "Xinle Huabao Plastic Products Co., Ltd.",
+   "nameOther": [],
+   "standReference": "DI103",
+   "mainStandHolder": null,
+   "categories": [],
+   "representedBrands": [],
+   "websiteRaw": null,
+   "socialMedia": [],
+   "instagramUrl": null,
+   "websiteUrl": null,
+   "description": null
   },
   {
    "key": "htd-10a59f5a",
@@ -659,7 +720,7 @@
    "name": "빌로이아트",
    "company": "빌로이아트",
    "nameOther": [],
-   "standReference": "CK124",
+   "standReference": "CK124, CK120",
    "mainStandHolder": null,
    "categories": [
     "924570:9: ART LIVING & CRAFT > 기타 "
@@ -1556,11 +1617,16 @@
     "924535:1: TOTAL LIVING & INTERIOR > 제조사"
    ],
    "representedBrands": [],
-   "websiteRaw": "https://kr.tempur.com/",
-   "socialMedia": [],
-   "instagramUrl": null,
-   "websiteUrl": "https://kr.tempur.com/",
-   "description": "TEMPUR®는 더 나은 수면을 지향합니다.\n이 목표는 오랜 기간의 연구에 걸쳐 NASA의 발명품을 템퍼의 소재로 완성시킨 스웨덴 과학자들에 의해서 시작된 것이며,\n템퍼사의 설립자로 하여금 템퍼의 소재를 전세계인들이 사용할 수 있는 매트리스로 만들게끔 한 원동력이 되었습니다.\n그리고 이는 오늘날의 우리가 수면의 방법을 끊임없이 변화시킬 새롭고 향상된 제품들을 창조하도록 이끄는 열정입니다.\nTEMPUR®는 제품의 품질관을 지향합니다.\n현재까지도 이 생산 기술은 손가락으로 꼽을 정도의 사람들만이 아는 극비의 공식으로 관리됩니다.\n최적의 상태로 제품의 품질을 일정하게 유지하기 위해 미국과 덴마크의 자사 공장에서만 생산되어지고 있습니다.\n우리는 자사의 제품 라인을 직접 관리하기 때문에 매트리스와 베개의 높은 품질을 보장합니다.\nTEMPUR®는 어떠한 경우에도 공정하고 정당한 방법을 지향합니다.\n우리는 전통적인 스프링 방식에서 완전히 벗어나 당시 알려지지 않았던 새로운 소재를 바탕으로 매트리스를 완성시켰습니다.\nTEMPUR®는 템퍼의 가격정책을 보장하기 위해 노력합니다.\n고객이 어디에서 제품을 구매하던 단지 저가격으로 인한 구매 입력을 받지 않도록 노력합니다.\n우리는"
+   "websiteRaw": "https://blog.naver.com/tempur_songpa",
+   "socialMedia": [
+    {
+     "url": "https://www.instagram.com/tempur_songpa",
+     "name": "INSTAGRAM"
+    }
+   ],
+   "instagramUrl": "https://www.instagram.com/tempur_songpa/",
+   "websiteUrl": "https://blog.naver.com/tempur_songpa",
+   "description": "좋은 잠을 넘어, 더 나은 삶의 휴식으로.\n템퍼(TEMPUR)는 NASA가 인정하고 우주재단에서 인증한, 유일한 매트리스 브랜드입니다.\n템퍼만의 혁신적인 소재는 신체의 굴곡에 따라 부드럽게 반응하며 몸 전체를 섬세하게 감싸고, 체압을 효과적으로 분산시켜 편안하고 안정적인 수면 환경을 제공합니다. 마치 무중력 상태에 있는 듯한 편안함으로 일상에 깊이 있는 휴식을 선사합니다. 매트리스와 베개를 비롯해 모션베드, 침대 프레임까지 다양한 제품 라인업을 통해 뛰어난 기능성과 세련된 디자인의 조화를 선보이며 침실을 단순한 수면 공간을 넘어 온전한 휴식과 여유를 누리는 프리미엄 라이프스타일 공간으로 완성합니다. 더 나은 휴식과 삶의 가치를 제안하는 브랜드 템퍼.\n이번 홈테이블데코페어에서 템퍼만의 독보적인 기술력과 차별화된 편안함 그리고 프리미엄 라이프스타일을 직접 경험해 보시기 바랍니다. 템퍼 코리아 인증 공식 매장, 템퍼 라운지 송파점에서 템퍼의 특별한 가치를 만나보세요."
   },
   {
    "key": "htd-28650317",
@@ -1897,6 +1963,23 @@
    "description": "후니팟은 자연에서 유래한 본질만을 담았습니다.\n합성향료와 우리 몸에 유해한 성분을 배제하고\n자연이 선물한 향으로 공간을 채워갑니다."
   },
   {
+   "key": "htd-34d5fd68",
+   "id": "exh-34d5fd68-bbdf-442a-b930-7d2b26da9110",
+   "organisationId": "org-0ddc7866-ff15-4bab-aec6-d607f83a8656",
+   "name": "HENGSHUI DAHAN TEXTILES CO.,LTD.",
+   "company": "HENGSHUI DAHAN TEXTILES CO.,LTD.",
+   "nameOther": [],
+   "standReference": "DI100",
+   "mainStandHolder": null,
+   "categories": [],
+   "representedBrands": [],
+   "websiteRaw": null,
+   "socialMedia": [],
+   "instagramUrl": null,
+   "websiteUrl": null,
+   "description": null
+  },
+  {
    "key": "htd-351e90a5",
    "id": "exh-351e90a5-74e5-4b5a-843f-c9d381d77811",
    "organisationId": "org-4f003bb0-cde8-44d0-9848-00c6ac908655",
@@ -2017,9 +2100,9 @@
    "name": "비카부카",
    "company": "디바이포",
    "nameOther": [
-    "비카부카"
+    "BIKABUKA"
    ],
-   "standReference": "N100",
+   "standReference": "DI156",
    "mainStandHolder": null,
    "categories": [
     "924544:1: HOMEDECO & LIFESTYLE > 제조사"
@@ -2194,7 +2277,7 @@
    "name": "리브올린",
    "company": "리브올린",
    "nameOther": [],
-   "standReference": "DF100",
+   "standReference": "DG101",
    "mainStandHolder": null,
    "categories": [
     "924544:1: HOMEDECO & LIFESTYLE > 제조사"
@@ -2215,20 +2298,28 @@
    "key": "htd-3d47e6c4",
    "id": "exh-3d47e6c4-9a5c-4833-be89-41046d608e0d",
    "organisationId": "org-bf540692-4a9a-4ce1-9301-33b87983099d",
-   "name": "베르녹스",
+   "name": "디에스피 이노베이션",
    "company": "디에스피이노베이션",
    "nameOther": [],
    "standReference": "CL119",
    "mainStandHolder": null,
    "categories": [
-    "924553:1: KITCHEN & TABLEWARE > 제조사"
+    "924553:1: KITCHEN & TABLEWARE > 제조사",
+    "924555:3: KITCHEN & TABLEWARE > 국내제품유통"
    ],
-   "representedBrands": [],
-   "websiteRaw": null,
-   "socialMedia": [],
-   "instagramUrl": null,
-   "websiteUrl": null,
-   "description": null
+   "representedBrands": [
+    "VERNOX"
+   ],
+   "websiteRaw": "https://vernox.co.kr/shop/",
+   "socialMedia": [
+    {
+     "url": "https://www.instagram.com/vernoxstory/",
+     "name": "INSTAGRAM"
+    }
+   ],
+   "instagramUrl": "https://www.instagram.com/vernoxstory/",
+   "websiteUrl": "https://vernox.co.kr/shop/",
+   "description": "(주)디에스피이노베이션은 스테인리스 스틸 코팅 및 표면처리 전문 기업으로, ISO, IATF 16949 등 국제 품질인증을 획득하였으며 자동차·건축·가전·엘리베이터 등 다양한 산업군에 소재를 공급하고 있습니다.\n\n자사 테이블웨어 브랜드 베르녹스(VERNOX)는 POSCO 스테인리스 304 소재에 자체 PVD+NCC 특수코팅 기술을 적용합니다. PVD 코팅은 진공챔버에서 금속 표면에 티타늄을 증착해 다양한 색상과 내구성을 구현하며, NCC 코팅은 나노 세라믹 입자를 활용해 내지문, 생활방수, 이지클리닝 등의 기능성을 높입니다. 우수한 내식성과 내구성으로 장기간 사용이 가능하며, 모든 제품은 대한민국에서 생산됩니다.\n\n2023년 12월 CJ홈쇼핑 매출 약 7,000만 원, 국내 전시회 평균 매출 약 1,200만 원, 2021년 와디즈 펀딩 누적 매출 약 4,000만 원을 달성했습니다. 그랜드 하얏트, 파라다이스호텔, 파르나스 등 5성급 호텔 및 고급 레스토랑에서 사용되고 있으며, AK백화점, 더현대 Hi, CJ온스타일 등 국내 판매처와 아마존, Shopee 등 해외 이커머스 플랫폼을 통해 국내외 판로를 확대하고 있습니다."
   },
   {
    "key": "htd-3de80a54",
@@ -2267,6 +2358,23 @@
    "instagramUrl": "https://www.instagram.com/chinfinearts/",
    "websiteUrl": null,
    "description": "CHIN FINE ARTS는 현대미술 시장의 이해와 예술적 안목을 기반으로, 콜렉터 및 기업 고객을 위한 전문 아트 컨설팅과 프로젝트형 전시를 실행하는 아트어드바이저 브랜드입니다.\n구성원들은 20여 년 간 국내외 주요 갤러리 및 미술기관, 아트페어에서 실무를 수행하며, 작가, 미술관, 플랫폼과의 긴밀한 네트워크를 구축해왔으며, 이러한 예술 생태계 전반의 활동을 기반으로 각 고객의 목적과 취향, 공간에 적합한 예술적 해석을 제안합니다. CHIN FINE ARTS는 단순한 작품 유통을 넘어, 수집의 방향성을 설계하고, 예술이 브랜드와 공간 안에서 자연스럽게 기능할 수 있도록 기획 중심의 아트 솔루션을 제공합니다."
+  },
+  {
+   "key": "htd-3e525320",
+   "id": "exh-3e525320-1aef-4f13-a76d-08c2d0dbe89f",
+   "organisationId": "org-6fc59927-6c30-4ba7-b39b-1d24fb537ad5",
+   "name": "HEBEI JINWENDI TEXTILE CO.,LTD",
+   "company": "HEBEI JINWENDI TEXTILE CO.,LTD",
+   "nameOther": [],
+   "standReference": "DH100",
+   "mainStandHolder": null,
+   "categories": [],
+   "representedBrands": [],
+   "websiteRaw": null,
+   "socialMedia": [],
+   "instagramUrl": null,
+   "websiteUrl": null,
+   "description": null
   },
   {
    "key": "htd-3ee3a17c",
@@ -2402,14 +2510,45 @@
    "standReference": "CG110",
    "mainStandHolder": null,
    "categories": [
+    "924543:9: TOTAL LIVING & INTERIOR > 기타 ",
     "924552:9: HOMEDECO & LIFESTYLE > 기타 "
    ],
-   "representedBrands": [],
-   "websiteRaw": null,
-   "socialMedia": [],
-   "instagramUrl": null,
-   "websiteUrl": null,
-   "description": null
+   "representedBrands": [
+    "Taman Hayat Indonesia",
+    "Bali Bhakti Anggara",
+    "Indo Living Utama",
+    "Naralia Group Indonesia",
+    "Pandanus Internusa",
+    "Faber Manufakturing Indonesia",
+    "Apikmen Tandanggawe Sempurno",
+    "Indorisakti"
+   ],
+   "websiteRaw": "https://www.kemendag.go.id",
+   "socialMedia": [
+    {
+     "url": "https://x.com/Kemendag",
+     "name": "TWITTER"
+    },
+    {
+     "url": "https://id-id.facebook.com/people/Kementerian-Perdagangan/100064404981079/#",
+     "name": "FACEBOOK"
+    },
+    {
+     "url": "https://www.instagram.com/kemendag/",
+     "name": "INSTAGRAM"
+    },
+    {
+     "url": "https://www.youtube.com/channel/UCalluXk_8NlP5xxj4cHcMJA",
+     "name": "YOUTUBE"
+    },
+    {
+     "url": "https://id.linkedin.com/company/kementerian-perdagangan-republik-indonesia",
+     "name": "LINKEDIN"
+    }
+   ],
+   "instagramUrl": "https://www.instagram.com/kemendag/",
+   "websiteUrl": "https://www.kemendag.go.id/",
+   "description": "The Ministry of Trade of the Republic of Indonesia is committed to promoting and strengthening Indonesia’s domestic and international trade. Through various trade promotion initiatives, the Ministry supports Indonesian businesses in enhancing their competitiveness and expanding their access to global markets.\n\nThe Ministry facilitates Indonesian companies’ participation in international trade fairs and exhibitions to showcase the quality, creativity, and diversity of Indonesian products, while creating business opportunities and fostering global partnerships."
   },
   {
    "key": "htd-418ae991",
@@ -2421,10 +2560,12 @@
    "standReference": "CH121",
    "mainStandHolder": null,
    "categories": [
-    "924544:1: HOMEDECO & LIFESTYLE > 제조사"
+    "924551:8: HOMEDECO & LIFESTYLE > 인테리어스튜디오/공간기획"
    ],
-   "representedBrands": [],
-   "websiteRaw": null,
+   "representedBrands": [
+    "아네즈 (ANEZ)"
+   ],
+   "websiteRaw": "https://anez.co.kr",
    "socialMedia": [
     {
      "url": "https://www.instagram.com/anezscent/",
@@ -2432,7 +2573,7 @@
     }
    ],
    "instagramUrl": "https://www.instagram.com/anezscent/",
-   "websiteUrl": null,
+   "websiteUrl": "https://anez.co.kr/",
    "description": "아네즈는 공간과 브랜드를 위한 천연 향 브랜딩 브랜드입니다.\n공간과 서비스가 고객에게 전하고 싶은 경험을 이해하고, 아로마테라피의 전문성과 천연 조향을 바탕으로 아로마 에센셜 오일과 천연 향료만을 사용해 공간만의 시그니처 향을 설계합니다. \n공간의 분위기와 서비스의 목적에 맞춰 향의 적용 방향까지 함께 제안합니다. \n\n— 당신의 공간을 기억하게 하는 향, 아네즈."
   },
   {
@@ -2599,6 +2740,23 @@
    "description": "에코씽은 1990년대 각종 업소용 주방용품의 생산을 시작으로 국내 산학 연구진과 국내외 우수 생산기술로 5년여의\n연구 끝에 21세기 주방문화의 혁신이라 할 수 있는 가정용 음식물 분쇄 처리기를 개발하였습니다.\n\n식이섬유가 많은 우리나라 음식을 고려하여 한국형 음식을 분쇄방식인 병합식을 자체 개발하여 성능이 우수하고\n하수관 막힘 현상이 없어 많은 소비자들께 큰 만족을 드리고 있습니다.\n\n주방의 편리함과 환경보호를 위해 끊임없는 연구개발을 통해 국내 음식물분쇄처리기 대표브랜드로 나아가고 있습니다."
   },
   {
+   "key": "htd-47eb3969",
+   "id": "exh-47eb3969-8e8f-4aed-a53b-56456df6f44b",
+   "organisationId": "org-247bd9c6-e62e-4477-8cc4-0593db92853e",
+   "name": "주한인도대사관",
+   "company": "주한인도대사관",
+   "nameOther": [],
+   "standReference": "DH120",
+   "mainStandHolder": null,
+   "categories": [],
+   "representedBrands": [],
+   "websiteRaw": null,
+   "socialMedia": [],
+   "instagramUrl": null,
+   "websiteUrl": null,
+   "description": null
+  },
+  {
    "key": "htd-490162f9",
    "id": "exh-490162f9-397f-43a4-8758-99aad8fb414d",
    "organisationId": "org-0d468f6f-ec09-4212-8477-553aff441d4f",
@@ -2704,13 +2862,30 @@
    "description": null
   },
   {
+   "key": "htd-4ae67ff0",
+   "id": "exh-4ae67ff0-5779-4388-ac53-9f4e6464da04",
+   "organisationId": "org-155d4aa2-c570-450d-95cb-d5ad8eaf0cf5",
+   "name": "INDORISAKTI",
+   "company": "INDORISAKTI",
+   "nameOther": [],
+   "standReference": "CG110",
+   "mainStandHolder": "Ministry of Trade of Republic of Indonesia",
+   "categories": [],
+   "representedBrands": [],
+   "websiteRaw": null,
+   "socialMedia": [],
+   "instagramUrl": null,
+   "websiteUrl": null,
+   "description": null
+  },
+  {
    "key": "htd-4e790560",
    "id": "exh-4e790560-4275-4ab7-b144-185f4e690372",
    "organisationId": "org-cd693f49-61fd-47ef-97c1-f0257557e1d3",
    "name": "일렁일렁",
    "company": "키라아뜰리에",
    "nameOther": [],
-   "standReference": "198",
+   "standReference": "CI113",
    "mainStandHolder": null,
    "categories": [
     "924535:1: TOTAL LIVING & INTERIOR > 제조사",
@@ -2799,7 +2974,10 @@
    "categories": [
     "924535:1: TOTAL LIVING & INTERIOR > 제조사"
    ],
-   "representedBrands": [],
+   "representedBrands": [
+    "wekino",
+    "위키노"
+   ],
    "websiteRaw": "https://www.wekino.co.kr/",
    "socialMedia": [
     {
@@ -2883,6 +3061,47 @@
    "description": "에센티아(ESSCENTIA)는 '편안한 향의 기준'을 제안하는 홈 프래그런스 브랜드입니다. 좋은 향은 단순히 강한 향이 아니라 매일 곁에 두어도 편안한 향이라고 생각합니다. 거실과 침실처럼 매일 머무는 공간에 자연스럽게 어우러져 집의 무드를 완성하는 향을 만듭니다. "
   },
   {
+   "key": "htd-5125bbb9",
+   "id": "exh-5125bbb9-7959-494b-8b1f-dbdc3881ddb3",
+   "organisationId": "org-09a7edbe-e763-4ac5-83c6-6599abb09140",
+   "name": "세이야파인 아트",
+   "company": "세이야파인 아트",
+   "nameOther": [],
+   "standReference": "CK114",
+   "mainStandHolder": null,
+   "categories": [],
+   "representedBrands": [],
+   "websiteRaw": null,
+   "socialMedia": [],
+   "instagramUrl": null,
+   "websiteUrl": null,
+   "description": null
+  },
+  {
+   "key": "htd-51926551",
+   "id": "exh-51926551-738f-41d3-b867-2a46f99fc43a",
+   "organisationId": "org-0f8ec47b-d02c-44f7-9528-b5a4122dcec9",
+   "name": "CV. PANDANUS INTERNUSA",
+   "company": "CV. PANDANUS INTERNUSA",
+   "nameOther": [
+    "CV. PANDANUS INTERNUSA"
+   ],
+   "standReference": "CG110",
+   "mainStandHolder": "Ministry of Trade of Republic of Indonesia",
+   "categories": [],
+   "representedBrands": [],
+   "websiteRaw": "http://www.pandanusinternusa.com",
+   "socialMedia": [
+    {
+     "url": "http://https://www.instagram.com/pandanus_internusa/",
+     "name": "INSTAGRAM"
+    }
+   ],
+   "instagramUrl": "https://www.instagram.com/pandanus_internusa/",
+   "websiteUrl": "http://www.pandanusinternusa.com/",
+   "description": "Pandanus, based in Yogyakarta, Indonesia, specialize in the production of home decor products from natural fibres. We work with a community of skilled artisans who work as a team and live as a family in transforming our sustainably sourced raw materials. Every one of them has skill acquired from crossing generations . Their handiwork is becoming known and appreciated by people all over the world. Established in 2003, we aim to be recognized as a leading company in the production of unique, quality, handmade items."
+  },
+  {
    "key": "htd-5234e00b",
    "id": "exh-5234e00b-0583-4537-a786-8891b0d8abd9",
    "organisationId": "org-a4fb2cb8-5997-4fae-8faf-d77f2ff190ee",
@@ -2956,6 +3175,23 @@
    "categories": [
     "924545:2: HOMEDECO & LIFESTYLE > 해외브랜드수입"
    ],
+   "representedBrands": [],
+   "websiteRaw": null,
+   "socialMedia": [],
+   "instagramUrl": null,
+   "websiteUrl": null,
+   "description": null
+  },
+  {
+   "key": "htd-55a6069b",
+   "id": "exh-55a6069b-90e3-4db4-926e-965c0c48f940",
+   "organisationId": "org-eed1f302-d1ca-4bb1-b3b2-a6a240333e1c",
+   "name": "Hebei Ruisong Import and Export Trade co.,Ltd.",
+   "company": "Hebei Ruisong Import and Export Trade co.,Ltd.",
+   "nameOther": [],
+   "standReference": "DI105",
+   "mainStandHolder": null,
+   "categories": [],
    "representedBrands": [],
    "websiteRaw": null,
    "socialMedia": [],
@@ -3444,6 +3680,23 @@
    "description": "미국 캘리포니아 LA의 편집샵 거리 Melrose Avenue의 느낌을 담아 낸 테이블웨어 & 라이프스타일 편집숍입니다. 국내에 소개된 적 없는 상품을 직접 소싱하고 공식 수입 및 국내유통을 적극적으로 전개하며 남다른 라이프스타일을 가장 먼저 선보이고자 합니다."
   },
   {
+   "key": "htd-618b4ed6",
+   "id": "exh-618b4ed6-913e-49fa-9fb4-a9dd660ff189",
+   "organisationId": "org-9ffb99f7-6868-4a86-8639-f8fc801f9c25",
+   "name": "CV BALI BAKTI ANGGARA",
+   "company": "CV BALI BAKTI ANGGARA",
+   "nameOther": [],
+   "standReference": "CG110",
+   "mainStandHolder": "Ministry of Trade of Republic of Indonesia",
+   "categories": [],
+   "representedBrands": [],
+   "websiteRaw": null,
+   "socialMedia": [],
+   "instagramUrl": null,
+   "websiteUrl": null,
+   "description": null
+  },
+  {
    "key": "htd-61d6f763",
    "id": "exh-61d6f763-6db8-47a6-ab47-6d821df2c8f4",
    "organisationId": "org-d44de66f-2c15-46bb-b721-aaf5ba399629",
@@ -3497,7 +3750,9 @@
    "organisationId": "org-fd240f24-f501-40f5-a1a2-a7fc6255e708",
    "name": "라미유",
    "company": "라미유",
-   "nameOther": [],
+   "nameOther": [
+    "라미유"
+   ],
    "standReference": "DF130",
    "mainStandHolder": null,
    "categories": [
@@ -4129,8 +4384,10 @@
    "categories": [
     "924550:7: HOMEDECO & LIFESTYLE > 개인(디자이너/작가)"
    ],
-   "representedBrands": [],
-   "websiteRaw": null,
+   "representedBrands": [
+    "COLT (콜트)"
+   ],
+   "websiteRaw": "https://www.instagram.com/colt_kr/",
    "socialMedia": [
     {
      "url": "https://www.instagram.com/colt_kr",
@@ -4139,7 +4396,7 @@
    ],
    "instagramUrl": "https://www.instagram.com/colt_kr/",
    "websiteUrl": null,
-   "description": null
+   "description": "COLT는 단순한 오브제를 넘어, 가능성을 에너지로, 그 에너지를 디자인으로 변화시키는 브랜드입니다. 브랜드의 한계를 규정하지 않으며, 가능성을 믿고 더 아름다울 미래를 향해 계속해서 나아가겠습니다. 홈·테이블데코페어 2026 신진 디자이너 NEXT CREATORS에 참가합니다. 부스에서는 COLT의 오너먼트와 화분 신제품을 함께 선보일 예정입니다."
   },
   {
    "key": "htd-78868eaa",
@@ -4518,7 +4775,7 @@
    "name": "모모스키친",
    "company": "하비스코",
    "nameOther": [],
-   "standReference": "N101",
+   "standReference": "DC169",
    "mainStandHolder": null,
    "categories": [
     "924553:1: KITCHEN & TABLEWARE > 제조사"
@@ -4643,6 +4900,23 @@
    "instagramUrl": "https://www.instagram.com/falette.shop/",
    "websiteUrl": "https://shop.falette.co/",
    "description": "팔레트는 Falette, Your Fabric Palette라는 뜻을 갖고 있습니다. 원하는 원단과 사이즈로 홈패브릭 제품을 주문 제작하는 서비스입니다.\n\n테이블보, 러너, 쿠션 커버, 바란스커튼 처럼 일상에서 쓰는 패브릭 제품을 고르고 마음에 드는 원단을 선택하면, 완성된 모습을 사실적인 가상 이미지로 미리 확인할 수 있습니다. 주문이 들어오면 그때 제작해 배송하기 때문에 기성품의 정해진 디자인과 사이즈에 맞출 필요 없이, 우리 집 식탁과 공간에 꼭 맞는 제품을 가질 수 있습니다.\n\n구매 과정은 일반 온라인 쇼핑처럼 간단합니다. 원단 선택부터 사이즈 입력, 결제까지 복잡한 상담이나 견적 없이 바로 주문할 수 있습니다.\n\n이번 페어에서는 크리스마스 테이블 데코를 중심으로 레드·그린·골드 계열의 시즌 원단과 연말 테이블 스타일링을 선보입니다. 원단을 직접 만져보고, 같은 원단이 테이블보·러너·냅킨으로 완성됐을 때의 모습을 확인해 보세요.\n\n개인 고객은 물론, 카페·레스토랑·숙박업소처럼 공간에 맞춘 패브릭이 필요한 사업자 고객의 주문도 상담해 드립니다."
+  },
+  {
+   "key": "htd-8c2370d1",
+   "id": "exh-8c2370d1-6f86-4d4e-886c-182c6117ce3e",
+   "organisationId": "org-36af0f9d-8dcb-49fc-a5c5-a6026ef1eef3",
+   "name": "Tangshan Golden Ceramic Co., Ltd",
+   "company": "Tangshan Golden Ceramic Co., Ltd",
+   "nameOther": [],
+   "standReference": "DH104",
+   "mainStandHolder": null,
+   "categories": [],
+   "representedBrands": [],
+   "websiteRaw": null,
+   "socialMedia": [],
+   "instagramUrl": null,
+   "websiteUrl": null,
+   "description": null
   },
   {
    "key": "htd-8c8374b9",
@@ -4885,6 +5159,23 @@
    "socialMedia": [],
    "instagramUrl": null,
    "websiteUrl": "https://www.sanjo-cci.or.jp/",
+   "description": null
+  },
+  {
+   "key": "htd-918bd0b5",
+   "id": "exh-918bd0b5-37d1-46ef-b70a-eecc0f3c3f97",
+   "organisationId": "org-449c1320-1a18-4913-8d73-ebb981c74bf0",
+   "name": "HEBEI ZHONGSHI GARDEN ENGINEERING CO., LTD",
+   "company": "HEBEI ZHONGSHI GARDEN ENGINEERING CO., LTD",
+   "nameOther": [],
+   "standReference": "DH101",
+   "mainStandHolder": null,
+   "categories": [],
+   "representedBrands": [],
+   "websiteRaw": null,
+   "socialMedia": [],
+   "instagramUrl": null,
+   "websiteUrl": null,
    "description": null
   },
   {
@@ -5300,7 +5591,7 @@
    "name": "홉티미스트",
    "company": "더블유피",
    "nameOther": [],
-   "standReference": "DI154",
+   "standReference": "CH100",
    "mainStandHolder": null,
    "categories": [
     "924544:1: HOMEDECO & LIFESTYLE > 제조사",
@@ -5358,6 +5649,23 @@
    "categories": [
     "924553:1: KITCHEN & TABLEWARE > 제조사"
    ],
+   "representedBrands": [],
+   "websiteRaw": null,
+   "socialMedia": [],
+   "instagramUrl": null,
+   "websiteUrl": null,
+   "description": null
+  },
+  {
+   "key": "htd-a11e1e70",
+   "id": "exh-a11e1e70-814e-473c-bd63-7ed2147eec23",
+   "organisationId": "org-3eae0cb4-ba41-4b33-b3f1-0027e2233974",
+   "name": "CV FABER INSTRUMENTS INDONESIA",
+   "company": "CV FABER INSTRUMENTS INDONESIA",
+   "nameOther": [],
+   "standReference": "CG110",
+   "mainStandHolder": "Ministry of Trade of Republic of Indonesia",
+   "categories": [],
    "representedBrands": [],
    "websiteRaw": null,
    "socialMedia": [],
@@ -5901,6 +6209,23 @@
    "description": "100% 농축 수제 '썬양의 자연주의', 보드라움 건강함 촉촉함 매일 매일 달라질 피부를 위해 씻으면서 해독하세요!"
   },
   {
+   "key": "htd-b232d4d6",
+   "id": "exh-b232d4d6-085f-4d49-a7e3-59967d86ea2d",
+   "organisationId": "org-16ac236b-81d3-4437-9142-5ad2822174bc",
+   "name": "BAODING YUGUANG TEXTILE CO.,LTD.",
+   "company": "BAODING YUGUANG TEXTILE CO.,LTD.",
+   "nameOther": [],
+   "standReference": "DF143",
+   "mainStandHolder": null,
+   "categories": [],
+   "representedBrands": [],
+   "websiteRaw": null,
+   "socialMedia": [],
+   "instagramUrl": null,
+   "websiteUrl": null,
+   "description": null
+  },
+  {
    "key": "htd-b2e0de24",
    "id": "exh-b2e0de24-d476-42bb-bcf9-44bab1629349",
    "organisationId": "org-ba8b01c8-d31e-4c1b-8fbb-837312aaec0e",
@@ -5923,6 +6248,34 @@
    "instagramUrl": "https://www.instagram.com/lilfant_official/",
    "websiteUrl": "https://lilfant.com/",
    "description": null
+  },
+  {
+   "key": "htd-b36044b5",
+   "id": "exh-b36044b5-6b87-42bd-937e-91031a7b8a84",
+   "organisationId": "org-bacf00ce-e337-4277-a60d-06533a74e607",
+   "name": "CV INDO LIVING UTAMA",
+   "company": "CV INDO LIVING UTAMA",
+   "nameOther": [
+    "CV INDO LIVING UTAMA"
+   ],
+   "standReference": "CG110",
+   "mainStandHolder": "Ministry of Trade of Republic of Indonesia",
+   "categories": [
+    "924535:1: TOTAL LIVING & INTERIOR > 제조사",
+    "924544:1: HOMEDECO & LIFESTYLE > 제조사",
+    "924553:1: KITCHEN & TABLEWARE > 제조사"
+   ],
+   "representedBrands": [],
+   "websiteRaw": null,
+   "socialMedia": [
+    {
+     "url": "https://www.instagram.com/indo_living_utama?jplx=dDZnNGpxdjhlc3Bo",
+     "name": "INSTAGRAM"
+    }
+   ],
+   "instagramUrl": "https://www.instagram.com/indo_living_utama/",
+   "websiteUrl": null,
+   "description": "CV Indo Living Utama is an Indonesian manufacturer based in Yogyakarta, specializing in handcrafted homeware, kitchenware, baskets, and decorative items. We work with various natural materials, including wood and natural fibers, to create functional and decorative products that combine traditional craftsmanship with practical designs. We are committed to offering quality products for international markets."
   },
   {
    "key": "htd-b414453d",
@@ -6111,6 +6464,23 @@
    "instagramUrl": "https://www.instagram.com/cobdesani_studio/",
    "websiteUrl": null,
    "description": "콥데사니(COBDESANI)는 도예가 김하늘이 전개하는 세라믹 브랜드입니다. 자연에서 영감을 받은 유기적인 형태를 바탕으로, 직접 배합한 흙과 연구·개발한 유약을 활용해 고유한 색감과 질감을 표현합니다. 재료에 대한 탐구와 섬세한 조형 감각을 통해 쓰임과 아름다움이 공존하는 테이블웨어와 오브제를 선보입니다."
+  },
+  {
+   "key": "htd-ba360169",
+   "id": "exh-ba360169-0f57-449f-bb98-0bdf529742e3",
+   "organisationId": "org-e47e7e85-ab95-4f57-a894-3418de07a937",
+   "name": "Shijiazhuang Dingrui Textiles Products Co., Ltd",
+   "company": "Shijiazhuang Dingrui Textiles Products Co., Ltd",
+   "nameOther": [],
+   "standReference": "DI102",
+   "mainStandHolder": null,
+   "categories": [],
+   "representedBrands": [],
+   "websiteRaw": null,
+   "socialMedia": [],
+   "instagramUrl": null,
+   "websiteUrl": null,
+   "description": null
   },
   {
    "key": "htd-ba4bd46c",
@@ -6625,6 +6995,23 @@
    "description": "식탁에 피어난 꽃"
   },
   {
+   "key": "htd-cd375ac6",
+   "id": "exh-cd375ac6-5426-446d-9e3b-a9ea3113ee91",
+   "organisationId": "org-32599aea-09a5-4328-80a7-fcd81ce28bd4",
+   "name": "Bazhou Maiba Hardware Products Co., Ltd.",
+   "company": "Bazhou Maiba Hardware Products Co., Ltd.",
+   "nameOther": [],
+   "standReference": "DF145",
+   "mainStandHolder": null,
+   "categories": [],
+   "representedBrands": [],
+   "websiteRaw": null,
+   "socialMedia": [],
+   "instagramUrl": null,
+   "websiteUrl": null,
+   "description": null
+  },
+  {
    "key": "htd-cd726238",
    "id": "exh-cd726238-9b22-44a3-a0b0-77bea5708262",
    "organisationId": "org-01c77099-69e0-42a0-93e2-5b555365ad9c",
@@ -6844,6 +7231,23 @@
    "categories": [
     "924544:1: HOMEDECO & LIFESTYLE > 제조사"
    ],
+   "representedBrands": [],
+   "websiteRaw": null,
+   "socialMedia": [],
+   "instagramUrl": null,
+   "websiteUrl": null,
+   "description": null
+  },
+  {
+   "key": "htd-d53abd13",
+   "id": "exh-d53abd13-301a-4918-9ac8-a30227e737f7",
+   "organisationId": "org-e170ad44-d34b-477e-9bbb-68ca86c8f537",
+   "name": "CV NARALIA GROUP INDONESIA",
+   "company": "CV NARALIA GROUP INDONESIA",
+   "nameOther": [],
+   "standReference": "CG110",
+   "mainStandHolder": "Ministry of Trade of Republic of Indonesia",
+   "categories": [],
    "representedBrands": [],
    "websiteRaw": null,
    "socialMedia": [],
@@ -7086,6 +7490,23 @@
    "categories": [
     "924544:1: HOMEDECO & LIFESTYLE > 제조사"
    ],
+   "representedBrands": [],
+   "websiteRaw": null,
+   "socialMedia": [],
+   "instagramUrl": null,
+   "websiteUrl": null,
+   "description": null
+  },
+  {
+   "key": "htd-dfab7f56",
+   "id": "exh-dfab7f56-3053-48c2-a983-2c59ec304253",
+   "organisationId": "org-2ce8e41d-0e9b-4c7d-b9e3-807b11b6e792",
+   "name": "SHANGHAI WERI TEXTILE CO., LTD.",
+   "company": "SHANGHAI WERI TEXTILE CO., LTD.",
+   "nameOther": [],
+   "standReference": "DI104",
+   "mainStandHolder": null,
+   "categories": [],
    "representedBrands": [],
    "websiteRaw": null,
    "socialMedia": [],
@@ -7408,6 +7829,23 @@
    "description": "프루프루홈(Frou-Frou Home)은 2025년에 런칭한 리빙·테이블웨어 브랜드로, 파스텔톤의 부드러운 색감과 은은한 패턴을 통해 일상 공간에 따스한 분위기를 더하는 제품을 선보이고 있습니다. 파스텔 마블 패턴의 유리 접시와 손으로 직접 빚어 만든 잼나이프·스푼·머들러 등은 프루프루홈만의 감성을 담아, 일상의 식탁을 더욱 포근하고 아름답게 채워줍니다. 모든 제품은 색감·패턴·사용감을 세심하게 검토해 선별하며, ‘익숙한 공간을 특별하게, 소소한 순간을 포근하게’라는 브랜드 가치 아래 오래도록 곁에 두고 싶은 오브제를 지향합니다.\n\n프루프루홈은 더현대 서울, 더메종 등 주요 백화점 팝업과 리빙·디자인 페어에서 많은 고객들의 관심과 따뜻한 호응을 얻으며 브랜드의 방향성을 확고히 다져가고 있습니다. 홈카페와 플레이팅을 즐기는 소비자들의 일상에 작은 영감을 전하고자 다양한 공방·제작자와의 협업을 이어가며, 감성과 실용성을 균형 있게 담아낸 제품군을 지속적으로 확장하고 있습니다."
   },
   {
+   "key": "htd-e811b6ae",
+   "id": "exh-e811b6ae-d24c-493a-8f69-1faa2dbcbf7b",
+   "organisationId": "org-98fec871-d683-4fc9-9e04-dc7bd02934de",
+   "name": "APIKMEN TANDANGGAWE SEMPURNO",
+   "company": "APIKMEN TANDANGGAWE SEMPURNO",
+   "nameOther": [],
+   "standReference": "CG110",
+   "mainStandHolder": "Ministry of Trade of Republic of Indonesia",
+   "categories": [],
+   "representedBrands": [],
+   "websiteRaw": null,
+   "socialMedia": [],
+   "instagramUrl": null,
+   "websiteUrl": null,
+   "description": null
+  },
+  {
    "key": "htd-e8a66f87",
    "id": "exh-e8a66f87-06fd-4177-b817-e336d7fb3bcc",
    "organisationId": "org-2b88cd20-90c4-45d2-ad63-a6d6c5b5b396",
@@ -7459,6 +7897,23 @@
    "description": "우기세라믹"
   },
   {
+   "key": "htd-eb9ed0be",
+   "id": "exh-eb9ed0be-54e7-4fd1-b3da-0bdd889de198",
+   "organisationId": "org-fe33db29-f645-4f82-9f60-4912c504b45f",
+   "name": "PT TAMAN HAYAT INDONESIA",
+   "company": "PT TAMAN HAYAT INDONESIA",
+   "nameOther": [],
+   "standReference": "CG110",
+   "mainStandHolder": "Ministry of Trade of Republic of Indonesia",
+   "categories": [],
+   "representedBrands": [],
+   "websiteRaw": null,
+   "socialMedia": [],
+   "instagramUrl": null,
+   "websiteUrl": null,
+   "description": null
+  },
+  {
    "key": "htd-efb0d82c",
    "id": "exh-efb0d82c-ab79-46e0-97ef-b78b846de602",
    "organisationId": "org-fd19015d-175a-4483-9f16-be5a073d01e2",
@@ -7481,6 +7936,23 @@
    "instagramUrl": "https://www.instagram.com/casamuutti_official/",
    "websiteUrl": "https://casamt.co.kr/",
    "description": "이태리 감성브랜드 키친웨어 까사무띠\n\n까사무띠는 이탈리아 밀란 북부에서 설립된 브리그나니(Brignani)사의 카테고리 별\n브랜드 중 하나이며 식기를 비롯한 다양한 디자인 테이블웨어의 토탈 브랜드입니다.\n까사무띠는 현재에도 브리그나니의 디자인 스튜디오에서 아름답게 디자인되고 있으며,\n전 세계 아티스트들과 함께 다양한 도자기, 글라스, 트레이 등 여러 분야의 테이블웨어를\n콜라보레이션 작업을 통해 제작 및 판매하고 있습니다."
+  },
+  {
+   "key": "htd-f0031749",
+   "id": "exh-f0031749-be99-486a-b82f-71016919b775",
+   "organisationId": "org-e4eed286-e370-4a5f-b7aa-1a94eb4a50ca",
+   "name": "GAOYANG COUNTY RONGTIAN TEXTILES CO., LTD",
+   "company": "GAOYANG COUNTY RONGTIAN TEXTILES CO., LTD",
+   "nameOther": [],
+   "standReference": "DH105",
+   "mainStandHolder": null,
+   "categories": [],
+   "representedBrands": [],
+   "websiteRaw": null,
+   "socialMedia": [],
+   "instagramUrl": null,
+   "websiteUrl": null,
+   "description": null
   },
   {
    "key": "htd-f0383bba",
@@ -7676,7 +8148,7 @@
    "name": "멜라비앙카",
    "company": "멜라비앙카",
    "nameOther": [],
-   "standReference": "175",
+   "standReference": "DI153",
    "mainStandHolder": null,
    "categories": [
     "924544:1: HOMEDECO & LIFESTYLE > 제조사"
@@ -7889,6 +8361,23 @@
    "websiteRaw": "https://www.instagram.com/doohwacft/",
    "socialMedia": [],
    "instagramUrl": "https://www.instagram.com/doohwacft/",
+   "websiteUrl": null,
+   "description": null
+  },
+  {
+   "key": "htd-fb98ad24",
+   "id": "exh-fb98ad24-ea21-417a-b05a-54e8404528f8",
+   "organisationId": "org-f883b584-1dbe-4e3f-bdfa-328a82506920",
+   "name": "더 갤러리 경",
+   "company": "더 갤러리 경",
+   "nameOther": [],
+   "standReference": "CL105",
+   "mainStandHolder": null,
+   "categories": [],
+   "representedBrands": [],
+   "websiteRaw": null,
+   "socialMedia": [],
+   "instagramUrl": null,
    "websiteUrl": null,
    "description": null
   },
