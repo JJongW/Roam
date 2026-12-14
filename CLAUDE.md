@@ -113,6 +113,7 @@ framer-motion · zustand · Zod · Supabase(Postgres) · Google Gemini(@google/g
     원천은 `data/card-news/<slug>.json`(헤더가 고침), `npm run card-news -- --file <파일>`(드라이런 기본, `--apply`는 Ted만). 파일에 적은 칸만 맞추고 편을 지우지 않는다.
     올릴 시각은 편 카드에서 정한다(`plan` 동작). DB에 정한 시각이 있으면 파일 시각은 쓰지 않고 알리기만 한다(덮기는 `--planned-from-file`). 시각을 바꾸면 승인이 풀린다(0086 planned_at). `docs/decisions/2026-12-14_카드뉴스-올릴-시각-관리자에서.md`.
     `ig:publish --episode <slug>:<번호>`는 실제 게시 뒤에만 올림으로 표시한다. `docs/decisions/2026-12-03_카드뉴스-편-관리.md`.
+    인스타 게시물 잇기: `--publish`는 --episode와 상관없이 `ig_media_snapshot`에 숫자 없는 기본 줄을 남겨 잇기 목록에 바로 뜬다. 목록에 없으면 주소나 media id로 잇는다(수집 표 → Graph `/me/media`). 숫자 없는 줄은 `hasMetrics`가 걸러 24시간, 7일, 마지막 값으로 고르지 않는다. 올린 편의 잇기 고치기는 게시된 회차 성과 줄에. `docs/decisions/2026-12-14_인스타-게시물-잇기-수집-전에도.md`.
     회차 원고에서 편 넣기 `npm run card-news:runs -- --fair <slug>`(`--apply`는 Ted만): DB에 있는 편은 덮지 않는다(빈 칸만, 상태는 앞으로만, 브랜드 줄은 새로 만들기만). 시각 미정 편은 승인 막음. `docs/decisions/2026-12-09_회차-원고에서-편-넣기.md`.
     검사 기록 `card_news_check`(0092)는 `npm run card-news:check -- --episode <slug>:<번호> --step <단계> --exit-code $?`. 덧붙이기 기록만이라 `--apply` 규칙의 예외로 바로 쓴다. `docs/decisions/2026-12-08_회차-검사-기록과-인스타-선-그래프.md`.
   - 소식참새 `npm run chamsae -- --dry-run [--since 2026-12-01]`: **허용한 출처만 읽는다**(`lib/chamsae/github.ts`의 `allowedContentPath`, DB와 `docs/outreach/` 금지). `docs/decisions/2026-12-02_소식참새-하루-소식.md`.

@@ -82,6 +82,8 @@ export const cardNewsEpisodeActionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("brand"), participantId: z.string().min(1), confirm }),
   // 이미 올린 게시물을 편에 잇는다(0088, 콘텐츠 > 인스타 게시물 잇기). null이면 잇기를 푼다.
   z.object({ action: z.literal("media"), mediaId: z.string().regex(/^\d{5,40}$/, "media id는 숫자예요").nullable() }),
+  // 목록에 아직 없는 게시물을 주소(https://www.instagram.com/p/…)나 media id로 잇는다. 읽기는 서버(lib/instagram/media-lookup.ts).
+  z.object({ action: z.literal("mediaRef"), ref: z.string().trim().min(1, "게시물 주소나 media id를 넣어 주세요").max(300) }),
 ]);
 export type CardNewsEpisodeAction = z.infer<typeof cardNewsEpisodeActionSchema>;
 

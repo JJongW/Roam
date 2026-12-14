@@ -70,6 +70,8 @@ export interface PublishInput {
 export interface PublishResult {
   mediaId: string;
   permalink?: string;
+  /** 인스타가 남긴 게시 시각. 못 읽으면 비운다. */
+  timestamp?: string;
 }
 
 interface GraphError {
@@ -164,13 +166,15 @@ export async function publishCarousel(input: PublishInput, cfg: PublishConfig): 
   const mediaId = String(published.id);
   log("게시 완료");
 
-  // 링크는 덤이다 — 못 가져와도 게시는 이미 끝났다.
+  // 링크와 게시 시각은 덤이다 — 못 가져와도 게시는 이미 끝났다.
   let permalink: string | undefined;
+  let timestamp: string | undefined;
   try {
-    const p = await call("GET", `${mediaId}?fields=permalink`);
+    const p = await call("GET", `${mediaId}?fields=permalink,timestamp`);
     permalink = typeof p.permalink === "string" ? p.permalink : undefined;
+    timestamp = typeof p.timestamp === "string" ? p.timestamp : undefined;
   } catch {
     permalink = undefined;
   }
-  return { mediaId, permalink };
+  return { mediaId, permalink, timestamp };
 }
