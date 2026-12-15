@@ -17,13 +17,17 @@ import {
 } from "./insights";
 
 export type MediaRef = { kind: "id"; mediaId: string } | { kind: "code"; code: string };
+/** 인스타 앱 "링크 복사"가 주는 공유 링크(/share/<토큰>). 게시물 코드가 없어 resolveShareRef로 풀어야 한다. url은 www.instagram.com으로 다시 짠 주소. */
+export type ShareRef = { kind: "share"; url: string };
 
 const ID_RE = /^\d{5,40}$/;
 /** instagram.com/p/<코드>, /reel/<코드>, /tv/<코드>. 앞에 계정 이름이 붙은 주소(/withromi.con/p/<코드>)도 받는다. */
 const CODE_RE = /^\/(?:[^/]+\/)?(?:p|reel|reels|tv)\/([A-Za-z0-9_-]{5,64})\/?$/;
+/** instagram.com/share/<토큰>, /share/p/<토큰>, /share/reel/<토큰>. */
+const SHARE_RE = /^\/share\/(?:(?:p|reel|reels|tv)\/)?[A-Za-z0-9_-]{5,64}\/?$/;
 
-/** 사람이 넣은 글을 media id나 게시물 코드로 읽는다. 둘 다 아니면 null. */
-export function parseMediaRef(input: string): MediaRef | null {
+/** 사람이 넣은 글을 media id, 게시물 코드, 공유 링크로 읽는다. 셋 다 아니면 null. 네트워크를 쓰지 않는다. */
+export function parseMediaRef(input: string): MediaRef | ShareRef | null {
   const t = input.trim();
   if (ID_RE.test(t)) return { kind: "id", mediaId: t };
   let url: URL;
@@ -33,8 +37,55 @@ export function parseMediaRef(input: string): MediaRef | null {
     return null;
   }
   if (!/(^|\.)instagram\.com$/i.test(url.hostname)) return null;
+  // 공유 링크를 먼저 본다. /share/p/<토큰>은 계정 이름이 붙은 주소(/<계정>/p/<코드>) 모양과 같아 코드로 잘못 읽힌다.
+  // 쿼리(igsh 등)는 버리고 호스트도 www.instagram.com으로 고정해 다시 짠다. 사람이 넣은 글이 요청 주소를 정하지 못하게.
+  if (SHARE_RE.test(url.pathname)) return { kind: "share", url: `https://www.instagram.com${url.pathname}` };
   const m = CODE_RE.exec(url.pathname);
   return m ? { kind: "code", code: m[1] } : null;
+}
+
+/** 공유 링크를 따라갈 때 허용하는 호스트. 다른 곳으로 가는 Location은 따라가지 않는다. */
+const SHARE_HOSTS = new Set(["instagram.com", "www.instagram.com"]);
+const SHARE_MAX_HOPS = 3;
+const SHARE_TIMEOUT_MS = 5000;
+export const SHARE_FAIL =
+  "인스타 공유 링크를 게시물 주소로 바꾸지 못했어요. 게시물 주소(https://www.instagram.com/p/…)나 숫자로 된 media id를 넣어 주세요";
+
+export type ShareResolveResult = { ok: true; ref: MediaRef } | { ok: false; reason: string };
+
+/**
+ * 공유 링크(/share/…)를 게시물 코드로 푼다. 인스타는 로그인 없는 요청에도 302로 /p/<코드>/ 주소를 Location에 준다.
+ * redirect: "manual"로 Location만 읽고 instagram.com 안에서만 최대 SHARE_MAX_HOPS번 따라간다. 토큰이나 쿠키는 보내지 않는다.
+ */
+export async function resolveShareRef(
+  ref: ShareRef,
+  { fetchImpl = fetch, timeoutMs = SHARE_TIMEOUT_MS }: { fetchImpl?: typeof fetch; timeoutMs?: number } = {},
+): Promise<ShareResolveResult> {
+  let url = ref.url;
+  for (let hop = 0; hop < SHARE_MAX_HOPS; hop++) {
+    let res: Response;
+    try {
+      res = await fetchImpl(url, { method: "GET", redirect: "manual", credentials: "omit", signal: AbortSignal.timeout(timeoutMs) });
+    } catch {
+      return { ok: false, reason: SHARE_FAIL };
+    }
+    // 본문은 읽지 않는다(게시물 페이지 HTML).
+    void res.body?.cancel().catch(() => {});
+    const location = res.status >= 300 && res.status < 400 ? res.headers.get("location") : null;
+    if (!location) return { ok: false, reason: SHARE_FAIL };
+    let next: URL;
+    try {
+      next = new URL(location, url);
+    } catch {
+      return { ok: false, reason: SHARE_FAIL };
+    }
+    if (next.protocol !== "https:" || !SHARE_HOSTS.has(next.hostname.toLowerCase())) return { ok: false, reason: SHARE_FAIL };
+    const parsed = parseMediaRef(next.href);
+    if (parsed?.kind === "code") return { ok: true, ref: parsed };
+    if (parsed?.kind !== "share") return { ok: false, reason: SHARE_FAIL }; // 로그인 화면 등
+    url = parsed.url;
+  }
+  return { ok: false, reason: SHARE_FAIL };
 }
 
 /** permalink의 게시물 코드. 못 읽으면 null. */

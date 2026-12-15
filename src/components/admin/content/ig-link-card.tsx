@@ -24,7 +24,7 @@ const optionText = (p: IgPostOption) => `${when(p.postedAt)} ${p.captionHead ?? 
 /**
  * 인스타 게시물 잇기(2026-12-07 PRD 인터뷰 8). 이미 올린 게시물을 이 편에 붙인다. 목록은 수집 표의 게시물이다
  * (매일 13시 30분 cron, 최근 90일, 그리고 ig:publish --publish가 게시 직후 남기는 기본 줄). 목록에 없으면 게시물 주소나
- * media id를 넣어 잇는다. 서버가 수집 표, 없으면 우리 계정 게시물 목록(Graph)에서 찾는다(2026-12-14).
+ * media id를 넣어 잇는다. 서버가 수집 표, 없으면 우리 계정 게시물 목록(Graph)에서 찾는다(2026-12-14). 앱 "링크 복사"의 공유 링크(/share/…)는 서버가 리디렉트로 풀어 같은 길을 탄다(2026-12-15).
  * ig:publish --episode로 올린 편은 게시하면서 이미 이어진다.
  */
 export function IgLinkCard({
@@ -74,7 +74,7 @@ export function IgLinkCard({
       }}
     >
       <label className="grid gap-1 text-xs text-muted-foreground">
-        목록에 없으면 게시물 주소나 media id 넣기
+        목록에 없으면 게시물 주소, 공유 링크, media id 넣기
         <Input
           value={ref}
           onChange={(e) => {

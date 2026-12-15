@@ -2,7 +2,7 @@ import { fail, notFound, ok, parseBody, requireAdmin, withErrorBoundary } from "
 import { getRepository } from "@/lib/repositories";
 import { cardNewsEpisodeActionSchema } from "@/lib/card-news/schema";
 import { isPostedEpisode } from "@/lib/card-news/approval";
-import { findOwnPost, parseMediaRef, type MediaRef } from "@/lib/instagram/media-lookup";
+import { findOwnPost, parseMediaRef, resolveShareRef, type MediaRef } from "@/lib/instagram/media-lookup";
 import { getIgGraph, getInsightsStore } from "@/lib/instagram/insights-server";
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -38,8 +38,14 @@ export async function POST(req: Request, { params }: Ctx) {
       let ref: MediaRef | null;
       if (a.action === "media") ref = { kind: "id", mediaId: a.mediaId! };
       else {
-        ref = parseMediaRef(a.ref);
-        if (!ref) return fail("VALIDATION", "인스타 게시물 주소(https://www.instagram.com/p/…)나 숫자로 된 media id를 넣어 주세요");
+        const parsed = parseMediaRef(a.ref);
+        if (!parsed) return fail("VALIDATION", "인스타 게시물 주소(https://www.instagram.com/p/…)나 공유 링크, 숫자로 된 media id를 넣어 주세요");
+        if (parsed.kind === "share") {
+          // 인스타 앱 "링크 복사"의 공유 링크는 리디렉트로만 게시물 주소를 알려 준다. instagram.com 안에서만 따라간다.
+          const resolved = await resolveShareRef(parsed);
+          if (!resolved.ok) return fail("UNPROCESSABLE", resolved.reason);
+          ref = resolved.ref;
+        } else ref = parsed;
       }
       // 우리 계정 게시물만 잇는다. 수집 표에 있으면 그대로, 없으면 Graph에서 찾아 기본 줄을 남긴다(수집 전 게시물). 아무 숫자나 받지 않는다.
       const found = await findOwnPost({ ref, store: getInsightsStore(), graph: getIgGraph });
