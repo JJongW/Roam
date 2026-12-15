@@ -52,6 +52,10 @@ export interface Layout {
   height: number;
   /** 이 도면의 축척. venue 좌표(미터)를 도면 단위로 환산할 때 쓴다. */
   unitsPerMeter?: number;
+  /** 세로 축척. 주최 도면이 가로세로 비율을 지키지 않고 그려졌을 때만 쓴다(서울일러스트레이션페어
+   *  V.22 오크레오 도면: 같은 C홀이 가로 22.2, 세로 19.8 단위/m). 없으면 unitsPerMeter와 같다.
+   *  부스 좌표를 도면 값 그대로 두면서 벽, 문, 화장실을 그 도면의 벽에 맞추려고 둔다. */
+  unitsPerMeterY?: number;
   /** 홀 내부 좌상단이 이 도면 좌표계의 어디인가(도면 단위). venue의 미터 좌표를
    *  얹으려면 이 등록값이 있어야 한다. 없으면 도면 원점을 홀 원점으로 본다 —
    *  등록을 안 한 도면(원본 CAD 미확보)에서 기존 동작을 그대로 유지하기 위한 값이다. */
@@ -110,11 +114,14 @@ function bbox(rects: FloorplanRect[]): FloorplanRect {
  */
 export function composeFloorplan(layout: Layout, venue: Venue): Floorplan {
   const upm = layout.unitsPerMeter ?? venue.unitsPerMeter;
+  const upmY = layout.unitsPerMeterY ?? upm;
   const org = layout.hallOrigin ?? { x: 0, y: 0 };
   /** 홀 원점 기준 미터 → 이 도면의 단위 좌표. */
-  const at = (p: Pt): Pt => ({ x: org.x + p.x * upm, y: org.y + p.y * upm });
-  /** 길이(미터) → 단위. */
+  const at = (p: Pt): Pt => ({ x: org.x + p.x * upm, y: org.y + p.y * upmY });
+  /** 가로 길이(미터) → 단위. */
   const len = (m: number) => m * upm;
+  /** 세로 길이(미터) → 단위. */
+  const lenY = (m: number) => m * upmY;
 
   const booths: FloorplanBooth[] = layout.booths.map((b) => ({
     code: b.code,
@@ -144,7 +151,7 @@ export function composeFloorplan(layout: Layout, venue: Venue): Floorplan {
           x: org.x,
           y: org.y,
           w: len(venue.meters.w),
-          h: len(venue.meters.h),
+          h: lenY(venue.meters.h),
         },
       ]
     : [];
@@ -170,7 +177,7 @@ export function composeFloorplan(layout: Layout, venue: Venue): Floorplan {
   // 바꾼다. 안 고르면 장소가 적어둔 대로 둔다.
   const decor: FloorplanDecor[] = (venue.decor ?? [])
     .filter((d) => !(layout.gates?.length && d.type === "entrance"))
-    .map((d) => placeDecor(d, at, len));
+    .map((d) => placeDecor(d, at, len, lenY));
   if (layout.gates?.length)
     for (const g of gates)
       decor.push({
@@ -215,12 +222,13 @@ function placeDecor(
   d: MeterDecor,
   at: (p: Pt) => Pt,
   len: (m: number) => number,
+  lenY: (m: number) => number,
 ): FloorplanDecor {
   if (d.type === "arrowsV") {
     const a = at({ x: d.x, y: d.y1 });
     return { ...d, x: a.x, y1: a.y, y2: at({ x: d.x, y: d.y2 }).y };
   }
   const p = at(d);
-  if (d.type === "header") return { ...d, ...p, w: len(d.w), h: len(d.h) };
+  if (d.type === "header") return { ...d, ...p, w: len(d.w), h: lenY(d.h) };
   return { ...d, ...p };
 }

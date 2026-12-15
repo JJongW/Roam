@@ -7,6 +7,9 @@ import { planFromRepository } from "@/lib/exhibitor/service";
 import { flatName } from "@/lib/exhibitor/identity";
 import { brandsFileSchema } from "./brands-schema";
 import { applyBrandsPlan, planBrandsFromRepository } from "./brands-apply";
+import { intakeFileSchema } from "./schema";
+import { planIntake } from "./plan";
+import { FLOORPLANS } from "@/lib/floorplans";
 
 // 방문객 요청으로 본다(로컬과 테스트에선 운영자 게이트가 꺼져 있어 isAdminAuthed가 true다).
 vi.mock("@/lib/api/http", async (importOriginal) => ({
@@ -93,4 +96,27 @@ describe("서울일러스트레이션페어V.22 브랜드 먼저(mock)", () => {
         `참가 ${mine.length}, 이름만 같음 ${res.plan.nameMatches.length}, 연결 후보 ${s.candidates}, 채운 칸 ${applied.filledFields}`,
     );
   }, 60_000);
+
+  it("부스 인입 파일(오크레오 12-15)은 행사 행 뒤 미리보기에서 오류 없이 965칸을 새로 만든다", async () => {
+    const repo = await getRepository();
+    const ex = await repo.createExhibition(exhibitionRow);
+    const booths = intakeFileSchema.parse(read("data/intake/sif-2026-winter.json"));
+    const plan = planIntake({
+      file: booths,
+      booths: await repo.listBoothsFull(ex.id),
+      halls: await repo.listHalls(ex.id),
+      categories: await repo.listCategories(ex.id),
+      floorplanBooths: FLOORPLANS["sif-2026-winter"].booths,
+    });
+    expect(plan.errors).toEqual([]);
+    expect(plan.conflicts).toEqual([]);
+    expect(plan.creates).toHaveLength(965);
+    expect(plan.newHalls).toEqual(["코엑스 C홀"]);
+    expect(plan.newCategories.map((c) => c.slug).sort()).toEqual([
+      "sif22-intl-artist",
+      "sif22-intl-biz",
+      "sif22-kr-artist",
+      "sif22-kr-biz",
+    ]);
+  });
 });
