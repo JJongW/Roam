@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMemoryInsightsStore } from "@/lib/instagram/insights-store";
 
 const auth = vi.hoisted(() => ({ admin: true }));
@@ -128,6 +128,28 @@ describe("POST /api/admin/tasks/card-news/[id] action mediaRef(주소나 media i
     const noToken = await POST(post({ action: "mediaRef", ref: "https://www.instagram.com/p/DSnew2/" }), ctx(a.id));
     expect(noToken.status).toBe(422);
     expect((await noToken.json()).error.message).toContain("13시 30분");
+  });
+});
+
+describe("POST /api/admin/tasks/card-news/[id] action mediaRef 공유 링크(/share/…)", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("공유 링크는 리디렉트 Location의 게시물 주소로 바꿔 잇는다", async () => {
+    const { repo, a } = await twoEpisodes();
+    const fetchMock = vi.fn(async () => new Response(null, { status: 302, headers: { location: `${SNAP.permalink}?evlk=x&utm_source=ig_web_copy_link` } }));
+    vi.stubGlobal("fetch", fetchMock);
+    const res = await POST(post({ action: "mediaRef", ref: "https://www.instagram.com/share/FPLhBTxHg" }), ctx(a.id));
+    expect(res.status).toBe(200);
+    expect(fetchMock).toHaveBeenCalledWith("https://www.instagram.com/share/FPLhBTxHg", expect.objectContaining({ redirect: "manual" }));
+    expect(await repo.getCardNewsEpisode(a.id)).toMatchObject({ mediaId: SNAP.mediaId, status: "posted" });
+  });
+
+  it("풀지 못하면 422와 게시물 주소나 media id를 넣어 달라는 이유", async () => {
+    const { a } = await twoEpisodes();
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 302, headers: { location: "https://evil.example.com/p/Deqx2npCa8b/" } })));
+    const res = await POST(post({ action: "mediaRef", ref: "https://www.instagram.com/share/FPLhBTxHg" }), ctx(a.id));
+    expect(res.status).toBe(422);
+    expect((await res.json()).error.message).toContain("media id");
   });
 });
 
