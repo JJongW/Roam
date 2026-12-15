@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { codeOf, findOwnPost, parseMediaRef } from "./media-lookup";
+import { codeOf, findOwnPost, parseMediaRef, resolveShareRef, SHARE_FAIL } from "./media-lookup";
 import { createMemoryInsightsStore } from "./insights-store";
 import { hasMetrics, postViews, stubSnapshot, type GraphGet, type IgMediaSnapshot } from "./insights";
 
@@ -32,6 +32,15 @@ describe("parseMediaRef", () => {
     expect(parseMediaRef("https://example.com/p/DSabc123xyz/")).toBeNull();
     expect(parseMediaRef("홈테이블데코 1편")).toBeNull();
     expect(parseMediaRef("123")).toBeNull();
+  });
+
+  it("공유 링크(/share/…)는 쿼리를 버리고 www.instagram.com 주소로 다시 짠다", () => {
+    expect(parseMediaRef("https://www.instagram.com/share/FPLhBTxHg")).toEqual({ kind: "share", url: "https://www.instagram.com/share/FPLhBTxHg" });
+    expect(parseMediaRef("https://instagram.com/share/p/FPLhBTxHg/?igsh=abc")).toEqual({ kind: "share", url: "https://www.instagram.com/share/p/FPLhBTxHg/" });
+    expect(parseMediaRef("instagram.com/share/reel/BAxyz12345")).toEqual({ kind: "share", url: "https://www.instagram.com/share/reel/BAxyz12345" });
+    expect(parseMediaRef("https://www.instagram.com/share/")).toBeNull();
+    expect(parseMediaRef("https://example.com/share/FPLhBTxHg")).toBeNull();
+    expect(codeOf("https://www.instagram.com/share/FPLhBTxHg")).toBeNull();
   });
 
   it("codeOf는 permalink의 코드", () => {
@@ -108,5 +117,49 @@ describe("findOwnPost", () => {
     expect(noToken).toMatchObject({ ok: false, code: "UNPROCESSABLE" });
     expect(!noToken.ok && noToken.reason).toContain("토큰");
     expect(store.snaps).toHaveLength(0);
+  });
+});
+
+describe("resolveShareRef", () => {
+  const SHARE = { kind: "share" as const, url: "https://www.instagram.com/share/FPLhBTxHg" };
+  const redirect = (location: string, status = 302) => new Response(null, { status, headers: { location } });
+
+  it("302 Location의 /p/ 주소를 게시물 코드로 읽는다. 토큰, 쿠키 없이 리디렉트를 따라가지 않는 요청", async () => {
+    const fetchImpl = vi.fn<typeof fetch>(async () => redirect("https://www.instagram.com/p/Dg7MLn-Dybx/?evlk=x&utm_source=ig_web_copy_link"));
+    expect(await resolveShareRef(SHARE, { fetchImpl })).toEqual({ ok: true, ref: { kind: "code", code: "Dg7MLn-Dybx" } });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchImpl.mock.calls[0];
+    expect(url).toBe(SHARE.url);
+    expect(init).toMatchObject({ redirect: "manual", credentials: "omit" });
+    expect(init?.headers).toBeUndefined();
+  });
+
+  it("instagram.com 안의 리디렉트는 몇 번 따라가고, 상대 주소도 읽는다", async () => {
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(redirect("https://instagram.com/share/p/FPLhBTxHg/"))
+      .mockResolvedValueOnce(redirect("/reel/BAxyz12345/", 301));
+    expect(await resolveShareRef(SHARE, { fetchImpl })).toEqual({ ok: true, ref: { kind: "code", code: "BAxyz12345" } });
+    expect(fetchImpl.mock.calls[1][0]).toBe("https://www.instagram.com/share/p/FPLhBTxHg/");
+  });
+
+  it("다른 호스트, 로그인 화면, 리디렉트 없음, 끝없는 리디렉트, 네트워크 오류는 다시 넣어 달라는 이유", async () => {
+    const cases: Array<() => Promise<Response>> = [
+      async () => redirect("https://evil.example.com/p/Dg7MLn-Dybx/"),
+      async () => redirect("http://www.instagram.com/p/Dg7MLn-Dybx/"),
+      async () => redirect("https://www.instagram.com/accounts/login/?next=%2Fshare%2FFPLhBTxHg"),
+      async () => new Response("<html></html>", { status: 200 }),
+      async () => redirect("https://www.instagram.com/share/FPLhBTxHg"),
+      async () => {
+        throw new Error("timeout");
+      },
+    ];
+    for (const impl of cases) {
+      const fetchImpl = vi.fn<typeof fetch>(impl);
+      const r = await resolveShareRef(SHARE, { fetchImpl });
+      expect(r).toEqual({ ok: false, reason: SHARE_FAIL });
+      expect(fetchImpl.mock.calls.length).toBeLessThanOrEqual(3);
+    }
+    expect(SHARE_FAIL).toContain("media id");
   });
 });
