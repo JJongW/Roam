@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { brandsFileSchema } from "./brands-schema";
 import {
+  alignSifBrandsToBooths,
+  parseBoothList,
+  parseRenames,
   buildSifBrandsFile,
   parseCompare,
   parseParticipants,
@@ -178,5 +182,54 @@ describe("SIF 명단 → brands.v1", () => {
     const r = buildSifBrandsFile({ ...base, v21Links: { ...LINKS, D35: { ...LINKS.D35, intro: "115룸 | 서일페 D35, 공간을 그려요" } } });
     expect(r.file.brands.find((b) => b.name === "115룸")?.intro).toBeUndefined();
     expect(r.introDropped).toEqual([{ key: "sif22-115룸", name: "115룸", v21Code: "D35", hit: "D35", text: "115룸 | 서일페 D35, 공간을 그려요" }]);
+  });
+});
+
+describe("alignSifBrandsToBooths — 부스 번호가 나온 명단에 맞추기", () => {
+  const file = brandsFileSchema.parse({
+    version: "brands.v1",
+    exhibitionSlug: "seoul-illustration-fair-v22",
+    source: { url: "https://www.ocreo.kr/fair/sif22", collectedAt: "2026-11-20" },
+    brands: [
+      { key: "sif22-파피묭", name: "파피묭", instagramUrl: "https://www.instagram.com/papimyong" },
+      { key: "sif22-결-aaaaaaaaaaaaaaaaaaaaaaaa", name: "결", instagramUrl: "https://www.instagram.com/gyeol" },
+      { key: "sif22-결-bbbbbbbbbbbbbbbbbbbbbbbb", name: "결" },
+      { key: "sif22-산호", name: "산호" },
+      { key: "sif22-빠진팀", name: "빠진팀" },
+    ],
+  });
+  const BOOTHS = [
+    "type\tname\tbooth\tname_en\tbusiness_field\tocreo_user_id\tocreo_participant_id",
+    "국내 작가\t파피D\tD09\tpapimyong\t\tp1\tx",
+    "국내 작가\t결\tF14\tFrom.Gyeol\t\tbbbbbbbbbbbbbbbbbbbbbbbb\tx",
+    "국내 작가\t결\tK46\tdawnitive.wave\t\taaaaaaaaaaaaaaaaaaaaaaaa\tx",
+    "국내 작가\t산호룸 \tG14\tSANHO ROOM\t\tp2\tx",
+    "국내 기업\t오크레오테스트\t\ttest\t\tp3\tx",
+  ].join("\n");
+  const RENAMES = ["부스\t옛 이름\t새 이름\t근거", "D09\t파피묭\t파피D\t신청 기록 작가 이름"].join("\n");
+
+  it("근거 있는 이름만 바꾸고, 새 팀은 더하고, 빠진 팀은 뺀다. 같은 이름은 오크레오 id로 가른다", () => {
+    const r = alignSifBrandsToBooths(file, parseBoothList(BOOTHS), parseRenames(RENAMES));
+    expect(r.file.brands.map((b) => [b.key, b.name])).toEqual([
+      ["sif22-파피묭", "파피D"],
+      ["sif22-결-aaaaaaaaaaaaaaaaaaaaaaaa", "결"],
+      ["sif22-결-bbbbbbbbbbbbbbbbbbbbbbbb", "결"],
+      ["sif22-산호룸", "산호룸"],
+    ]);
+    expect(r.file.brands[0]).toMatchObject({ aliases: ["파피묭"], instagramUrl: "https://www.instagram.com/papimyong" });
+    // 같은 이름 두 팀은 영문 간판 이름을 다른 이름으로 적어 부스 별칭으로 가른다.
+    expect(r.file.brands.slice(1, 3).map((b) => b.aliases)).toEqual([["dawnitive.wave"], ["From.Gyeol"]]);
+    expect(r.dropped.map((d) => d.name)).toEqual(["산호", "빠진팀"]);
+    expect(r.sameName).toEqual([
+      { booth: "K46", key: "sif22-결-aaaaaaaaaaaaaaaaaaaaaaaa" },
+      { booth: "F14", key: "sif22-결-bbbbbbbbbbbbbbbbbbbbbbbb" },
+    ]);
+  });
+
+  it("근거 없는 이름 바꾸기와 명단에 없는 새 이름은 막는다", () => {
+    expect(() => alignSifBrandsToBooths(file, parseBoothList(BOOTHS), [{ booth: "D09", from: "파피묭", to: "파피D", evidence: "" }])).toThrow(/근거/);
+    expect(() => alignSifBrandsToBooths(file, parseBoothList(BOOTHS), [{ booth: "G14", from: "산호", to: "산호방", evidence: "x" }])).toThrow(
+      /명단에 없어요/,
+    );
   });
 });

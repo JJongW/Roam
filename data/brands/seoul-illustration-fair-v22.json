@@ -3,8 +3,8 @@
   "exhibitionSlug": "seoul-illustration-fair-v22",
   "source": {
     "url": "https://www.ocreo.kr/fair/sif22",
-    "collectedAt": "2026-11-20",
-    "note": "서울일러스트레이션페어V.22 오크레오 공식 참가자 목록(2026-11-20, 분류와 이름). 부스 번호와 배치도는 아직 공개 전이에요. 지난 회차(V.21, sif-2026)와 같은 이름이면 V.21 인스타, 웹, 소개를 이어 적었어요"
+    "collectedAt": "2026-12-15",
+    "note": "서울일러스트레이션페어V.22 오크레오 공식 참가자 목록. 브랜드는 2026-11-20 명단에서 만들고 2026-12-15 부스 명단에 맞췄어요(이름 바뀐 팀은 근거 있는 곳만, 새 팀 추가, 빠진 팀 뺌). 지난 회차(V.21, sif-2026)와 같은 이름이면 V.21 인스타, 웹, 소개를 이어 적었어요"
   },
   "brands": [
     {
@@ -16,6 +16,7 @@
     {
       "key": "sif22-110V(백십볼트)",
       "name": "110V(백십볼트)",
+      "exhibitorId": "exr_q7tv4hi0mupq9q25",
       "instagramUrl": "https://www.instagram.com/lamb_110V",
       "websiteUrl": "https://marpple.shop/kr/lamb_110V",
       "intro": {
@@ -121,6 +122,9 @@
     {
       "key": "sif22-결-683bf84e33b79d8977e20da5",
       "name": "결",
+      "aliases": [
+        "dawnitive.wave"
+      ],
       "instagramUrl": "https://www.instagram.com/dawnitive.wave",
       "websiteUrl": "https://pixpills.com/dawnitive.wave/",
       "intro": {
@@ -134,6 +138,9 @@
     {
       "key": "sif22-결-683bf84e33b79d8977e20d73",
       "name": "결",
+      "aliases": [
+        "From.Gyeol"
+      ],
       "category": "국내 작가",
       "participationType": "국내 작가"
     },
@@ -202,6 +209,7 @@
     {
       "key": "sif22-고로먹다",
       "name": "고로먹다",
+      "exhibitorId": "exr_ckqnpsmnmupq9q25",
       "instagramUrl": "https://www.instagram.com/goro_page",
       "intro": {
         "text": "먹는데 제법 진심! 고로의 식도락 인생",
@@ -227,6 +235,7 @@
     {
       "key": "sif22-고양이다방",
       "name": "고양이다방",
+      "exhibitorId": "exr_smovra2imupq9q24",
       "instagramUrl": "https://www.instagram.com/catdabang",
       "websiteUrl": "https://smartstore.naver.com/cat_dabang",
       "category": "국내 작가",
@@ -279,6 +288,7 @@
     {
       "key": "sif22-곰곰",
       "name": "곰곰",
+      "exhibitorId": "exr_03q47ua7mupq9q24",
       "instagramUrl": "https://www.instagram.com/gomgoming_",
       "intro": {
         "text": "근육짱짱듬곰이와 근육뽀짝애곰이의 일상!",
@@ -310,6 +320,7 @@
     {
       "key": "sif22-광스웍스",
       "name": "광스웍스",
+      "exhibitorId": "exr_dzclcx9qmupq9q24",
       "instagramUrl": "https://www.instagram.com/kwangs.works",
       "websiteUrl": "https://m.smartstore.naver.com/kwangsworks",
       "category": "국내 작가",
@@ -338,6 +349,7 @@
     {
       "key": "sif22-그노",
       "name": "그노",
+      "exhibitorId": "exr_00459ncjmupq9q24",
       "instagramUrl": "https://www.instagram.com/guno9716",
       "websiteUrl": "https://www.hypen.im/guno9716",
       "intro": {
@@ -357,6 +369,7 @@
     {
       "key": "sif22-그리니에브리데이",
       "name": "그리니에브리데이",
+      "exhibitorId": "exr_y7t2e9czmupq9q24",
       "instagramUrl": "https://www.instagram.com/greenyeveryday",
       "websiteUrl": "https://www.greenyeveryday.com/",
       "category": "국내 작가",
@@ -454,6 +467,7 @@
     {
       "key": "sif22-김래곤",
       "name": "김래곤",
+      "exhibitorId": "exr_060w8iozmupq9q24",
       "instagramUrl": "https://www.instagram.com/kimlaegon911",
       "websiteUrl": "https://linktr.ee/kimlaegon911",
       "category": "국내 작가",
@@ -494,6 +508,7 @@
     {
       "key": "sif22-김윤수",
       "name": "김윤수",
+      "exhibitorId": "exr_ovrsr4uomupq9q24",
       "instagramUrl": "https://www.instagram.com/sg_yskim",
       "websiteUrl": "https://litt.ly/sg_yskim",
       "intro": {
@@ -609,6 +624,7 @@
     {
       "key": "sif22-끼니디자인",
       "name": "끼니디자인",
+      "exhibitorId": "exr_ftvsvm1amupq9q24",
       "instagramUrl": "https://www.instagram.com/kkinidesign_official",
       "websiteUrl": "https://linktr.ee/kkinidesign_official",
       "category": "국내 작가",
@@ -642,6 +658,7 @@
     {
       "key": "sif22-나름대로 제작소",
       "name": "나름대로 제작소",
+      "exhibitorId": "exr_fsnrla85mupq9q24",
       "instagramUrl": "https://www.instagram.com/narumdaero_studio",
       "websiteUrl": "https://grafolio.ogq.me/profile/%EB%82%98%EB%A6%84%EB%8C%80%EB%A1%9C%EC%A0%9C%EC%9E%91%EC%86%8C/projects",
       "category": "국내 작가",
@@ -650,6 +667,7 @@
     {
       "key": "sif22-나무13 노점",
       "name": "나무13 노점",
+      "exhibitorId": "exr_lrrctehkmupq9q24",
       "instagramUrl": "https://www.instagram.com/__tree_13",
       "websiteUrl": "https://linktr.ee/__tree_13",
       "intro": {
@@ -706,6 +724,7 @@
     {
       "key": "sif22-나제",
       "name": "나제",
+      "exhibitorId": "exr_pc3jig0smupq9q24",
       "instagramUrl": "https://www.instagram.com/nazeondo",
       "websiteUrl": "https://grafolio.ogq.me/profile/%EB%82%98%EC%A0%9C/projects",
       "intro": {
@@ -745,6 +764,7 @@
     {
       "key": "sif22-내티어",
       "name": "내티어",
+      "exhibitorId": "exr_g6z6q38zmupq9q25",
       "instagramUrl": "https://www.instagram.com/nattier.0_0",
       "websiteUrl": "https://smartstore.naver.com/nattier0_0",
       "category": "국내 작가",
@@ -753,6 +773,7 @@
     {
       "key": "sif22-냐기",
       "name": "냐기",
+      "exhibitorId": "exr_pxdtz682mupq9q25",
       "websiteUrl": "https://x.com/iiqoco",
       "category": "국내 작가",
       "participationType": "국내 작가"
@@ -774,6 +795,7 @@
     {
       "key": "sif22-냥냥빔",
       "name": "냥냥빔",
+      "exhibitorId": "exr_oil71hi0mupq9q24",
       "instagramUrl": "https://www.instagram.com/mewmewbeam",
       "websiteUrl": "https://instabio.cc/mewmewbeam",
       "category": "국내 작가",
@@ -816,6 +838,7 @@
     {
       "key": "sif22-노닥노닥",
       "name": "노닥노닥",
+      "exhibitorId": "exr_ckqefr93mupq9q24",
       "instagramUrl": "https://www.instagram.com/nodaknodak_studio",
       "websiteUrl": "https://linktr.ee/nodaknodak",
       "intro": {
@@ -829,6 +852,7 @@
     {
       "key": "sif22-노리와 함께",
       "name": "노리와 함께",
+      "exhibitorId": "exr_jvtjb2v6mupq9q24",
       "instagramUrl": "https://www.instagram.com/withnori_",
       "websiteUrl": "https://linktr.ee/WITHNORI",
       "intro": {
@@ -842,6 +866,7 @@
     {
       "key": "sif22-노마",
       "name": "노마",
+      "exhibitorId": "exr_kj5958p2mupq9q24",
       "instagramUrl": "https://www.instagram.com/noma.dic",
       "websiteUrl": "https://smartstore.naver.com/studio_nomadic",
       "intro": {
@@ -886,6 +911,7 @@
     {
       "key": "sif22-눈누",
       "name": "눈누",
+      "exhibitorId": "exr_ly5penkwmupq9q24",
       "instagramUrl": "https://www.instagram.com/hogisim.nunnu",
       "websiteUrl": "https://link.inpock.co.kr/hogisim.nunnu",
       "intro": {
@@ -1024,6 +1050,7 @@
     {
       "key": "sif22-단팥",
       "name": "단팥",
+      "exhibitorId": "exr_cgnzjrfamupq9q25",
       "instagramUrl": "https://www.instagram.com/danpat_s",
       "websiteUrl": "https://linktr.ee/redbeanvillage",
       "intro": {
@@ -1074,6 +1101,7 @@
     {
       "key": "sif22-달콤한 일러스트",
       "name": "달콤한 일러스트",
+      "exhibitorId": "exr_y3smb356mupq9q24",
       "instagramUrl": "https://www.instagram.com/yunji_illust",
       "websiteUrl": "https://www.picturebook-illust.com/author-gallery/room/54141",
       "intro": {
@@ -1158,6 +1186,7 @@
     {
       "key": "sif22-덩이나라",
       "name": "덩이나라",
+      "exhibitorId": "exr_m1p1a9nimupq9q25",
       "instagramUrl": "https://www.instagram.com/dung2nara",
       "websiteUrl": "https://m.smartstore.naver.com/dung2nara",
       "intro": {
@@ -1171,6 +1200,7 @@
     {
       "key": "sif22-데코보코",
       "name": "데코보코",
+      "exhibitorId": "exr_97q5zqm8mupq9q24",
       "instagramUrl": "https://www.instagram.com/dekho.bokho",
       "websiteUrl": "https://naver.me/xwoEyLSI",
       "intro": {
@@ -1292,6 +1322,7 @@
     {
       "key": "sif22-동식물원",
       "name": "동식물원",
+      "exhibitorId": "exr_6a013zpzmupq9q25",
       "instagramUrl": "https://www.instagram.com/dongsikmool_one",
       "category": "국내 작가",
       "participationType": "국내 작가"
@@ -1426,6 +1457,7 @@
     {
       "key": "sif22-디위드",
       "name": "디위드",
+      "exhibitorId": "exr_ltx2iffrmupq9q25",
       "instagramUrl": "https://www.instagram.com/dwith.official",
       "websiteUrl": "https://mkt.shopping.naver.com/link/68131c8746ee00714bd1283e",
       "intro": {
@@ -1558,6 +1590,7 @@
     {
       "key": "sif22-라고미네집",
       "name": "라고미네집",
+      "exhibitorId": "exr_hcszz9ommupq9q25",
       "instagramUrl": "https://www.instagram.com/lagomi__home",
       "websiteUrl": "https://litt.ly/lagomihome",
       "intro": {
@@ -1570,13 +1603,17 @@
     },
     {
       "key": "sif22-라나",
-      "name": "라나",
+      "name": "라나의 정원",
+      "aliases": [
+        "라나"
+      ],
       "category": "국내 작가",
       "participationType": "국내 작가"
     },
     {
       "key": "sif22-라라하우스",
       "name": "라라하우스",
+      "exhibitorId": "exr_3f4klc43mupq9q24",
       "instagramUrl": "https://www.instagram.com/ra.ra_house",
       "websiteUrl": "https://link.inpock.co.kr/rarah0use",
       "intro": {
@@ -1673,6 +1710,7 @@
     {
       "key": "sif22-랑씌",
       "name": "랑씌",
+      "exhibitorId": "exr_4jz7t562mupq9q25",
       "instagramUrl": "https://www.instagram.com/rangc_04",
       "websiteUrl": "https://airbridge.tumblbug.com/8rcizxz",
       "intro": {
@@ -1692,6 +1730,7 @@
     {
       "key": "sif22-러브송러브뽀빠이",
       "name": "러브송러브뽀빠이",
+      "exhibitorId": "exr_cj46g4brmupq9q24",
       "instagramUrl": "https://www.instagram.com/lovesonglovepopeye",
       "websiteUrl": "https://twenty.style/go/lovesonglovepopeye",
       "intro": {
@@ -1730,6 +1769,7 @@
     {
       "key": "sif22-레터투러브",
       "name": "레터투러브",
+      "exhibitorId": "exr_96f6wtuxmupq9q24",
       "instagramUrl": "https://www.instagram.com/_lettertolove",
       "websiteUrl": "https://linktr.ee/lettertolove",
       "intro": {
@@ -1792,6 +1832,7 @@
     {
       "key": "sif22-루아와코이누",
       "name": "루아와코이누",
+      "exhibitorId": "exr_ivftsmdbmupq9q24",
       "instagramUrl": "https://www.instagram.com/luawakoinu",
       "websiteUrl": "https://linktr.ee/luawakoinu",
       "category": "국내 작가",
@@ -1818,7 +1859,10 @@
     },
     {
       "key": "sif22-룰루벨레",
-      "name": "룰루벨레",
+      "name": "고고 아이돌",
+      "aliases": [
+        "룰루벨레"
+      ],
       "category": "국내 작가",
       "participationType": "국내 작가"
     },
@@ -1856,6 +1900,7 @@
     {
       "key": "sif22-리노프렌즈",
       "name": "리노프렌즈",
+      "exhibitorId": "exr_lfk8yamsmupq9q24",
       "instagramUrl": "https://www.instagram.com/rhino_friends",
       "websiteUrl": "https://linkseller.net/rhinofriends",
       "intro": {
@@ -1933,6 +1978,7 @@
     {
       "key": "sif22-리틀캣스튜디오",
       "name": "리틀캣스튜디오",
+      "exhibitorId": "exr_fwp7g5wmmupq9q24",
       "instagramUrl": "https://www.instagram.com/lilcat_studio",
       "websiteUrl": "https://m.blog.naver.com/lilcat_studio",
       "intro": {
@@ -1959,6 +2005,7 @@
     {
       "key": "sif22-리틀포포",
       "name": "리틀포포",
+      "exhibitorId": "exr_kb5ngpnlmupq9q24",
       "instagramUrl": "https://www.instagram.com/little_popo_",
       "websiteUrl": "https://linktr.ee/LITTLEPOPO",
       "intro": {
@@ -1984,6 +2031,7 @@
     {
       "key": "sif22-릴리",
       "name": "릴리",
+      "exhibitorId": "exr_e5kndcpemupq9q24",
       "instagramUrl": "https://www.instagram.com/lilyana.100",
       "websiteUrl": "https://etsy.com/shop/Lily100Designs",
       "intro": {
@@ -2049,6 +2097,7 @@
     {
       "key": "sif22-마이오운타임",
       "name": "마이오운타임",
+      "exhibitorId": "exr_omzz233amupq9q24",
       "instagramUrl": "https://www.instagram.com/myowntime_shop",
       "websiteUrl": "https://litt.ly/myowntime",
       "intro": {
@@ -2124,6 +2173,7 @@
     {
       "key": "sif22-맹글도어",
       "name": "맹글도어",
+      "exhibitorId": "exr_zwtvlxrzmupq9q24",
       "instagramUrl": "https://www.instagram.com/mangledoor",
       "websiteUrl": "https://linktr.ee/Mangledoor_",
       "intro": {
@@ -2224,6 +2274,7 @@
     {
       "key": "sif22-며리",
       "name": "며리",
+      "exhibitorId": "exr_rsh7ln7rmupq9q24",
       "instagramUrl": "https://www.instagram.com/myeori_",
       "intro": {
         "text": "머물고 싶은 마음의 풍경. 보이지 않는 마음을 머물 수 있는 장면으로 그립니다",
@@ -2255,6 +2306,7 @@
     {
       "key": "sif22-모던보이",
       "name": "모던보이",
+      "exhibitorId": "exr_ftvt54swmupq9q24",
       "instagramUrl": "https://www.instagram.com/09.modernboy",
       "websiteUrl": "https://www.threads.net/@09.modernboy",
       "intro": {
@@ -2283,6 +2335,7 @@
     {
       "key": "sif22-모로하나베이커리",
       "name": "모로하나베이커리",
+      "exhibitorId": "exr_4hf4skyrmupq9q24",
       "aliases": [
         "모로하나"
       ],
@@ -2307,6 +2360,7 @@
     {
       "key": "sif22-모모이하우스",
       "name": "모모이하우스",
+      "exhibitorId": "exr_o841i1ibmupq9q25",
       "instagramUrl": "https://www.instagram.com/momoi_house",
       "websiteUrl": "https://smartstore.naver.com/momoi_house",
       "category": "국내 작가",
@@ -2345,6 +2399,7 @@
     {
       "key": "sif22-모야",
       "name": "모야",
+      "exhibitorId": "exr_rgj8m8d9mupq9q24",
       "instagramUrl": "https://www.instagram.com/moya.illust",
       "websiteUrl": "https://www.behance.net/moyaillust",
       "category": "국내 작가",
@@ -2365,6 +2420,7 @@
     {
       "key": "sif22-몸의표정",
       "name": "몸의표정",
+      "exhibitorId": "exr_sk5hay15mupq9q25",
       "aliases": [
         "몸의 표정"
       ],
@@ -2481,14 +2537,9 @@
     {
       "key": "sif22-무스(크렘봉봉)",
       "name": "무스(크렘봉봉)",
+      "exhibitorId": "exr_x4einawnmupq9q24",
       "instagramUrl": "https://www.instagram.com/_my_mousse_",
       "websiteUrl": "https://instabio.cc/mymousse",
-      "category": "국내 작가",
-      "participationType": "국내 작가"
-    },
-    {
-      "key": "sif22-무유",
-      "name": "무유",
       "category": "국내 작가",
       "participationType": "국내 작가"
     },
@@ -2582,6 +2633,7 @@
     {
       "key": "sif22-미유미유",
       "name": "미유미유",
+      "exhibitorId": "exr_a8zd0zlfmupq9q25",
       "instagramUrl": "https://www.instagram.com/miyu_iiii",
       "websiteUrl": "https://linktr.ee/miyu_iiii",
       "intro": {
@@ -2682,6 +2734,7 @@
     {
       "key": "sif22-밀하우스",
       "name": "밀하우스",
+      "exhibitorId": "exr_2s21vo3lmupq9q24",
       "instagramUrl": "https://www.instagram.com/mill_artworks",
       "category": "국내 작가",
       "participationType": "국내 작가"
@@ -2714,6 +2767,7 @@
     {
       "key": "sif22-바랜",
       "name": "바랜",
+      "exhibitorId": "exr_97ubjrormupq9q24",
       "instagramUrl": "https://www.instagram.com/barengrim",
       "websiteUrl": "https://www.picturebook-illust.com/author-gallery/room/63198",
       "intro": {
@@ -2727,6 +2781,7 @@
     {
       "key": "sif22-바부감쟈네 포테토 상점",
       "name": "바부감쟈네 포테토 상점",
+      "exhibitorId": "exr_k6vvihvqmupq9q24",
       "aliases": [
         "바부감쟈네 포테토상점"
       ],
@@ -2765,12 +2820,6 @@
       "participationType": "국내 작가"
     },
     {
-      "key": "sif22-박민영(까매서 깜냥이)",
-      "name": "박민영(까매서 깜냥이)",
-      "category": "국내 작가",
-      "participationType": "국내 작가"
-    },
-    {
       "key": "sif22-박민주",
       "name": "박민주",
       "instagramUrl": "https://www.instagram.com/minjooparkart",
@@ -2786,12 +2835,6 @@
     {
       "key": "sif22-박송은 작업실",
       "name": "박송은 작업실",
-      "category": "국내 작가",
-      "participationType": "국내 작가"
-    },
-    {
-      "key": "sif22-박한결",
-      "name": "박한결",
       "category": "국내 작가",
       "participationType": "국내 작가"
     },
@@ -2879,6 +2922,7 @@
     {
       "key": "sif22-버터오어불렛",
       "name": "버터오어불렛",
+      "exhibitorId": "exr_8s48fgu5mupq9q25",
       "instagramUrl": "https://www.instagram.com/butterorbullet",
       "websiteUrl": "https://linkbio.co/8041523XXaBLf",
       "category": "국내 작가",
@@ -2893,6 +2937,7 @@
     {
       "key": "sif22-베리베리뱁",
       "name": "베리베리뱁",
+      "exhibitorId": "exr_258xg4knmupq9q24",
       "instagramUrl": "https://www.instagram.com/veryberrybap",
       "websiteUrl": "https://marpple.shop/kr/veryberrybap",
       "intro": {
@@ -2918,6 +2963,7 @@
     {
       "key": "sif22-보다스페이스",
       "name": "보다스페이스",
+      "exhibitorId": "exr_qbu5lk4emupq9q25",
       "instagramUrl": "https://www.instagram.com/bodaspace",
       "websiteUrl": "https://twitter.com/bodaspace_store",
       "intro": {
@@ -2937,6 +2983,7 @@
     {
       "key": "sif22-보라밴드",
       "name": "보라밴드",
+      "exhibitorId": "exr_2kgzgxclmupq9q24",
       "instagramUrl": "https://www.instagram.com/plum.lee.1",
       "intro": {
         "text": "BoraBand. 서일페.티켓 필요하심 디엠주세요!",
@@ -2962,6 +3009,7 @@
     {
       "key": "sif22-보링보링",
       "name": "보링보링",
+      "exhibitorId": "exr_2iqs6rvrmupq9q24",
       "instagramUrl": "https://www.instagram.com/shop.boringboring",
       "websiteUrl": "https://smartstore.naver.com/bboorriinngg",
       "intro": {
@@ -3018,6 +3066,7 @@
     {
       "key": "sif22-브르",
       "name": "브르",
+      "exhibitorId": "exr_p5ieg9chmupq9q24",
       "instagramUrl": "https://www.instagram.com/13u12u",
       "websiteUrl": "https://linktr.ee/babybrr",
       "intro": {
@@ -3037,6 +3086,7 @@
     {
       "key": "sif22-블랙문",
       "name": "블랙문",
+      "exhibitorId": "exr_b55af1sfmupq9q25",
       "instagramUrl": "https://www.instagram.com/__queers__",
       "websiteUrl": "https://linktr.ee/queerjelly",
       "intro": {
@@ -3228,12 +3278,6 @@
       "participationType": "국내 작가"
     },
     {
-      "key": "sif22-산호",
-      "name": "산호",
-      "category": "국내 작가",
-      "participationType": "국내 작가"
-    },
-    {
       "key": "sif22-살포시",
       "name": "살포시",
       "instagramUrl": "https://www.instagram.com/salposi.illust",
@@ -3300,6 +3344,7 @@
     {
       "key": "sif22-설기일러스트",
       "name": "설기일러스트",
+      "exhibitorId": "exr_ql9l5gj4mupq9q24",
       "instagramUrl": "https://www.instagram.com/seolkee_illust",
       "websiteUrl": "https://link.inpock.co.kr/seolkee",
       "category": "국내 작가",
@@ -3340,6 +3385,7 @@
     {
       "key": "sif22-소랏",
       "name": "소랏",
+      "exhibitorId": "exr_vpwiy1qnmupq9q24",
       "instagramUrl": "https://www.instagram.com/sorat_illust",
       "websiteUrl": "https://soratillust.myportfolio.com/",
       "category": "국내 작가",
@@ -3378,6 +3424,7 @@
     {
       "key": "sif22-소소히히",
       "name": "소소히히",
+      "exhibitorId": "exr_2xpx85qimupq9q24",
       "instagramUrl": "https://www.instagram.com/_soso_hehe",
       "category": "국내 작가",
       "participationType": "국내 작가"
@@ -3385,6 +3432,7 @@
     {
       "key": "sif22-소푸",
       "name": "소푸",
+      "exhibitorId": "exr_124g3hc6mupq9q24",
       "instagramUrl": "https://www.instagram.com/sopu_village",
       "category": "국내 작가",
       "participationType": "국내 작가"
@@ -3414,6 +3462,7 @@
     {
       "key": "sif22-솜두",
       "name": "솜두",
+      "exhibitorId": "exr_d68fugy2mupq9q24",
       "instagramUrl": "https://www.instagram.com/somdo.o",
       "websiteUrl": "https://linktr.ee/somdoo",
       "category": "국내 작가",
@@ -3422,6 +3471,7 @@
     {
       "key": "sif22-송송문구",
       "name": "송송문구",
+      "exhibitorId": "exr_5tg3jfdlmupq9q24",
       "instagramUrl": "https://www.instagram.com/songsong.diary",
       "category": "국내 작가",
       "participationType": "국내 작가"
@@ -3429,6 +3479,7 @@
     {
       "key": "sif22-쇼킹핑크로즈",
       "name": "쇼킹핑크로즈",
+      "exhibitorId": "exr_aii3we0imupq9q25",
       "instagramUrl": "https://www.instagram.com/shocking_pinkrose",
       "websiteUrl": "https://linktr.ee/shockingpinkrose",
       "category": "국내 작가",
@@ -3522,6 +3573,7 @@
     {
       "key": "sif22-스누즈키튼즈",
       "name": "스누즈키튼즈",
+      "exhibitorId": "exr_go0fjgsemupq9q24",
       "instagramUrl": "https://www.instagram.com/snoozekittens",
       "websiteUrl": "https://notefolio.net/snoozekittens",
       "category": "국내 작가",
@@ -3574,6 +3626,7 @@
     {
       "key": "sif22-스튜디오 단츄",
       "name": "스튜디오 단츄",
+      "exhibitorId": "exr_3ox2yi2gmupq9q24",
       "instagramUrl": "https://www.instagram.com/danchu_retro",
       "websiteUrl": "https://smartstore.naver.com/studio_danchu",
       "category": "국내 작가",
@@ -3658,6 +3711,7 @@
     {
       "key": "sif22-시네샵",
       "name": "시네샵",
+      "exhibitorId": "exr_iow0jr8amupq9q25",
       "instagramUrl": "https://www.instagram.com/sinekeem",
       "category": "국내 작가",
       "participationType": "국내 작가"
@@ -3774,6 +3828,7 @@
     {
       "key": "sif22-아델리드로우",
       "name": "아델리드로우",
+      "exhibitorId": "exr_d7bmdflwmupq9q24",
       "instagramUrl": "https://www.instagram.com/adelie.draw",
       "websiteUrl": "https://smartstore.naver.com/adeliedraw",
       "category": "국내 작가",
@@ -3809,6 +3864,7 @@
     {
       "key": "sif22-아무로키",
       "name": "아무로키",
+      "exhibitorId": "exr_n1yvy6ovmupq9q24",
       "instagramUrl": "https://www.instagram.com/amuroki_hi",
       "websiteUrl": "https://linktr.ee/amuroki",
       "category": "국내 작가",
@@ -3836,6 +3892,7 @@
     {
       "key": "sif22-아이렌",
       "name": "아이렌",
+      "exhibitorId": "exr_8lw5tzt3mupq9q24",
       "instagramUrl": "https://www.instagram.com/iren_lovel_",
       "websiteUrl": "https://x.com/iren_lovel",
       "intro": {
@@ -3926,6 +3983,7 @@
     {
       "key": "sif22-안녕기티",
       "name": "안녕기티",
+      "exhibitorId": "exr_rr5xvvwhmupq9q24",
       "instagramUrl": "https://www.instagram.com/hellogitii",
       "intro": {
         "text": "안녕,기티 / Digital creator / 일러스트레이터",
@@ -4064,6 +4122,7 @@
     {
       "key": "sif22-어글리큐트",
       "name": "어글리큐트",
+      "exhibitorId": "exr_eoypeynemupq9q25",
       "instagramUrl": "https://www.instagram.com/uglycute_mini",
       "websiteUrl": "https://uglycute.creatorlink.net/",
       "intro": {
@@ -4153,6 +4212,7 @@
     {
       "key": "sif22-엘라의 집",
       "name": "엘라의 집",
+      "exhibitorId": "exr_r6eb42c5mupq9q24",
       "instagramUrl": "https://www.instagram.com/saelah_illust",
       "websiteUrl": "https://linkbio.co/SAELAH",
       "intro": {
@@ -4166,6 +4226,7 @@
     {
       "key": "sif22-엘라제이",
       "name": "엘라제이",
+      "exhibitorId": "exr_iiuyphj9mupq9q24",
       "aliases": [
         "엘라제이(전영옥)"
       ],
@@ -4218,6 +4279,7 @@
     {
       "key": "sif22-영이",
       "name": "영이",
+      "exhibitorId": "exr_4vlanjyfmupq9q24",
       "instagramUrl": "https://www.instagram.com/0_0e2",
       "websiteUrl": "https://linktr.ee/00e2",
       "intro": {
@@ -4237,6 +4299,7 @@
     {
       "key": "sif22-영주KANGCONO",
       "name": "영주KANGCONO",
+      "exhibitorId": "exr_24si44ygmupq9q24",
       "instagramUrl": "https://www.instagram.com/kang.cono",
       "websiteUrl": "https://linktr.ee/KANGCONO",
       "category": "국내 작가",
@@ -4262,14 +4325,9 @@
       "participationType": "국내 작가"
     },
     {
-      "key": "sif22-예오",
-      "name": "예오",
-      "category": "국내 작가",
-      "participationType": "국내 작가"
-    },
-    {
       "key": "sif22-예찬",
       "name": "예찬",
+      "exhibitorId": "exr_xakkoo2nmupq9q24",
       "websiteUrl": "https://yechanwooo.myportfolio.com/",
       "intro": {
         "text": "11년 경력 애니메이션/게임 컨셉아티스트",
@@ -4298,12 +4356,6 @@
       "participationType": "국내 작가"
     },
     {
-      "key": "sif22-오도리상점",
-      "name": "오도리상점",
-      "category": "국내 작가",
-      "participationType": "국내 작가"
-    },
-    {
       "key": "sif22-오두목",
       "name": "오두목",
       "category": "국내 작가",
@@ -4318,19 +4370,6 @@
         "text": "oddly :낭만주의 인상주의",
         "status": "collected",
         "source": "오크레오 V.21 참가자 프로필(Roam src/lib/booth/links-sif-2026.json)#M47"
-      },
-      "category": "국내 작가",
-      "participationType": "국내 작가"
-    },
-    {
-      "key": "sif22-오리넉울",
-      "name": "오리넉울",
-      "instagramUrl": "https://www.instagram.com/platypupu_paperart",
-      "websiteUrl": "https://x.com/platypupu",
-      "intro": {
-        "text": "Paper artist / Illustrator, Korea. 종이공예(페이퍼아트)로 동물 표본/도감 시리즈 제작",
-        "status": "collected",
-        "source": "오크레오 V.21 참가자 프로필(Roam src/lib/booth/links-sif-2026.json)#Q50"
       },
       "category": "국내 작가",
       "participationType": "국내 작가"
@@ -4375,6 +4414,7 @@
     {
       "key": "sif22-오천사",
       "name": "오천사",
+      "exhibitorId": "exr_ouu05kfzmupq9q24",
       "instagramUrl": "https://www.instagram.com/O1004",
       "websiteUrl": "https://instabio.cc/O1004s",
       "intro": {
@@ -4482,6 +4522,7 @@
     {
       "key": "sif22-와글와글맨숀",
       "name": "와글와글맨숀",
+      "exhibitorId": "exr_3ybhe6xvmupq9q24",
       "instagramUrl": "https://www.instagram.com/waglewaglemansion",
       "websiteUrl": "https://notefolio.net/yonacity",
       "intro": {
@@ -4522,6 +4563,7 @@
     {
       "key": "sif22-우거진",
       "name": "우거진",
+      "exhibitorId": "exr_9gsc40lamupq9q25",
       "instagramUrl": "https://www.instagram.com/forested.mrwoo",
       "intro": {
         "text": "영원히 그대를 기다리고 있는 우거진 숲",
@@ -4546,6 +4588,7 @@
     {
       "key": "sif22-우야",
       "name": "우야",
+      "exhibitorId": "exr_7q9ktzx3mupq9q24",
       "instagramUrl": "https://www.instagram.com/wooya_91",
       "websiteUrl": "https://www.wooya91.com/",
       "intro": {
@@ -4565,6 +4608,7 @@
     {
       "key": "sif22-우주가요",
       "name": "우주가요",
+      "exhibitorId": "exr_cy6432mymupq9q24",
       "instagramUrl": "https://www.instagram.com/uoozoogayo",
       "websiteUrl": "https://uoozoogayo.com/",
       "intro": {
@@ -4595,7 +4639,10 @@
     },
     {
       "key": "sif22-윝판타",
-      "name": "윝판타",
+      "name": "판타",
+      "aliases": [
+        "윝판타"
+      ],
       "category": "국내 작가",
       "participationType": "국내 작가"
     },
@@ -4651,6 +4698,7 @@
     {
       "key": "sif22-유진 서머콕",
       "name": "유진 서머콕",
+      "exhibitorId": "exr_5en40j2vmupq9q24",
       "instagramUrl": "https://www.instagram.com/yoojin_summercox",
       "intro": {
         "text": "Illustrator l Comics <안녕본본> 작가",
@@ -4663,6 +4711,7 @@
     {
       "key": "sif22-유하 [流河]",
       "name": "유하 [流河]",
+      "exhibitorId": "exr_xlc2lsxpmupq9q25",
       "instagramUrl": "https://www.instagram.com/uhfr_studio",
       "websiteUrl": "https://uhfrstudio.myportfolio.com/",
       "intro": {
@@ -4720,6 +4769,7 @@
     {
       "key": "sif22-윤재안",
       "name": "윤재안",
+      "exhibitorId": "exr_vdp685tdmupq9q24",
       "instagramUrl": "https://www.instagram.com/je_ahn96",
       "websiteUrl": "https://x.com/je_ahn96",
       "category": "국내 작가",
@@ -4796,6 +4846,10 @@
     {
       "key": "sif22-이륙-683bf85f33b79d8977e22ccd",
       "name": "이륙",
+      "exhibitorId": "exr_tdjvccrtmupq9q25",
+      "aliases": [
+        "iryuk"
+      ],
       "instagramUrl": "https://www.instagram.com/iryuk_",
       "category": "국내 작가",
       "participationType": "국내 작가"
@@ -4803,6 +4857,9 @@
     {
       "key": "sif22-이륙-687f887f699a25e18dfd2951",
       "name": "이륙",
+      "aliases": [
+        "twolyug"
+      ],
       "category": "국내 작가",
       "participationType": "국내 작가"
     },
@@ -4828,6 +4885,7 @@
     {
       "key": "sif22-이지투스튜디오",
       "name": "이지투스튜디오",
+      "exhibitorId": "exr_mkxjyp2kmupq9q25",
       "instagramUrl": "https://www.instagram.com/eg2_studio",
       "websiteUrl": "https://smartstore.naver.com/easy_wooon",
       "intro": {
@@ -4847,6 +4905,7 @@
     {
       "key": "sif22-이치스타",
       "name": "이치스타",
+      "exhibitorId": "exr_3s3b2we5mupq9q25",
       "instagramUrl": "https://www.instagram.com/each_star",
       "websiteUrl": "https://litt.ly/eachstar",
       "intro": {
@@ -4878,6 +4937,7 @@
     {
       "key": "sif22-일월스튜디오",
       "name": "일월스튜디오",
+      "exhibitorId": "exr_g5aql0onmupq9q25",
       "instagramUrl": "https://www.instagram.com/january___studio",
       "websiteUrl": "https://januarystudio.myportfolio.com/",
       "intro": {
@@ -4941,6 +5001,7 @@
     {
       "key": "sif22-작작툰",
       "name": "작작툰",
+      "exhibitorId": "exr_2d8fl1uhmupq9q25",
       "websiteUrl": "https://blog.naver.com/PostList.naver?blogId=polpolla&from=postList&categoryNo=64",
       "category": "국내 작가",
       "participationType": "국내 작가"
@@ -5003,6 +5064,7 @@
     {
       "key": "sif22-정수영",
       "name": "정수영",
+      "exhibitorId": "exr_p2nqglrymupq9q24",
       "instagramUrl": "https://www.instagram.com/it.zel_art",
       "category": "국내 작가",
       "participationType": "국내 작가"
@@ -5029,6 +5091,7 @@
     {
       "key": "sif22-제이피오",
       "name": "제이피오",
+      "exhibitorId": "exr_rf6btizvmupq9q24",
       "instagramUrl": "https://www.instagram.com/drawing_pio",
       "websiteUrl": "https://grafolio.ogq.me/profile/%EC%A0%9C%EC%9D%B4%ED%94%BC%EC%98%A4/projects",
       "intro": {
@@ -5103,14 +5166,9 @@
       "participationType": "국내 작가"
     },
     {
-      "key": "sif22-조곽곽",
-      "name": "조곽곽",
-      "category": "국내 작가",
-      "participationType": "국내 작가"
-    },
-    {
       "key": "sif22-조금",
       "name": "조금",
+      "exhibitorId": "exr_8tk31eummupq9q24",
       "instagramUrl": "https://www.instagram.com/studio_little_bit",
       "websiteUrl": "https://sites.google.com/view/studiolittlebit",
       "intro": {
@@ -5124,6 +5182,7 @@
     {
       "key": "sif22-조네",
       "name": "조네",
+      "exhibitorId": "exr_vjjw2hbfmupq9q25",
       "instagramUrl": "https://www.instagram.com/studio_jorne",
       "websiteUrl": "https://linktr.ee/studiojorne",
       "intro": {
@@ -5175,6 +5234,7 @@
     {
       "key": "sif22-죠지",
       "name": "죠지",
+      "exhibitorId": "exr_6uvz0iavmupq9q25",
       "instagramUrl": "https://www.instagram.com/ooo3dong",
       "websiteUrl": "https://product.kyobobook.co.kr/detail/S000211879573",
       "intro": {
@@ -5204,6 +5264,7 @@
     {
       "key": "sif22-주와이디자인",
       "name": "주와이디자인",
+      "exhibitorId": "exr_u6fz557omupq9q25",
       "instagramUrl": "https://www.instagram.com/jooy_33",
       "intro": {
         "text": "일러스트 | 주와이디자인, 따뜻한 자연감성을 담은 일러스트를 그립니다",
@@ -5321,6 +5382,7 @@
     {
       "key": "sif22-쪼물덕상점",
       "name": "쪼물덕상점",
+      "exhibitorId": "exr_mp03kot8mupq9q24",
       "instagramUrl": "https://www.instagram.com/zzomul_duck",
       "websiteUrl": "https://smartstore.naver.com/zomul_duck",
       "category": "국내 작가",
@@ -5337,6 +5399,7 @@
     {
       "key": "sif22-쭈쭈해",
       "name": "쭈쭈해",
+      "exhibitorId": "exr_u6ke2amumupq9q24",
       "instagramUrl": "https://www.instagram.com/jhartjh",
       "websiteUrl": "https://linktr.ee/chuchuhae",
       "intro": {
@@ -5350,6 +5413,7 @@
     {
       "key": "sif22-쮸",
       "name": "쮸",
+      "exhibitorId": "exr_s7y07eenmupq9q25",
       "instagramUrl": "https://www.instagram.com/moonnighttheluv",
       "websiteUrl": "https://open.kakao.com/o/sfHWWJqi",
       "category": "국내 작가",
@@ -5393,6 +5457,7 @@
     {
       "key": "sif22-찹스타",
       "name": "찹스타",
+      "exhibitorId": "exr_5l02ajqqmupq9q24",
       "instagramUrl": "https://www.instagram.com/chabstar_com",
       "websiteUrl": "https://linktr.ee/chabstar",
       "intro": {
@@ -5457,6 +5522,7 @@
     {
       "key": "sif22-초롱이와 하나님",
       "name": "초롱이와 하나님",
+      "exhibitorId": "exr_6ewmpqm0mupq9q24",
       "instagramUrl": "https://www.instagram.com/chorongandjesus",
       "websiteUrl": "https://chorongandjesus.com/",
       "category": "국내 작가",
@@ -5465,6 +5531,7 @@
     {
       "key": "sif22-초승하우스",
       "name": "초승하우스",
+      "exhibitorId": "exr_1wr2sftimupq9q24",
       "instagramUrl": "https://www.instagram.com/cho.seung._.house",
       "websiteUrl": "https://idus.kr/KBPDU",
       "category": "국내 작가",
@@ -5485,6 +5552,7 @@
     {
       "key": "sif22-츄츄패밀리",
       "name": "츄츄패밀리",
+      "exhibitorId": "exr_6itrmgy3mupq9q24",
       "instagramUrl": "https://www.instagram.com/chuchufamily_1",
       "websiteUrl": "https://grafolio.ogq.me/profile/%EC%B8%84%EC%B8%84%ED%8C%A8%EB%B0%80%EB%A6%AC/projects",
       "category": "국내 작가",
@@ -5506,6 +5574,7 @@
     {
       "key": "sif22-치유",
       "name": "치유",
+      "exhibitorId": "exr_lc9y7uelmupq9q24",
       "instagramUrl": "https://www.instagram.com/chiu__art",
       "websiteUrl": "https://linktr.ee/chiu82",
       "category": "국내 작가",
@@ -5520,6 +5589,7 @@
     {
       "key": "sif22-커버린꼬마상점",
       "name": "커버린꼬마상점",
+      "exhibitorId": "exr_v391koicmupq9q24",
       "instagramUrl": "https://www.instagram.com/ch_o_iii",
       "websiteUrl": "https://linktr.ee/ch_o_iii",
       "category": "국내 작가",
@@ -5571,12 +5641,6 @@
       "participationType": "국내 작가"
     },
     {
-      "key": "sif22-코코코",
-      "name": "코코코",
-      "category": "국내 작가",
-      "participationType": "국내 작가"
-    },
-    {
       "key": "sif22-코토노이",
       "name": "코토노이",
       "category": "국내 작가",
@@ -5621,6 +5685,7 @@
     {
       "key": "sif22-쿠냥 온 어스",
       "name": "쿠냥 온 어스",
+      "exhibitorId": "exr_z1l08cm8mupq9q25",
       "instagramUrl": "https://www.instagram.com/mtc.song",
       "category": "국내 작가",
       "participationType": "국내 작가"
@@ -5833,6 +5898,7 @@
     {
       "key": "sif22-토티",
       "name": "토티",
+      "exhibitorId": "exr_yijkodepmupq9q24",
       "instagramUrl": "https://www.instagram.com/toti_o.o",
       "websiteUrl": "https://link.inpock.co.kr/toti",
       "intro": {
@@ -5895,7 +5961,11 @@
     },
     {
       "key": "sif22-파피묭",
-      "name": "파피묭",
+      "name": "파피D",
+      "exhibitorId": "exr_oqmg3ft9mupq9q24",
+      "aliases": [
+        "파피묭"
+      ],
       "instagramUrl": "https://www.instagram.com/papimyong",
       "websiteUrl": "https://linktr.ee/papimyong",
       "intro": {
@@ -5909,6 +5979,7 @@
     {
       "key": "sif22-판타포레",
       "name": "판타포레",
+      "exhibitorId": "exr_tdmvmxxhmupq9q24",
       "instagramUrl": "https://www.instagram.com/fantafore",
       "websiteUrl": "https://litt.ly/fantafore",
       "intro": {
@@ -5930,6 +6001,7 @@
     {
       "key": "sif22-팡투풀",
       "name": "팡투풀",
+      "exhibitorId": "exr_ftjdgazvmupq9q25",
       "instagramUrl": "https://www.instagram.com/pangtoopool",
       "category": "국내 작가",
       "participationType": "국내 작가"
@@ -6038,6 +6110,7 @@
     {
       "key": "sif22-포카포카",
       "name": "포카포카",
+      "exhibitorId": "exr_q81t6zwsmupq9q24",
       "instagramUrl": "https://www.instagram.com/pokapoka.illust",
       "category": "국내 작가",
       "participationType": "국내 작가"
@@ -6102,6 +6175,7 @@
     {
       "key": "sif22-푸름띵클럽",
       "name": "푸름띵클럽",
+      "exhibitorId": "exr_yxof1uzhmupq9q25",
       "instagramUrl": "https://www.instagram.com/pureum.thing.club",
       "category": "국내 작가",
       "participationType": "국내 작가"
@@ -6276,6 +6350,7 @@
     {
       "key": "sif22-하기노러브",
       "name": "하기노러브",
+      "exhibitorId": "exr_ets7az44mupq9q25",
       "instagramUrl": "https://www.instagram.com/hagi_no_love",
       "websiteUrl": "https://x.com/HAGI_NO_LOVE",
       "category": "국내 작가",
@@ -6365,6 +6440,7 @@
     {
       "key": "sif22-한국풍 일러스트",
       "name": "한국풍 일러스트",
+      "exhibitorId": "exr_vxwqt1d8mupq9q25",
       "aliases": [
         "한국풍 일러스트 _곰곰e"
       ],
@@ -6389,6 +6465,7 @@
     {
       "key": "sif22-한토그래프",
       "name": "한토그래프",
+      "exhibitorId": "exr_bff6jyt2mupq9q24",
       "instagramUrl": "https://www.instagram.com/hantograph",
       "websiteUrl": "https://linktr.ee/hantograph",
       "category": "국내 작가",
@@ -6447,6 +6524,7 @@
     {
       "key": "sif22-해피냥데이",
       "name": "해피냥데이",
+      "exhibitorId": "exr_j9dmzwg6mupq9q24",
       "instagramUrl": "https://www.instagram.com/happy_nyang_day",
       "category": "국내 작가",
       "participationType": "국내 작가"
@@ -6460,6 +6538,7 @@
     {
       "key": "sif22-해피스트플러피샵",
       "name": "해피스트플러피샵",
+      "exhibitorId": "exr_103genv9mupq9q24",
       "instagramUrl": "https://www.instagram.com/happiest_fluffy_shop",
       "websiteUrl": "https://smartstore.naver.com/happiestfluffyshop",
       "category": "국내 작가",
@@ -6468,6 +6547,7 @@
     {
       "key": "sif22-해피해피무",
       "name": "해피해피무",
+      "exhibitorId": "exr_bv9bslt7mupq9q24",
       "instagramUrl": "https://www.instagram.com/happyhappy.moo",
       "websiteUrl": "https://youtube.com/@happyhappymoo",
       "category": "국내 작가",
@@ -6657,6 +6737,7 @@
     {
       "key": "sif22-히나쿠우",
       "name": "히나쿠우",
+      "exhibitorId": "exr_fxh07f51mupq9q24",
       "instagramUrl": "https://www.instagram.com/hinaku_u",
       "websiteUrl": "https://linktr.ee/hinaKuu",
       "category": "국내 작가",
@@ -6720,6 +6801,7 @@
     {
       "key": "sif22-힙찌",
       "name": "힙찌",
+      "exhibitorId": "exr_z3dnhrkymupq9q24",
       "instagramUrl": "https://www.instagram.com/hip_zzi_",
       "category": "국내 작가",
       "participationType": "국내 작가"
@@ -6749,12 +6831,6 @@
       "participationType": "국내 작가"
     },
     {
-      "key": "sif22-keeo",
-      "name": "keeo",
-      "category": "국내 작가",
-      "participationType": "국내 작가"
-    },
-    {
       "key": "sif22-ppokppokz",
       "name": "ppokppokz",
       "category": "국내 작가",
@@ -6763,6 +6839,7 @@
     {
       "key": "sif22-(주)애즈랜드",
       "name": "(주)애즈랜드",
+      "exhibitorId": "exr_c0tcevpemupq9q25",
       "aliases": [
         "애즈랜드"
       ],
@@ -6797,6 +6874,7 @@
     {
       "key": "sif22-그렁그렁단",
       "name": "그렁그렁단",
+      "exhibitorId": "exr_qgdzswtimupq9q24",
       "instagramUrl": "https://www.instagram.com/grgr_dan",
       "websiteUrl": "https://linktr.ee/grgr_dan",
       "category": "국내 기업",
@@ -6848,6 +6926,7 @@
     {
       "key": "sif22-다정한 유리",
       "name": "다정한 유리",
+      "exhibitorId": "exr_93rn81wmmupq9q24",
       "instagramUrl": "https://www.instagram.com/kindglass_art",
       "intro": {
         "text": "다정한유리. 유리공예(글라스아트) 작가. 모든 디자인은 자체 창작물.",
@@ -6928,6 +7007,7 @@
     {
       "key": "sif22-디자인북",
       "name": "디자인북",
+      "exhibitorId": "exr_yc3sxvgmmupq9q24",
       "category": "국내 기업",
       "participationType": "국내 기업"
     },
@@ -6965,6 +7045,7 @@
     {
       "key": "sif22-로컬러",
       "name": "로컬러",
+      "exhibitorId": "exr_zhfiher9mupq9q25",
       "instagramUrl": "https://www.instagram.com/locolor_inc",
       "websiteUrl": "https://litt.ly/locolor",
       "intro": {
@@ -7017,6 +7098,7 @@
     {
       "key": "sif22-메이드바이",
       "name": "메이드바이",
+      "exhibitorId": "exr_c7wnfmmkmupq9q25",
       "instagramUrl": "https://www.instagram.com/madeby.official",
       "websiteUrl": "https://instabio.cc/madebyofficial",
       "intro": {
@@ -7036,6 +7118,7 @@
     {
       "key": "sif22-모이또이",
       "name": "모이또이",
+      "exhibitorId": "exr_65xalobgmupq9q24",
       "instagramUrl": "https://www.instagram.com/moii_ttoi",
       "websiteUrl": "https://link.inpock.co.kr/moii_ttoi",
       "category": "국내 기업",
@@ -7050,6 +7133,7 @@
     {
       "key": "sif22-문샤크",
       "name": "문샤크",
+      "exhibitorId": "exr_1eqstsfpmupq9q25",
       "instagramUrl": "https://www.instagram.com/moonshark_official",
       "websiteUrl": "https://youtube.com/@moonshark_official",
       "intro": {
@@ -7101,6 +7185,7 @@
     {
       "key": "sif22-사인어스",
       "name": "사인어스",
+      "exhibitorId": "exr_3bggk0lsmupq9q25",
       "aliases": [
         "사인어스(나만의 멋진 사인만들기)"
       ],
@@ -7150,6 +7235,7 @@
     {
       "key": "sif22-스토리프트",
       "name": "스토리프트",
+      "exhibitorId": "exr_5tczqanomupq9q25",
       "instagramUrl": "https://www.instagram.com/stoliftkr",
       "intro": {
         "text": "스토리프트, Global Character IP Solutions (버터베어, 이라스토야, 내친구토끼 등)",
@@ -7218,6 +7304,7 @@
     {
       "key": "sif22-우주먼지",
       "name": "우주먼지",
+      "exhibitorId": "exr_5px20zd5mupq9q24",
       "instagramUrl": "https://www.instagram.com/pettydust",
       "websiteUrl": "http://www.pettydust.com/",
       "intro": {
@@ -7237,6 +7324,7 @@
     {
       "key": "sif22-지니요니",
       "name": "지니요니",
+      "exhibitorId": "exr_1c9snhp8mupq9q24",
       "category": "국내 기업",
       "participationType": "국내 기업"
     },
@@ -7250,12 +7338,6 @@
         "status": "collected",
         "source": "오크레오 V.21 참가자 프로필(Roam src/lib/booth/links-sif-2026.json)#B03"
       },
-      "category": "국내 기업",
-      "participationType": "국내 기업"
-    },
-    {
-      "key": "sif22-최지현테스트",
-      "name": "최지현테스트",
       "category": "국내 기업",
       "participationType": "국내 기업"
     },
@@ -7284,12 +7366,6 @@
       "participationType": "국내 기업"
     },
     {
-      "key": "sif22-포덕스",
-      "name": "포덕스",
-      "category": "국내 기업",
-      "participationType": "국내 기업"
-    },
-    {
       "key": "sif22-포테이토교",
       "name": "포테이토교",
       "category": "국내 기업",
@@ -7298,6 +7374,7 @@
     {
       "key": "sif22-프로우",
       "name": "프로우",
+      "exhibitorId": "exr_ytzs880imupq9q24",
       "instagramUrl": "https://www.instagram.com/prow_studio",
       "category": "국내 기업",
       "participationType": "국내 기업"
@@ -7330,6 +7407,7 @@
     {
       "key": "sif22-하트쉽 스튜디오",
       "name": "하트쉽 스튜디오",
+      "exhibitorId": "exr_hncspts3mupq9q24",
       "instagramUrl": "https://www.instagram.com/heartsheep.studio",
       "websiteUrl": "https://smartstore.naver.com/heartsheepstudio",
       "category": "국내 기업",
@@ -7338,6 +7416,7 @@
     {
       "key": "sif22-한림사",
       "name": "한림사",
+      "exhibitorId": "exr_ajlb5bbrmupq9q24",
       "category": "국내 기업",
       "participationType": "국내 기업"
     },
@@ -7410,12 +7489,6 @@
       "participationType": "해외 작가"
     },
     {
-      "key": "sif22-leenyart",
-      "name": "leenyart",
-      "category": "해외 작가",
-      "participationType": "해외 작가"
-    },
-    {
       "key": "sif22-DANAOMING",
       "name": "DANAOMING",
       "category": "해외 작가",
@@ -7460,14 +7533,9 @@
     {
       "key": "sif22-Haenyeorina(해녀리나)",
       "name": "Haenyeorina(해녀리나)",
+      "exhibitorId": "exr_6m9b3fqqmupq9q25",
       "instagramUrl": "https://www.instagram.com/jeju_draw",
       "websiteUrl": "https://tyfbooks.com/",
-      "category": "해외 작가",
-      "participationType": "해외 작가"
-    },
-    {
-      "key": "sif22-hi.nickel",
-      "name": "hi.nickel",
       "category": "해외 작가",
       "participationType": "해외 작가"
     },
@@ -7486,12 +7554,6 @@
     {
       "key": "sif22-I must keep cool",
       "name": "I must keep cool",
-      "category": "해외 작가",
-      "participationType": "해외 작가"
-    },
-    {
-      "key": "sif22-PENGJINGYI",
-      "name": "PENGJINGYI",
       "category": "해외 작가",
       "participationType": "해외 작가"
     },
@@ -7567,6 +7629,7 @@
     {
       "key": "sif22-Lynsey Lin",
       "name": "Lynsey Lin",
+      "exhibitorId": "exr_gtucr9iimupq9q25",
       "instagramUrl": "https://www.instagram.com/lynnseyllin",
       "websiteUrl": "https://lynnseyllin.com/",
       "category": "해외 작가",
@@ -7593,6 +7656,7 @@
     {
       "key": "sif22-Mochi Mochi Ducks",
       "name": "Mochi Mochi Ducks",
+      "exhibitorId": "exr_skgh2bjgmupq9q25",
       "instagramUrl": "https://www.instagram.com/mocaccha",
       "websiteUrl": "https://x.com/mochimochiducks",
       "category": "해외 작가",
@@ -7607,12 +7671,6 @@
     {
       "key": "sif22-MoniEonni",
       "name": "MoniEonni",
-      "category": "해외 작가",
-      "participationType": "해외 작가"
-    },
-    {
-      "key": "sif22-Nandita Pal",
-      "name": "Nandita Pal",
       "category": "해외 작가",
       "participationType": "해외 작가"
     },
@@ -7661,6 +7719,7 @@
     {
       "key": "sif22-Strawberry Club·草莓烟",
       "name": "Strawberry Club·草莓烟",
+      "exhibitorId": "exr_bmvoyh8vmupq9q24",
       "websiteUrl": "https://www.xiaohongshu.com/user/profile/5eb28e9a0000000001003da8",
       "category": "해외 작가",
       "participationType": "해외 작가"
@@ -7668,12 +7727,6 @@
     {
       "key": "sif22-Tick-Tock Clock Shop",
       "name": "Tick-Tock Clock Shop",
-      "category": "해외 작가",
-      "participationType": "해외 작가"
-    },
-    {
-      "key": "sif22-YaoXuan",
-      "name": "YaoXuan",
       "category": "해외 작가",
       "participationType": "해외 작가"
     },
@@ -7698,26 +7751,15 @@
     {
       "key": "sif22-BUGCAT CAPOO",
       "name": "BUGCAT CAPOO",
+      "exhibitorId": "exr_dw3bnipgmupq9q25",
       "instagramUrl": "https://www.instagram.com/bugcat_capoo",
       "websiteUrl": "https://www.bugcatcapoo.com/",
       "category": "해외 기업",
       "participationType": "해외 기업"
     },
     {
-      "key": "sif22-Gugu&Lulu（猴果果&乐桃桃）",
-      "name": "Gugu&Lulu（猴果果&乐桃桃）",
-      "category": "해외 기업",
-      "participationType": "해외 기업"
-    },
-    {
       "key": "sif22-Hoonki",
       "name": "Hoonki",
-      "category": "해외 기업",
-      "participationType": "해외 기업"
-    },
-    {
-      "key": "sif22-Melomela",
-      "name": "Melomela",
       "category": "해외 기업",
       "participationType": "해외 기업"
     },
@@ -7736,8 +7778,129 @@
     {
       "key": "sif22-XENZIAO",
       "name": "XENZIAO",
+      "exhibitorId": "exr_5ucwzh7wmupq9q25",
       "category": "해외 기업",
       "participationType": "해외 기업"
+    },
+    {
+      "key": "sif22-산호룸",
+      "name": "산호룸",
+      "category": "국내 작가",
+      "participationType": "국내 작가"
+    },
+    {
+      "key": "sif22-Jan_^p^",
+      "name": "Jan_^p^",
+      "category": "해외 작가",
+      "participationType": "해외 작가"
+    },
+    {
+      "key": "sif22-벨라에이",
+      "name": "벨라에이",
+      "category": "국내 작가",
+      "participationType": "국내 작가"
+    },
+    {
+      "key": "sif22-썬써니",
+      "name": "썬써니",
+      "category": "국내 작가",
+      "participationType": "국내 작가"
+    },
+    {
+      "key": "sif22-블루미에르",
+      "name": "블루미에르",
+      "category": "국내 작가",
+      "participationType": "국내 작가"
+    },
+    {
+      "key": "sif22-까매서 깜냥이",
+      "name": "까매서 깜냥이",
+      "category": "국내 작가",
+      "participationType": "국내 작가"
+    },
+    {
+      "key": "sif22-Colleen McDonnell (leenyart)",
+      "name": "Colleen McDonnell (leenyart)",
+      "category": "해외 작가",
+      "participationType": "해외 작가"
+    },
+    {
+      "key": "sif22-세잎클로버",
+      "name": "세잎클로버",
+      "category": "국내 작가",
+      "participationType": "국내 작가"
+    },
+    {
+      "key": "sif22-빵부스러기",
+      "name": "빵부스러기",
+      "category": "국내 작가",
+      "participationType": "국내 작가"
+    },
+    {
+      "key": "sif22-스튜디오 유디앤",
+      "name": "스튜디오 유디앤",
+      "category": "국내 작가",
+      "participationType": "국내 작가"
+    },
+    {
+      "key": "sif22-캐논코리아",
+      "name": "캐논코리아",
+      "category": "국내 기업",
+      "participationType": "국내 기업"
+    },
+    {
+      "key": "sif22-솔 게이트 스튜디오 코리아",
+      "name": "솔 게이트 스튜디오 코리아",
+      "category": "국내 기업",
+      "participationType": "국내 기업"
+    },
+    {
+      "key": "sif22-책과인쇄박물관",
+      "name": "책과인쇄박물관",
+      "category": "국내 기업",
+      "participationType": "국내 기업"
+    },
+    {
+      "key": "sif22-지구이방인본부",
+      "name": "지구이방인본부",
+      "category": "국내 작가",
+      "participationType": "국내 작가"
+    },
+    {
+      "key": "sif22-치즈민트",
+      "name": "치즈민트",
+      "category": "국내 작가",
+      "participationType": "국내 작가"
+    },
+    {
+      "key": "sif22-룰루트리",
+      "name": "룰루트리",
+      "category": "국내 작가",
+      "participationType": "국내 작가"
+    },
+    {
+      "key": "sif22-솜소미",
+      "name": "솜소미",
+      "category": "국내 작가",
+      "participationType": "국내 작가"
+    },
+    {
+      "key": "sif22-리동네친구들",
+      "name": "리동네친구들",
+      "category": "국내 작가",
+      "participationType": "국내 작가"
+    },
+    {
+      "key": "sif22-봉랑상점",
+      "name": "봉랑상점",
+      "category": "국내 작가",
+      "participationType": "국내 작가"
+    },
+    {
+      "key": "sif22-포아오",
+      "name": "포아오",
+      "category": "국내 작가",
+      "participationType": "국내 작가"
     }
   ]
 }

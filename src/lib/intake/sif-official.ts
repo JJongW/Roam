@@ -358,3 +358,114 @@ export function pinFromNameMatches(
   });
   return { file: brandsFileSchema.parse({ ...file, brands }), pinned, ambiguous };
 }
+
+// ── 부스 번호가 나온 뒤의 명단에 맞추기 ─────────────────────────────────────────
+// 부스 번호와 함께 나온 공식 명단(V.22는 12-15)은 브랜드 먼저 명단(11-20)과 팀 몇이 다르다. 부스 인입은 부스 이름이
+// brands.v1 참가 사실의 표기 이름과 같아야 그 브랜드에 이어지므로(lib/exhibitor/plan.ts), 브랜드 파일을 부스 명단에 맞춘다.
+// - 이름이 바뀐 팀: 사람이 근거(같은 오크레오 신청 기록의 작가 이름 등)를 적은 renames만 바꾼다. 옛 이름은 aliases로 남긴다.
+//   이름이 비슷하다는 것만으로는 바꾸지 않는다. 근거가 없으면 새 팀과 빠진 팀으로 따로 다룬다.
+// - 새 팀: 명단 표기 그대로 새 항목. 인스타 칸은 명단에 없어 적지 않는다.
+// - 빠진 팀: 파일에서 뺀다(이 행사 참가 사실을 만들지 않는다). 다른 행사에서 생긴 운영 브랜드는 건드리지 않는다.
+// - 같은 이름 두 팀: 키 끝의 오크레오 프로필 id가 명단의 ocreo_user_id와 맞는지 확인하고, 명단의 영문 간판 이름을 aliases에 적는다.
+
+export interface SifBoothRow {
+  type: string;
+  name: string;
+  booth: string;
+  /** 영문 간판 이름(name_en). 같은 이름 두 팀을 부스와 잇는 별칭으로만 쓴다. */
+  nameEn?: string;
+  ocreoUserId: string;
+}
+export interface SifRename {
+  booth: string;
+  from: string;
+  to: string;
+  evidence: string;
+}
+
+/** 부스 번호가 있는 공식 명단 TSV(type, name, booth, …, ocreo_user_id). 부스 칸이 빈 줄(테스트 계정)은 뺀다. */
+export function parseBoothList(text: string): SifBoothRow[] {
+  return parseTsv(text)
+    .filter((r) => r.booth)
+    .map((r) => ({ type: r.type, name: r.name, booth: r.booth, ...(r.name_en ? { nameEn: r.name_en } : {}), ocreoUserId: r.ocreo_user_id ?? "" }));
+}
+
+/** 이름 바뀐 팀 TSV(부스, 옛 이름, 새 이름, 근거). */
+export function parseRenames(text: string): SifRename[] {
+  return parseTsv(text).map((r) => ({ booth: r["부스"], from: r["옛 이름"], to: r["새 이름"], evidence: r["근거"] }));
+}
+
+export interface SifAlignResult {
+  file: BrandsFile;
+  renamed: (SifRename & { key: string })[];
+  added: { key: string; name: string; booth: string; type: string }[];
+  dropped: { key: string; name: string; type: string; hadLinks: boolean }[];
+  /** 같은 이름 여러 팀: 부스 → 파일 키. */
+  sameName: { booth: string; key: string }[];
+}
+
+const ocreoIdOfKey = (key: string) => /-([0-9a-f]{24})$/.exec(key)?.[1];
+
+export function alignSifBrandsToBooths(file: BrandsFile, rows: SifBoothRow[], renames: SifRename[]): SifAlignResult {
+  const rowsByName = new Map<string, SifBoothRow[]>();
+  for (const r of rows) {
+    if (!SIF_TYPES.includes(r.type as (typeof SIF_TYPES)[number])) throw new Error(`모르는 분류예요: ${r.type} (${r.booth} ${r.name})`);
+    const n = r.name.trim();
+    rowsByName.set(n, [...(rowsByName.get(n) ?? []), r]);
+  }
+  const renameOf = new Map<string, SifRename>();
+  for (const x of renames) {
+    const to = rowsByName.get(x.to.trim());
+    if (!to?.some((r) => r.booth === x.booth)) throw new Error(`이름 바뀐 팀의 새 이름이 그 부스 명단에 없어요: ${x.booth} ${x.to}`);
+    if (rowsByName.has(x.from.trim())) throw new Error(`옛 이름이 아직 명단에 있어요: ${x.from}`);
+    if (!x.evidence) throw new Error(`이름 바꾸기에 근거가 없어요: ${x.from} → ${x.to}`);
+    renameOf.set(x.from.trim(), x);
+  }
+
+  const renamed: SifAlignResult["renamed"] = [];
+  const dropped: SifAlignResult["dropped"] = [];
+  const sameName: SifAlignResult["sameName"] = [];
+  const claimed = new Set<string>(); // 짝지은 명단 줄(부스)
+  const brands: BrandsFileBrand[] = [];
+  for (const b of file.brands) {
+    const rn = renameOf.get(b.name.trim());
+    const name = rn ? rn.to.trim() : b.name.trim();
+    const candidates = rowsByName.get(name) ?? [];
+    if (!candidates.length) {
+      dropped.push({ key: b.key, name: b.name, type: b.category ?? "", hadLinks: !!(b.instagramUrl || b.websiteUrl) });
+      continue;
+    }
+    let row: SifBoothRow | undefined;
+    if (candidates.length > 1) {
+      const id = ocreoIdOfKey(b.key);
+      row = candidates.find((r) => r.ocreoUserId === id);
+      if (!row) throw new Error(`같은 이름 팀을 오크레오 id로 못 갈랐어요: ${b.key}`);
+      sameName.push({ booth: row.booth, key: b.key });
+    } else row = candidates[0];
+    if (rn && row.booth !== rn.booth) throw new Error(`이름 바뀐 팀의 부스가 달라요: ${rn.from} → ${rn.to} (${row.booth})`);
+    if (claimed.has(row.booth)) throw new Error(`명단 한 줄에 브랜드 둘이 맞아요: ${row.booth} ${name}`);
+    claimed.add(row.booth);
+    if (rn) {
+      const aliases = [...new Set([...(b.aliases ?? []), rn.from.trim()])].filter((a) => a !== name);
+      brands.push({ ...b, name, aliases, category: row.type, participationType: row.type });
+      renamed.push({ ...rn, key: b.key });
+    } else if (candidates.length > 1 && row.nameEn && row.nameEn !== name) {
+      // 같은 이름 두 팀은 부스 이름만으로 못 가른다. 명단의 영문 간판 이름을 다른 이름으로 적어 두면
+      // 부스 인입의 같은 별칭(부스 파일 aliases)으로 제 브랜드를 찾는다(lib/exhibitor/plan.ts breakTie).
+      brands.push({ ...b, aliases: [...new Set([...(b.aliases ?? []), row.nameEn])] });
+    } else brands.push(b);
+  }
+
+  const keys = new Set(brands.map((b) => b.key));
+  const added: SifAlignResult["added"] = [];
+  for (const r of rows) {
+    if (claimed.has(r.booth)) continue;
+    const name = r.name.trim();
+    const key = sifBrandKey(name, rowsByName.get(name)!.length > 1 ? r.ocreoUserId : undefined);
+    if (keys.has(key)) throw new Error(`새 팀 키가 겹쳐요: ${key}`);
+    keys.add(key);
+    brands.push({ key, name: name.slice(0, 120), category: r.type, participationType: r.type });
+    added.push({ key, name, booth: r.booth, type: r.type });
+  }
+  return { file: brandsFileSchema.parse({ ...file, brands }), renamed, added, dropped, sameName };
+}
