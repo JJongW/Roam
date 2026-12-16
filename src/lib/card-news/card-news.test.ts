@@ -220,6 +220,26 @@ describe("파일 ↔ DB 맞추기(mock)", () => {
     expect(forced.episodes[0].brands[0].diffs.map((d) => d.field)).toEqual(["confirm"]);
   });
 
+  it("관리자에서 편에서 뺀 브랜드는 파일에 남아 있어도 다시 만들지 않는다", async () => {
+    const { repo, fair, participants } = ctx;
+    const ep = await repo.upsertCardNewsEpisode(fair.id, 1, { title: "행사 소개", status: "brand_review" });
+    const edits = adminEditsFrom([
+      {
+        entity: "card_news_episode_brand",
+        entityId: brandEntityId(ep.id, "xpt_t2"),
+        source: "admin",
+        fieldDiffs: { removed: { before: false, after: true }, confirm: { before: "sent", after: null } },
+      },
+    ]);
+    const f = file(fair.id, "x", [
+      { no: 1, title: "행사 소개", status: "brand_review", brands: [{ participantId: "xpt_t2", name: "가가77페이지 x 새벽감성 1집", confirm: "sent" }] },
+    ]);
+    const plan = planCardNewsSync(f, await repo.listCardNewsEpisodes({ exhibitionId: fair.id }), participants, { adminEdits: edits });
+    expect(plan.episodes[0].brands).toEqual([]);
+    expect(plan.episodes[0].unresolved[0].reason).toContain("관리자에서 이 편에서 뺀 브랜드");
+    expect(hasWrites(plan)).toBe(false);
+  });
+
   it("DB 시각이 비었거나 시각 미정이면 파일 시각이 들어간다", async () => {
     const { repo, fair, participants } = ctx;
     await repo.upsertCardNewsEpisode(fair.id, 1, { title: "빈 시각", status: "ready" });

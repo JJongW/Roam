@@ -197,6 +197,11 @@ function planEpisode(fe: CardNewsFileEpisode, cur: CardNewsEpisode | undefined, 
       continue;
     }
     const brandAdmin = cur && !opts.adminFromFile ? opts.adminEdits?.brands.get(brandEntityId(cur.id, pid)) : undefined;
+    // 관리자에서 이 편에서 뺀 브랜드는 파일에 남아 있어도 다시 만들지 않는다(2026-12-16). 다시 넣으면 줄이 있어 여기 안 온다.
+    if (brandAdmin?.has("removed") && !cur?.brands.some((b) => b.participantId === pid)) {
+      unresolved.push({ name: fb.name, reason: "관리자에서 이 편에서 뺀 브랜드예요. 파일에서도 지워 주세요" });
+      continue;
+    }
     brands.push(planBrand(fb, pid, cur, brandAdmin));
   }
   const filePids = new Set(brands.map((b) => b.participantId));

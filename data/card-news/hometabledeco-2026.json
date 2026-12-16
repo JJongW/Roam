@@ -640,7 +640,7 @@
       "no": 13,
       "title": "모이는 대로 3(쌓는 중)",
       "status": "making",
-      "note": "episode-plan.md 13편(쌓는 중). 정해진 곳은 테이블레시피, 윤현빈. 후보: 베딩카페, 아카라라이프, 크리트 웍스(확답 기다림), 숨히어, 소백. 6곳이 차면 닫음",
+      "note": "episode-plan.md 11~15편 묶음(12-14): 테이블레시피, 보나페티, 윤현빈, 박소영, 김강민, 오르드 6곳, 모두 확답. Figma 11~15편 섹션, export hometabledeco-2026-13",
       "brands": [
         {
           "participantId": "xpt_itaj9vtlmxcz9x2o",
@@ -651,6 +651,30 @@
           "participantId": "xpt_l9f2wp3lmxcz9x2o",
           "name": "윤현빈",
           "confirm": "confirmed"
+        },
+        {
+          "participantId": "xpt_l4v69z2wmxcz9x2n",
+          "name": "보나페티",
+          "confirm": "confirmed",
+          "note": "12-13 20:24 DM 확답(DE105)"
+        },
+        {
+          "participantId": "xpt_b8t12ehxmxcz9x2o",
+          "name": "박소영",
+          "confirm": "confirmed",
+          "note": "12-13 18:32 DM 확답(CK111 맞음)"
+        },
+        {
+          "participantId": "xpt_90nqsneomxcz9x2n",
+          "name": "김강민",
+          "confirm": "confirmed",
+          "note": "12-13 21:52 DM 고친 장 확답"
+        },
+        {
+          "participantId": "xpt_0enlu24vmxcz9x2o",
+          "name": "오르드",
+          "confirm": "confirmed",
+          "note": "카드 이름 오르드, 디렉터리 이름 윤철호. 12-14 00:32 DM 확답(CK127 맞음)"
         }
       ]
     },
