@@ -1,8 +1,8 @@
 // 카드뉴스 뷰(/admin/content, 2026-12-13 다시 짬)의 판정. 순수, I/O 없음.
 //
 // 이 뷰의 쓰임: Ted가 게시 전에 "이 편을 지금 올려도 되나"를 보고 승인한다. 그래서 편마다 실제 장, 캡션 전문, 올릴 시각,
-// 브랜드마다 확답과 허락 문 결과, "올려도 돼요/막혔어요" 한 줄을 한 화면에 낸다. 상태를 손으로 고치는 칸은 두지 않는다
-// (상태는 헤더가 data/card-news 파일과 npm run card-news, ig:publish로 채운다).
+// 브랜드마다 확답과 허락 문 결과, "올려도 돼요/막혔어요" 한 줄을 한 화면에 낸다. 확답과 편 상태는 같은 화면에서 고치고 바로
+// 들어간다(2026-12-16, lib/card-news/admin-edits.ts). 판정은 늘 지금 DB 값으로 하므로 고친 뒤 새로 읽으면 결론 줄도 바뀐다.
 import type { CardNewsConfirm, CardNewsEpisode } from "@/lib/types";
 import { CARD_NEWS_CONFIRM_LABEL } from "./model";
 import { approveBlock, isPostedEpisode, type CardNewsPreview, type PreviewGateResult } from "./approval";

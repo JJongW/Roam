@@ -16,6 +16,7 @@ vi.mock("@/lib/instagram/insights-server", () => ({ getInsightsStore: () => ig.s
 import { POST } from "./route";
 import { getRepository } from "@/lib/repositories";
 import { approvalIsCurrent, approvedForPublish, staleReason } from "@/lib/card-news/approval";
+import { CARD_NEWS_BRAND_ENTITY, CARD_NEWS_EPISODE_ENTITY, brandEntityId, loadCardNewsAdminEdits } from "@/lib/card-news/admin-edits";
 
 const ctx = (id: string) => ({ params: Promise.resolve({ id }) });
 const post = (body: unknown) => new Request("http://localhost/x", { method: "POST", body: JSON.stringify(body), headers: { "content-type": "application/json" } });
@@ -188,5 +189,42 @@ describe("POST /api/admin/tasks/card-news/[id] action plan(시각 미정 풀기,
     expect(approvalIsCurrent(approval, after, preview)).toBe(false);
     expect(staleReason(approval, after, preview)).toBe("planned");
     expect(approvedForPublish(after, preview, approval)).toMatchObject({ ok: false });
+  });
+});
+
+describe("POST /api/admin/tasks/card-news/[id] 확답과 상태(관리자에서 바로, 2026-12-16)", () => {
+  it("확답을 바꾸면 바로 들어가고 change_log에 admin으로 남아 파일 들이기가 덮지 않는다", async () => {
+    const { repo, a } = await twoEpisodes();
+    const pt = "xpt_route1";
+    (globalThis as unknown as { __roamStore: { exhibitorGraph: { participants: unknown[] } } }).__roamStore.exhibitorGraph.participants.push({ id: pt, exhibitorId: "exr_r1", exhibitionId: a.exhibitionId, displayName: "두와" });
+    await repo.upsertCardNewsEpisodeBrand(a.id, pt, { confirm: "sent", slideNo: 2 });
+    const res = await POST(post({ action: "brand", participantId: pt, confirm: "confirmed" }), ctx(a.id));
+    expect(res.status).toBe(200);
+    expect((await repo.getCardNewsEpisode(a.id))!.brands[0]).toMatchObject({ confirm: "confirmed", slideNo: 2 });
+    const [log] = await repo.listChanges({ entity: CARD_NEWS_BRAND_ENTITY });
+    expect(log).toMatchObject({ entityId: brandEntityId(a.id, pt), scopeId: a.exhibitionId, source: "admin", actor: "ted@example.com" });
+    expect(log.fieldDiffs).toEqual({ confirm: { before: "sent", after: "confirmed" } });
+    const edits = await loadCardNewsAdminEdits(repo, a.exhibitionId);
+    expect([...edits.brands.get(brandEntityId(a.id, pt))!]).toEqual(["confirm"]);
+    // 답 기다림, 사진 기다림으로도 되돌린다. 이 편에 없는 브랜드는 404.
+    expect((await POST(post({ action: "brand", participantId: pt, confirm: "waiting_photo" }), ctx(a.id))).status).toBe(200);
+    expect((await repo.getCardNewsEpisode(a.id))!.brands[0].confirm).toBe("waiting_photo");
+    expect((await POST(post({ action: "brand", participantId: "pt_none", confirm: "confirmed" }), ctx(a.id))).status).toBe(404);
+  });
+
+  it("상태를 바꾸면 change_log에 남는다. 같은 값이면 남기지 않는다", async () => {
+    const { repo, a } = await twoEpisodes();
+    expect((await POST(post({ action: "status", status: "held" }), ctx(a.id))).status).toBe(200);
+    expect((await POST(post({ action: "status", status: "held" }), ctx(a.id))).status).toBe(200);
+    const logs = await repo.listChanges({ entity: CARD_NEWS_EPISODE_ENTITY, entityId: a.id });
+    expect(logs.map((l) => l.fieldDiffs)).toEqual([{ status: { before: "ready", after: "held" } }]);
+  });
+
+  it("올림을 되돌리면 올린 시각과 주소를 비운다. 게시물과 이어진 편은 409", async () => {
+    const { repo, b } = await twoEpisodes();
+    expect((await POST(post({ action: "status", status: "scheduled" }), ctx(b.id))).status).toBe(200);
+    expect(await repo.getCardNewsEpisode(b.id)).toMatchObject({ status: "scheduled", postedAt: null, permalink: null });
+    await repo.updateCardNewsEpisode(b.id, { status: "posted", postedAt: "2026-10-19T08:00:00.000Z", mediaId: SNAP.mediaId });
+    expect((await POST(post({ action: "status", status: "scheduled" }), ctx(b.id))).status).toBe(409);
   });
 });

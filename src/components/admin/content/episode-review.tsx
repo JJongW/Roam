@@ -11,18 +11,24 @@ import { api, ApiClientError } from "@/lib/api/client";
 import { GATE_LABEL, type BrandChip, type Verdict } from "@/lib/card-news/review";
 import { publishRoute } from "@/lib/card-news/approval";
 import { kstDay, kstTime } from "@/lib/card-news/calendar";
-import { fromKstInput } from "@/lib/card-news/model";
+import { CARD_NEWS_CONFIRM_LABEL, CARD_NEWS_STATUS_LABEL, fromKstInput } from "@/lib/card-news/model";
+import type { CardNewsConfirm, CardNewsStatus } from "@/lib/types";
 import { IgLinkCard, type IgPostOption } from "@/components/admin/content/ig-link-card";
 import { cn } from "@/lib/utils";
 
 // 카드뉴스 뷰의 편 하나(2026-12-13 다시 짬). Ted가 "이 편을 지금 올려도 되나"를 한 칸에서 본다:
 // 실제 장 전부(가로로 넘기는 썸네일, 누르면 원본), 캡션 전문, 올릴 시각, 브랜드마다 확답과 허락 문 결과, 결론 한 줄과 승인 버튼 하나.
-// 상태를 손으로 고치는 칸은 없다. Ted가 직접 누를 일은 올릴 시각 정하기(2026-12-14)와 "앱으로 직접 올렸어요"뿐이다.
+// 운영 중에 바뀌는 사실은 여기서 고친다: 올릴 시각(2026-12-14), "앱으로 직접 올렸어요", 편 상태와 브랜드 확답(2026-12-16).
+// 고치면 바로 DB에 들어가고 change_log에 남아 파일 들이기(npm run card-news)가 덮지 않는다. 확답은 연락 보드의 허락과 뜻이
+// 달라(허락 = 소개해도 된다, 확답 = 이 카드로 괜찮다) 합치지 않고 칩 안에 나란히 보인다.
 
 export interface EpisodeReviewProps {
   episodeId: string;
   label: string;
   title: string;
+  status: CardNewsStatus;
+  /** 출전 id → 연락 보드 허락 상태 이름(participant_permission). 기록이 없으면 null. 읽기만. */
+  permissions: Record<string, string | null>;
   plannedAt: string | null;
   plannedTentative: boolean;
   slideCount: number | null;
@@ -168,6 +174,7 @@ export function EpisodeReview(p: EpisodeReviewProps) {
         <div className="min-w-0">
           <span className="text-xs font-bold text-muted-foreground">{p.label}</span>
           <h3 className="text-lg font-bold">{p.title}</h3>
+          <StatusField episodeId={p.episodeId} status={p.status} />
         </div>
         <PlannedAtField
           episodeId={p.episodeId}
@@ -227,7 +234,7 @@ export function EpisodeReview(p: EpisodeReviewProps) {
         </section>
 
         <section aria-label="브랜드 확답과 허락 문" className="grid content-start gap-2">
-          <span className="text-xs font-bold text-muted-foreground">브랜드 {p.chips.length}곳, 확답과 허락 문</span>
+          <span className="text-xs font-bold text-muted-foreground">브랜드 {p.chips.length}곳, 확답과 연락, 허락 문</span>
           {p.chips.length === 0 ? (
             <p className="text-sm text-muted-foreground">이 편에 나오는 브랜드 기록이 없어요.</p>
           ) : (
@@ -243,7 +250,12 @@ export function EpisodeReview(p: EpisodeReviewProps) {
                 >
                   {c.slideNo != null && <span className="tabular-nums text-muted-foreground">{c.slideNo}장</span>}
                   <b className="font-semibold">{c.name}</b>
-                  <span className={cn(!c.confirmed ? "font-bold" : "text-muted-foreground")}>{c.confirmLabel}</span>
+                  {c.confirm ? (
+                    <ConfirmSelect episodeId={p.episodeId} participantId={c.participantId} name={c.name} confirm={c.confirm} />
+                  ) : (
+                    <span className="font-bold">{c.confirmLabel}</span>
+                  )}
+                  <span className="text-muted-foreground">연락 {p.permissions[c.participantId] ?? "기록 없음"}</span>
                   <span className={cn(c.gate === "pass" ? "text-success" : c.gate === "no-record" ? "text-muted-foreground" : "font-bold")}>
                     {GATE_LABEL[c.gate]}
                   </span>
@@ -418,5 +430,91 @@ function PlannedAtField(p: { episodeId: string; plannedAt: string | null; tentat
         </button>
       )}
     </div>
+  );
+}
+
+const chipSelect =
+  "h-6 rounded-md border border-input bg-background px-1 text-xs font-semibold outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 disabled:opacity-60";
+
+/** 칩의 확답 이름. 확인은 칩에서 "확답"으로 부른다(review.ts confirmLabel과 같게). */
+const confirmText = (c: CardNewsConfirm) => (c === "confirmed" ? "확답" : CARD_NEWS_CONFIRM_LABEL[c]);
+
+/** 확답 고르기에 내는 값. 브랜드 답장을 받아 적는 세 가지다. 지금 값이 다른 것(안 보냄, 수정 요청)이면 그 값도 보인다. */
+const CONFIRM_CHOICES: CardNewsConfirm[] = ["confirmed", "sent", "waiting_photo"];
+
+/**
+ * 브랜드 칩 안의 확답(2026-12-16). 브랜드 답장을 받은 사람(Aside)이 바로 고른다. 고르면 저장하고 결론 줄이 다시 계산된다.
+ * 저장은 편 고치기 API의 brand 동작이고 change_log에 남아 파일 들이기가 덮지 않는다.
+ */
+function ConfirmSelect(p: { episodeId: string; participantId: string; name: string; confirm: CardNewsConfirm }) {
+  const router = useRouter();
+  const [saving, setSaving] = useState(false);
+  const choices = CONFIRM_CHOICES.includes(p.confirm) ? CONFIRM_CHOICES : [p.confirm, ...CONFIRM_CHOICES];
+
+  async function change(next: CardNewsConfirm) {
+    if (next === p.confirm) return;
+    setSaving(true);
+    try {
+      await api.post(`/api/admin/tasks/card-news/${p.episodeId}`, { action: "brand", participantId: p.participantId, confirm: next });
+      toast.success(`${p.name} 확답을 바꿨어요(${confirmText(next)})`);
+      router.refresh();
+    } catch (e) {
+      toast.error(e instanceof ApiClientError ? e.error.message : "확답을 저장하지 못했어요");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <select
+      className={cn(chipSelect, p.confirm !== "confirmed" && "text-destructive")}
+      aria-label={`${p.name} 확답`}
+      value={p.confirm}
+      disabled={saving}
+      onChange={(e) => change(e.target.value as CardNewsConfirm)}
+    >
+      {choices.map((c) => (
+        <option key={c} value={c}>
+          {confirmText(c)}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+/** 상태 고르기에 내는 값. 올림은 "앱으로 직접 올렸어요"와 게시물 잇기로만 한다(올린 시각과 주소가 같이 들어가야 해서). */
+const STATUS_CHOICES: CardNewsStatus[] = ["planning", "making", "brand_review", "ready", "scheduled", "held"];
+
+/** 편 상태(2026-12-16). 고르면 바로 저장한다. change_log에 남아 파일 들이기가 덮지 않는다. */
+function StatusField(p: { episodeId: string; status: CardNewsStatus }) {
+  const router = useRouter();
+  const [saving, setSaving] = useState(false);
+  const choices = STATUS_CHOICES.includes(p.status) ? STATUS_CHOICES : [p.status, ...STATUS_CHOICES];
+
+  async function change(next: CardNewsStatus) {
+    if (next === p.status) return;
+    setSaving(true);
+    try {
+      await api.post(`/api/admin/tasks/card-news/${p.episodeId}`, { action: "status", status: next });
+      toast.success(`상태를 바꿨어요(${CARD_NEWS_STATUS_LABEL[next]})`);
+      router.refresh();
+    } catch (e) {
+      toast.error(e instanceof ApiClientError ? e.error.message : "상태를 저장하지 못했어요");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <label className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
+      상태
+      <select className={chipSelect} value={p.status} disabled={saving} onChange={(e) => change(e.target.value as CardNewsStatus)}>
+        {choices.map((s) => (
+          <option key={s} value={s}>
+            {CARD_NEWS_STATUS_LABEL[s]}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }
