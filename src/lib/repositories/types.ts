@@ -112,6 +112,7 @@ import type {
 import type { TaxonomySearchOpts } from "@/lib/tags/review";
 import type { TasteAccuracy } from "@/lib/memory/taste";
 import type { ExhibitorPlan } from "@/lib/exhibitor/plan";
+import type { MovePlan } from "@/lib/exhibitor/move";
 import type {
   AnalyticsEventInput,
   BookmarkInput,
@@ -282,6 +283,10 @@ export interface Repository {
     decision: "approved" | "rejected",
     actor: string | null,
   ): Promise<ExhibitorLinkCandidate | null>;
+  /** 참가 하나(또는 그 부스 일부)를 다른 브랜드로 옮긴다 — lib/exhibitor/move.ts 계획 그대로. 계획은 방금 읽은 그래프로
+   *  세운다. 쓰기 전에 참가의 브랜드와 부스 배정이 계획과 같은지 보고, 다르면 아무것도 안 쓰고 던진다.
+   *  merge는 지우는 참가의 출전 칸, 허락, 카드뉴스 편 줄을 남는 참가로 옮긴 뒤 지운다. 이력은 change_log(exhibition_participant). */
+  moveParticipation(plan: MovePlan, audit: AuditContext): Promise<{ exhibitorId: string; participantId: string }>;
 
   // 브랜드 컨택(0061) — 운영자 전용. 읽기도 서비스 롤(정책 없음 = anon 차단).
   /** 컨택 행 목록. 행이 없는 부스는 안 나온다 — "미연락"은 호출부가 채운다. */

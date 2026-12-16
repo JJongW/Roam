@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AtSign, ExternalLink, Loader2 } from "lucide-react";
 import { toast } from "sonner";
@@ -138,7 +139,9 @@ export function LinkQueue({ rows, rejectedCount, compact = false }: { rows: Link
         인스타나 웹 주소가 같은 곳은 이미 같은 브랜드로 이었어요. 여기는 이름이나 다른 이름이 겹쳐서 사람이 봐야 하는
         짝이에요. 겹치는 근거는 줄마다 꼬리표로 달았어요. 이름이 같아도 다른 곳일 수 있어서 나란히 놓고 골라요. 부스가 아직
         없는 참가도 여기 올라와요. 이으면 이 참가가 그 브랜드로 옮겨지고, 인입이 따로 만든 브랜드는 그 브랜드에 합쳐져요.
-        다른 브랜드로 둔 짝은 다시 묻지 않아요{rejectedCount > 0 ? `(지금까지 ${rejectedCount}건)` : ""}.
+        다른 브랜드로 둔 짝은 다시 묻지 않아요{rejectedCount > 0 ? `(지금까지 ${rejectedCount}건)` : ""}. 잇기는 두 브랜드를
+        통째로 합쳐요. 오른쪽 브랜드에 엉뚱한 참가가 섞여 있으면 잇지 말고, 줄 아래 브랜드 화면을 열어 출전 탭의 &ldquo;다른
+        브랜드로 옮기기&rdquo;로 그 참가만 옮겨요.
       </p>
       )}
 
@@ -239,6 +242,18 @@ export function LinkQueue({ rows, rejectedCount, compact = false }: { rows: Link
                     ))}
                   </div>
                 </div>
+                {/* 잇기는 두 브랜드를 통째로 합친다. 한쪽 참가가 엉뚱한 브랜드에 붙어 있으면 브랜드 화면 출전 탭에서 그 참가만 옮긴다. */}
+                <p className="flex flex-wrap gap-x-3 pl-7 text-xs text-muted-foreground">
+                  브랜드 화면
+                  {r.from && (
+                    <Link href={`/admin/brands/${encodeURIComponent(r.from.exhibitorId)}`} className="underline">
+                      {r.from.name} 열기
+                    </Link>
+                  )}
+                  <Link href={`/admin/brands/${encodeURIComponent(r.target.exhibitorId)}`} className="underline">
+                    {r.target.name} 열기
+                  </Link>
+                </p>
               </Card>
             );
           })}

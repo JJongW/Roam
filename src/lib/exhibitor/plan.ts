@@ -99,6 +99,10 @@ export function planExhibitorLinks(input: PlanInput): ExhibitorPlan {
   const booths = input.booths.filter((b) => b.kind !== "facility" && !assigned.has(b.id));
 
   // ── 확정 키로 묶는다(union-find) ─────────────────────────────────────────
+  // 이번 부스끼리만 묶는다. 기존 브랜드는 묶음에 넣지 않고, 묶음의 키가 맞는 기존 브랜드를 따로 센다(identityHits).
+  // 예전엔 기존 브랜드도 같은 union-find에 넣어서, 부스 하나가 기존 브랜드 둘에 맞으면 둘이 한 묶음이 되고
+  // 그중 하나(나중에 묶인 쪽)를 말없이 골랐다. 2026-12-16 V.22 L28 "백상아"는 인스타로 백상아에, 공용 주소
+  // "cara.app"으로 빠뻬뜨히 아뜰리에에 맞았는데 빠뻬뜨히 아뜰리에에 붙었다. 이제 둘 이상이면 고르지 않는다(아래).
   const parent = new Map<string, string>();
   const find = (x: string): string => {
     let r = x;
@@ -106,24 +110,21 @@ export function planExhibitorLinks(input: PlanInput): ExhibitorPlan {
     parent.set(x, r);
     return r;
   };
-  const union = (a: string, c: string) => {
-    const ra = find(a), rc = find(c);
-    // 기존 참가사가 대표가 되게 한다 — 새 부스가 기존 정체에 붙는 방향.
-    if (ra === rc) return;
-    if (rc.startsWith("ex:")) parent.set(ra, rc);
-    else parent.set(rc, ra);
-  };
   const byKey = new Map<string, string>();
-  const node = (id: string, keys: string[]) => {
-    parent.set(id, id);
-    for (const k of keys) {
+  for (const b of booths) {
+    parent.set(b.id, b.id);
+    for (const k of identityKeys(b)) {
       const seen = byKey.get(k);
-      if (seen) union(seen, id);
-      else byKey.set(k, id);
+      if (!seen) byKey.set(k, b.id);
+      else if (find(seen) !== find(b.id)) parent.set(find(b.id), find(seen));
     }
-  };
-  for (const e of existing) node(`ex:${e.id}`, e.keys);
-  for (const b of booths) node(b.id, identityKeys(b));
+  }
+  const existingByKey = new Map<string, Set<string>>();
+  for (const e of existing)
+    for (const k of e.keys) {
+      if (!existingByKey.has(k)) existingByKey.set(k, new Set());
+      existingByKey.get(k)!.add(e.id);
+    }
 
   const groups = new Map<string, PlanBooth[]>();
   for (const b of booths) {
@@ -131,6 +132,17 @@ export function planExhibitorLinks(input: PlanInput): ExhibitorPlan {
     if (!groups.has(r)) groups.set(r, []);
     groups.get(r)!.push(b);
   }
+  /** 묶음의 인스타·도메인이 맞는 기존 브랜드들. 하나면 그 브랜드, 둘 이상이면 고르지 않는다. */
+  const identityHits = new Map<string, Set<string>>();
+  for (const [root, members] of groups) {
+    const hits = new Set<string>();
+    for (const m of members) for (const k of identityKeys(m)) for (const id of existingByKey.get(k) ?? []) hits.add(id);
+    identityHits.set(root, hits);
+  }
+  const singleHit = (root: string): string | null => {
+    const hits = identityHits.get(root)!;
+    return hits.size === 1 ? [...hits][0] : null;
+  };
 
   const plan: ExhibitorPlan = { exhibitors: [], participants: [], assignments: [], candidates: [] };
   const participantOf = new Map<string, Ref>(); // `${exhibitorKey}|${exhibitionId}`
@@ -169,8 +181,10 @@ export function planExhibitorLinks(input: PlanInput): ExhibitorPlan {
   // 2) 이번 계획에서 한쪽이 인스타·도메인으로 제 부스를 이미 찾았으면 남은 쪽.
   // 동점일 때만 쓴다. 한 브랜드의 두 부스(하나는 인스타, 하나는 이름만)가 같은 브랜드로 가는 길은 그대로 둔다.
   const claimedByIdentity = new Set<string>();
-  for (const [root, members] of groups)
-    if (root.startsWith("ex:")) for (const m of members) claimedByIdentity.add(`${m.exhibitionId}|${root.slice(3)}`);
+  for (const [root, members] of groups) {
+    const hit = singleHit(root);
+    if (hit) for (const m of members) claimedByIdentity.add(`${m.exhibitionId}|${hit}`);
+  }
   const breakTie = (m: PlanBooth, ids: Set<string>): Set<string> => {
     if (ids.size < 2) return ids;
     const byAlias = brandsOf(m.exhibitionId, m.aliases ?? []);
@@ -196,12 +210,22 @@ export function planExhibitorLinks(input: PlanInput): ExhibitorPlan {
   };
 
   const namedRoots = new Set<string>();
+  /** 인스타·도메인이 기존 브랜드 여러 곳에 맞아 고르지 않은 묶음 → 맞은 브랜드들. 맞은 곳마다 후보를 낸다. */
+  const ambiguous = new Map<string, Set<string>>();
   for (const [root, members] of groups) {
     let ref: Ref;
-    const named = root.startsWith("ex:") ? null : sameFairMatch(members);
+    const hit = singleHit(root);
+    const hits = identityHits.get(root)!;
+    let named = hit ? null : sameFairMatch(members);
+    // 여러 곳에 맞았으면, 같은 행사 이름 맞추기가 그중 한 곳을 가리킬 때만 그곳에 붙인다.
+    // 이름이 맞은 곳이 인스타·도메인이 맞은 곳 밖이면 어느 쪽도 고르지 않는다.
+    if (hits.size > 1 && (!named || !hits.has(named))) {
+      named = null;
+      ambiguous.set(root, hits);
+    }
     if (named) namedRoots.add(root);
-    if (root.startsWith("ex:")) {
-      ref = { existing: root.slice(3) };
+    if (hit) {
+      ref = { existing: hit };
     } else if (named) {
       ref = { existing: named };
     } else {
@@ -249,6 +273,23 @@ export function planExhibitorLinks(input: PlanInput): ExhibitorPlan {
   }
   const rank = (r: Ref) => ("existing" in r ? -1 : order.indexOf(r.new));
   const emitted = new Set<string>();
+  // 인스타·도메인이 기존 브랜드 여러 곳에 맞아 새로 만든 묶음 → 맞은 곳마다 후보(brands-plan.ts와 같은 규칙, 2026-12-07 Ted 결정).
+  for (const [root, hits] of ambiguous) {
+    const mine = refOfGroup.get(root)!;
+    const m = groups.get(root)![0];
+    const pref = participantOfBooth.get(m.id)!;
+    for (const id of hits) {
+      if (decided.has(`${m.id}|${id}`)) continue;
+      if ("existing" in pref && decided.has(`pt:${pref.existing}|${id}`)) continue;
+      emitted.add(`${refKey(mine)}>ex:${id}`);
+      plan.candidates.push({
+        participantRef: pref,
+        boothId: m.id,
+        target: { existing: id },
+        reason: "인스타나 도메인이 같아요. 맞은 기존 브랜드가 여러 곳이라 한 곳씩 올려요",
+      });
+    }
+  }
   for (const [root, members] of groups) {
     const mine = refOfGroup.get(root)!;
     // 인스타·도메인으로 기존 참가사에 붙은 묶음은 더 볼 게 없다. 같은 행사 이름으로 붙은 묶음은

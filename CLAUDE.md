@@ -83,6 +83,8 @@ framer-motion · zustand · Zod · Supabase(Postgres) · Google Gemini(@google/g
   판정은 `lib/exhibitor/identity.ts` 하나뿐(품질 게이트의 신원 앵커와 공유).
   링크 모음, SNS, 마켓처럼 여러 사람이 한 호스트를 쓰는 곳은 도메인이 아니라 계정이 신원이다(`ACCOUNT_RULES`).
   계정을 못 뽑으면 근거로 쓰지 않는다. 새 공용 서비스는 표에 더한다(`docs/decisions/2026-11-20_공용-서비스-주소는-계정으로-가른다.md`).
+  부스 묶음의 키가 기존 브랜드 **여러 곳**에 맞으면 고르지 않는다(같은 행사 이름이 그중 하나를 가리킬 때만 그곳, 아니면 새 브랜드 + 맞은 곳마다 후보).
+  잘못 붙은 참가는 합치기가 아니라 `/admin/brands/[id]` 출전 탭 "다른 브랜드로 옮기기"로 뗀다(`lib/exhibitor/move.ts`, `docs/decisions/2026-12-16_참가-옮기기와-여러-브랜드에-맞는-부스.md`).
   소개·사진은 참가사에 복사하지 않는다 — 가장 최근 승인 부스가 원천.
   로미 근거 우선순위: 내 지난 반응(긍정만) > 이번 행사의 내 반응 > 브랜드의 지난 출전(피드당 2번) > 저작 근거.
   설계 `docs/superpowers/specs/2026-10-02-cross-exhibition-brand-design.md`.

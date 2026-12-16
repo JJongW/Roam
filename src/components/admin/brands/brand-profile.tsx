@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { AtSign, ExternalLink, Loader2, Pencil } from "lucide-react";
+import { ArrowRightLeft, AtSign, ExternalLink, Loader2, Pencil } from "lucide-react";
 import { toast } from "sonner";
 import { api, ApiClientError } from "@/lib/api/client";
 import type { BrandAppearance, BrandSummary } from "@/lib/brands/directory";
@@ -17,6 +17,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { StatusBadge } from "@/components/admin/brand-directory";
 import { BrandContactSheet, type ContactSheetTarget } from "@/components/admin/brand-contact-sheet";
 import { FieldCard } from "@/components/admin/brands/field-card";
+import { MoveParticipationSheet, type MoveSheetTarget } from "@/components/admin/brands/move-participation-sheet";
 
 /** 연락 탭 한 줄 — 출전(브랜드 × 박람회). 부스는 있으면 붙는다. */
 export interface Participation {
@@ -63,6 +64,7 @@ export function BrandProfile({
     Object.fromEntries(participations.map((p) => [p.participantId, p.row])),
   );
   const [contactTarget, setContactTarget] = useState<ContactSheetTarget | null>(null);
+  const [moveTarget, setMoveTarget] = useState<MoveSheetTarget | null>(null);
 
   const fill = summarizeFill(brandFields);
   const artist = brandFields.find((f) => f.field === "artistName")?.value;
@@ -146,7 +148,10 @@ export function BrandProfile({
           {brand.appearances.length === 0 && <p className="text-sm text-muted-foreground">이 브랜드에 이어진 출전이 없어요.</p>}
           {brand.appearances.map((a) => (
             <Card key={a.participantId} className="p-0">
-              <AppearanceHeader a={a} />
+              <AppearanceHeader
+                a={a}
+                onMove={() => setMoveTarget({ participantId: a.participantId, brand: brand.name, exhibitionName: a.exhibitionName })}
+              />
               <div className="divide-y divide-border border-t border-border">
                 {PARTICIPANT_FIELDS.map((def) => (
                   <FieldCard
@@ -202,6 +207,7 @@ export function BrandProfile({
         </TabsContent>
       </Tabs>
 
+      <MoveParticipationSheet target={moveTarget} onClose={() => setMoveTarget(null)} />
       <BrandContactSheet
         target={contactTarget}
         onClose={() => setContactTarget(null)}
@@ -236,7 +242,7 @@ function DraftButton({ exhibitorId, initiallyQueued }: { exhibitorId: string; in
   );
 }
 
-function AppearanceHeader({ a }: { a: BrandAppearance }) {
+function AppearanceHeader({ a, onMove }: { a: BrandAppearance; onMove: () => void }) {
   const [moving, setMoving] = useState(false);
   // 부스 편집 화면은 고른 박람회(쿠키) 하나만 그린다 — 그 회차로 바꾼 뒤 연다.
   async function openEditor() {
@@ -283,6 +289,10 @@ function AppearanceHeader({ a }: { a: BrandAppearance }) {
           )}
         </div>
       </div>
+      <Button size="sm" variant="ghost" onClick={onMove} aria-label="다른 브랜드로 옮기기">
+        <ArrowRightLeft />
+        다른 브랜드로 옮기기
+      </Button>
       {a.boothId && (
         <Button size="sm" variant="ghost" onClick={openEditor} disabled={moving} aria-label="부스 편집">
           <Pencil />
