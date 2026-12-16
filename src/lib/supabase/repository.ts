@@ -2418,7 +2418,9 @@ export class SupabaseRepository implements Repository {
     const rows = await inChunks<Row>(boothIds, "부스 대표 브랜드", (slice) =>
       db
         .from("booth_participant")
-        .select("booth_id, participant_id, participant:participant_id(exhibitor_id, exhibitor:exhibitor_id(canonical_name))")
+        .select(
+          "booth_id, participant_id, participant:participant_id(exhibitor_id, display_name, aliases, exhibitor:exhibitor_id(canonical_name, legal_name, aliases))",
+        )
         .eq("role", "primary")
         .in("booth_id", slice),
     );
@@ -2428,8 +2430,16 @@ export class SupabaseRepository implements Repository {
       const exhibitorId = optStr(participant?.exhibitor_id);
       if (!exhibitorId) continue;
       const link: PrimaryBrandLink = { exhibitorId, participantId: str(r.participant_id) };
-      const name = optStr(((participant?.exhibitor ?? null) as Row | null)?.canonical_name);
+      const exhibitor = (participant?.exhibitor ?? null) as Row | null;
+      const name = optStr(exhibitor?.canonical_name);
       if (name) link.exhibitorName = name;
+      const brandNames = [
+        optStr(exhibitor?.legal_name),
+        ...strArr(exhibitor?.aliases),
+        optStr(participant?.display_name),
+        ...strArr(participant?.aliases),
+      ].filter((x): x is string => !!x);
+      if (brandNames.length) link.brandNames = [...new Set(brandNames)];
       out[str(r.booth_id)] = link;
     }
     return out;

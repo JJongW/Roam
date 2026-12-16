@@ -36,6 +36,8 @@ export const intakeBoothSchema = z.object({
   websiteUrl: z.string().url().optional(),
   /** 분야 축 slug. enrichment.themeTags와 달리 여기 것은 그대로 booth.tags. */
   tags: z.array(z.string()).optional(),
+  /** 이 부스를 찾을 다른 이름(영문 이름, 표기 변형, 공동 부스의 다른 브랜드). 검색이 쓴다.
+   *  같은 브랜드의 영문 이름도 여기 적는다 — 상세는 변형을 걸러 "함께 나온 브랜드"로 보이지 않는다(lib/booth/co-exhibitors.ts). */
   aliases: z.array(z.string()).optional(),
   /** 6종 저작 필드. 전부 optional — 명단만 먼저 올리고 나중에 채워도 된다. */
   enrichment: boothEnrichmentAuthorInputSchema.partial().optional(),

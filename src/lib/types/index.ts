@@ -135,9 +135,9 @@ export interface Booth {
   exhibitorId?: string;
   /** 대표 참가(exhibition_participant.id). 위와 같다. */
   participantId?: string;
-  /** Co-located exhibitors sharing this booth code (e.g. a country pavilion or
-   *  a shared indie stand). Surfaced in search so any of
-   *  them resolves to this booth, even though the map shows one name. */
+  /** 이 부스를 찾을 수 있는 다른 이름(검색용). 같은 브랜드의 영문 이름과 표기 변형이 대부분이고,
+   *  나라관이나 공동 부스처럼 함께 들어온 브랜드 이름도 섞여 있다. 검색(웹 map-search, iOS FairMapModel)은
+   *  전부 쓰고, 상세 "함께 나온 브랜드"는 변형을 뺀 것만 쓴다(lib/booth/co-exhibitors.ts). */
   aliases?: string[];
   description: string;
   longDescription: string;
