@@ -141,7 +141,7 @@ describe("행사 준비 일정 판정(D-21, D-14, D-7, 개막, 끝난 뒤)", () 
     expect(stage(fair({ contact: { sent: 3, total: 10, firstSentOn: "2026-11-20" } }), "contact").detail).toBe("보냄 3/10");
   });
 
-  const SIF = { id: "sif", slug: "sif-2026-winter", name: "서울일러스트레이션페어", startDate: "2026-12-24", endDate: "2026-12-27" };
+  const SIF = { id: "sif", slug: "seoul-illustration-fair-v22", name: "서울일러스트레이션페어", startDate: "2026-12-24", endDate: "2026-12-27" };
 
   it("미룸: 서울일러스트 연락은 보냄이 0곳이어도 늦음이 아니라 미룸, 보내기 시작하면 진행 중", () => {
     const s = stage(fair({ ...SIF, contact: { sent: 0, total: 101 } }), "contact");

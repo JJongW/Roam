@@ -6,10 +6,10 @@ import { fairScheduleSlugRefs, unknownSlugRefs, visitorInfoSlugRefs } from "@/li
 describe("unknownSlugRefs", () => {
   it("아는 slug 밖의 참조만 어디에 적혔는지와 함께 돌려준다", () => {
     const refs = [
-      { source: "a", slug: "sif-2026-winter" },
-      { source: "b", slug: "seoul-illustration-fair-v22" },
+      { source: "a", slug: "seoul-illustration-fair-v22" },
+      { source: "b", slug: "sif-2026-winter" },
     ];
-    expect(unknownSlugRefs(refs, ["sif-2026-winter"])).toEqual([{ source: "b", slug: "seoul-illustration-fair-v22" }]);
+    expect(unknownSlugRefs(refs, ["seoul-illustration-fair-v22"])).toEqual([{ source: "b", slug: "sif-2026-winter" }]);
   });
 
   it("관람 안내 파일은 파일 이름과 안의 slug가 다르면 둘 다 참조로 센다", () => {

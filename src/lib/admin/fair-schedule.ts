@@ -25,10 +25,10 @@ export interface Deferral {
 
 /**
  * 연락을 미룬 행사(slug → 이유). 보드에 보냄이 하나라도 생기면 미룸이 아니라 진행 중으로 본다.
- * - sif-2026-winter: 12-06 Ted(PRD 인터뷰 6-2, outreach README)
+ * - seoul-illustration-fair-v22: 12-06 Ted(PRD 인터뷰 6-2, outreach README)
  */
 export const CONTACT_DEFERRED: Readonly<Record<string, Deferral>> = {
-  "sif-2026-winter": {
+  "seoul-illustration-fair-v22": {
     reason: "Ted 결정 12-06",
     resumeWhen: "홈테이블데코 첫 DM을 다 보낸 다음 날",
   },
@@ -40,7 +40,7 @@ export const CONTACT_DEFERRED: Readonly<Record<string, Deferral>> = {
  * 배치도가 나왔는데 등록이 안 된 행사(K-핸드메이드)는 여기에 넣지 않는다. 그건 늦음이 맞다.
  */
 export const FLOORPLAN_NOT_RELEASED: Readonly<Record<string, Deferral>> = {
-  "sif-2026-winter": {
+  "seoul-illustration-fair-v22": {
     reason: "공식 배치도가 아직 안 나옴",
     resumeWhen: "배치도가 나오는 날",
   },
