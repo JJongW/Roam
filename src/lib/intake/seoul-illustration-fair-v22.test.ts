@@ -21,7 +21,11 @@ import { GET as listExhibitions } from "@/app/api/exhibitions/route";
 // 서울일러스트레이션페어V.22 브랜드 먼저(2026-11-20 Ted "브랜드 먼저 넣어")를 mock에서 끝까지 돌린다.
 // 운영과 같은 순서: V.21 부스로 브랜드 그래프 백필(운영은 0063) → 행사 행 → brands.v1 미리보기 → 적용 → 다시 돌림.
 const read = (p: string) => JSON.parse(readFileSync(join(process.cwd(), p), "utf8"));
-const file = brandsFileSchema.parse(read("data/brands/seoul-illustration-fair-v22.json"));
+// exhibitorId는 운영 브랜드 id(운영 미리보기 이름 일치로 적은 V.21 브랜드)라 mock엔 없다. mock에선 빼고 링크로 잇는다.
+const file = (() => {
+  const f = brandsFileSchema.parse(read("data/brands/seoul-illustration-fair-v22.json"));
+  return { ...f, brands: f.brands.map((b) => ({ ...b, exhibitorId: undefined })) };
+})();
 const exhibitionRow = exhibitionInputSchema.parse(read("data/exhibitions/seoul-illustration-fair-v22.json"));
 
 beforeEach(() => {

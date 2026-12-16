@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { candidateKeys, planExhibitorLinks, type PlanBooth } from "./plan";
+import { identityKeys } from "./identity";
 
 const b = (over: Partial<PlanBooth> & { id: string; exhibitionId: string; name: string }): PlanBooth => ({
   kind: "exhibitor",
@@ -174,6 +175,59 @@ describe("planExhibitorLinks — 브랜드 먼저 들어온 참가 사실에 부
     });
     expect(plan.exhibitors).toHaveLength(1);
     expect(plan.candidates.length).toBeGreaterThan(0);
+  });
+
+  it("같은 이름 브랜드 둘 중 하나가 인스타로 제 부스를 찾았으면 남은 이름 부스는 다른 쪽에 붙는다", () => {
+    // 서울일러스트레이션페어 V.22 "결": K46은 인스타가 있고 F14는 이름뿐이다.
+    const ig = "https://www.instagram.com/dawnitive.wave";
+    const exB = { id: "exB", keys: identityKeys({ instagramUrl: ig }), names: ["결"] };
+    const plan = planExhibitorLinks({
+      booths: [b({ id: "f14", exhibitionId: "ny", name: "결" }), b({ id: "k46", exhibitionId: "ny", name: "결", instagramUrl: ig })],
+      exhibitors: [{ id: "exA", keys: [], names: ["결"] }, exB],
+      participants: [open({ displayName: "결" }), open({ id: "pt2", exhibitorId: "exB", displayName: "결" })],
+    });
+    expect(plan.exhibitors).toEqual([]);
+    expect(plan.participants).toEqual([]);
+    expect(plan.assignments).toEqual(
+      expect.arrayContaining([
+        { boothId: "f14", participantRef: { existing: "pt1" }, role: "primary" },
+        { boothId: "k46", participantRef: { existing: "pt2" }, role: "primary" },
+      ]),
+    );
+  });
+
+  it("같은 이름 브랜드 둘은 부스 별칭(영문 간판 이름)이 참가 사실 별칭과 맞는 쪽에 붙는다", () => {
+    // 서울일러스트레이션페어 V.22 "이륙": K36 인스타가 운영 브랜드 키에 없어(이름 일치로 id를 적은 브랜드) 둘 다 이름으로만 온다.
+    const plan = planExhibitorLinks({
+      booths: [
+        b({ id: "k36", exhibitionId: "ny", name: "이륙", aliases: ["iryuk"], instagramUrl: "https://www.instagram.com/iryuk_" }),
+        b({ id: "l15", exhibitionId: "ny", name: "이륙", aliases: ["twolyug"] }),
+      ],
+      exhibitors: [
+        { id: "exA", keys: [], names: ["이륙"] },
+        { id: "exB", keys: [], names: ["이륙"] },
+      ],
+      participants: [
+        open({ displayName: "이륙", aliases: ["iryuk"] }),
+        open({ id: "pt2", exhibitorId: "exB", displayName: "이륙", aliases: ["twolyug"] }),
+      ],
+    });
+    expect(plan.exhibitors).toEqual([]);
+    expect(plan.assignments).toEqual([
+      { boothId: "k36", participantRef: { existing: "pt1" }, role: "primary" },
+      { boothId: "l15", participantRef: { existing: "pt2" }, role: "primary" },
+    ]);
+  });
+
+  it("한 브랜드의 두 부스(하나는 인스타, 하나는 이름뿐)는 그대로 같은 브랜드에 붙는다", () => {
+    const ig = "https://www.instagram.com/hachi";
+    const plan = planExhibitorLinks({
+      booths: [b({ id: "b1", exhibitionId: "ny", name: "하치공방" }), b({ id: "b2", exhibitionId: "ny", name: "하치공방 2", instagramUrl: ig })],
+      exhibitors: [{ ...exA, keys: identityKeys({ instagramUrl: ig }) }],
+      participants: [open()],
+    });
+    expect(plan.exhibitors).toEqual([]);
+    expect(plan.assignments.map((a) => a.participantRef)).toEqual([{ existing: "pt1" }, { existing: "pt1" }]);
   });
 
   it("이름으로 이은 뒤에도 다른 행사의 동명 참가사는 후보로 낸다", () => {

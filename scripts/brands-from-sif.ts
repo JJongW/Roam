@@ -3,7 +3,11 @@
  *
  *   npm run brands:sif -- --dir <명단 폴더> --slug <행사 slug> --out <파일.json>
  *     [--participants <파일명>] [--profile-check <파일명>] [--name-matches <dry-run 보고서.json>] [--held <보류 목록.tsv>] [--dropped-intros <비운 소개.tsv>]
+ *     [--booths <부스 명단.tsv> [--renames <이름 바뀐 팀.tsv>]]
  *
+ *   --booths: 부스 번호가 나온 공식 명단(V.22는 official-participants-booths-2026-12-15.tsv, 경로 그대로).
+ *          브랜드를 이 명단에 맞춘다: 새 팀 추가, 명단에 없는 팀은 빼서 --held에 적는다(alignSifBrandsToBooths).
+ *   --renames: 이름 바뀐 팀(부스, 옛 이름, 새 이름, 근거). 근거가 있는 곳만 적는다. 없으면 새 팀과 빠진 팀으로 따로 간다.
  *   --dir: Roam-design `docs/content/engine/runs/sif-2026-v22`. 기본 파일 이름
  *          official-participants-2026-11-20.tsv(명단), compare-with-v21.tsv(V.21 이름 대조),
  *          profile-check-2026-11-20.tsv(오크레오 프로필 대조, 있으면 읽는다).
@@ -22,6 +26,9 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import links from "@/lib/booth/links-sif-2026.json";
 import {
+  alignSifBrandsToBooths,
+  parseBoothList,
+  parseRenames,
   buildSifBrandsFile,
   parseCompare,
   parseParticipants,
@@ -72,6 +79,33 @@ if (nmPath) {
   for (const a of pin.ambiguous) console.log(`  여럿 ${a.key} ↔ ${a.existing.map((e) => `${e.name}(${e.id})`).join(", ")}`);
 }
 
+// 부스 번호가 나온 명단에 맞춘다(이름 바뀐 팀은 근거를 적은 renames만, 새 팀 추가, 빠진 팀은 보류 목록으로).
+const boothsPath = opt("--booths");
+let alignedOut: ReturnType<typeof alignSifBrandsToBooths> | undefined;
+if (boothsPath) {
+  const renamesPath = opt("--renames");
+  const boothCollectedAt = /(\d{4}-\d{2}-\d{2})/.exec(boothsPath)?.[1] ?? collectedAt;
+  alignedOut = alignSifBrandsToBooths(
+    file,
+    parseBoothList(readFileSync(boothsPath, "utf8")),
+    renamesPath ? parseRenames(readFileSync(renamesPath, "utf8")) : [],
+  );
+  file = {
+    ...alignedOut.file,
+    source: {
+      ...alignedOut.file.source,
+      collectedAt: boothCollectedAt,
+      note: `서울일러스트레이션페어V.22 오크레오 공식 참가자 목록. 브랜드는 ${collectedAt} 명단에서 만들고 ${boothCollectedAt} 부스 명단에 맞췄어요(이름 바뀐 팀은 근거 있는 곳만, 새 팀 추가, 빠진 팀 뺌). 지난 회차(V.21, sif-2026)와 같은 이름이면 V.21 인스타, 웹, 소개를 이어 적었어요`.slice(0, 500),
+    },
+  };
+  const a = alignedOut;
+  console.log(`부스 명단(${boothCollectedAt})에 맞춤: 이름 바꿈 ${a.renamed.length}, 새 팀 ${a.added.length}, 뺀 팀 ${a.dropped.length}, 같은 이름 ${a.sameName.length}`);
+  for (const r of a.renamed) console.log(`  바꿈 ${r.booth} ${r.from} → ${r.to} (${r.evidence})`);
+  for (const x of a.added) console.log(`  새 팀 ${x.booth} ${x.name}`);
+  for (const x of a.dropped) console.log(`  뺌 ${x.name}${x.hadLinks ? " (V.21 링크 있음)" : ""}`);
+  for (const x of a.sameName) console.log(`  같은 이름 ${x.booth} → ${x.key}`);
+}
+
 mkdirSync(dirname(out), { recursive: true });
 writeFileSync(out, `${JSON.stringify(file, null, 2)}\n`);
 const droppedPath = opt("--dropped-intros");
@@ -83,7 +117,12 @@ if (droppedPath) {
 const heldPath = opt("--held");
 if (heldPath) {
   mkdirSync(dirname(heldPath), { recursive: true });
-  const rows = res.held.map((h) => [h.type, h.name, h.match, h.v21Code ?? "", h.v21Name ?? "", h.reason].join("\t"));
+  const rows = [
+    ...res.held.map((h) => [h.type, h.name, h.match, h.v21Code ?? "", h.v21Name ?? "", h.reason].join("\t")),
+    ...(alignedOut?.dropped ?? []).map((d) =>
+      [d.type, d.name, "부스 명단에 없음", "", "", `부스 번호가 나온 명단에 이 이름이 없어 이 행사 참가 사실을 만들지 않아요${d.hadLinks ? "(V.21 링크 있음)" : ""}`].join("\t"),
+    ),
+  ];
   writeFileSync(heldPath, `${["분류", "V22이름", "대조", "V21부스", "V21이름", "보류 이유"].join("\t")}\n${rows.join("\n")}\n`);
 }
 

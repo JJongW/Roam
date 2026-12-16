@@ -1,7 +1,7 @@
 /**
  * 인입 파일의 운영 미리보기(읽기 전용). `/admin/intake` 미리보기와 같은 계획을 세운다. 파일 모양으로 가른다.
  *
- *   npm run intake:dry-run -- <파일> [--brands-only-if-missing] [--json <보고서.json>]
+ *   npm run intake:dry-run -- <파일> [--brands-only-if-missing] [--after-brands <brands.v1 파일>] [--json <보고서.json>]
  *
  * - brands.v1(`version: "brands.v1"`): planBrandsFromRepository. 새 브랜드, 기존에 이음, 이름만 같음, 참가 사실.
  * - intake.v1(`version: 1`): planIntake + FLOORPLANS[slug]. 새 부스, 채울 칸, 충돌, 도면에 없는 번호.
@@ -11,6 +11,8 @@
  *
  * **쓰지 않는다.** 저장소 읽기만 부른다. 적용은 사람이 /admin/intake에서 미리보기를 보고 한다.
  * `.env`는 이 체크아웃, 없으면 본 체크아웃(git common dir의 부모)에서 읽는다. 값은 출력하지 않는다.
+ * intake.v1은 적용 뒤 부스 연결(부스 → 브랜드)도 미리 본다(lib/intake/booth-link-preview.ts).
+ * `--after-brands <brands.v1 파일>`: 그 브랜드 파일을 먼저 올린 것처럼 얹어 본다. 부스 단계 새 브랜드가 0이어야 두 파일이 맞는다.
  * `--brands-only-if-missing`: brands.v1인데 행사 행이 아직 없으면 참가 사실 없이 브랜드 판정만 본다.
  * 브랜드 키는 파일의 exhibitionSlug 그대로라, 행사가 생긴 뒤 다시 돌려도 같은 브랜드를 찾는다.
  */
@@ -33,10 +35,11 @@ process.env.ROAM_WORKER = "1";
 const argv = process.argv.slice(2).filter((a) => a !== "--");
 const jsonIdx = argv.indexOf("--json");
 const jsonOut = jsonIdx >= 0 ? argv[jsonIdx + 1] : undefined;
-const path = argv.find((a, i) => !a.startsWith("--") && (jsonIdx < 0 || i !== jsonIdx + 1));
+const afterIdx = argv.indexOf("--after-brands");
+const path = argv.find((a, i) => !a.startsWith("--") && (jsonIdx < 0 || i !== jsonIdx + 1) && (afterIdx < 0 || i !== afterIdx + 1));
 const brandsOnly = argv.includes("--brands-only-if-missing");
 if (!path) {
-  console.error("사용법: npm run intake:dry-run -- <파일> [--brands-only-if-missing] [--json <보고서.json>]");
+  console.error("사용법: npm run intake:dry-run -- <파일> [--brands-only-if-missing] [--after-brands <brands.v1 파일>] [--json <보고서.json>]");
   process.exit(1);
 }
 
@@ -114,7 +117,41 @@ if (checked.kind === "brands") {
   if (offMap.length) console.log(`  도면에 없는 번호: ${offMap.slice(0, 30).join(", ")}${offMap.length > 30 ? " …" : ""}`);
   for (const e of plan.errors) console.log(`  오류 ${JSON.stringify(e)}`);
   for (const w of plan.warnings) console.log(`  경고 ${w}`);
-  report({ file: path, kind: "booths", offMap, plan });
+
+  // 부스 연결 미리보기: 적용 뒤 부스마다 어느 브랜드로 가는지. --after-brands면 그 brands.v1을 먼저 올린 것처럼 본다.
+  const { existingExhibitors } = await import("@/lib/exhibitor/service");
+  const { previewBoothLinks } = await import("@/lib/intake/booth-link-preview");
+  const afterBrandsPath = argv.includes("--after-brands") ? argv[argv.indexOf("--after-brands") + 1] : undefined;
+  let brandsPlan: import("@/lib/intake/brands-plan").BrandsPlan | undefined;
+  if (afterBrandsPath) {
+    const { brandsFileSchema } = await import("@/lib/intake/brands-schema");
+    const { planBrandsFromRepository } = await import("@/lib/intake/brands-apply");
+    const res = await planBrandsFromRepository(repo, brandsFileSchema.parse(JSON.parse(readFileSync(afterBrandsPath, "utf8"))));
+    if (!res.ok) {
+      console.error(`✗ ${res.message}`);
+      process.exit(1);
+    }
+    brandsPlan = res.plan;
+  }
+  const exhibitions = await repo.listExhibitions({ limit: 200, includeUnpublished: true });
+  const [graph, ...perExhibition] = await Promise.all([repo.loadExhibitorGraph(), ...exhibitions.data.map((e) => repo.listBoothsFull(e.id))]);
+  const withBooth = new Set(graph.assignments.filter((a) => a.role === "primary").map((a) => a.participantId));
+  const links = previewBoothLinks({
+    exhibitionId,
+    existing: existingExhibitors(graph, perExhibition.flat()),
+    participants: graph.participants.map((p) => ({ ...p, hasBooth: withBooth.has(p.id) })),
+    brandsPlan,
+    booths: file.booths.filter((b) => !booths.some((x) => x.code === b.code)),
+  });
+  const perBrand = new Map<string, string[]>();
+  for (const b of links.booths) perBrand.set(b.exhibitor, [...(perBrand.get(b.exhibitor) ?? []), `${b.code} ${b.name}`]);
+  console.log(
+    `부스 연결 미리보기${afterBrandsPath ? `(${afterBrandsPath} 적용 뒤)` : ""}: 새 부스 ${links.booths.length} → 브랜드 ${perBrand.size}, ` +
+      `부스 단계 새 브랜드 ${links.newBrands.length}, 부스 둘 이상인 브랜드 ${[...perBrand.values()].filter((v) => v.length > 1).length}`,
+  );
+  for (const n of links.newBrands) console.log(`  부스 단계 새 브랜드 ${n.code} ${n.name}`);
+  for (const [ex, list] of perBrand) if (list.length > 1) console.log(`  한 브랜드에 부스 ${list.length} ${ex}: ${list.join(", ")}`);
+  report({ file: path, kind: "booths", offMap, plan, links });
 } else {
   const { planExhibitionFromRepository } = await import("@/lib/intake/exhibition-file");
   const plan = await planExhibitionFromRepository(repo, checked.file);

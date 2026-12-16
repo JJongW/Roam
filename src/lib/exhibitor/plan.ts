@@ -164,13 +164,28 @@ export function planExhibitorLinks(input: PlanInput): ExhibitorPlan {
     for (const n of names) for (const f of nameForms(n)) for (const id of openByName.get(`${exhibitionId}|${f}`) ?? []) out.add(id);
     return out;
   };
+  // 같은 행사에 같은 이름 브랜드가 둘일 때(서울일러스트레이션페어 V.22 "결" F14와 K46, "이륙" K36과 L15) 동점을 가른다.
+  // 1) 부스 별칭(영문 간판 이름 등)이 그중 하나의 참가 사실 별칭과도 맞으면 그쪽.
+  // 2) 이번 계획에서 한쪽이 인스타·도메인으로 제 부스를 이미 찾았으면 남은 쪽.
+  // 동점일 때만 쓴다. 한 브랜드의 두 부스(하나는 인스타, 하나는 이름만)가 같은 브랜드로 가는 길은 그대로 둔다.
+  const claimedByIdentity = new Set<string>();
+  for (const [root, members] of groups)
+    if (root.startsWith("ex:")) for (const m of members) claimedByIdentity.add(`${m.exhibitionId}|${root.slice(3)}`);
+  const breakTie = (m: PlanBooth, ids: Set<string>): Set<string> => {
+    if (ids.size < 2) return ids;
+    const byAlias = brandsOf(m.exhibitionId, m.aliases ?? []);
+    const both = new Set([...ids].filter((id) => byAlias.has(id)));
+    if (both.size === 1) return both;
+    const left = new Set([...ids].filter((id) => !claimedByIdentity.has(`${m.exhibitionId}|${id}`)));
+    return left.size === 1 ? left : ids;
+  };
   const sameFairMatch = (members: PlanBooth[]): string | null => {
     const hits = new Set<string>();
     for (const m of members) {
       // 부스 이름이 먼저다. 이름이 아무 데도 안 맞을 때만 부스 별칭을 본다(2026-11-24, SDF E-27 "진주도원"의
       // 별칭 "진주 복숭아주"가 부스 없는 참가 사실이었는데 새 브랜드가 생겼다). 별칭엔 공동입점 브랜드도 들어가서,
       // 이름이 맞은 부스를 별칭 때문에 못 고르게 만들지 않는다.
-      let mine = brandsOf(m.exhibitionId, [m.name]);
+      let mine = breakTie(m, brandsOf(m.exhibitionId, [m.name]));
       if (mine.size === 0) mine = brandsOf(m.exhibitionId, m.aliases ?? []);
       // 한 부스(이름, 또는 별칭들)가 두 브랜드에 맞으면 고르지 않는다.
       if (mine.size > 1) return null;
