@@ -101,6 +101,8 @@ framer-motion · zustand · Zod · Supabase(Postgres) · Google Gemini(@google/g
   `hearted_at` + 옛 interest(must·curious=하트)를 함께 맞춘다. 브랜드 하트는 `brand_heart`(0068).
   부스 하트가 바뀌면 노트 PUT이 대표 브랜드의 브랜드 하트도 맞춘다(`lib/brands/follow.ts`, UI 23): 남기면 `source=booth`로 생기고,
   빼면 그 브랜드의 다른 부스 하트가 없을 때 booth 줄만 지운다. 직접 남긴 `source=direct`는 지우지 않는다(0074).
+  웹 박람회 화면의 하트 칠은 부스 하트 또는 하트 남긴 브랜드다(2026-12-16). 화면은 `useShownRecords`/`getShownRecords`(`stores/booth-brands.ts`)를 읽고,
+  칠만 된 부스에 노트를 쓰지 않는다. 빼기는 브랜드 하트 빼기(`removeShownHeartViaBrand`). `docs/decisions/2026-12-16_하트-브랜드는-새-박람회에서도-하트.md`.
 - **앱 이벤트**: `POST /api/analytics/events`가 iOS 묶음(`events[]`, `type='app'` + `name`)도 받는다(0066).
   위치, 메모, 회고 글은 속성에서 지운다(`lib/analytics/app-events.ts`). 설계 `docs/decisions/2026-11-17_ios-기반-api.md`.
 - **슬랙 봇 다섯(새 워크스페이스, 2026-12-02)**: 봇 이름과 env 이름은 `src/lib/slack/bots.ts`, 보내기는 `src/lib/slack/client.ts`(맥 launchd에서만). 버튼 주소는 `/api/slack/interactions` 하나이고 서명 비밀값으로 앱을 가른다.

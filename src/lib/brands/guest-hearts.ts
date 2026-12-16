@@ -45,7 +45,8 @@ export interface GuestBrandHeart {
   next: NextFairBrand | null;
 }
 
-function readCache(): Record<string, BoothBrandLink> {
+/** 이 브라우저가 알아 둔 부스 → 대표 브랜드(stores/booth-brands.ts도 같이 읽고 쓴다). */
+export function readBoothBrandCache(): Record<string, BoothBrandLink> {
   try {
     const raw = window.localStorage.getItem(BOOTH_BRAND_CACHE_KEY);
     const parsed = raw ? (JSON.parse(raw) as unknown) : null;
@@ -55,7 +56,7 @@ function readCache(): Record<string, BoothBrandLink> {
   }
 }
 
-function writeCache(cache: Record<string, BoothBrandLink>) {
+export function writeBoothBrandCache(cache: Record<string, BoothBrandLink>) {
   try {
     window.localStorage.setItem(BOOTH_BRAND_CACHE_KEY, JSON.stringify(cache));
   } catch {
@@ -65,7 +66,7 @@ function writeCache(cache: Record<string, BoothBrandLink>) {
 
 /** 하트 부스의 대표 브랜드. 이 브라우저에 알아 둔 것은 묻지 않고, 못 읽은 부스(오프라인)는 빼고 돌려준다. */
 export async function resolveBoothBrands(boothIds: string[]): Promise<Record<string, BoothBrandLink>> {
-  const cache = readCache();
+  const cache = readBoothBrandCache();
   const missing = [...new Set(boothIds)].filter((id) => !(id in cache));
   let changed = false;
   for (let i = 0; i < missing.length; i += BOOTH_BATCH) {
@@ -85,7 +86,7 @@ export async function resolveBoothBrands(boothIds: string[]): Promise<Record<str
       }),
     );
   }
-  if (changed) writeCache(cache);
+  if (changed) writeBoothBrandCache(cache);
   const out: Record<string, BoothBrandLink> = {};
   for (const id of boothIds) if (cache[id]) out[id] = cache[id];
   return out;

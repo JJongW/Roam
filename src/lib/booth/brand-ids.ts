@@ -44,3 +44,24 @@ export async function withBrandIds<T extends { id: string }>(
     };
   });
 }
+
+/**
+ * 박람회 화면(지도, 부스 목록)에 넘기는 부스 → 대표 브랜드 { e: 브랜드 id, n: 이름 }(2026-12-16).
+ * 화면이 지난 박람회에서 하트 남긴 브랜드의 부스를 같은 하트로 칠하는 데 쓴다(lib/brands/shown-hearts.ts).
+ * 모양은 이 브라우저 캐시(lib/brands/guest-hearts.ts BoothBrandLink)와 같다. 대표 브랜드가 없는 부스는 빠진다.
+ * 조회가 실패하면 빈 값이다. 하트 칠만 부스 하트로 물러서고 화면은 뜬다.
+ */
+export async function boothBrandLinks(
+  repo: Repository,
+  boothIds: string[],
+): Promise<Record<string, { e: string; n: string | null }>> {
+  if (boothIds.length === 0) return {};
+  try {
+    const links = await repo.listPrimaryBrandLinks(boothIds);
+    const out: Record<string, { e: string; n: string | null }> = {};
+    for (const [id, l] of Object.entries(links)) out[id] = { e: l.exhibitorId, n: l.exhibitorName?.trim() || null };
+    return out;
+  } catch {
+    return {};
+  }
+}

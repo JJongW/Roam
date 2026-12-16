@@ -18,6 +18,7 @@ import { cameFromMap, openMapWithoutStacking } from "@/lib/nav/open-map";
 import { HeartButton } from "@/components/v2/heart-button";
 import { PlacedSnackbar } from "@/components/v2/snackbar";
 import { useBoothSignals } from "@/components/booth-v2/booth-actions";
+import { useBoothBrandLinks } from "@/lib/stores/booth-brands";
 import { LeftSection } from "@/components/booth-v2/left-section";
 import { VerdictBand } from "@/components/booth-v2/verdict-band";
 import { BrandRow } from "@/components/booth-v2/brand-row";
@@ -95,6 +96,11 @@ export function BoothDetailV2({
   brand,
   canRoute,
 }: BoothDetailV2Props) {
+  // 지난 박람회에서 하트 남긴 브랜드면 이 부스도 같은 하트로 칠한다(2026-12-16, lib/stores/booth-brands.ts).
+  useBoothBrandLinks(
+    [booth.id],
+    brand ? { [booth.id]: { e: brand.exhibitorId, n: brand.name } } : {},
+  );
   const s = useBoothSignals({
     boothId: booth.id,
     name: booth.name,
