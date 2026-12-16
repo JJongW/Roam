@@ -10,6 +10,15 @@ import type { ExhibitionPlan } from "@/lib/intake/exhibition-file";
 import type { IntakePlan } from "@/lib/intake/plan";
 import type { BrandsPlan } from "@/lib/intake/brands-plan";
 import type { BrandsApplyResult } from "@/lib/intake/brands-apply";
+import type { BoothsApplyResult } from "@/lib/intake/apply-booths";
+import {
+  boothsRound,
+  brandsRound,
+  decideNext,
+  mergeBooths,
+  mergeBrands,
+  type ApplyRound,
+} from "@/lib/intake/apply-progress";
 import { BrandsIntakePreview } from "@/components/admin/brands-intake-preview";
 import { ExhibitionIntakePreview } from "@/components/admin/exhibition-intake-preview";
 import { Card } from "@/components/ui/card";
@@ -31,14 +40,19 @@ interface ExhibitionResponse {
 interface IntakeResponse {
   kind: "booths";
   plan: IntakePlan;
-  applied: {
-    createdBooths: number;
-    filledBooths: number;
-    createdHalls: number;
-    createdCategories: number;
-    failures: { code: string; message: string }[];
-  } | null;
+  applied: BoothsApplyResult | null;
+  /** 부스는 다 들어갔지만 브랜드 잇기와 이월이 다음 호출로 미뤄졌다(route.ts). */
+  followupsPending?: boolean;
 }
+
+type AnyResponse = IntakeResponse | BrandsResponse | ExhibitionResponse;
+
+/** 적용을 이어 부르는 동안과 끝난 뒤 화면에 보이는 상태. */
+type ApplyStatus =
+  | { state: "running"; left: number | null; rounds: number }
+  | { state: "done"; rounds: number }
+  | { state: "stuck"; left: number }
+  | { state: "interrupted"; message: string };
 
 export function IntakeUploader() {
   const router = useRouter();
@@ -49,10 +63,12 @@ export function IntakeUploader() {
   const [invalid, setInvalid] = useState<{ title: string; issues: IntakeFileIssue[] } | null>(null);
   const [overwrite, setOverwrite] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState<ApplyStatus | null>(null);
 
   async function pick(file: File) {
     setResult(null);
     setInvalid(null);
+    setStatus(null);
     setFileName(file.name);
     let parsed: unknown;
     try {
@@ -75,38 +91,94 @@ export function IntakeUploader() {
     await send(check.file, false, false);
   }
 
+  /** 미리보기(apply=false). 체크 상자를 바꿀 때도 이걸 다시 부른다. */
   async function send(file: unknown, apply: boolean, ow: boolean) {
+    if (apply) return applyAll(file, ow);
     setBusy(true);
     try {
-      const res = await api.post<IntakeResponse | BrandsResponse | ExhibitionResponse>("/api/admin/intake", {
-        file,
-        apply,
-        overwrite: ow,
-      });
+      const res = await api.post<AnyResponse>("/api/admin/intake", { file, apply: false, overwrite: ow });
       setResult(res);
-      if (apply && res.kind === "exhibition") {
-        toast.success(`행사 행을 만들었어요(${res.applied!.slug})`);
-        // 위 "올릴 파일" 목록이 서버에서 다시 세도록.
-        router.refresh();
-      } else if (apply && res.kind === "brands") {
-        const a = res.applied!;
-        toast.success(
-          `새 브랜드 ${a.createdBrands}, 참가 사실 ${a.createdParticipants}, 채운 칸 ${a.filledFields}, 연결 확인 ${a.createdCandidates ?? 0}${
-            a.failures.length ? `, 실패 ${a.failures.length}` : ""
-          }`,
-        );
-      } else if (apply && res.kind === "booths") {
-        const a = res.applied!;
-        toast.success(
-          `신규 ${a.createdBooths}, 채움 ${a.filledBooths}${
-            a.failures.length ? `, 실패 ${a.failures.length}` : ""
-          }`,
-        );
+    } catch (e) {
+      toast.error(e instanceof ApiClientError ? e.message : "인입에 실패했어요");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /**
+   * 적용. 서버는 시간 예산 안에서만 쓰고 남은 수를 돌려준다(lib/intake/apply-budget.ts). 남은 게 0이 될 때까지
+   * 같은 파일로 다시 부르고, 결과는 합쳐서 보인다. 끝나면(멈추거나 끊겨도) 미리보기를 다시 불러 지금 운영에
+   * 실제로 남은 것을 보인다 — 적용 전 계획 숫자가 그대로 남아 다 된 것처럼 보이지 않게(2026-12-16).
+   */
+  async function applyAll(file: unknown, ow: boolean) {
+    setBusy(true);
+    setStatus({ state: "running", left: null, rounds: 0 });
+    let booths: BoothsApplyResult | null = null;
+    let brands: BrandsApplyResult | null = null;
+    let kind: "booths" | "brands" | null = null;
+    let rounds = 0;
+    try {
+      for (;;) {
+        const res = await api.post<AnyResponse>("/api/admin/intake", { file, apply: true, overwrite: ow });
+        rounds += 1;
+        if (res.kind === "exhibition") {
+          setResult(res);
+          setStatus(null);
+          toast.success(`행사 행을 만들었어요(${res.applied!.slug})`);
+          // 위 "올릴 파일" 목록이 서버에서 다시 세도록.
+          router.refresh();
+          return;
+        }
+        let round: ApplyRound;
+        if (res.kind === "brands") {
+          kind = "brands";
+          brands = mergeBrands(brands, res.applied!);
+          round = brandsRound(res.applied!);
+          setResult({ ...res, applied: brands });
+        } else {
+          kind = "booths";
+          booths = mergeBooths(booths, res.applied!);
+          round = boothsRound(res.applied!, !!res.followupsPending);
+          setResult({ ...res, applied: booths });
+        }
+        const next = decideNext(round, rounds);
+        if (next === "continue") {
+          setStatus({ state: "running", left: round.left, rounds });
+          continue;
+        }
+        if (next === "stuck") {
+          setStatus({ state: "stuck", left: round.left });
+          toast.error(`${round.left}개 남았어요. 적용을 다시 눌러 이어서 적용해요`);
+        } else {
+          setStatus({ state: "done", rounds });
+          if (kind === "brands" && brands) {
+            toast.success(
+              `다 적용했어요. 새 브랜드 ${brands.createdBrands}, 참가 사실 ${brands.createdParticipants}, 채운 칸 ${brands.filledFields}, 연결 확인 ${brands.createdCandidates ?? 0}${
+                brands.failures.length ? `, 실패 ${brands.failures.length}` : ""
+              }`,
+            );
+          } else if (booths) {
+            toast.success(
+              `다 적용했어요. 신규 ${booths.createdBooths}, 채움 ${booths.filledBooths}${
+                booths.failures.length ? `, 실패 ${booths.failures.length}` : ""
+              }`,
+            );
+          }
+        }
+        break;
       }
     } catch (e) {
-      toast.error(
-        e instanceof ApiClientError ? e.message : "인입에 실패했어요",
-      );
+      const why = e instanceof ApiClientError ? e.message : "응답이 오지 않았어요";
+      setStatus({ state: "interrupted", message: why });
+      toast.error("적용이 중간에 끊겼어요. 적용을 다시 눌러 이어서 적용해요");
+    }
+    // 지금 운영에 남은 것을 다시 센다. 실패해도 위 결과는 그대로 둔다.
+    try {
+      const fresh = await api.post<AnyResponse>("/api/admin/intake", { file, apply: false, overwrite: ow });
+      if (fresh.kind === "brands") setResult({ ...fresh, applied: brands });
+      else if (fresh.kind === "booths") setResult({ ...fresh, applied: booths });
+    } catch {
+      // 미리보기를 못 다시 세면 이전 계획이 남는다. 상태 안내가 이어서 적용하라고 알려 준다.
     } finally {
       setBusy(false);
     }
@@ -163,6 +235,8 @@ export function IntakeUploader() {
           tone="bad"
         />
       )}
+
+      {status && <ApplyStatusNote status={status} />}
 
       {result?.kind === "exhibition" && (
         <ExhibitionIntakePreview
@@ -287,6 +361,11 @@ export function IntakeUploader() {
                 {applied.filledBooths}, 홀 {applied.createdHalls}, 분야{" "}
                 {applied.createdCategories}
               </p>
+              {(applied.remaining ?? 0) > 0 && (
+                <p className="text-sm text-warning">
+                  부스 {applied.remaining}곳이 아직 남았어요. 적용을 다시 눌러 이어서 적용해요
+                </p>
+              )}
               {applied.failures.length > 0 && (
                 <ul className="space-y-1 text-sm text-destructive">
                   {applied.failures.map((f, i) => (
@@ -301,6 +380,42 @@ export function IntakeUploader() {
         </>
       )}
     </div>
+  );
+}
+
+/** 적용이 어디까지 됐는지. 다 됐을 때만 "다 적용했어요"라고 말한다. 문구는 해요체(Roam-design 00_brand-rules.md §5). */
+function ApplyStatusNote({ status }: { status: ApplyStatus }) {
+  if (status.state === "running") {
+    return (
+      <Card className="flex items-center gap-2 p-4 text-sm">
+        <Loader2 className="size-4 shrink-0 animate-spin" />
+        {status.left == null
+          ? "적용하고 있어요. 끝날 때까지 이 화면을 닫지 말아 주세요"
+          : `적용하고 있어요. ${status.left}개 남았어요(${status.rounds}번째까지 썼어요). 이 화면을 닫지 말아 주세요`}
+      </Card>
+    );
+  }
+  if (status.state === "done") {
+    return (
+      <Card className="flex items-center gap-2 p-4 text-sm font-bold">
+        <Check className="size-4 shrink-0" />
+        다 적용했어요. 아래 미리보기는 적용한 뒤 다시 센 숫자예요
+      </Card>
+    );
+  }
+  return (
+    <Card className="flex flex-col gap-1 p-4 text-sm">
+      <p className="flex items-center gap-2 font-bold">
+        <AlertTriangle className="size-4 shrink-0 text-warning" />
+        {status.state === "stuck"
+          ? `${status.left}개 남았어요. 적용을 다시 눌러 이어서 적용해요`
+          : "적용이 중간에 끊겼어요. 적용을 다시 눌러 이어서 적용해요"}
+      </p>
+      <p className="text-muted-foreground">
+        이미 쓴 것은 그대로 있고, 다시 적용하면 남은 것만 써요. 아래 미리보기는 지금 남은 숫자예요.
+        {status.state === "interrupted" && ` (${status.message})`}
+      </p>
+    </Card>
   );
 }
 

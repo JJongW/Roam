@@ -1170,6 +1170,33 @@ function exhibitionToRow(input: Partial<ExhibitionInput>): Row {
   return row;
 }
 
+/**
+ * **undefined인 필드는 페이로드에서 통째로 뺀다.** PostgREST upsert는 실린
+ * 컬럼만 ON CONFLICT DO UPDATE 하므로, 빼면 기존 값이 그대로 남는다.
+ *
+ * 예전엔 roamInterpretation·sourceUrl만 이렇게 다뤘는데, 그 사이 초안 승인
+ * 경로가 `schema.partial()`로 페이로드를 만들면서 사고가 났다 — Zod의
+ * partial()은 default()를 막지 않아서, 안 보낸 summary가 ""로 채워져 들어와
+ * 운영 부스의 요약을 지웠다(2026-09-06, change_log로 복구). 호출부마다
+ * 조심하는 대신 쓰기 경로가 막는다.
+ */
+function enrichmentRow(boothId: string, input: BoothEnrichmentPatch): Row {
+  const row: Row = { booth_id: boothId };
+  const put = (col: string, v: unknown, emptyToNull = false) => {
+    if (v === undefined) return;
+    row[col] = emptyToNull ? v || null : v;
+  };
+  put("summary", input.summary);
+  put("value_tags", input.valueTags);
+  put("recommendation_reasons", input.recommendationReasons);
+  put("things_to_do", input.thingsToDo);
+  put("timing", input.timing);
+  put("memory_hooks", input.memoryHooks);
+  put("roam_interpretation", input.roamInterpretation, true);
+  put("source_url", input.sourceUrl, true);
+  return row;
+}
+
 function boothToRow(input: Partial<BoothInput>): Row {
   const row: Row = {};
   if (input.exhibitionId !== undefined) row.exhibition_id = input.exhibitionId;
@@ -1658,6 +1685,22 @@ export class SupabaseRepository implements Repository {
     const row = { id: uid("booth"), created_at: now(), ...boothToRow(input) };
     const res = await db.from("booth").insert(row).select("*").single();
     return mapBooth(wrote(res, "부스 생성") as Row);
+  }
+
+  async createBooths(inputs: BoothInput[]): Promise<Booth[]> {
+    if (inputs.length === 0) return [];
+    const db = createServiceClient();
+    const t = now();
+    const rows = inputs.map((input) => ({ id: uid("booth"), created_at: t, ...boothToRow(input) }));
+    // 줄마다 실린 칸이 다르다(boothToRow는 undefined를 뺀다). 여러 줄을 한 번에 넣으면 PostgREST는
+    // 빠진 칸을 null로 넣는다 — defaultToNull: false로 DB 기본값을 쓰게 한다(createBooth 한 줄과 같은 결과).
+    const res = await db.from("booth").insert(rows, { defaultToNull: false }).select("*");
+    const byId = new Map((wrote(res, "부스 생성") as Row[]).map((r) => [str(r.id), r]));
+    return rows.map((r) => {
+      const saved = byId.get(r.id);
+      if (!saved) throw new Error(`부스 생성 실패: ${r.id}가 돌아오지 않았어요`);
+      return mapBooth(saved);
+    });
   }
 
   async updateBooth(
@@ -2410,6 +2453,46 @@ export class SupabaseRepository implements Repository {
       .select("*")
       .single();
     return mapProfileField(wrote(res, "프로필 칸 저장") as Row);
+  }
+
+  async upsertProfileFields(
+    inputs: Parameters<SupabaseRepository["upsertProfileField"]>[0][],
+  ): Promise<(ProfileField | null)[]> {
+    if (inputs.length === 0) return [];
+    const db = createServiceClient();
+    // 대상이 있는지 한 번에 본다(upsertProfileField가 칸마다 하던 조회).
+    const exIds = [...new Set(inputs.flatMap((i) => ("exhibitorId" in i.subject ? [i.subject.exhibitorId] : [])))];
+    const ptIds = [...new Set(inputs.flatMap((i) => ("participantId" in i.subject ? [i.subject.participantId] : [])))];
+    const [ex, pt] = await Promise.all([
+      inChunks<Row>(exIds, "프로필 대상(브랜드)", (slice) => db.from("exhibitor").select("id").in("id", slice)),
+      inChunks<Row>(ptIds, "프로필 대상(출전)", (slice) => db.from("exhibition_participant").select("id").in("id", slice)),
+    ]);
+    const owners = new Set([...ex, ...pt].map((r) => str(r.id)));
+    const ownerOf = (s: ProfileSubject) => ("exhibitorId" in s ? s.exhibitorId : s.participantId);
+    const at = now();
+    const rows = inputs
+      .filter((i) => owners.has(ownerOf(i.subject)))
+      .map((i) => ({
+        ...profileFieldRow(
+          {
+            id: profileFieldId(i.subject, i.field),
+            field: i.field,
+            value: i.value,
+            sources: i.sources,
+            status: i.status,
+            verifiedAt: at,
+            actor: i.actor,
+          },
+          i.subject,
+        ),
+        updated_at: at,
+      }));
+    const saved = new Map<string, ProfileField>();
+    for (let i = 0; i < rows.length; i += 500) {
+      const res = await db.from("brand_profile_field").upsert(rows.slice(i, i + 500), { onConflict: "id" }).select("*");
+      for (const r of wrote(res, "프로필 칸 저장") as Row[]) saved.set(str(r.id), mapProfileField(r));
+    }
+    return inputs.map((i) => saved.get(profileFieldId(i.subject, i.field)) ?? null);
   }
 
   async listPrimaryBrandLinks(boothIds: string[]): Promise<Record<string, PrimaryBrandLink>> {
@@ -3644,6 +3727,28 @@ export class SupabaseRepository implements Repository {
     loggedWrite(res, "변경 이력 적재");
   }
 
+  async recordChanges(entries: ChangeEntry[]): Promise<void> {
+    const t = now();
+    const rows = entries
+      .filter((e) => Object.keys(e.fieldDiffs).length > 0)
+      .map((entry) => ({
+        id: uid("chg"),
+        entity: entry.entity,
+        entity_id: entry.entityId,
+        scope_id: entry.scopeId ?? null,
+        source: entry.source,
+        actor: entry.actor ?? null,
+        field_diffs: entry.fieldDiffs,
+        reason: entry.reason ?? null,
+        created_at: t,
+      }));
+    const db = createServiceClient();
+    for (let i = 0; i < rows.length; i += 500) {
+      const res = await db.from("change_log").insert(rows.slice(i, i + 500));
+      loggedWrite(res, "변경 이력 적재");
+    }
+  }
+
   async listChanges(opts?: {
     id?: string;
     entity?: string;
@@ -3973,33 +4078,27 @@ export class SupabaseRepository implements Repository {
         ),
       });
     }
-    // **undefined인 필드는 페이로드에서 통째로 뺀다.** PostgREST upsert는 실린
-    // 컬럼만 ON CONFLICT DO UPDATE 하므로, 빼면 기존 값이 그대로 남는다.
-    //
-    // 예전엔 roamInterpretation·sourceUrl만 이렇게 다뤘는데, 그 사이 초안 승인
-    // 경로가 `schema.partial()`로 페이로드를 만들면서 사고가 났다 — Zod의
-    // partial()은 default()를 막지 않아서, 안 보낸 summary가 ""로 채워져 들어와
-    // 운영 부스의 요약을 지웠다(2026-09-06, change_log로 복구). 호출부마다
-    // 조심하는 대신 쓰기 경로가 막는다.
-    const row: Record<string, unknown> = { booth_id: boothId };
-    const put = (col: string, v: unknown, emptyToNull = false) => {
-      if (v === undefined) return;
-      row[col] = emptyToNull ? v || null : v;
-    };
-    put("summary", input.summary);
-    put("value_tags", input.valueTags);
-    put("recommendation_reasons", input.recommendationReasons);
-    put("things_to_do", input.thingsToDo);
-    put("timing", input.timing);
-    put("memory_hooks", input.memoryHooks);
-    put("roam_interpretation", input.roamInterpretation, true);
-    put("source_url", input.sourceUrl, true);
+    // undefined인 칸은 페이로드에서 뺀다(enrichmentRow 주석).
     const res = await db
       .from("booth_enrichment")
-      .upsert(row, { onConflict: "booth_id" })
+      .upsert(enrichmentRow(boothId, input), { onConflict: "booth_id" })
       .select("booth_id")
       .single();
     wrote(res, "부스 저작 정보 저장");
+  }
+
+  async insertBoothEnrichments(items: { boothId: string; input: BoothEnrichmentPatch }[]): Promise<void> {
+    const db = createServiceClient();
+    const rows = items.map(({ boothId, input }) => enrichmentRow(boothId, input));
+    for (let i = 0; i < rows.length; i += 500) {
+      // 줄마다 실린 칸이 다르다. defaultToNull: false로 빠진 칸은 null이 아니라 DB 기본값으로 넣는다.
+      // upsert가 아니라 insert다 — upsert에 이 설정을 쓰면 있는 줄의 빠진 칸이 기본값으로 덮인다.
+      const res = await db
+        .from("booth_enrichment")
+        .insert(rows.slice(i, i + 500), { defaultToNull: false })
+        .select("booth_id");
+      wrote(res, "부스 저작 정보 저장");
+    }
   }
 
   async deleteBooth(id: string): Promise<boolean> {

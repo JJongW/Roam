@@ -224,6 +224,7 @@ framer-motion · zustand · Zod · Supabase(Postgres) · Google Gemini(@google/g
   - **빈 칸만 채운다.** 양쪽 값이 다르면 `conflicts`로 빠진다(사람이 "충돌도 덮어쓰기"를 켜야 덮인다). 배열은 합집합 안 만든다.
   - `categorySlug`는 명시로만 받는다 — `booth.tags`로 들어가 스코어링이 읽으므로 한글 이름에서 파생 금지.
   - 운영 쓰기 전 `data/intake/_backup/`에 현재 값을 떠 둔다(되돌리기 버튼 없음).
+  - 적용은 묶음으로 쓰고 시간 예산(`lib/intake/apply-budget.ts`, 라우트 `maxDuration` 60초) 안에서만 새 묶음을 시작한다. 못 쓴 수(`remaining`, `remainingFields`)를 돌려주면 화면이 같은 파일로 이어 부른다. 적용 경로에 줄마다 기다리는 쓰기를 다시 넣지 않는다(`docs/decisions/2026-12-16_인입-적용-나눠-쓰기.md`).
 - 부스 한 건 편집은 `/admin/booths`(`PATCH /api/booths/[id]`).
 - 인스타 자동 스크래핑 불가/금지 → 운영자 수동 입력(`docs/booth-enrichment.md` 양식).
 - enrichment 최소 필수 6종: `summary`·`valueTags`·`recommendationReasons`·`thingsToDo`·`timing`·`memoryHooks`.
