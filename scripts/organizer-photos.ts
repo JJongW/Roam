@@ -6,6 +6,7 @@
  *
  * 순서
  *   0. manifest 사진 파일을 다시 재서 해시를 맞춘다(다르면 그 부스는 건너뜀)
+ *      대표 브랜드에 브랜드가 보내 준 사진(사람이 확인한 사진 칸)이 있는 부스는 건너뛴다(브랜드 사진 먼저, 2026-12-04 Ted)
  *   1. 운영 백업: 대상 부스의 지금 images를 data/intake/_backup/에 뜬다(드라이런도 뜬다)
  *   2. --apply일 때만: 이미 있는 공개 버킷(manifest.bucket)에 올린다(내용 해시 열쇠, 덮지 않음). 버킷이 없으면 멈춘다(만들지 않음)
  *   3. --apply일 때만: 쓰기 직전에 부스를 다시 읽어 아직 비어 있을 때만 booth.images를 쓴다(change_log에 남음)
@@ -51,6 +52,7 @@ if (!hasSupabase) {
   process.exit(1);
 }
 const { organizerPhotosManifestSchema, planOrganizerPhotos } = await import("@/lib/booth/organizer-photos");
+const { brandPhotoPaths } = await import("@/lib/brands/booth-photos");
 const { createClient } = await import("@supabase/supabase-js");
 
 const manifest = organizerPhotosManifestSchema.parse(JSON.parse(readFileSync(manifestPath, "utf8")));
@@ -75,7 +77,13 @@ if (!exhibitionId) {
 const booths = await repo.listBoothsFull(exhibitionId);
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const publicUrl = (key: string) => `${supabaseUrl.replace(/\/$/, "")}/storage/v1/object/public/${manifest.bucket}/${key}`;
-const plans = planOrganizerPhotos({ manifest: checked, booths, publicUrl });
+// 브랜드가 보내 준 사진이 있는 부스(부스 화면이 앞에 붙이는 사진과 같은 기준, lib/brands/booth-photos.ts). 못 읽으면 멈춘다.
+const links = await repo.listPrimaryBrandLinks(booths.filter((b) => b.kind !== "facility").map((b) => b.id));
+const { photos: brandPhotoFields } = await repo.listBrandPhotoSources(Object.values(links));
+const brandPhotoBoothIds = new Set(
+  Object.entries(links).filter(([, l]) => brandPhotoPaths(brandPhotoFields[l.exhibitorId]).length > 0).map(([boothId]) => boothId),
+);
+const plans = planOrganizerPhotos({ manifest: checked, booths, publicUrl, brandPhotoBoothIds });
 
 // 1. 백업(읽기만, gitignore 폴더)
 const at = new Date().toISOString().replace(/[:.]/g, "-");
@@ -94,11 +102,24 @@ const listed = new Set(manifest.booths.map((b) => b.code));
 console.log(`행사 ${manifest.exhibitionSlug}(${exhibitionId}), 버킷 ${manifest.bucket}/${manifest.prefix}, ${apply ? "적용" : "드라이런(쓰지 않음)"}`);
 console.log(`운영 참가 부스 ${exhibitorBooths.length}곳, manifest ${manifest.booths.length}곳`);
 console.log(
-  `채움 ${count("fill")}곳(사진 ${plans.reduce((a, p) => a + p.uploads.length, 0)}장), 이미 사진 있음 ${count("has-images")}, 사진 없음 ${count("no-photos")}, ` +
+  `채움 ${count("fill")}곳(사진 ${plans.reduce((a, p) => a + p.uploads.length, 0)}장), 이미 사진 있음 ${count("has-images")}, 브랜드 사진 있음 ${count("brand-photos")}, 사진 없음 ${count("no-photos")}, ` +
     `운영에 없는 번호 ${count("no-booth")}, 시설 ${count("facility")}, 디스크 오류 ${badDisk.size}`,
 );
 for (const p of plans.filter((x) => x.action === "has-images")) console.log(`  · 건너뜀 ${p.code} ${p.name}: 이미 사진 ${p.existing}장`);
+for (const p of plans.filter((x) => x.action === "brand-photos")) console.log(`  · 건너뜀 ${p.code} ${p.name}: 브랜드가 보내 준 사진 있음`);
 for (const p of plans.filter((x) => x.action === "no-booth" || x.action === "no-photos")) console.log(`  · 건너뜀 ${p.code}: ${p.action}`);
+// 맞추기는 번호로만 한다. manifest에 주최 측 이름이 있으면 운영 이름과 달라 보이는 채움을 사람이 보도록 낸다.
+const squash = (s: string | null | undefined) => (s ?? "").normalize("NFC").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+const nameOf = new Map(checked.booths.map((b) => [b.code, b.name]));
+const odd = plans.filter((p) => {
+  const theirs = squash(nameOf.get(p.code));
+  const ours = squash(p.name);
+  return p.action === "fill" && theirs !== "" && !(ours.includes(theirs) || theirs.includes(ours));
+});
+if (odd.length) {
+  console.log(`  이름이 달라 보이는 채움 ${odd.length}곳(번호로 맞춤, 눈으로 확인):`);
+  for (const p of odd) console.log(`    ${p.code} 운영 "${p.name}" / 주최 측 "${nameOf.get(p.code)}"`);
+}
 for (const [code, why] of badDisk) console.log(`  ✗ ${code}: ${why}`);
 const notListed = exhibitorBooths.filter((b) => !listed.has(b.code ?? ""));
 if (notListed.length) console.log(`  manifest에 없는 운영 부스 ${notListed.length}곳: ${notListed.map((b) => b.code).join(", ")}`);
