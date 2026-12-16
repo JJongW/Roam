@@ -1,6 +1,6 @@
 # 서울일러스트레이션페어V.22 브랜드 먼저 올리기
 
-_2026-11-20 준비. 행사 2026-12-24(목)~27(일) 10:00~18:00, 코엑스 C홀, 주최 오씨메이커스, slug `sif-2026-winter`._
+_2026-11-20 준비. 행사 2026-12-24(목)~27(일) 10:00~18:00, 코엑스 C홀, 주최 오씨메이커스, slug `seoul-illustration-fair-v22`._
 _Ted 결정(11-20): "브랜드 먼저 넣어". 부스와 배치도는 공개되면 그때 넣는다(서울디자인페스티벌, 문구전, 새해준비상점과 같은 방식)._
 
 운영 DB 쓰기(3, 5단계)는 Ted가 한다. 나머지는 읽기만 한다. 명령은 Roam 레포 루트(이 PR과 #208 대체 PR이 main에 배포된 뒤)에서 돌린다. **#208 운영 브랜드 가르기(`docs/runbooks/brand-identity-split.md`)를 먼저 끝낸다.**
@@ -10,10 +10,10 @@ _Ted 결정(11-20): "브랜드 먼저 넣어". 부스와 배치도는 공개되�
 
 | 파일 | 내용 |
 |---|---|
-| `data/exhibitions/sif-2026-winter.json` | 행사 행 본문(`POST /api/exhibitions`). `mapWidth`, `mapHeight`는 V.21 C홀 도면 값(임시) |
-| `data/brands/sif-2026-winter.json` | brands.v1 964곳(12-13 #208 판정으로 다시 만듦). 새 참가 561, V.21과 같은 작가 400(인스타, 웹, 소개를 이어 적음), 같은 이름이지만 다른 작가 3 |
-| `data/brands/_sif-2026-winter-held.tsv` | 판정을 기다리느라 뺀 곳. 12-13 0곳(11-20엔 링크 모음 주소 때문에 82곳) |
-| `data/brands/_sif-2026-winter-dropped-intros.tsv` | V.21 소개 중 지난 회차 부스 번호, 날짜, 회차 표기가 있어 비운 122곳(원문과 걸린 표기) |
+| `data/exhibitions/seoul-illustration-fair-v22.json` | 행사 행 본문(`POST /api/exhibitions`). `mapWidth`, `mapHeight`는 V.21 C홀 도면 값(임시) |
+| `data/brands/seoul-illustration-fair-v22.json` | brands.v1 964곳(12-13 #208 판정으로 다시 만듦). 새 참가 561, V.21과 같은 작가 400(인스타, 웹, 소개를 이어 적음), 같은 이름이지만 다른 작가 3 |
+| `data/brands/_seoul-illustration-fair-v22-held.tsv` | 판정을 기다리느라 뺀 곳. 12-13 0곳(11-20엔 링크 모음 주소 때문에 82곳) |
+| `data/brands/_seoul-illustration-fair-v22-dropped-intros.tsv` | V.21 소개 중 지난 회차 부스 번호, 날짜, 회차 표기가 있어 비운 122곳(원문과 걸린 표기) |
 | `scripts/brands-from-sif.ts` | 명단 TSV + 프로필 대조 → brands.v1 (`npm run brands:sif`) |
 
 명단 964줄 = 파일 964 + 보류 0.
@@ -44,16 +44,16 @@ V.21 브랜드에는 V.21 웹 주소로 이어진다(mock에서 이음 확인). 
 ## 1. 백업 (읽기만)
 
 ```bash
-npm run intake:backup -- sif-2026-winter --label before-brands
+npm run intake:backup -- seoul-illustration-fair-v22 --label before-brands
 ```
 
-`data/intake/_backup/sif-2026-winter-before-brands-<시각>.json`(gitignore)에 브랜드 그래프 전체와 프로필 칸 전체가 남는다.
+`data/intake/_backup/seoul-illustration-fair-v22-before-brands-<시각>.json`(gitignore)에 브랜드 그래프 전체와 프로필 칸 전체가 남는다.
 
 ## 2. 미리보기 (읽기만)
 
 ```bash
-npm run intake:dry-run -- data/exhibitions/sif-2026-winter.json
-npm run intake:dry-run -- data/brands/sif-2026-winter.json --brands-only-if-missing --json /tmp/sif-2026-winter-brands-plan.json
+npm run intake:dry-run -- data/exhibitions/seoul-illustration-fair-v22.json
+npm run intake:dry-run -- data/brands/seoul-illustration-fair-v22.json --brands-only-if-missing --json /tmp/seoul-illustration-fair-v22-brands-plan.json
 ```
 
 - 행사 행: "형식 통과, 운영에 아직 없어요".
@@ -62,35 +62,35 @@ npm run intake:dry-run -- data/brands/sif-2026-winter.json --brands-only-if-miss
 - 이름만 같음 중 V.21과 같은 이름으로 본 곳(링크가 없거나 운영 부스에 링크가 없는 곳)은 기존 브랜드가 하나뿐이면 id를 적을 수 있다.
 
 ```bash
-npm run brands:sif -- --dir ../Roam-design/docs/content/engine/runs/sif-2026-v22 --slug sif-2026-winter --out data/brands/sif-2026-winter.json --held data/brands/_sif-2026-winter-held.tsv --name-matches /tmp/sif-2026-winter-brands-plan.json
-npm run intake:dry-run -- data/brands/sif-2026-winter.json --brands-only-if-missing
+npm run brands:sif -- --dir ../Roam-design/docs/content/engine/runs/sif-2026-v22 --slug seoul-illustration-fair-v22 --out data/brands/seoul-illustration-fair-v22.json --held data/brands/_seoul-illustration-fair-v22-held.tsv --name-matches /tmp/seoul-illustration-fair-v22-brands-plan.json
+npm run intake:dry-run -- data/brands/seoul-illustration-fair-v22.json --brands-only-if-missing
 ```
 
 ## 3. 행사 행 만들기 (운영 쓰기, Ted)
 
-`/admin/intake`에 `data/exhibitions/sif-2026-winter.json`을 올려 미리보기를 보고 적용한다. 파일의 slug(`sif-2026-winter`)가 그대로 들어간다.
+`/admin/intake`에 `data/exhibitions/seoul-illustration-fair-v22.json`을 올려 미리보기를 보고 적용한다. 파일의 slug(`seoul-illustration-fair-v22`)가 그대로 들어간다.
 (11-20 판의 브라우저 콘솔 `fetch`는 운영 쓰기에 미리보기가 없어 쓰지 않는다.)
 
-`npm run intake:dry-run -- data/exhibitions/sif-2026-winter.json`이 "이미 있어요(exh_sif_2026_winter)"로 바뀌는지 본다.
+`npm run intake:dry-run -- data/exhibitions/seoul-illustration-fair-v22.json`이 "이미 있어요(운영 행 id)"로 바뀌는지 본다.
 새 행사는 서비스에 안 올린 채(0101) 시작한다. 방문객에게 보이게 하려면 `/admin/exhibitions`에서 "서비스에 올리기"를 누른다(Ted 판단).
 
 ## 4. 브랜드 미리보기 다시 (읽기만)
 
 ```bash
-npm run intake:dry-run -- data/brands/sif-2026-winter.json --json /tmp/sif-2026-winter-brands-plan.json
+npm run intake:dry-run -- data/brands/seoul-illustration-fair-v22.json --json /tmp/seoul-illustration-fair-v22-brands-plan.json
 ```
 
 참가 사실 새로 963(이미 0), 오류 0.
 
 ## 5. 적용 (운영 쓰기, Ted)
 
-`/admin/intake`에 `data/brands/sif-2026-winter.json`을 올려 미리보기를 보고 적용한다.
+`/admin/intake`에 `data/brands/seoul-illustration-fair-v22.json`을 올려 미리보기를 보고 적용한다.
 
 ## 6. 확인
 
 ```bash
-curl -s "https://roam.ai.kr/api/exhibitions?limit=200" | jq '.data.data[] | select(.slug=="sif-2026-winter") | {name, openable, availability}'
-npm run intake:dry-run -- data/brands/sif-2026-winter.json   # 다시 돌려 새 브랜드 0, 참가 사실 새로 0
+curl -s "https://roam.ai.kr/api/exhibitions?limit=200" | jq '.data.data[] | select(.slug=="seoul-illustration-fair-v22") | {name, openable, availability}'
+npm run intake:dry-run -- data/brands/seoul-illustration-fair-v22.json   # 다시 돌려 새 브랜드 0, 참가 사실 새로 0
 ```
 
 - 서비스에 올린 뒤에만 목록에 나온다. 올리면 `openable: false`, `availability: "upcoming_no_map"`. 웹 홈과 iOS 목록에 흐린 "진행 예정" 줄로 보인다.
@@ -104,7 +104,7 @@ npm run intake:dry-run -- data/brands/sif-2026-winter.json   # 다시 돌려 새
 전체로는 새 브랜드 569, 이음 394, 참가 963(mock).
 
 ```bash
-npm run brands:sif -- --dir ../Roam-design/docs/content/engine/runs/sif-2026-v22 --slug sif-2026-winter --out data/brands/sif-2026-winter.json --held data/brands/_sif-2026-winter-held.tsv --dropped-intros data/brands/_sif-2026-winter-dropped-intros.tsv
+npm run brands:sif -- --dir ../Roam-design/docs/content/engine/runs/sif-2026-v22 --slug seoul-illustration-fair-v22 --out data/brands/seoul-illustration-fair-v22.json --held data/brands/_seoul-illustration-fair-v22-held.tsv --dropped-intros data/brands/_seoul-illustration-fair-v22-dropped-intros.tsv
 ```
 
 운영 브랜드 가르기 전에 이 파일을 올리면 뭉친 V.21 브랜드에 V.22 작가가 붙는다. 2단계 미리보기의 "이음 … → <기존 이름>"에서 이름이 다른 줄이 있으면 멈춘다.
@@ -117,11 +117,11 @@ npm run brands:sif -- --dir ../Roam-design/docs/content/engine/runs/sif-2026-v22
 -- 이 인입이 새로 만든 브랜드(파일 키가 남아 있다)
 with new_ex as (
   select id from exhibitor
-  where exists (select 1 from jsonb_array_elements_text(coalesce(metadata->'brandKeys', '[]'::jsonb)) k where k like 'brands.v1:sif-2026-winter#%')
+  where exists (select 1 from jsonb_array_elements_text(coalesce(metadata->'brandKeys', '[]'::jsonb)) k where k like 'brands.v1:seoul-illustration-fair-v22#%')
 )
 select
   (select count(*) from new_ex) as new_brands,
-  (select count(*) from exhibition_participant where exhibition_id = 'exh_sif_2026_winter') as participants,
+  (select count(*) from exhibition_participant where exhibition_id = (select id from exhibition where slug = 'seoul-illustration-fair-v22')) as participants,
   (select count(*) from brand_profile_field f where f.exhibitor_id not in (select id from new_ex)
      and (f.sources @> '["https://www.ocreo.kr/fair/sif22"]'::jsonb
           or exists (select 1 from jsonb_array_elements_text(f.sources) s where s like '오크레오 V.21 참가자 프로필%'))) as filled_on_existing;
@@ -131,16 +131,15 @@ begin;
 delete from brand_profile_field f
 where f.exhibitor_id not in (
     select id from exhibitor
-    where exists (select 1 from jsonb_array_elements_text(coalesce(metadata->'brandKeys', '[]'::jsonb)) k where k like 'brands.v1:sif-2026-winter#%'))
+    where exists (select 1 from jsonb_array_elements_text(coalesce(metadata->'brandKeys', '[]'::jsonb)) k where k like 'brands.v1:seoul-illustration-fair-v22#%'))
   and (f.sources @> '["https://www.ocreo.kr/fair/sif22"]'::jsonb
        or exists (select 1 from jsonb_array_elements_text(f.sources) s where s like '오크레오 V.21 참가자 프로필%'));
 -- 이 행사 참가 사실(연결 후보와 출전 칸은 cascade로 같이 지워진다)
-delete from exhibition_participant where exhibition_id = 'exh_sif_2026_winter';
+delete from exhibition_participant where exhibition_id = (select id from exhibition where slug = 'seoul-illustration-fair-v22');
 -- 새로 만든 브랜드(칸은 cascade)
 delete from exhibitor
-where exists (select 1 from jsonb_array_elements_text(coalesce(metadata->'brandKeys', '[]'::jsonb)) k where k like 'brands.v1:sif-2026-winter#%');
--- 행사 행까지 지우려면
-delete from exhibition where id = 'exh_sif_2026_winter';
+where exists (select 1 from jsonb_array_elements_text(coalesce(metadata->'brandKeys', '[]'::jsonb)) k where k like 'brands.v1:seoul-illustration-fair-v22#%');
+-- 행사 행은 인입 전부터 운영에 있던 행(12-11 공개)이라 지우지 않는다.
 commit;
 ```
 

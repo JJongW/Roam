@@ -3,14 +3,14 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { FLOORPLANS, VENUE_OF } from "@/lib/floorplans";
 import { findBoothOverlaps } from "@/lib/floorplan/overlap";
-import intake from "../../data/intake/sif-2026-winter.json";
-import exhibition from "../../data/exhibitions/sif-2026-winter.json";
+import intake from "../../data/intake/seoul-illustration-fair-v22.json";
+import exhibition from "../../data/exhibitions/seoul-illustration-fair-v22.json";
 
 // 서울일러스트레이션페어 V.22. 오크레오 지도 SVG(3363 x 1637)의 부스 966칸을 값 그대로 옮겼다.
 // 오크레오 도면은 C홀을 가로로 늘려 그려(가로 22.2, 세로 19.8 단위/m) 세로 축척을 따로 적고
 // 벽 안쪽 면에 맞췄다(docs/decisions/2026-12-16_서일페-V22-배치도.md).
 describe("서울일러스트레이션페어 V.22 도면(코엑스 C홀)", () => {
-  const fp = FLOORPLANS["sif-2026-winter"];
+  const fp = FLOORPLANS["seoul-illustration-fair-v22"];
 
   it("오크레오 칸 966개, 번호가 겹치지 않는다", () => {
     expect(fp.booths).toHaveLength(966);
@@ -19,7 +19,7 @@ describe("서울일러스트레이션페어 V.22 도면(코엑스 C홀)", () => 
   });
 
   it("코엑스 C홀 위에 얹히고 출입구와 화장실이 있다", () => {
-    expect(VENUE_OF["sif-2026-winter"]?.id).toBe("coex-hall-c");
+    expect(VENUE_OF["seoul-illustration-fair-v22"]?.id).toBe("coex-hall-c");
     expect(fp.halls).toHaveLength(1);
     expect(fp.gates?.length).toBeGreaterThan(0);
     expect(fp.decor.filter((d) => d.type === "wc").length).toBeGreaterThan(0);

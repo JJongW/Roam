@@ -34,7 +34,7 @@ const base = {
   participants: parseParticipants(PARTICIPANTS),
   compare: parseCompare(COMPARE),
   v21Links: LINKS,
-  exhibitionSlug: "sif-2026-winter",
+  exhibitionSlug: "seoul-illustration-fair-v22",
   sourceUrl: "https://www.ocreo.kr/fair/sif22",
   collectedAt: "2026-11-20",
   v21IntroSource: "V.21 프로필",
