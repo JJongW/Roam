@@ -99,7 +99,7 @@ describe("행사 서비스 노출(0101)", () => {
     const sif = (await repo.getExhibition("sif-2026"))!.exhibition;
     const sifBooth = (await repo.listBooths("sif-2026", { limit: 1 })).data[0];
     // sif보다 먼저 열린, 안 올린 행사
-    const past = await repo.createExhibition({ ...fairInput("seoul-illustration-fair-v22"), name: "숨은 지난 페어", startDate: "2025-01-01", endDate: "2025-01-03" });
+    const past = await repo.createExhibition({ ...fairInput("hidden-past-fair"), name: "숨은 지난 페어", startDate: "2025-01-01", endDate: "2025-01-03" });
     g.exhibitors.push({ id: "ex_hist", canonicalName: "기억상점" });
     g.participants.push({ id: "pt_hist_sif", exhibitorId: "ex_hist", exhibitionId: sif.id, displayName: "기억상점" });
     g.assignments.push({ boothId: sifBooth.id, participantId: "pt_hist_sif", role: "primary" });

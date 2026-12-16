@@ -55,7 +55,7 @@ describe("행사 데이터 준비표", () => {
   });
 
   it("미룬 배치도는 미룸(회색)", () => {
-    const row = buildFairDataRow(fair({ slug: "seoul-illustration-fair-v22", startDate: "2026-12-24", endDate: "2026-12-27" }), TODAY);
+    const row = buildFairDataRow(fair({ slug: "sif-2026-winter", startDate: "2026-12-24", endDate: "2026-12-27" }), TODAY);
     expect(row.verdict).toMatchObject({ label: "미룸", tone: "off" });
     expect(row.floorplan.value).toBe("안 나옴");
   });
