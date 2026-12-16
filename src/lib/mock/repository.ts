@@ -541,6 +541,12 @@ export class MockRepository implements Repository {
     return booth;
   }
 
+  async createBooths(inputs: BoothInput[]): Promise<Booth[]> {
+    const out: Booth[] = [];
+    for (const input of inputs) out.push(await this.createBooth(input));
+    return out;
+  }
+
   async updateBooth(
     id: string,
     input: Partial<BoothInput>,
@@ -820,6 +826,14 @@ export class MockRepository implements Repository {
     if (!same) return { ok: false, reason: "changed" };
     const field = await this.upsertProfileField(input);
     return field ? { ok: true, field } : { ok: false, reason: "no-subject" };
+  }
+
+  async upsertProfileFields(
+    inputs: Parameters<MockRepository["upsertProfileField"]>[0][],
+  ): Promise<(ProfileField | null)[]> {
+    const out: (ProfileField | null)[] = [];
+    for (const input of inputs) out.push(await this.upsertProfileField(input));
+    return out;
   }
 
   async upsertProfileField(input: {
@@ -2154,6 +2168,10 @@ export class MockRepository implements Repository {
     return structuredClone({ ...b, name: p.displayName });
   }
 
+  async recordChanges(entries: ChangeEntry[]): Promise<void> {
+    for (const e of entries) await this.recordChange(e);
+  }
+
   async recordChange(entry: ChangeEntry): Promise<void> {
     if (Object.keys(entry.fieldDiffs).length === 0) return; // 바뀐 게 없으면 안 남긴다
     store().changes.push({
@@ -2186,6 +2204,10 @@ export class MockRepository implements Repository {
     if (opts?.entityId) rows = rows.filter((r) => r.entityId === opts.entityId);
     if (opts?.scopeId) rows = rows.filter((r) => r.scopeId === opts.scopeId);
     return rows.slice(0, opts?.limit ?? 100);
+  }
+
+  async insertBoothEnrichments(items: { boothId: string; input: BoothEnrichmentPatch }[]): Promise<void> {
+    for (const { boothId, input } of items) await this.upsertBoothEnrichment(boothId, input);
   }
 
   async upsertBoothEnrichment(
