@@ -13,6 +13,7 @@ import sdf2026 from "@/lib/floorplan-sdf-2026.json";
 import newyearStore2026 from "@/lib/floorplan-newyear-store-2026.json";
 import hometabledeco2026 from "@/lib/floorplan-hometabledeco-2026.json";
 import sifV22 from "@/lib/floorplan-seoul-illustration-fair-v22.json";
+import craftTrendFair2026 from "@/lib/floorplan-craft-trend-fair-2026.json";
 // exporum 배치도 API에서 변환(scripts/floorplan-from-exporum.mjs). 코엑스 전관 두 층을
 // 한 지도에 세로로 쌓았고 venue 합성을 거치지 않는다 — API 좌표가 곧 도면이다.
 import cafeshow from "@/lib/floorplan-cafeshow-2026.json";
@@ -362,6 +363,7 @@ export const VENUE_OF: Record<string, Venue> = {
   "newyear-store-2026": VENUES[(newyearStore2026 as { venue: string }).venue],
   "hometabledeco-2026": VENUES[(hometabledeco2026 as { venue: string }).venue],
   "seoul-illustration-fair-v22": VENUES[(sifV22 as { venue: string }).venue],
+  "craft-trend-fair-2026": VENUES[(craftTrendFair2026 as { venue: string }).venue],
 };
 
 export const FLOORPLANS: Record<string, Floorplan> = {
@@ -376,6 +378,8 @@ export const FLOORPLANS: Record<string, Floorplan> = {
   "hometabledeco-2026": compose(hometabledeco2026),
   // V.22 오크레오 도면(12-15). 도면이 가로로 늘어 그려져 세로 축척을 따로 적었다(floorplan-seoul-illustration-fair-v22.test.ts).
   "seoul-illustration-fair-v22": compose(sifV22),
+  // 공식 홈페이지 부스 배치도(12-07 판 jpg)의 칸을 색 영역으로 재고 번호는 글자 인식으로 붙였다(floorplan-craft-trend-fair-2026.test.ts).
+  "craft-trend-fair-2026": compose(craftTrendFair2026),
   "cafeshow-2026": cafeshow as unknown as Floorplan,
   "ddp-designfair-2026": ddpDesignfair as unknown as Floorplan,
   "seoul-furniture-show-2026": seoulFurnitureShow as unknown as Floorplan,

@@ -1,0 +1,4326 @@
+{
+ "version": 1,
+ "exhibitionSlug": "craft-trend-fair-2026",
+ "booths": [
+  {
+   "code": "A002",
+   "name": "정지은",
+   "hall": "코엑스 A홀",
+   "category": "테이블웨어·주방용품",
+   "categorySlug": "ctf26-tableware",
+   "categoryColor": "#EEE28C",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/ieun.ieun.ieun/",
+   "aliases": [
+    "Jeong jieun"
+   ]
+  },
+  {
+   "code": "A003",
+   "name": "이여령",
+   "hall": "코엑스 A홀",
+   "category": "테이블웨어·주방용품",
+   "categorySlug": "ctf26-tableware",
+   "categoryColor": "#EEE28C",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/leeyeoryoung.kr/",
+   "aliases": [
+    "Lee Yeoryoung"
+   ]
+  },
+  {
+   "code": "A004",
+   "name": "김수찬",
+   "hall": "코엑스 A홀",
+   "category": "테이블웨어·주방용품",
+   "categorySlug": "ctf26-tableware",
+   "categoryColor": "#EEE28C",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/sck_archive/",
+   "aliases": [
+    "Kim Suchan"
+   ]
+  },
+  {
+   "code": "A005",
+   "name": "조규찬",
+   "hall": "코엑스 A홀",
+   "category": "테이블웨어·주방용품",
+   "categorySlug": "ctf26-tableware",
+   "categoryColor": "#EEE28C",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/glass.kyu_work/",
+   "aliases": [
+    "kyuchan jo"
+   ]
+  },
+  {
+   "code": "A006",
+   "name": "고가현",
+   "hall": "코엑스 A홀",
+   "category": "테이블웨어·주방용품",
+   "categorySlug": "ctf26-tableware",
+   "categoryColor": "#EEE28C",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/go_7rhyeon/",
+   "aliases": [
+    "GAHYEON GO"
+   ]
+  },
+  {
+   "code": "A007",
+   "name": "나채현",
+   "hall": "코엑스 A홀",
+   "category": "테이블웨어·주방용품",
+   "categorySlug": "ctf26-tableware",
+   "categoryColor": "#EEE28C",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/nach_silk/",
+   "aliases": [
+    "NA CHAEHYEON"
+   ]
+  },
+  {
+   "code": "A008",
+   "name": "황규식",
+   "hall": "코엑스 A홀",
+   "category": "테이블웨어·주방용품",
+   "categorySlug": "ctf26-tableware",
+   "categoryColor": "#EEE28C",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/gyu__sik__/",
+   "aliases": [
+    "Hwang gyu sik"
+   ]
+  },
+  {
+   "code": "A009",
+   "name": "오수빈 (폴스킨터)",
+   "hall": "코엑스 A홀",
+   "category": "테이블웨어·주방용품",
+   "categorySlug": "ctf26-tableware",
+   "categoryColor": "#EEE28C",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/polskinter/",
+   "websiteUrl": "http://www.polskinter.com",
+   "aliases": [
+    "Subeen Oh (Polskinter)"
+   ]
+  },
+  {
+   "code": "A010",
+   "name": "스튜디오 혜령",
+   "company": "조혜령",
+   "hall": "코엑스 A홀",
+   "category": "테이블웨어·주방용품",
+   "categorySlug": "ctf26-tableware",
+   "categoryColor": "#EEE28C",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/studio.hyeryeong/",
+   "aliases": [
+    "STUDIO HYERYEONG"
+   ]
+  },
+  {
+   "code": "A011",
+   "name": "임상아 (살림아뜰리에)",
+   "company": "임상아",
+   "hall": "코엑스 A홀",
+   "category": "테이블웨어·주방용품",
+   "categorySlug": "ctf26-tableware",
+   "categoryColor": "#EEE28C",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/saleemst/",
+   "websiteUrl": "https://saleem.co.kr",
+   "aliases": [
+    "Sang A Leem (saleem atelier)"
+   ]
+  },
+  {
+   "code": "A012",
+   "name": "김아람",
+   "hall": "코엑스 A홀",
+   "category": "테이블웨어·주방용품",
+   "categorySlug": "ctf26-tableware",
+   "categoryColor": "#EEE28C",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/aramkim00/",
+   "aliases": [
+    "Kim Aram"
+   ]
+  },
+  {
+   "code": "A013",
+   "name": "칩스오브우드",
+   "company": "이서현",
+   "hall": "코엑스 A홀",
+   "category": "테이블웨어·주방용품",
+   "categorySlug": "ctf26-tableware",
+   "categoryColor": "#EEE28C",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/chips_of_wood/",
+   "aliases": [
+    "chips of wood"
+   ]
+  },
+  {
+   "code": "A014",
+   "name": "전하람",
+   "hall": "코엑스 A홀",
+   "category": "테이블웨어·주방용품",
+   "categorySlug": "ctf26-tableware",
+   "categoryColor": "#EEE28C",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/haramjun/",
+   "websiteUrl": "https://www.haramjun.com",
+   "aliases": [
+    "Jun Haram"
+   ]
+  },
+  {
+   "code": "A015",
+   "name": "조희연",
+   "hall": "코엑스 A홀",
+   "category": "테이블웨어·주방용품",
+   "categorySlug": "ctf26-tableware",
+   "categoryColor": "#EEE28C",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/choheeyoun_cera/",
+   "websiteUrl": "https://choheeyoun.myportfolio.com",
+   "aliases": [
+    "Choheeyoun"
+   ]
+  },
+  {
+   "code": "A016",
+   "name": "예감도",
+   "company": "양승현",
+   "hall": "코엑스 A홀",
+   "category": "테이블웨어·주방용품",
+   "categorySlug": "ctf26-tableware",
+   "categoryColor": "#EEE28C",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/a_mount_sh/",
+   "aliases": [
+    "asc"
+   ]
+  },
+  {
+   "code": "A017",
+   "name": "황아람 세라믹스튜디오",
+   "company": "황아람",
+   "hall": "코엑스 A홀",
+   "category": "테이블웨어·주방용품",
+   "categorySlug": "ctf26-tableware",
+   "categoryColor": "#EEE28C",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/aram_hwang_bs/",
+   "aliases": [
+    "Aram Hwang Ceramic Studio"
+   ]
+  },
+  {
+   "code": "A018",
+   "name": "정휘진",
+   "hall": "코엑스 A홀",
+   "category": "테이블웨어·주방용품",
+   "categorySlug": "ctf26-tableware",
+   "categoryColor": "#EEE28C",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/hwidaniel97/",
+   "aliases": [
+    "Chung Hwijin"
+   ]
+  },
+  {
+   "code": "A019",
+   "name": "박지민",
+   "hall": "코엑스 A홀",
+   "category": "테이블웨어·주방용품",
+   "categorySlug": "ctf26-tableware",
+   "categoryColor": "#EEE28C",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/by_jiimn/",
+   "aliases": [
+    "Park Jimin"
+   ]
+  },
+  {
+   "code": "A020",
+   "name": "호도",
+   "company": "이건호",
+   "hall": "코엑스 A홀",
+   "category": "테이블웨어·주방용품",
+   "categorySlug": "ctf26-tableware",
+   "categoryColor": "#EEE28C",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/studio_hodo/",
+   "websiteUrl": "https://hodo-ceramic.com/",
+   "aliases": [
+    "HODO"
+   ]
+  },
+  {
+   "code": "A021",
+   "name": "신은수",
+   "hall": "코엑스 A홀",
+   "category": "테이블웨어·주방용품",
+   "categorySlug": "ctf26-tableware",
+   "categoryColor": "#EEE28C",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/shin.eun.su/",
+   "aliases": [
+    "shin eunsu"
+   ]
+  },
+  {
+   "code": "A022",
+   "name": "뮤티드 헤이즈",
+   "hall": "코엑스 A홀",
+   "category": "테이블웨어·주방용품",
+   "categorySlug": "ctf26-tableware",
+   "categoryColor": "#EEE28C",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/mutedhaze_official/",
+   "aliases": [
+    "Muted Haze"
+   ]
+  },
+  {
+   "code": "A023",
+   "name": "티암트리",
+   "hall": "코엑스 A홀",
+   "category": "테이블웨어·주방용품",
+   "categorySlug": "ctf26-tableware",
+   "categoryColor": "#EEE28C",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/tiam.tree/",
+   "websiteUrl": "https://tiamtree.com/",
+   "aliases": [
+    "TIAMTREE"
+   ]
+  },
+  {
+   "code": "A024",
+   "name": "무자기",
+   "hall": "코엑스 A홀",
+   "category": "테이블웨어·주방용품",
+   "categorySlug": "ctf26-tableware",
+   "categoryColor": "#EEE28C",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/mujagi_official/",
+   "websiteUrl": "https://www.mujagi.com",
+   "aliases": [
+    "MUJAGI"
+   ]
+  },
+  {
+   "code": "A025",
+   "name": "물터",
+   "hall": "코엑스 A홀",
+   "category": "테이블웨어·주방용품",
+   "categorySlug": "ctf26-tableware",
+   "categoryColor": "#EEE28C",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/mul.teo/",
+   "websiteUrl": "https://multeo.kr",
+   "aliases": [
+    "multeo"
+   ]
+  },
+  {
+   "code": "A026",
+   "name": "코스틱",
+   "hall": "코엑스 A홀",
+   "category": "테이블웨어·주방용품",
+   "categorySlug": "ctf26-tableware",
+   "categoryColor": "#EEE28C",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/kostick_korea/",
+   "websiteUrl": "http://www.kostick.kr",
+   "aliases": [
+    "kostick"
+   ]
+  },
+  {
+   "code": "A027",
+   "name": "엠더블유엠",
+   "hall": "코엑스 A홀",
+   "category": "테이블웨어·주방용품",
+   "categorySlug": "ctf26-tableware",
+   "categoryColor": "#EEE28C",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/mwm_seoul/",
+   "websiteUrl": "https://www.messwemade.com/",
+   "aliases": [
+    "mwm"
+   ]
+  },
+  {
+   "code": "A028",
+   "name": "박홍준",
+   "hall": "코엑스 A홀",
+   "category": "테이블웨어·주방용품",
+   "categorySlug": "ctf26-tableware",
+   "categoryColor": "#EEE28C",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/hjwoodworks/",
+   "aliases": [
+    "Park Hong Jun"
+   ]
+  },
+  {
+   "code": "A029",
+   "name": "이아",
+   "company": "이아-조승연",
+   "hall": "코엑스 A홀",
+   "category": "테이블웨어·주방용품",
+   "categorySlug": "ctf26-tableware",
+   "categoryColor": "#EEE28C",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/oia_seungyeon/",
+   "aliases": [
+    "OIA"
+   ]
+  },
+  {
+   "code": "A030",
+   "name": "전인희",
+   "hall": "코엑스 A홀",
+   "category": "테이블웨어·주방용품",
+   "categorySlug": "ctf26-tableware",
+   "categoryColor": "#EEE28C",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/inijeon/",
+   "aliases": [
+    "inheejeon TEXTILE · CERAMIC"
+   ]
+  },
+  {
+   "code": "A031",
+   "name": "철 : 들다",
+   "company": "조연호",
+   "hall": "코엑스 A홀",
+   "category": "테이블웨어·주방용품",
+   "categorySlug": "ctf26-tableware",
+   "categoryColor": "#EEE28C",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/cheoldeulda/",
+   "aliases": [
+    "Cheol : Deul Da"
+   ]
+  },
+  {
+   "code": "A032",
+   "name": "미시사",
+   "hall": "코엑스 A홀",
+   "category": "테이블웨어·주방용품",
+   "categorySlug": "ctf26-tableware",
+   "categoryColor": "#EEE28C",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/mishisa_atelier/",
+   "websiteUrl": "https://www.mishisa.co.kr",
+   "aliases": [
+    "mishisa"
+   ]
+  },
+  {
+   "code": "A033",
+   "name": "메르세라믹",
+   "hall": "코엑스 A홀",
+   "category": "테이블웨어·주방용품",
+   "categorySlug": "ctf26-tableware",
+   "categoryColor": "#EEE28C",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/merrceramic/",
+   "websiteUrl": "https://merrceramic.co.kr/",
+   "aliases": [
+    "MERRCERAMIC"
+   ]
+  },
+  {
+   "code": "A035",
+   "name": "지요의목공소",
+   "hall": "코엑스 A홀",
+   "category": "테이블웨어·주방용품",
+   "categorySlug": "ctf26-tableware",
+   "categoryColor": "#EEE28C",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/g___yo/",
+   "websiteUrl": "https://smartstore.naver.com/jiyogage",
+   "aliases": [
+    "jiyo woodworking shop"
+   ]
+  },
+  {
+   "code": "A036",
+   "name": "거창유기",
+   "hall": "코엑스 A홀",
+   "category": "테이블웨어·주방용품",
+   "categorySlug": "ctf26-tableware",
+   "categoryColor": "#EEE28C",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/geochang_yugi/",
+   "websiteUrl": "https://gcyugi.co.kr",
+   "aliases": [
+    "GEOCHANG YUGI"
+   ]
+  },
+  {
+   "code": "A037",
+   "name": "유리획",
+   "company": "송인범",
+   "hall": "코엑스 A홀",
+   "category": "테이블웨어·주방용품",
+   "categorySlug": "ctf26-tableware",
+   "categoryColor": "#EEE28C",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/songinbeom_/",
+   "aliases": [
+    "Yurihoek"
+   ]
+  },
+  {
+   "code": "A038",
+   "name": "지리산 공방",
+   "company": "김전욱",
+   "hall": "코엑스 A홀",
+   "category": "테이블웨어·주방용품",
+   "categorySlug": "ctf26-tableware",
+   "categoryColor": "#EEE28C",
+   "kind": "exhibitor",
+   "aliases": [
+    "KIM JEON UK ATELIER"
+   ]
+  },
+  {
+   "code": "A039",
+   "name": "두손 세라믹스",
+   "hall": "코엑스 A홀",
+   "category": "테이블웨어·주방용품",
+   "categorySlug": "ctf26-tableware",
+   "categoryColor": "#EEE28C",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/dusohn.ceramics/",
+   "aliases": [
+    "Dusohn Ceramics"
+   ]
+  },
+  {
+   "code": "A040",
+   "name": "온음 스튜디오",
+   "hall": "코엑스 A홀",
+   "category": "테이블웨어·주방용품",
+   "categorySlug": "ctf26-tableware",
+   "categoryColor": "#EEE28C",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/onumstudio/",
+   "websiteUrl": "https://onumstudio.com",
+   "aliases": [
+    "ONUM STUDIO"
+   ]
+  },
+  {
+   "code": "A041",
+   "name": "빚담",
+   "hall": "코엑스 A홀",
+   "category": "테이블웨어·주방용품",
+   "categorySlug": "ctf26-tableware",
+   "categoryColor": "#EEE28C",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/studio_bitdam/",
+   "aliases": [
+    "BITDAM"
+   ]
+  },
+  {
+   "code": "A042",
+   "name": "손민정작업실",
+   "company": "손민정",
+   "hall": "코엑스 A홀",
+   "category": "테이블웨어·주방용품",
+   "categorySlug": "ctf26-tableware",
+   "categoryColor": "#EEE28C",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/damgo_mojo/",
+   "aliases": [
+    "Damgo"
+   ]
+  },
+  {
+   "code": "A043",
+   "name": "글래스클럽",
+   "company": "강미나",
+   "hall": "코엑스 A홀",
+   "category": "테이블웨어·주방용품",
+   "categorySlug": "ctf26-tableware",
+   "categoryColor": "#EEE28C",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/glassclub.kr/",
+   "websiteUrl": "https://glassclub.kr",
+   "aliases": [
+    "GLASSCLUB"
+   ]
+  },
+  {
+   "code": "A044",
+   "name": "서녹",
+   "company": "이선옥",
+   "hall": "코엑스 A홀",
+   "category": "테이블웨어·주방용품",
+   "categorySlug": "ctf26-tableware",
+   "categoryColor": "#EEE28C",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/claysunok/",
+   "aliases": [
+    "Sunok"
+   ]
+  },
+  {
+   "code": "A045",
+   "name": "플레지윤",
+   "company": "플레지윤(이윤지)",
+   "hall": "코엑스 A홀",
+   "category": "테이블웨어·주방용품",
+   "categorySlug": "ctf26-tableware",
+   "categoryColor": "#EEE28C",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/pledgeyoon_atelier/",
+   "websiteUrl": "https://pledgeyoon.com",
+   "aliases": [
+    "PLEDGE YOON"
+   ]
+  },
+  {
+   "code": "A046",
+   "name": "레이지위크엔드",
+   "hall": "코엑스 A홀",
+   "category": "테이블웨어·주방용품",
+   "categorySlug": "ctf26-tableware",
+   "categoryColor": "#EEE28C",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/lazywknd_atelier/",
+   "aliases": [
+    "Lazywknd"
+   ]
+  },
+  {
+   "code": "A047",
+   "name": "무아크래프트",
+   "company": "무아크래프트 (이문희)",
+   "hall": "코엑스 A홀",
+   "category": "테이블웨어·주방용품",
+   "categorySlug": "ctf26-tableware",
+   "categoryColor": "#EEE28C",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/moicraft.official/",
+   "websiteUrl": "https://moicraft.kr",
+   "aliases": [
+    "Moicraft"
+   ]
+  },
+  {
+   "code": "A048",
+   "name": "디어마노 · 고영인",
+   "hall": "코엑스 A홀",
+   "category": "테이블웨어·주방용품",
+   "categorySlug": "ctf26-tableware",
+   "categoryColor": "#EEE28C",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/dearmano2/",
+   "websiteUrl": "https://www.dearmano.com",
+   "aliases": [
+    "DEARMANO · Youngin Ko"
+   ]
+  },
+  {
+   "code": "A049",
+   "name": "임·작·알·천",
+   "company": "임의섭도예작업장",
+   "hall": "코엑스 A홀",
+   "category": "테이블웨어·주방용품",
+   "categorySlug": "ctf26-tableware",
+   "categoryColor": "#EEE28C",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/imjak17/",
+   "aliases": [
+    "ImJak ALCHEON"
+   ]
+  },
+  {
+   "code": "A050",
+   "name": "이의영",
+   "hall": "코엑스 A홀",
+   "category": "테이블웨어·주방용품",
+   "categorySlug": "ctf26-tableware",
+   "categoryColor": "#EEE28C",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/lee_ui_young_/",
+   "aliases": [
+    "Lee Ui Young"
+   ]
+  },
+  {
+   "code": "A052",
+   "name": "쿼츠세라믹",
+   "hall": "코엑스 A홀",
+   "category": "테이블웨어·주방용품",
+   "categorySlug": "ctf26-tableware",
+   "categoryColor": "#EEE28C",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/quartz_ceramic/",
+   "websiteUrl": "https://www.quartzceramic.kr",
+   "aliases": [
+    "quartzceramic"
+   ]
+  },
+  {
+   "code": "A053",
+   "name": "백운목",
+   "company": "이정식",
+   "hall": "코엑스 A홀",
+   "category": "테이블웨어·주방용품",
+   "categorySlug": "ctf26-tableware",
+   "categoryColor": "#EEE28C",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/backunmok/",
+   "aliases": [
+    "backunmok"
+   ]
+  },
+  {
+   "code": "A054",
+   "name": "오애오",
+   "company": "한정애",
+   "hall": "코엑스 A홀",
+   "category": "테이블웨어·주방용품",
+   "categorySlug": "ctf26-tableware",
+   "categoryColor": "#EEE28C",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/oaeoaeo_/",
+   "aliases": [
+    "oaeo"
+   ]
+  },
+  {
+   "code": "A055",
+   "name": "부암공방",
+   "company": "권수령/ 부암공방",
+   "hall": "코엑스 A홀",
+   "category": "테이블웨어·주방용품",
+   "categorySlug": "ctf26-tableware",
+   "categoryColor": "#EEE28C",
+   "kind": "exhibitor",
+   "aliases": [
+    "Buam ceramic studio"
+   ]
+  },
+  {
+   "code": "A056",
+   "name": "데일리논데일리",
+   "hall": "코엑스 A홀",
+   "category": "테이블웨어·주방용품",
+   "categorySlug": "ctf26-tableware",
+   "categoryColor": "#EEE28C",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/jewelry_gallery_gong/",
+   "aliases": [
+    "DAILY NONDAILY"
+   ]
+  },
+  {
+   "code": "A057",
+   "name": "연희찬장",
+   "hall": "코엑스 A홀",
+   "category": "테이블웨어·주방용품",
+   "categorySlug": "ctf26-tableware",
+   "categoryColor": "#EEE28C",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/younhee_chanjang/",
+   "aliases": [
+    "younhee_chanjang"
+   ]
+  },
+  {
+   "code": "A058",
+   "name": "스튜디오 디태",
+   "hall": "코엑스 A홀",
+   "category": "테이블웨어·주방용품",
+   "categorySlug": "ctf26-tableware",
+   "categoryColor": "#EEE28C",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/deete.kr/",
+   "websiteUrl": "https://deete.kr",
+   "aliases": [
+    "STUDIO DEETE"
+   ]
+  },
+  {
+   "code": "A059",
+   "name": "오브젝트 바이 미치",
+   "hall": "코엑스 A홀",
+   "category": "테이블웨어·주방용품",
+   "categorySlug": "ctf26-tableware",
+   "categoryColor": "#EEE28C",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/objectsbymichi/",
+   "websiteUrl": "https://www.objectsbymichi.kr",
+   "aliases": [
+    "Objects by michi"
+   ]
+  },
+  {
+   "code": "A060",
+   "name": "놋담",
+   "hall": "코엑스 A홀",
+   "category": "테이블웨어·주방용품",
+   "categorySlug": "ctf26-tableware",
+   "categoryColor": "#EEE28C",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/notdam/",
+   "websiteUrl": "http://www.notdam.com",
+   "aliases": [
+    "NOTDAM"
+   ]
+  },
+  {
+   "code": "A061",
+   "name": "강동현",
+   "hall": "코엑스 A홀",
+   "category": "테이블웨어·주방용품",
+   "categorySlug": "ctf26-tableware",
+   "categoryColor": "#EEE28C",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/kangdonghyun_ceramics_/",
+   "aliases": [
+    "KANGDONGHYUN"
+   ]
+  },
+  {
+   "code": "A062",
+   "name": "도자기 효",
+   "company": "신효정",
+   "hall": "코엑스 A홀",
+   "category": "테이블웨어·주방용품",
+   "categorySlug": "ctf26-tableware",
+   "categoryColor": "#EEE28C",
+   "kind": "exhibitor",
+   "aliases": [
+    "Dojagi Hyo"
+   ]
+  },
+  {
+   "code": "A063",
+   "name": "파운하우스",
+   "hall": "코엑스 A홀",
+   "category": "테이블웨어·주방용품",
+   "categorySlug": "ctf26-tableware",
+   "categoryColor": "#EEE28C",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/pawn_haus/",
+   "websiteUrl": "https://pawnhaus.com",
+   "aliases": [
+    "PAWNHAUS"
+   ]
+  },
+  {
+   "code": "A064",
+   "name": "미단금",
+   "hall": "코엑스 A홀",
+   "category": "테이블웨어·주방용품",
+   "categorySlug": "ctf26-tableware",
+   "categoryColor": "#EEE28C",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/mi_coppersmith/",
+   "aliases": [
+    "MIDANGEUM"
+   ]
+  },
+  {
+   "code": "A065",
+   "name": "소소소",
+   "hall": "코엑스 A홀",
+   "category": "테이블웨어·주방용품",
+   "categorySlug": "ctf26-tableware",
+   "categoryColor": "#EEE28C",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/sososo_table/",
+   "aliases": [
+    "SoSoSo"
+   ]
+  },
+  {
+   "code": "A066",
+   "name": "최아영",
+   "hall": "코엑스 A홀",
+   "category": "테이블웨어·주방용품",
+   "categorySlug": "ctf26-tableware",
+   "categoryColor": "#EEE28C",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/_ayoungchoi/",
+   "aliases": [
+    "Choi Ayoung"
+   ]
+  },
+  {
+   "code": "A067",
+   "name": "김정근의 제주옹기 라이프",
+   "company": "옹점/김정근",
+   "hall": "코엑스 A홀",
+   "category": "테이블웨어·주방용품",
+   "categorySlug": "ctf26-tableware",
+   "categoryColor": "#EEE28C",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/cafe_ongjeom/",
+   "aliases": [
+    "Kim Jeong-geun's Jeju Onggi Life"
+   ]
+  },
+  {
+   "code": "A068",
+   "name": "공방 판",
+   "hall": "코엑스 A홀",
+   "category": "테이블웨어·주방용품",
+   "categorySlug": "ctf26-tableware",
+   "categoryColor": "#EEE28C",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/pann.ceramicstudio/",
+   "websiteUrl": "https://pannceramicstudio.com/",
+   "aliases": [
+    "PaNN ceramic studio"
+   ]
+  },
+  {
+   "code": "A069",
+   "name": "도농도예",
+   "hall": "코엑스 A홀",
+   "category": "테이블웨어·주방용품",
+   "categorySlug": "ctf26-tableware",
+   "categoryColor": "#EEE28C",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/donongceramic/",
+   "websiteUrl": "https://donongceramic.com/",
+   "aliases": [
+    "Donong ceramic studio"
+   ]
+  },
+  {
+   "code": "A070",
+   "name": "오트오트",
+   "hall": "코엑스 A홀",
+   "category": "테이블웨어·주방용품",
+   "categorySlug": "ctf26-tableware",
+   "categoryColor": "#EEE28C",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/ottott_craft/",
+   "websiteUrl": "https://www.ottottcraft.com",
+   "aliases": [
+    "ottott"
+   ]
+  },
+  {
+   "code": "A071",
+   "name": "마루 도자기",
+   "company": "김익주",
+   "hall": "코엑스 A홀",
+   "category": "테이블웨어·주방용품",
+   "categorySlug": "ctf26-tableware",
+   "categoryColor": "#EEE28C",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/marudojagi/",
+   "aliases": [
+    "marudojagi"
+   ]
+  },
+  {
+   "code": "A073",
+   "name": "스트라타",
+   "company": "스트라타 세라믹",
+   "hall": "코엑스 A홀",
+   "category": "테이블웨어·주방용품",
+   "categorySlug": "ctf26-tableware",
+   "categoryColor": "#EEE28C",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/ceramic_ho/",
+   "aliases": [
+    "STRATA"
+   ]
+  },
+  {
+   "code": "A074",
+   "name": "베란다요기",
+   "company": "정지희",
+   "hall": "코엑스 A홀",
+   "category": "테이블웨어·주방용품",
+   "categorySlug": "ctf26-tableware",
+   "categoryColor": "#EEE28C",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/verandayogi/",
+   "aliases": [
+    "verandayogi"
+   ]
+  },
+  {
+   "code": "A075",
+   "name": "봉산칠예미르",
+   "company": "봉산칠기",
+   "hall": "코엑스 A홀",
+   "category": "테이블웨어·주방용품",
+   "categorySlug": "ctf26-tableware",
+   "categoryColor": "#EEE28C",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/mirottchil/",
+   "aliases": [
+    "BONGSAN OTTCHIL"
+   ]
+  },
+  {
+   "code": "A076",
+   "name": "유리한삶",
+   "company": "이승연",
+   "hall": "코엑스 A홀",
+   "category": "테이블웨어·주방용품",
+   "categorySlug": "ctf26-tableware",
+   "categoryColor": "#EEE28C",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/urihanlife/",
+   "websiteUrl": "https://www.urihanlife.com",
+   "aliases": [
+    "urihanlife"
+   ]
+  },
+  {
+   "code": "A077",
+   "name": "대림목공예",
+   "hall": "코엑스 A홀",
+   "category": "테이블웨어·주방용품",
+   "categorySlug": "ctf26-tableware",
+   "categoryColor": "#EEE28C",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/daelim_woodcraft/",
+   "websiteUrl": "https://www.dl.co.kr",
+   "aliases": [
+    "DAELIM WOODCRAFT"
+   ]
+  },
+  {
+   "code": "A078",
+   "name": "스튜디오소현",
+   "hall": "코엑스 A홀",
+   "category": "테이블웨어·주방용품",
+   "categorySlug": "ctf26-tableware",
+   "categoryColor": "#EEE28C",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/studio_sohyeon/",
+   "aliases": [
+    "studio sohyeon"
+   ]
+  },
+  {
+   "code": "A079",
+   "name": "칠가도",
+   "hall": "코엑스 A홀",
+   "category": "테이블웨어·주방용품",
+   "categorySlug": "ctf26-tableware",
+   "categoryColor": "#EEE28C",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/daddy_kim_handworks/",
+   "websiteUrl": "http://www.kimjunrae.com",
+   "aliases": [
+    "Chilgado"
+   ]
+  },
+  {
+   "code": "B002",
+   "name": "백정민",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/calmild/",
+   "aliases": [
+    "CalMilD"
+   ]
+  },
+  {
+   "code": "B003",
+   "name": "여화정",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/hwajeongyeo_ceramics/",
+   "websiteUrl": "https://hwajeongyeo.com",
+   "aliases": [
+    "Hwajeong Yeo"
+   ]
+  },
+  {
+   "code": "B004",
+   "name": "본딩 앤드 빌딩",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/bonding.and.building/",
+   "aliases": [
+    "Bonding and Building"
+   ]
+  },
+  {
+   "code": "B005",
+   "name": "김동백",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/do.ong_baik/",
+   "aliases": [
+    "KIM DONG BAIK"
+   ]
+  },
+  {
+   "code": "B006",
+   "name": "오종보",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/nightwork_oh/",
+   "websiteUrl": "https://ohjongbo.creatorlink.net/",
+   "aliases": [
+    "OHJONGBO"
+   ]
+  },
+  {
+   "code": "B007",
+   "name": "류정하",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/jeongha_ware/",
+   "websiteUrl": "https://www.architrave.work/@jeongha_ware",
+   "aliases": [
+    "Ryu Jeongha"
+   ]
+  },
+  {
+   "code": "B008",
+   "name": "마더니즘ⅹ도어",
+   "company": "마더니즘",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/mother.nism/",
+   "aliases": [
+    "MothernismⅹDoor"
+   ]
+  },
+  {
+   "code": "B009",
+   "name": "오브소",
+   "company": "유현화",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/ofsoh_official/",
+   "websiteUrl": "https://ofsoh.com",
+   "aliases": [
+    "ofsoh"
+   ]
+  },
+  {
+   "code": "B010",
+   "name": "스튜디오 보미제호",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/studio_bomi_jeho/",
+   "websiteUrl": "https://www.bomi-jeho.com",
+   "aliases": [
+    "Studio Bomi Jeho"
+   ]
+  },
+  {
+   "code": "B011",
+   "name": "김현선",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/craft88_/",
+   "aliases": [
+    "KIM HYUN SEON"
+   ]
+  },
+  {
+   "code": "B012",
+   "name": "마이우드프렌즈",
+   "company": "장인정",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/mywoodfriends/",
+   "aliases": [
+    "My Wood Friends"
+   ]
+  },
+  {
+   "code": "B013",
+   "name": "김혜령",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/hyeryung_kim.kr/",
+   "websiteUrl": "https://www.hyeryungkim.com/",
+   "aliases": [
+    "Hyeryung Kim"
+   ]
+  },
+  {
+   "code": "B014",
+   "name": "후누드",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/hoonood_/",
+   "aliases": [
+    "HOONOOD"
+   ]
+  },
+  {
+   "code": "B015",
+   "name": "통영옻칠갤러리",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/najun_artist/",
+   "websiteUrl": "https://linktr.ee/najun_artist",
+   "aliases": [
+    "Tongyeong Ottchil Gallery"
+   ]
+  },
+  {
+   "code": "B016",
+   "name": "세라믹 스튜디오 고유",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/ceramic.go_u/",
+   "websiteUrl": "https://www.go-u.co.kr",
+   "aliases": [
+    "ceramic studio go_u"
+   ]
+  },
+  {
+   "code": "B017",
+   "name": "김예은",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/kimye.eun/",
+   "aliases": [
+    "Kim Ye-eun"
+   ]
+  },
+  {
+   "code": "B018",
+   "name": "미조사소라",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/_mizosa_/",
+   "aliases": [
+    "mizosasora"
+   ]
+  },
+  {
+   "code": "B019",
+   "name": "중앙대학교 공예랩",
+   "company": "중앙대학교 예술대학",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/chunganguniv/",
+   "websiteUrl": "https://www.cau.ac.kr",
+   "aliases": [
+    "CAU CRAFT LAB"
+   ]
+  },
+  {
+   "code": "B021",
+   "name": "유리만다(정광민)",
+   "company": "유리만다",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/glassmandala/",
+   "websiteUrl": "https://glassmandala.com",
+   "aliases": [
+    "glass manda"
+   ]
+  },
+  {
+   "code": "B022",
+   "name": "정원놀이-최정원",
+   "company": "정원놀이-최정원 작가",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/garden.nory/",
+   "websiteUrl": "https://www.gardennory.com",
+   "aliases": [
+    "Choi JeongWon"
+   ]
+  },
+  {
+   "code": "B023",
+   "name": "오세명",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/oh.semyeong/",
+   "aliases": [
+    "Oh SeMyeong"
+   ]
+  },
+  {
+   "code": "B024",
+   "name": "김상현",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/sanghyunkim.art/",
+   "aliases": [
+    "SanghyunK!m"
+   ]
+  },
+  {
+   "code": "B025",
+   "name": "유하은",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/ha_yoo_yoo_/",
+   "aliases": [
+    "Yoo haeun"
+   ]
+  },
+  {
+   "code": "B026",
+   "name": "버금메이킹",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/vergum_making/",
+   "websiteUrl": "https://vgmaking.com/",
+   "aliases": [
+    "vergum making"
+   ]
+  },
+  {
+   "code": "B027",
+   "name": "김현주",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/kimhyunju_ceramics/",
+   "aliases": [
+    "KIM HYUNJU"
+   ]
+  },
+  {
+   "code": "B028",
+   "name": "이명진",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/ml.c___/",
+   "aliases": [
+    "Myungjin Lee ceramics"
+   ]
+  },
+  {
+   "code": "B029",
+   "name": "툴앤더갱",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/moontell/",
+   "websiteUrl": "https://toolandthegang.com",
+   "aliases": [
+    "TOOL & THE GANG"
+   ]
+  },
+  {
+   "code": "B030",
+   "name": "김효원",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/enoyh/",
+   "aliases": [
+    "KIMHYOWON"
+   ]
+  },
+  {
+   "code": "B031",
+   "name": "아치",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/arch_works_and_things/",
+   "aliases": [
+    "ARCH"
+   ]
+  },
+  {
+   "code": "B032",
+   "name": "정혁진",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/hyeokjin.j/",
+   "websiteUrl": "https://hyeokjin.artspoon.io/ko",
+   "aliases": [
+    "Jung Hyeokjin"
+   ]
+  },
+  {
+   "code": "B033",
+   "name": "김지용",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/ji.yong_2/",
+   "websiteUrl": "https://www.kimjiyong.com",
+   "aliases": [
+    "Jiyong Kim"
+   ]
+  },
+  {
+   "code": "B034",
+   "name": "김윤배",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/veine_woodcraft/",
+   "websiteUrl": "https://www.kimyoonbae.com/",
+   "aliases": [
+    "Kim Yoon Bae"
+   ]
+  },
+  {
+   "code": "B035",
+   "name": "로담",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/rodam__/",
+   "websiteUrl": "https://www.rodam.co.kr",
+   "aliases": [
+    "RODAM"
+   ]
+  },
+  {
+   "code": "B036",
+   "name": "스튜디오 아록",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/studio_aaroc/",
+   "websiteUrl": "https://studioaaroc.com",
+   "aliases": [
+    "AAROC"
+   ]
+  },
+  {
+   "code": "B037",
+   "name": "플린트",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/flint.archive/",
+   "aliases": [
+    "FLINT"
+   ]
+  },
+  {
+   "code": "B038",
+   "name": "옻칠아트MO",
+   "company": "양점모",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/jeommoyang/",
+   "aliases": [
+    "Ottchilart MO"
+   ]
+  },
+  {
+   "code": "B039",
+   "name": "심심다방",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/simsimdabang/",
+   "aliases": [
+    "simsimdabang"
+   ]
+  },
+  {
+   "code": "B040",
+   "name": "우슴",
+   "company": "저스트크리에이션",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/woosmdesign/",
+   "websiteUrl": "https://www.woosm.com",
+   "aliases": [
+    "WOOSM"
+   ]
+  },
+  {
+   "code": "B041",
+   "name": "김나임",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/kim_naim_/",
+   "websiteUrl": "https://www.kimnaim.com",
+   "aliases": [
+    "Kim naim"
+   ]
+  },
+  {
+   "code": "B042",
+   "name": "쿠니",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/j.kuny/",
+   "aliases": [
+    "KUNY"
+   ]
+  },
+  {
+   "code": "B043",
+   "name": "이하영",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/hayounglee.a/",
+   "websiteUrl": "https://www.hayounglee.art",
+   "aliases": [
+    "Hayoung Lee"
+   ]
+  },
+  {
+   "code": "B044",
+   "name": "텍쳐",
+   "company": "김가람 김휘연 윤경원",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/tacture_/",
+   "aliases": [
+    "Tacture"
+   ]
+  },
+  {
+   "code": "B045",
+   "name": "홍유",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/hongikglass_alumni/",
+   "aliases": [
+    "Hongik Glass Art Alumni Group"
+   ]
+  },
+  {
+   "code": "B046",
+   "name": "한국 쪽빛 창연",
+   "company": "창연공방",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/cy180625/",
+   "aliases": [
+    "Korean indigo Changyeon"
+   ]
+  },
+  {
+   "code": "B048",
+   "name": "이수진",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/leesoo_ottchil/",
+   "aliases": [
+    "LEESOO OTTCHIL STUDIO"
+   ]
+  },
+  {
+   "code": "B049",
+   "name": "스튜디오 일상이상",
+   "company": "김종수",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/ilsangisang/",
+   "websiteUrl": "https://www.ilsangisang.com",
+   "aliases": [
+    "studio ilsangisang"
+   ]
+  },
+  {
+   "code": "B050",
+   "name": "사이",
+   "company": "표지현",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/pyo_jihyun/",
+   "aliases": [
+    "SAI: Still earth"
+   ]
+  },
+  {
+   "code": "B051",
+   "name": "메이커정쿠",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/makerjungkoo/",
+   "aliases": [
+    "Maker JUNG KOO"
+   ]
+  },
+  {
+   "code": "B052",
+   "name": "김히디",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/kimheedi/",
+   "aliases": [
+    "HeeDi, Kim"
+   ]
+  },
+  {
+   "code": "B053",
+   "name": "서문주 (Playful Temperature)",
+   "company": "서문주",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/playfultemperature/",
+   "aliases": [
+    "SUH MOONJU (Playful Temperature)"
+   ]
+  },
+  {
+   "code": "B054",
+   "name": "윤정혜",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/yun_object/",
+   "websiteUrl": "https://yunobject.creatorlink.net",
+   "aliases": [
+    "Yun Junghye"
+   ]
+  },
+  {
+   "code": "B055",
+   "name": "이소진",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/sojinlee.work/",
+   "aliases": [
+    "Sojin Lee"
+   ]
+  },
+  {
+   "code": "B056",
+   "name": "오공",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/oo_gong91/",
+   "aliases": [
+    "O GONG"
+   ]
+  },
+  {
+   "code": "B057",
+   "name": "한지로움",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/hanjiroum/",
+   "websiteUrl": "https://www.hanjiroum.com",
+   "aliases": [
+    "HanjiRoum"
+   ]
+  },
+  {
+   "code": "B058",
+   "name": "양희정 최진희 이주현",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/57crews/",
+   "aliases": [
+    "57crews"
+   ]
+  },
+  {
+   "code": "B059",
+   "name": "예누하",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/yenuha_/",
+   "websiteUrl": "https://www.yenuha.com",
+   "aliases": [
+    "yenuha"
+   ]
+  },
+  {
+   "code": "B061",
+   "name": "씨엠엠피",
+   "company": "김지원",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/common_planet_studio2000/",
+   "aliases": [
+    "cmmp"
+   ]
+  },
+  {
+   "code": "B062",
+   "name": "림 랩",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/the.rimlab/",
+   "aliases": [
+    "RIM LAB"
+   ]
+  },
+  {
+   "code": "B063",
+   "name": "전인환",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/jeoninhwan/",
+   "aliases": [
+    "Inhwan Jeon"
+   ]
+  },
+  {
+   "code": "B064",
+   "name": "최설지",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/ceramic_ziya/",
+   "aliases": [
+    "Choi Seolji"
+   ]
+  },
+  {
+   "code": "B065",
+   "name": "김수윤(플리터)",
+   "company": "김수윤",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/__pleater/",
+   "aliases": [
+    "Sooyoon Kim (PLEATER)"
+   ]
+  },
+  {
+   "code": "B066",
+   "name": "박주희",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/krapehuj/",
+   "websiteUrl": "https://www.neurimi.com",
+   "aliases": [
+    "Park Juhee"
+   ]
+  },
+  {
+   "code": "B067",
+   "name": "장서영",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/jangseoyoung.archive/",
+   "aliases": [
+    "jangseoyoung"
+   ]
+  },
+  {
+   "code": "B068",
+   "name": "최윤서",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/cheyseo_/",
+   "aliases": [
+    "Choi yoon seo"
+   ]
+  },
+  {
+   "code": "B069",
+   "name": "도자오브제_소일",
+   "company": "소일",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/doja_objet_soil/",
+   "aliases": [
+    "doja_objet_soil"
+   ]
+  },
+  {
+   "code": "B070",
+   "name": "여비진×나루",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/yeobijin_academy/",
+   "websiteUrl": "http://www.yeobijin.com",
+   "aliases": [
+    "YEOBIJIN × NARU"
+   ]
+  },
+  {
+   "code": "B071",
+   "name": "국가무형유산 옥장 이수자 장우경",
+   "company": "장우경",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/kor_jade_official/",
+   "aliases": [
+    "JANG WOO KYOUNG Certified Successor of Okjang, the National Intangible Cultural Heritage of Korea"
+   ]
+  },
+  {
+   "code": "B072",
+   "name": "김혜인",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/hye_in.forms/",
+   "aliases": [
+    "KIM HYE IN"
+   ]
+  },
+  {
+   "code": "B073",
+   "name": "이슬",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/studio_viepa/",
+   "aliases": [
+    "Lee Seul"
+   ]
+  },
+  {
+   "code": "B074",
+   "name": "십이공방",
+   "company": "문인영",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/12ceramic_studio/",
+   "aliases": [
+    "12gongbang"
+   ]
+  },
+  {
+   "code": "B076",
+   "name": "스튜디오 106",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/studio._._._.106/",
+   "aliases": [
+    "Studio 106"
+   ]
+  },
+  {
+   "code": "B077",
+   "name": "최수녕",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/n___nyeong/",
+   "aliases": [
+    "CHOI SU NYEONG"
+   ]
+  },
+  {
+   "code": "B078",
+   "name": "남윤서",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/ys_nam.art/",
+   "websiteUrl": "https://ysnam.art/",
+   "aliases": [
+    "Nam Yoon Seo"
+   ]
+  },
+  {
+   "code": "B079",
+   "name": "우종범",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/yuru_objet/",
+   "websiteUrl": "https://yuru.imweb.me/",
+   "aliases": [
+    "oww jongbeum"
+   ]
+  },
+  {
+   "code": "B080",
+   "name": "하정우",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/jwha.kr/",
+   "aliases": [
+    "Jeong woo, Ha"
+   ]
+  },
+  {
+   "code": "B081",
+   "name": "김가민",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/ga_min_kim/",
+   "websiteUrl": "https://frank-form-646195.framer.app/",
+   "aliases": [
+    "Kim Gamin"
+   ]
+  },
+  {
+   "code": "B082",
+   "name": "노용원",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/yyonggyyongg/",
+   "aliases": [
+    "Noh Yongwon"
+   ]
+  },
+  {
+   "code": "B083",
+   "name": "은율목",
+   "company": "박은진",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/eunyulmok/",
+   "aliases": [
+    "Eunyulmok"
+   ]
+  },
+  {
+   "code": "B084",
+   "name": "더블유에이티디 스튜디오",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/watdstudio/",
+   "aliases": [
+    "WATD STUDIO"
+   ]
+  },
+  {
+   "code": "B085",
+   "name": "시옷이응",
+   "company": "신수연 & 정세욱",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/siot.ieung/",
+   "aliases": [
+    "Siotieung"
+   ]
+  },
+  {
+   "code": "B086",
+   "name": "한올CRAFT",
+   "company": "정은진",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/eunjinjeong2/",
+   "aliases": [
+    "HANOL CRAFT"
+   ]
+  },
+  {
+   "code": "B087",
+   "name": "토우랑",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/towoorang/",
+   "aliases": [
+    "towoorang"
+   ]
+  },
+  {
+   "code": "B088",
+   "name": "유재웅",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/jaewoong__Yoo/",
+   "websiteUrl": "https://www.jaewoongyoo.com",
+   "aliases": [
+    "Jaewoong Yoo"
+   ]
+  },
+  {
+   "code": "B089",
+   "name": "박예린",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/ye_rin_b/",
+   "websiteUrl": "https://www.sinteringroom.com/",
+   "aliases": [
+    "Park Ye Rin"
+   ]
+  },
+  {
+   "code": "B090",
+   "name": "퀘스처너스",
+   "company": "김채민",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/questioners.official/",
+   "websiteUrl": "https://questioners.kr",
+   "aliases": [
+    "QUESTIONERS"
+   ]
+  },
+  {
+   "code": "B091",
+   "name": "김이영",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/20_artworks/",
+   "aliases": [
+    "Yi Young Kim"
+   ]
+  },
+  {
+   "code": "B092",
+   "name": "장서혜",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/jangseohye_/",
+   "aliases": [
+    "JangSeohye"
+   ]
+  },
+  {
+   "code": "B093",
+   "name": "길성식",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/seongsikgil/",
+   "aliases": [
+    "Seongsik Gil"
+   ]
+  },
+  {
+   "code": "B094",
+   "name": "김아야",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/_studio_yeon/",
+   "websiteUrl": "https://www.kimaya.kr",
+   "aliases": [
+    "Kim Aya"
+   ]
+  },
+  {
+   "code": "B095",
+   "name": "노미랑",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/mirangroh/",
+   "aliases": [
+    "Mirangroh"
+   ]
+  },
+  {
+   "code": "B096",
+   "name": "시즈닝 오브제",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/seasoning.objet/",
+   "websiteUrl": "https://seasoningobjet.com",
+   "aliases": [
+    "SEASONING.OBJET"
+   ]
+  },
+  {
+   "code": "B097",
+   "name": "하르타",
+   "company": "편소정",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/harta_pyeonsojung/",
+   "websiteUrl": "https://harta.kr",
+   "aliases": [
+    "harta"
+   ]
+  },
+  {
+   "code": "B098",
+   "name": "김지영",
+   "company": "김지영 도예 작업실",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/youngdozak/",
+   "aliases": [
+    "JiYeong Kim"
+   ]
+  },
+  {
+   "code": "B099",
+   "name": "5브젝트",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/5bject_official/",
+   "aliases": [
+    "5BJECT"
+   ]
+  },
+  {
+   "code": "B100",
+   "name": "이성은",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/lseunly/",
+   "websiteUrl": "http://www.seongeunlee.co.kr",
+   "aliases": [
+    "Seongeun Lee"
+   ]
+  },
+  {
+   "code": "B101",
+   "name": "해비터스",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/habitus.kr/",
+   "websiteUrl": "https://www.habit-us.kr",
+   "aliases": [
+    "Habit-Us"
+   ]
+  },
+  {
+   "code": "B102",
+   "name": "황경원",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/iem_woni/",
+   "websiteUrl": "https://iamwoni.com",
+   "aliases": [
+    "Hwang Kyungwon"
+   ]
+  },
+  {
+   "code": "B103",
+   "name": "공방느림",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/nurim_ceramics/",
+   "aliases": [
+    "Nurim_ceramics"
+   ]
+  },
+  {
+   "code": "B104",
+   "name": "김종현",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/iam.bidulgi/",
+   "websiteUrl": "https://bidulgi.art",
+   "aliases": [
+    "Kim JongHyeon"
+   ]
+  },
+  {
+   "code": "B105",
+   "name": "박지호",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/ziho_made/",
+   "websiteUrl": "https://zihomade.artspoon.io/ko",
+   "aliases": [
+    "PARK JIHO"
+   ]
+  },
+  {
+   "code": "B106",
+   "name": "우디우미",
+   "company": "김 민교",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/udi_umi/",
+   "aliases": [
+    "UDI UMI"
+   ]
+  },
+  {
+   "code": "B107",
+   "name": "황준호",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/banbokhada/",
+   "aliases": [
+    "Junho Hwang"
+   ]
+  },
+  {
+   "code": "B108",
+   "name": "옥유진",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/0k_yujin/",
+   "aliases": [
+    "Yujin Ok"
+   ]
+  },
+  {
+   "code": "B109",
+   "name": "이우진",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/utopos_wj/",
+   "websiteUrl": "https://blog.naver.com/utopos_studio",
+   "aliases": [
+    "LEE WOO JIN"
+   ]
+  },
+  {
+   "code": "B110",
+   "name": "지평도예",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/jlpyeong_ceramice/",
+   "websiteUrl": "http://www.jipyeong.co.kr/",
+   "aliases": [
+    "Hankiseok White Porcelain"
+   ]
+  },
+  {
+   "code": "B111",
+   "name": "염성희",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/yeom_seonghui/",
+   "aliases": [
+    "Yeom Seonghee"
+   ]
+  },
+  {
+   "code": "B112",
+   "name": "서효민",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/aesthepithecus/",
+   "aliases": [
+    "Seo Hyomin"
+   ]
+  },
+  {
+   "code": "B113",
+   "name": "김소운",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/kimsowoon_/",
+   "aliases": [
+    "Kim Sowoon"
+   ]
+  },
+  {
+   "code": "B114",
+   "name": "이송이",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/songilee_ceramic/",
+   "aliases": [
+    "Song i Lee"
+   ]
+  },
+  {
+   "code": "B115",
+   "name": "박이름",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/namepark.kr/",
+   "aliases": [
+    "Name Park"
+   ]
+  },
+  {
+   "code": "B116",
+   "name": "이명희",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/myeong_h/",
+   "aliases": [
+    "LEE MYEONG HEE"
+   ]
+  },
+  {
+   "code": "B117",
+   "name": "안혜민",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/hmini_ahn/",
+   "aliases": [
+    "Hyemin Ahn"
+   ]
+  },
+  {
+   "code": "B118",
+   "name": "나작가",
+   "company": "나정희",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/najaka_ceramic/",
+   "websiteUrl": "http://najaka.co.kr",
+   "aliases": [
+    "NAJAKA"
+   ]
+  },
+  {
+   "code": "B119",
+   "name": "목록",
+   "company": "이예지",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/yeziuimi/",
+   "aliases": [
+    "MOK LOG"
+   ]
+  },
+  {
+   "code": "B120",
+   "name": "앤드소 안정윤",
+   "company": "안정윤",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/andsoanjungyoon/",
+   "aliases": [
+    "andso anjungyoon ceramic studio"
+   ]
+  },
+  {
+   "code": "B124",
+   "name": "희소",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/soheee.p/",
+   "aliases": [
+    "HEESO"
+   ]
+  },
+  {
+   "code": "B125",
+   "name": "뒤낭 스튜디오",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/dunand_artist/",
+   "websiteUrl": "https://dunand-acdemy.my.canva.site/main",
+   "aliases": [
+    "Dunand studio"
+   ]
+  },
+  {
+   "code": "B126",
+   "name": "KIMIKO SUZUKI",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/kimikosuzuki_/",
+   "websiteUrl": "https://kimikosuzuki.com",
+   "aliases": [
+    "Kimiko Suzuki"
+   ]
+  },
+  {
+   "code": "B127",
+   "name": "닷 디자인 랩",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/dot.design.lab_art.object/",
+   "websiteUrl": "https://www.dotdesignlab.com",
+   "aliases": [
+    "DOT DESIGN LAB"
+   ]
+  },
+  {
+   "code": "B128",
+   "name": "못",
+   "company": "이홍규",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/is_mott/",
+   "aliases": [
+    "MOTT"
+   ]
+  },
+  {
+   "code": "B129",
+   "name": "구미영 | 미쿠크래프트",
+   "company": "미쿠 프로젝트",
+   "hall": "코엑스 A홀",
+   "category": "오브제·데코레이션",
+   "categorySlug": "ctf26-object-deco",
+   "categoryColor": "#E9BED2",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/meekoocraft/",
+   "aliases": [
+    "Mee-young Koo | MeeKooCraft"
+   ]
+  },
+  {
+   "code": "C001",
+   "name": "문화도시통영",
+   "company": "통영문화재단",
+   "hall": "코엑스 A홀",
+   "category": "매개관",
+   "categorySlug": "ctf26-mediator",
+   "categoryColor": "#CAB796",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/culturecity_tongyeong/",
+   "websiteUrl": "https://tycc.or.kr",
+   "aliases": [
+    "Culturecity Tongyeong"
+   ]
+  },
+  {
+   "code": "C003",
+   "name": "공예도시 청주",
+   "company": "청주공예비엔날레조직위",
+   "hall": "코엑스 A홀",
+   "category": "매개관",
+   "categorySlug": "ctf26-mediator",
+   "categoryColor": "#CAB796",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/cheongju_craftbiennale/",
+   "websiteUrl": "http://www.okcj.org/",
+   "aliases": [
+    "Cheongju, the City of Crafts"
+   ]
+  },
+  {
+   "code": "C004",
+   "name": "123사비공예마을",
+   "hall": "코엑스 A홀",
+   "category": "매개관",
+   "categorySlug": "ctf26-mediator",
+   "categoryColor": "#CAB796",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/123sabicraft/",
+   "websiteUrl": "https://www.buyeo.go.kr/html/123sabi",
+   "aliases": [
+    "123sabicraft"
+   ]
+  },
+  {
+   "code": "C005",
+   "name": "다이브 투 헤리티지",
+   "company": "국립무형유산원",
+   "hall": "코엑스 A홀",
+   "category": "매개관",
+   "categorySlug": "ctf26-mediator",
+   "categoryColor": "#CAB796",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/nihc2014/",
+   "websiteUrl": "https://www.nihc.go.kr",
+   "aliases": [
+    "Dive to Heritage"
+   ]
+  },
+  {
+   "code": "C006",
+   "name": "오뚜기 잇",
+   "company": "오뚜기",
+   "hall": "코엑스 A홀",
+   "category": "매개관",
+   "categorySlug": "ctf26-mediator",
+   "categoryColor": "#CAB796",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/otoki_daily/",
+   "websiteUrl": "https://www.otoki.com/brand/otoki-it-edition",
+   "aliases": [
+    "OTOKI IT"
+   ]
+  },
+  {
+   "code": "C007",
+   "name": "경기공예창작지원센터",
+   "company": "한국도자재단",
+   "hall": "코엑스 A홀",
+   "category": "매개관",
+   "categorySlug": "ctf26-mediator",
+   "categoryColor": "#CAB796",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/gg_craftcenter/",
+   "websiteUrl": "https://www.csic.kr",
+   "aliases": [
+    "Gyeonggi Craft Creation Support Center"
+   ]
+  },
+  {
+   "code": "C008",
+   "name": "블렌드",
+   "hall": "코엑스 A홀",
+   "category": "매개관",
+   "categorySlug": "ctf26-mediator",
+   "categoryColor": "#CAB796",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/dpa__official/",
+   "websiteUrl": "http://dpaok.com/",
+   "aliases": [
+    "BLEND"
+   ]
+  },
+  {
+   "code": "C009",
+   "name": "남원관",
+   "company": "남원시청",
+   "hall": "코엑스 A홀",
+   "category": "매개관",
+   "categorySlug": "ctf26-mediator",
+   "categoryColor": "#CAB796",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/goodnamwon/",
+   "websiteUrl": "https://www.namwon.go.kr",
+   "aliases": [
+    "Ottchil Wood Craft_Trend 2026"
+   ]
+  },
+  {
+   "code": "C010",
+   "name": "완주공예오픈스튜디오",
+   "company": "재단법인 완주문화관광재단",
+   "hall": "코엑스 A홀",
+   "category": "매개관",
+   "categorySlug": "ctf26-mediator",
+   "categoryColor": "#CAB796",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/wanju_craftstudio/",
+   "websiteUrl": "https://wfac.or.kr",
+   "aliases": [
+    "Wanju Craft Open Studio"
+   ]
+  },
+  {
+   "code": "C012",
+   "name": "진주공예창작지원센터",
+   "company": "(재)진주문화관광재단",
+   "hall": "코엑스 A홀",
+   "category": "매개관",
+   "categorySlug": "ctf26-mediator",
+   "categoryColor": "#CAB796",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/jjctf_/",
+   "websiteUrl": "https://jinjucraftcenter.kr/",
+   "aliases": [
+    "JinJu Craft Center"
+   ]
+  },
+  {
+   "code": "C013",
+   "name": "아티자이너",
+   "hall": "코엑스 A홀",
+   "category": "매개관",
+   "categorySlug": "ctf26-mediator",
+   "categoryColor": "#CAB796",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/artisignner/",
+   "websiteUrl": "https://artisignner.com/",
+   "aliases": [
+    "artisignner"
+   ]
+  },
+  {
+   "code": "C014",
+   "name": "함창명주1481",
+   "company": "아워시선 주식회사",
+   "hall": "코엑스 A홀",
+   "category": "매개관",
+   "categorySlug": "ctf26-mediator",
+   "categoryColor": "#CAB796",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/hamchang.myeongju/",
+   "websiteUrl": "https://hcmj.kr/",
+   "aliases": [
+    "HamchangMyeongju1481"
+   ]
+  },
+  {
+   "code": "C015",
+   "name": "고흥분청문화박물관",
+   "hall": "코엑스 A홀",
+   "category": "매개관",
+   "categorySlug": "ctf26-mediator",
+   "categoryColor": "#CAB796",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/undae1450_official_kr/",
+   "websiteUrl": "https://buncheong.goheung.go.kr/",
+   "aliases": [
+    "GOHEUNG BUNCHEONG CULTURE MUSEUM"
+   ]
+  },
+  {
+   "code": "C016",
+   "name": "문화도시 수성, 들안예술마을",
+   "company": "수성문화재단 문화도시본부",
+   "hall": "코엑스 A홀",
+   "category": "매개관",
+   "categorySlug": "ctf26-mediator",
+   "categoryColor": "#CAB796",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/culturecity_suseong/",
+   "websiteUrl": "https://www.sscf.or.kr",
+   "aliases": [
+    "CULTURAL CITY SUSEONG, DEULAN ART VILLAGE"
+   ]
+  },
+  {
+   "code": "C017",
+   "name": "문화도시 안성",
+   "company": "안성시청",
+   "hall": "코엑스 A홀",
+   "category": "매개관",
+   "categorySlug": "ctf26-mediator",
+   "categoryColor": "#CAB796",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/asculturecity__official/",
+   "websiteUrl": "https://www.anseong.go.kr/ccas/main.do",
+   "aliases": [
+    "City of Culture ANSEONG"
+   ]
+  },
+  {
+   "code": "C018",
+   "name": "영암도기박물관",
+   "company": "영암군",
+   "hall": "코엑스 A홀",
+   "category": "매개관",
+   "categorySlug": "ctf26-mediator",
+   "categoryColor": "#CAB796",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/yeongam_potterymuseum/",
+   "websiteUrl": "https://www.yeongam.go.kr/home/smartdogi/intro/yeongam.go",
+   "aliases": [
+    "Yeongam Pottery Museum"
+   ]
+  },
+  {
+   "code": "C019",
+   "name": "강화 왕골 공예",
+   "company": "강화군청",
+   "hall": "코엑스 A홀",
+   "category": "매개관",
+   "categorySlug": "ctf26-mediator",
+   "categoryColor": "#CAB796",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/ganghwa_wancho/",
+   "websiteUrl": "https://www.ganghwa.go.kr",
+   "aliases": [
+    "Ganghwa Wanggol Craft"
+   ]
+  },
+  {
+   "code": "C020",
+   "name": "김해공예창작지원센터",
+   "hall": "코엑스 A홀",
+   "category": "매개관",
+   "categorySlug": "ctf26-mediator",
+   "categoryColor": "#CAB796",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/ghcraftcenter/",
+   "websiteUrl": "https://gccc.ghct.or.kr/",
+   "aliases": [
+    "Gimhae Craft Creation Center"
+   ]
+  },
+  {
+   "code": "D001",
+   "name": "천연염색 예빛",
+   "hall": "코엑스 A홀",
+   "category": "패션·장신구",
+   "categorySlug": "ctf26-fashion",
+   "categoryColor": "#C8DFD7",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/naturaldyeing_yebit/",
+   "websiteUrl": "https://smartstore.naver.com/yebit_dw",
+   "aliases": [
+    "Natural Dyeing Yebit"
+   ]
+  },
+  {
+   "code": "D002",
+   "name": "5소*MIDAUM",
+   "hall": "코엑스 A홀",
+   "category": "패션·장신구",
+   "categorySlug": "ctf26-fashion",
+   "categoryColor": "#C8DFD7",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/5so_glassart/",
+   "websiteUrl": "https://blog.naver.com/5so_studio",
+   "aliases": [
+    "5SO*MIDAUM"
+   ]
+  },
+  {
+   "code": "D003",
+   "name": "에이치유아이",
+   "hall": "코엑스 A홀",
+   "category": "패션·장신구",
+   "categorySlug": "ctf26-fashion",
+   "categoryColor": "#C8DFD7",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/huistudio.kr/",
+   "websiteUrl": "https://www.huistudio.kr",
+   "aliases": [
+    "hui"
+   ]
+  },
+  {
+   "code": "D004",
+   "name": "이창숙",
+   "hall": "코엑스 A홀",
+   "category": "패션·장신구",
+   "categorySlug": "ctf26-fashion",
+   "categoryColor": "#C8DFD7",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/ssookbiwa19.com/",
+   "websiteUrl": "https://leechangsook.creatorlink.net",
+   "aliases": [
+    "Lee Chang Sook"
+   ]
+  },
+  {
+   "code": "D005",
+   "name": "최영은",
+   "hall": "코엑스 A홀",
+   "category": "패션·장신구",
+   "categorySlug": "ctf26-fashion",
+   "categoryColor": "#C8DFD7",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/cyedesigns/",
+   "websiteUrl": "https://www.cyedesignsjewelry.com",
+   "aliases": [
+    "CYE designs"
+   ]
+  },
+  {
+   "code": "D006",
+   "name": "에이웍스 스튜디오",
+   "company": "허성아",
+   "hall": "코엑스 A홀",
+   "category": "패션·장신구",
+   "categorySlug": "ctf26-fashion",
+   "categoryColor": "#C8DFD7",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/aworks_design/",
+   "websiteUrl": "https://www.aworksstudio.com",
+   "aliases": [
+    "A:WORKS studio"
+   ]
+  },
+  {
+   "code": "D007",
+   "name": "엠엔오",
+   "hall": "코엑스 A홀",
+   "category": "패션·장신구",
+   "categorySlug": "ctf26-fashion",
+   "categoryColor": "#C8DFD7",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/studio_mno/",
+   "websiteUrl": "https://studiomno.com",
+   "aliases": [
+    "MNO"
+   ]
+  },
+  {
+   "code": "D008",
+   "name": "씨엠와이케이",
+   "hall": "코엑스 A홀",
+   "category": "패션·장신구",
+   "categorySlug": "ctf26-fashion",
+   "categoryColor": "#C8DFD7",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/cmyk.color.jewelry/",
+   "aliases": [
+    "CMYK"
+   ]
+  },
+  {
+   "code": "D009",
+   "name": "그리고 봄",
+   "hall": "코엑스 A홀",
+   "category": "패션·장신구",
+   "categorySlug": "ctf26-fashion",
+   "categoryColor": "#C8DFD7",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/andbom_bojagi/",
+   "websiteUrl": "https://and-bom.co.kr",
+   "aliases": [
+    "andbom_bojagi"
+   ]
+  },
+  {
+   "code": "D010",
+   "name": "통영누비 : 하늘에 구름을 누비다",
+   "company": "박희진",
+   "hall": "코엑스 A홀",
+   "category": "패션·장신구",
+   "categorySlug": "ctf26-fashion",
+   "categoryColor": "#C8DFD7",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/useo2/",
+   "websiteUrl": "https://blog.naver.com/useo2",
+   "aliases": [
+    "Tongyeong Nubi : Quilting Clouds in the Sky"
+   ]
+  },
+  {
+   "code": "D011",
+   "name": "자루침선",
+   "company": "부혜진",
+   "hall": "코엑스 A홀",
+   "category": "패션·장신구",
+   "categorySlug": "ctf26-fashion",
+   "categoryColor": "#C8DFD7",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/jaaroo.vous/",
+   "websiteUrl": "https://www.jaaroo.co.kr",
+   "aliases": [
+    "JaaRoo"
+   ]
+  },
+  {
+   "code": "D012",
+   "name": "파핑그레네",
+   "hall": "코엑스 A홀",
+   "category": "패션·장신구",
+   "categorySlug": "ctf26-fashion",
+   "categoryColor": "#C8DFD7",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/pafingrene/",
+   "aliases": [
+    "Pafingrene"
+   ]
+  },
+  {
+   "code": "D013",
+   "name": "홍드메이드",
+   "company": "홍인숙/크랩",
+   "hall": "코엑스 A홀",
+   "category": "패션·장신구",
+   "categorySlug": "ctf26-fashion",
+   "categoryColor": "#C8DFD7",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/hongd.made_/",
+   "websiteUrl": "https://silkdonut.com",
+   "aliases": [
+    "hongd.made"
+   ]
+  },
+  {
+   "code": "D014",
+   "name": "강미나",
+   "hall": "코엑스 A홀",
+   "category": "패션·장신구",
+   "categorySlug": "ctf26-fashion",
+   "categoryColor": "#C8DFD7",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/minakang__/",
+   "aliases": [
+    "Mina Kang"
+   ]
+  },
+  {
+   "code": "D015",
+   "name": "정수빈",
+   "hall": "코엑스 A홀",
+   "category": "패션·장신구",
+   "categorySlug": "ctf26-fashion",
+   "categoryColor": "#C8DFD7",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/bin_s_color/",
+   "aliases": [
+    "Subin Jung"
+   ]
+  },
+  {
+   "code": "D016",
+   "name": "양지원",
+   "hall": "코엑스 A홀",
+   "category": "패션·장신구",
+   "categorySlug": "ctf26-fashion",
+   "categoryColor": "#C8DFD7",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/yangjiyangji/",
+   "aliases": [
+    "Jiwon Yang"
+   ]
+  },
+  {
+   "code": "D017",
+   "name": "원이어퍼포먼스",
+   "hall": "코엑스 A홀",
+   "category": "패션·장신구",
+   "categorySlug": "ctf26-fashion",
+   "categoryColor": "#C8DFD7",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/1_year_performance_/",
+   "aliases": [
+    "1 YEAR PERFORMANCE"
+   ]
+  },
+  {
+   "code": "D018",
+   "name": "스튜디오 네온",
+   "company": "오세원",
+   "hall": "코엑스 A홀",
+   "category": "패션·장신구",
+   "categorySlug": "ctf26-fashion",
+   "categoryColor": "#C8DFD7",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/studio_neon__/",
+   "aliases": [
+    "STUDIO NEON"
+   ]
+  },
+  {
+   "code": "D019",
+   "name": "남이안",
+   "hall": "코엑스 A홀",
+   "category": "패션·장신구",
+   "categorySlug": "ctf26-fashion",
+   "categoryColor": "#C8DFD7",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/ianna.2an/",
+   "aliases": [
+    "NAM IANN"
+   ]
+  },
+  {
+   "code": "D020",
+   "name": "리홀드",
+   "hall": "코엑스 A홀",
+   "category": "패션·장신구",
+   "categorySlug": "ctf26-fashion",
+   "categoryColor": "#C8DFD7",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/re_hold_material/",
+   "aliases": [
+    "re-hold"
+   ]
+  },
+  {
+   "code": "D021",
+   "name": "모나드",
+   "hall": "코엑스 A홀",
+   "category": "패션·장신구",
+   "categorySlug": "ctf26-fashion",
+   "categoryColor": "#C8DFD7",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/monad_collective/",
+   "aliases": [
+    "Monad"
+   ]
+  },
+  {
+   "code": "D022",
+   "name": "포이에시스",
+   "company": "국민대학교 디자인대학원 주얼리디자인전공",
+   "hall": "코엑스 A홀",
+   "category": "패션·장신구",
+   "categorySlug": "ctf26-fashion",
+   "categoryColor": "#C8DFD7",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/kmudesign_jewelry/",
+   "aliases": [
+    "POIESIS"
+   ]
+  },
+  {
+   "code": "D023",
+   "name": "아웃오브더박스",
+   "hall": "코엑스 A홀",
+   "category": "패션·장신구",
+   "categorySlug": "ctf26-fashion",
+   "categoryColor": "#C8DFD7",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/ootbox.think/",
+   "websiteUrl": "https://www.ootbox.work",
+   "aliases": [
+    "OUT OF THE BOX"
+   ]
+  },
+  {
+   "code": "D024",
+   "name": "김종필안경",
+   "company": "디자인샤우어",
+   "hall": "코엑스 A홀",
+   "category": "패션·장신구",
+   "categorySlug": "ctf26-fashion",
+   "categoryColor": "#C8DFD7",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/designshower_atelier/",
+   "websiteUrl": "https://designshower.com/",
+   "aliases": [
+    "Zonefeel Kim Eyewear"
+   ]
+  },
+  {
+   "code": "D025",
+   "name": "KANA UMEDA_CTHRUIT",
+   "hall": "코엑스 A홀",
+   "category": "패션·장신구",
+   "categorySlug": "ctf26-fashion",
+   "categoryColor": "#C8DFD7",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/_cthruit/",
+   "websiteUrl": "https://www.cthruit.com",
+   "aliases": [
+    "Kana Umeda_cthruit"
+   ]
+  },
+  {
+   "code": "D026",
+   "name": "케리티지 라이프스타일",
+   "company": "케이디자인랩",
+   "hall": "코엑스 A홀",
+   "category": "패션·장신구",
+   "categorySlug": "ctf26-fashion",
+   "categoryColor": "#C8DFD7",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/keritage_lifestyle/",
+   "aliases": [
+    "Keritage Lifestyle"
+   ]
+  },
+  {
+   "code": "E001",
+   "name": "스튜디오 올앤올",
+   "company": "(주)스튜디오 올",
+   "hall": "코엑스 A홀",
+   "category": "생활·사무용품",
+   "categorySlug": "ctf26-living-office",
+   "categoryColor": "#2C9587",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/studio.ollnall/",
+   "websiteUrl": "https://www.ollnall.com",
+   "aliases": [
+    "STUDIO OLL&ALL"
+   ]
+  },
+  {
+   "code": "E002",
+   "name": "협동조합 느린손",
+   "hall": "코엑스 A홀",
+   "category": "생활·사무용품",
+   "categorySlug": "ctf26-living-office",
+   "categoryColor": "#2C9587",
+   "kind": "exhibitor",
+   "aliases": [
+    "coop. nurinson"
+   ]
+  },
+  {
+   "code": "E003",
+   "name": "원광 크래프트 랩",
+   "company": "원광대학교 금속주얼리디자인학과",
+   "hall": "코엑스 A홀",
+   "category": "생활·사무용품",
+   "categorySlug": "ctf26-living-office",
+   "categoryColor": "#2C9587",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/wku_metalcraft/",
+   "websiteUrl": "https://jewelry.wku.ac.kr/",
+   "aliases": [
+    "WONKWANG CRAFT LAB"
+   ]
+  },
+  {
+   "code": "E004",
+   "name": "구룸",
+   "company": "김동규",
+   "hall": "코엑스 A홀",
+   "category": "생활·사무용품",
+   "categorySlug": "ctf26-living-office",
+   "categoryColor": "#2C9587",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/kimdongkyu_furnish/",
+   "aliases": [
+    "guroom"
+   ]
+  },
+  {
+   "code": "E005",
+   "name": "가온유 도자기",
+   "company": "황슬기",
+   "hall": "코엑스 A홀",
+   "category": "생활·사무용품",
+   "categorySlug": "ctf26-living-office",
+   "categoryColor": "#2C9587",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/__gaonyou__/",
+   "websiteUrl": "https://www.gaonyou.com",
+   "aliases": [
+    "Gaonyou Ceramics"
+   ]
+  },
+  {
+   "code": "E006",
+   "name": "김수진 (스튜디오 오수)",
+   "company": "김수진",
+   "hall": "코엑스 A홀",
+   "category": "생활·사무용품",
+   "categorySlug": "ctf26-living-office",
+   "categoryColor": "#2C9587",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/studio_osuu/",
+   "websiteUrl": "https://www.osuu.co.kr",
+   "aliases": [
+    "KIM SUJIN (STUDIO OSUU)"
+   ]
+  },
+  {
+   "code": "E007",
+   "name": "트래목공방",
+   "hall": "코엑스 A홀",
+   "category": "생활·사무용품",
+   "categorySlug": "ctf26-living-office",
+   "categoryColor": "#2C9587",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/bluesman9468/",
+   "aliases": [
+    "Tra wood studio"
+   ]
+  },
+  {
+   "code": "E008",
+   "name": "크래프트 자루에 담다",
+   "hall": "코엑스 A홀",
+   "category": "생활·사무용품",
+   "categorySlug": "ctf26-living-office",
+   "categoryColor": "#2C9587",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/kidari329/",
+   "aliases": [
+    "Craftjaru"
+   ]
+  },
+  {
+   "code": "E009",
+   "name": "99HARDWARE",
+   "hall": "코엑스 A홀",
+   "category": "생활·사무용품",
+   "categorySlug": "ctf26-living-office",
+   "categoryColor": "#2C9587",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/99_hardware/"
+  },
+  {
+   "code": "E010",
+   "name": "메탈스미스 한",
+   "company": "한 민 석",
+   "hall": "코엑스 A홀",
+   "category": "생활·사무용품",
+   "categorySlug": "ctf26-living-office",
+   "categoryColor": "#2C9587",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/hanminsuk_metal/",
+   "aliases": [
+    "Metal Smith Han"
+   ]
+  },
+  {
+   "code": "E011",
+   "name": "계일고리",
+   "hall": "코엑스 A홀",
+   "category": "생활·사무용품",
+   "categorySlug": "ctf26-living-office",
+   "categoryColor": "#2C9587",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/willow_kyeilgori/",
+   "aliases": [
+    "Kye Il Gori"
+   ]
+  },
+  {
+   "code": "E012",
+   "name": "타래 누비",
+   "company": "이유영",
+   "hall": "코엑스 A홀",
+   "category": "생활·사무용품",
+   "categorySlug": "ctf26-living-office",
+   "categoryColor": "#2C9587",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/taraenubi/",
+   "aliases": [
+    "TARAE NUBI"
+   ]
+  },
+  {
+   "code": "E014",
+   "name": "소목소복",
+   "hall": "코엑스 A홀",
+   "category": "생활·사무용품",
+   "categorySlug": "ctf26-living-office",
+   "categoryColor": "#2C9587",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/somok.sobok/",
+   "aliases": [
+    "Somoksobok"
+   ]
+  },
+  {
+   "code": "E015",
+   "name": "고유한",
+   "company": "주식회사 포이어",
+   "hall": "코엑스 A홀",
+   "category": "생활·사무용품",
+   "categorySlug": "ctf26-living-office",
+   "categoryColor": "#2C9587",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/goyouhan.seoul/",
+   "websiteUrl": "http://www.goyouhan.kr",
+   "aliases": [
+    "GOYOUHAN"
+   ]
+  },
+  {
+   "code": "E016",
+   "name": "홍툴",
+   "hall": "코엑스 A홀",
+   "category": "생활·사무용품",
+   "categorySlug": "ctf26-living-office",
+   "categoryColor": "#2C9587",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/hongtools/",
+   "websiteUrl": "https://hongtools.kr",
+   "aliases": [
+    "HONGTOOLS"
+   ]
+  },
+  {
+   "code": "E017",
+   "name": "심재관",
+   "hall": "코엑스 A홀",
+   "category": "생활·사무용품",
+   "categorySlug": "ctf26-living-office",
+   "categoryColor": "#2C9587",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/studio_.kwan/",
+   "aliases": [
+    "Shim Jaekwan"
+   ]
+  },
+  {
+   "code": "F001",
+   "name": "디자인바이 바이바이",
+   "company": "리밀리옹",
+   "hall": "코엑스 A홀",
+   "category": "가구·조명",
+   "categorySlug": "ctf26-furniture-light",
+   "categoryColor": "#7EC7BE",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/leeth0usand/",
+   "aliases": [
+    "Design by byby"
+   ]
+  },
+  {
+   "code": "F002",
+   "name": "기호스튜디오",
+   "hall": "코엑스 A홀",
+   "category": "가구·조명",
+   "categorySlug": "ctf26-furniture-light",
+   "categoryColor": "#7EC7BE",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/gihostudio/",
+   "websiteUrl": "https://www.gihostudio.com",
+   "aliases": [
+    "GIHO STUDIO"
+   ]
+  },
+  {
+   "code": "F003",
+   "name": "고브제",
+   "hall": "코엑스 A홀",
+   "category": "가구·조명",
+   "categorySlug": "ctf26-furniture-light",
+   "categoryColor": "#7EC7BE",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/sojoonghan_/",
+   "websiteUrl": "https://gobjet.com/",
+   "aliases": [
+    "GOBJET"
+   ]
+  },
+  {
+   "code": "F004",
+   "name": "소미당 쉐이드",
+   "company": "소미당",
+   "hall": "코엑스 A홀",
+   "category": "가구·조명",
+   "categorySlug": "ctf26-furniture-light",
+   "categoryColor": "#7EC7BE",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/somidang_official/",
+   "websiteUrl": "https://www.somidang.co.kr/",
+   "aliases": [
+    "SOMIDANG SHADE"
+   ]
+  },
+  {
+   "code": "F005",
+   "name": "매리소장",
+   "company": "필정준",
+   "hall": "코엑스 A홀",
+   "category": "가구·조명",
+   "categorySlug": "ctf26-furniture-light",
+   "categoryColor": "#7EC7BE",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/moravi_ww/",
+   "aliases": [
+    "MAELIE SOJANG"
+   ]
+  },
+  {
+   "code": "F006",
+   "name": "호호목방 & 지안클래식",
+   "company": "박선욱, 박정욱",
+   "hall": "코엑스 A홀",
+   "category": "가구·조명",
+   "categorySlug": "ctf26-furniture-light",
+   "categoryColor": "#7EC7BE",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/hoho_n_zianne/",
+   "websiteUrl": "https://smartstore.naver.com/zianne",
+   "aliases": [
+    "HOHO craft studio"
+   ]
+  },
+  {
+   "code": "F007",
+   "name": "은퍼니쳐",
+   "hall": "코엑스 A홀",
+   "category": "가구·조명",
+   "categorySlug": "ctf26-furniture-light",
+   "categoryColor": "#7EC7BE",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/eun.furniture/",
+   "websiteUrl": "https://www.eunfurniture.com",
+   "aliases": [
+    "EunFurniture"
+   ]
+  },
+  {
+   "code": "F008",
+   "name": "씨크 투 씨",
+   "hall": "코엑스 A홀",
+   "category": "가구·조명",
+   "categorySlug": "ctf26-furniture-light",
+   "categoryColor": "#7EC7BE",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/seek_to_see/",
+   "aliases": [
+    "SEEK TO SEE"
+   ]
+  },
+  {
+   "code": "F009",
+   "name": "사테리테 워크샵",
+   "hall": "코엑스 A홀",
+   "category": "가구·조명",
+   "categorySlug": "ctf26-furniture-light",
+   "categoryColor": "#7EC7BE",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/satellite_workshop/",
+   "websiteUrl": "http://satelliteworkshop.kr",
+   "aliases": [
+    "SATELLITE WORKSHOP"
+   ]
+  },
+  {
+   "code": "F010",
+   "name": "영남대학교 펀랩",
+   "hall": "코엑스 A홀",
+   "category": "가구·조명",
+   "categorySlug": "ctf26-furniture-light",
+   "categoryColor": "#7EC7BE",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/furnlab_/",
+   "aliases": [
+    "FURNLAB"
+   ]
+  },
+  {
+   "code": "F012",
+   "name": "한국종이예술연구소",
+   "company": "한국종이예술연구소 & 인하대학교 산학협력단",
+   "hall": "코엑스 A홀",
+   "category": "가구·조명",
+   "categorySlug": "ctf26-furniture-light",
+   "categoryColor": "#7EC7BE",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/hanji_lighting/",
+   "aliases": [
+    "Korea Paper Art Research Institute"
+   ]
+  },
+  {
+   "code": "F013",
+   "name": "모감주나무",
+   "company": "모감주나무공방",
+   "hall": "코엑스 A홀",
+   "category": "가구·조명",
+   "categorySlug": "ctf26-furniture-light",
+   "categoryColor": "#7EC7BE",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/mokamjunamoo/",
+   "websiteUrl": "https://www.mokamjunamoo.com",
+   "aliases": [
+    "mokamjunamoo"
+   ]
+  },
+  {
+   "code": "F014",
+   "name": "이용기",
+   "company": "이용기 목조형 연구소",
+   "hall": "코엑스 A홀",
+   "category": "가구·조명",
+   "categorySlug": "ctf26-furniture-light",
+   "categoryColor": "#7EC7BE",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/leeyongkee_wood_art/",
+   "aliases": [
+    "Lee, Yongkee"
+   ]
+  },
+  {
+   "code": "F015",
+   "name": "크루도",
+   "company": "유유 프로젝트",
+   "hall": "코엑스 A홀",
+   "category": "가구·조명",
+   "categorySlug": "ctf26-furniture-light",
+   "categoryColor": "#7EC7BE",
+   "kind": "exhibitor",
+   "aliases": [
+    "krudo"
+   ]
+  },
+  {
+   "code": "F016",
+   "name": "리.로직 by 지오.로직",
+   "company": "주식회사 지오로직",
+   "hall": "코엑스 A홀",
+   "category": "가구·조명",
+   "categorySlug": "ctf26-furniture-light",
+   "categoryColor": "#7EC7BE",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/re_logic_/",
+   "websiteUrl": "https://www.geo-logic.kr/re-logic",
+   "aliases": [
+    "re.Logic by geo.Logic lab"
+   ]
+  },
+  {
+   "code": "F017",
+   "name": "시옷",
+   "company": "소목장 박성숙",
+   "hall": "코엑스 A홀",
+   "category": "가구·조명",
+   "categorySlug": "ctf26-furniture-light",
+   "categoryColor": "#7EC7BE",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/peongsang/",
+   "aliases": [
+    "siot"
+   ]
+  },
+  {
+   "code": "F018",
+   "name": "박종서 & 김혜정",
+   "hall": "코엑스 A홀",
+   "category": "가구·조명",
+   "categorySlug": "ctf26-furniture-light",
+   "categoryColor": "#7EC7BE",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/parkc27515/",
+   "aliases": [
+    "Park-jongseo, Kim-hyejung"
+   ]
+  },
+  {
+   "code": "F019",
+   "name": "이강연",
+   "hall": "코엑스 A홀",
+   "category": "가구·조명",
+   "categorySlug": "ctf26-furniture-light",
+   "categoryColor": "#7EC7BE",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/gvngyeon/",
+   "aliases": [
+    "Lee Gang-yeon"
+   ]
+  },
+  {
+   "code": "F020",
+   "name": "장혜민",
+   "hall": "코엑스 A홀",
+   "category": "가구·조명",
+   "categorySlug": "ctf26-furniture-light",
+   "categoryColor": "#7EC7BE",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/kiwib_studio/",
+   "websiteUrl": "https://www.kiwibstudio.com",
+   "aliases": [
+    "Hyemin Jang"
+   ]
+  },
+  {
+   "code": "F021",
+   "name": "백주용",
+   "hall": "코엑스 A홀",
+   "category": "가구·조명",
+   "categorySlug": "ctf26-furniture-light",
+   "categoryColor": "#7EC7BE",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/baekzooooyong/",
+   "aliases": [
+    "baekjooyong"
+   ]
+  },
+  {
+   "code": "F022",
+   "name": "감다현",
+   "hall": "코엑스 A홀",
+   "category": "가구·조명",
+   "categorySlug": "ctf26-furniture-light",
+   "categoryColor": "#7EC7BE",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/kamdahyun/",
+   "aliases": [
+    "Kam Da Hyun"
+   ]
+  },
+  {
+   "code": "F023",
+   "name": "배나현",
+   "hall": "코엑스 A홀",
+   "category": "가구·조명",
+   "categorySlug": "ctf26-furniture-light",
+   "categoryColor": "#7EC7BE",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/nahyun_bae/",
+   "aliases": [
+    "Nahyun Bae"
+   ]
+  },
+  {
+   "code": "F024",
+   "name": "김나연",
+   "hall": "코엑스 A홀",
+   "category": "가구·조명",
+   "categorySlug": "ctf26-furniture-light",
+   "categoryColor": "#7EC7BE",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/nabongkim__/",
+   "aliases": [
+    "Kim Na Yeon"
+   ]
+  },
+  {
+   "code": "F025",
+   "name": "우드모먼트",
+   "hall": "코엑스 A홀",
+   "category": "가구·조명",
+   "categorySlug": "ctf26-furniture-light",
+   "categoryColor": "#7EC7BE",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/woodmoment_official/",
+   "websiteUrl": "https://wood-moment.kr",
+   "aliases": [
+    "woodmoment"
+   ]
+  },
+  {
+   "code": "F026",
+   "name": "스튜디오문정",
+   "company": "장문정",
+   "hall": "코엑스 A홀",
+   "category": "가구·조명",
+   "categorySlug": "ctf26-furniture-light",
+   "categoryColor": "#7EC7BE",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/studio.moonjung/",
+   "aliases": [
+    "Studio moonjung"
+   ]
+  },
+  {
+   "code": "F027",
+   "name": "장은채",
+   "hall": "코엑스 A홀",
+   "category": "가구·조명",
+   "categorySlug": "ctf26-furniture-light",
+   "categoryColor": "#7EC7BE",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/jang.e.chae/",
+   "aliases": [
+    "JANG EUN CHAE"
+   ]
+  },
+  {
+   "code": "F028",
+   "name": "신예원",
+   "hall": "코엑스 A홀",
+   "category": "가구·조명",
+   "categorySlug": "ctf26-furniture-light",
+   "categoryColor": "#7EC7BE",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/yeah1.wrk/",
+   "websiteUrl": "https://cargocollective.com/yeah1",
+   "aliases": [
+    "Shin Yewon"
+   ]
+  },
+  {
+   "code": "F029",
+   "name": "우성철",
+   "hall": "코엑스 A홀",
+   "category": "가구·조명",
+   "categorySlug": "ctf26-furniture-light",
+   "categoryColor": "#7EC7BE",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/woosungcheol__/",
+   "aliases": [
+    "Sungcheol Woo"
+   ]
+  },
+  {
+   "code": "F030",
+   "name": "김대현",
+   "hall": "코엑스 A홀",
+   "category": "가구·조명",
+   "categorySlug": "ctf26-furniture-light",
+   "categoryColor": "#7EC7BE",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/sot_kdh/",
+   "aliases": [
+    "Daehyun Kim"
+   ]
+  },
+  {
+   "code": "F031",
+   "name": "백재원",
+   "hall": "코엑스 A홀",
+   "category": "가구·조명",
+   "categorySlug": "ctf26-furniture-light",
+   "categoryColor": "#7EC7BE",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/6ixpaek__hammer/",
+   "websiteUrl": "https://jaewonpaek.com",
+   "aliases": [
+    "Jaewon Paek"
+   ]
+  },
+  {
+   "code": "F032",
+   "name": "김현수",
+   "hall": "코엑스 A홀",
+   "category": "가구·조명",
+   "categorySlug": "ctf26-furniture-light",
+   "categoryColor": "#7EC7BE",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/hyunsu.gim/",
+   "aliases": [
+    "kimhyunsu"
+   ]
+  },
+  {
+   "code": "F033",
+   "name": "오브젝트 루시",
+   "hall": "코엑스 A홀",
+   "category": "가구·조명",
+   "categorySlug": "ctf26-furniture-light",
+   "categoryColor": "#7EC7BE",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/object.leuci/",
+   "websiteUrl": "https://objectleuci.com",
+   "aliases": [
+    "OBJECT LEUCI"
+   ]
+  },
+  {
+   "code": "F034",
+   "name": "김승기 | 파보르",
+   "company": "김승기",
+   "hall": "코엑스 A홀",
+   "category": "가구·조명",
+   "categorySlug": "ctf26-furniture-light",
+   "categoryColor": "#7EC7BE",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/fabor.objet/",
+   "websiteUrl": "https://fabor.kr/",
+   "aliases": [
+    "Seungki Kim | FABOR"
+   ]
+  },
+  {
+   "code": "F035",
+   "name": "조병주",
+   "hall": "코엑스 A홀",
+   "category": "가구·조명",
+   "categorySlug": "ctf26-furniture-light",
+   "categoryColor": "#7EC7BE",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/chobyungju/",
+   "websiteUrl": "https://chobyungju.com",
+   "aliases": [
+    "Byungju Cho"
+   ]
+  },
+  {
+   "code": "F036",
+   "name": "한우현",
+   "hall": "코엑스 A홀",
+   "category": "가구·조명",
+   "categorySlug": "ctf26-furniture-light",
+   "categoryColor": "#7EC7BE",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/hanwoohyun_/",
+   "aliases": [
+    "Han Woohyun"
+   ]
+  },
+  {
+   "code": "F037",
+   "name": "옻스튜디오",
+   "company": "최다영",
+   "hall": "코엑스 A홀",
+   "category": "가구·조명",
+   "categorySlug": "ctf26-furniture-light",
+   "categoryColor": "#7EC7BE",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/choi____dayoung/",
+   "websiteUrl": "https://www.ott-studio.com/",
+   "aliases": [
+    "Ott.Studio"
+   ]
+  },
+  {
+   "code": "G001",
+   "name": "일무 갤러리",
+   "hall": "코엑스 A홀",
+   "category": "갤러리관",
+   "categorySlug": "ctf26-gallery",
+   "categoryColor": "#9C8B77",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/il__mu/",
+   "websiteUrl": "https://www.ilmu.co.kr",
+   "aliases": [
+    "ILMU CRAFT GALLERY"
+   ]
+  },
+  {
+   "code": "G002",
+   "name": "피노크",
+   "hall": "코엑스 A홀",
+   "category": "갤러리관",
+   "categorySlug": "ctf26-gallery",
+   "categoryColor": "#9C8B77",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/finork_official/",
+   "websiteUrl": "https://www.finork.kr",
+   "aliases": [
+    "FINORK"
+   ]
+  },
+  {
+   "code": "G004",
+   "name": "스튜디오 고고장",
+   "hall": "코엑스 A홀",
+   "category": "갤러리관",
+   "categorySlug": "ctf26-gallery",
+   "categoryColor": "#9C8B77",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/studio_gogojang/",
+   "aliases": [
+    "Studio GOGOJANG"
+   ]
+  },
+  {
+   "code": "G005",
+   "name": "아트파크",
+   "hall": "코엑스 A홀",
+   "category": "갤러리관",
+   "categorySlug": "ctf26-gallery",
+   "categoryColor": "#9C8B77",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/iartpark/",
+   "websiteUrl": "https://www.iartpark.com",
+   "aliases": [
+    "ARTPARK"
+   ]
+  },
+  {
+   "code": "G006",
+   "name": "엘제이엘 갤러리",
+   "company": "엘제이엘",
+   "hall": "코엑스 A홀",
+   "category": "갤러리관",
+   "categorySlug": "ctf26-gallery",
+   "categoryColor": "#9C8B77",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/ljl_gallery/",
+   "aliases": [
+    "LJL gallery"
+   ]
+  },
+  {
+   "code": "G007",
+   "name": "갤러리 LVS & CRAFT",
+   "hall": "코엑스 A홀",
+   "category": "갤러리관",
+   "categorySlug": "ctf26-gallery",
+   "categoryColor": "#9C8B77",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/gallerylvs/",
+   "websiteUrl": "http://gallerylvs.org/",
+   "aliases": [
+    "Gallery LVS & CRAFT"
+   ]
+  },
+  {
+   "code": "G008",
+   "name": "스페이스 CTO",
+   "hall": "코엑스 A홀",
+   "category": "갤러리관",
+   "categorySlug": "ctf26-gallery",
+   "categoryColor": "#9C8B77",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/space_cto/",
+   "aliases": [
+    "space CTO"
+   ]
+  },
+  {
+   "code": "G009",
+   "name": "갤러리 아원",
+   "company": "아원",
+   "hall": "코엑스 A홀",
+   "category": "갤러리관",
+   "categorySlug": "ctf26-gallery",
+   "categoryColor": "#9C8B77",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/ahwoncraft/",
+   "websiteUrl": "https://www.ah-won.com/",
+   "aliases": [
+    "gallery ahwon"
+   ]
+  },
+  {
+   "code": "G010",
+   "name": "구스갤러리",
+   "hall": "코엑스 A홀",
+   "category": "갤러리관",
+   "categorySlug": "ctf26-gallery",
+   "categoryColor": "#9C8B77",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/wonsun_koo_koos_gallery/",
+   "aliases": [
+    "Koo's Gallery"
+   ]
+  },
+  {
+   "code": "G011",
+   "name": "월가",
+   "company": "월가 공예 갤러리",
+   "hall": "코엑스 A홀",
+   "category": "갤러리관",
+   "categorySlug": "ctf26-gallery",
+   "categoryColor": "#9C8B77",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/wolgacraft/",
+   "websiteUrl": "https://www.wolga.co.kr/",
+   "aliases": [
+    "Wolga"
+   ]
+  },
+  {
+   "code": "G012",
+   "name": "갤러리 반디트라소",
+   "hall": "코엑스 A홀",
+   "category": "갤러리관",
+   "categorySlug": "ctf26-gallery",
+   "categoryColor": "#9C8B77",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/gallery_banditrazos/",
+   "websiteUrl": "https://www.gallerybandi.com",
+   "aliases": [
+    "Gallery Banditrazos"
+   ]
+  },
+  {
+   "code": "G013",
+   "name": "인갤러리",
+   "hall": "코엑스 A홀",
+   "category": "갤러리관",
+   "categorySlug": "ctf26-gallery",
+   "categoryColor": "#9C8B77",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/ingallery_seoul/",
+   "websiteUrl": "https://in-gallery.com",
+   "aliases": [
+    "IN GALLERY"
+   ]
+  },
+  {
+   "code": "G014",
+   "name": "크래프트온더힐",
+   "hall": "코엑스 A홀",
+   "category": "갤러리관",
+   "categorySlug": "ctf26-gallery",
+   "categoryColor": "#9C8B77",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/crafts_on_the_hill_/",
+   "websiteUrl": "https://www.craftsonthehill.com/",
+   "aliases": [
+    "Crafts on the Hill"
+   ]
+  },
+  {
+   "code": "G015",
+   "name": "안계미술관",
+   "hall": "코엑스 A홀",
+   "category": "갤러리관",
+   "categorySlug": "ctf26-gallery",
+   "categoryColor": "#9C8B77",
+   "kind": "exhibitor",
+   "instagramUrl": "https://www.instagram.com/artmuseumag/",
+   "websiteUrl": "https://www.angyeartmuseum.com/",
+   "aliases": [
+    "Angye Art Museum"
+   ]
+  },
+  {
+   "code": "A001",
+   "name": "안내 & 코트 보관소",
+   "hall": "코엑스 A홀",
+   "category": "행사 공간",
+   "categorySlug": "ctf26-venue-space",
+   "categoryColor": "#BCBCBC",
+   "kind": "facility"
+  },
+  {
+   "code": "A034",
+   "name": "비즈니스 라운지",
+   "hall": "코엑스 A홀",
+   "category": "행사 공간",
+   "categorySlug": "ctf26-venue-space",
+   "categoryColor": "#BCBCBC",
+   "kind": "facility"
+  },
+  {
+   "code": "B001",
+   "name": "쇼케이스관",
+   "hall": "코엑스 A홀",
+   "category": "행사 공간",
+   "categorySlug": "ctf26-venue-space",
+   "categoryColor": "#BCBCBC",
+   "kind": "facility"
+  },
+  {
+   "code": "B020",
+   "name": "카페",
+   "hall": "코엑스 A홀",
+   "category": "행사 공간",
+   "categorySlug": "ctf26-venue-space",
+   "categoryColor": "#BCBCBC",
+   "kind": "facility"
+  },
+  {
+   "code": "B047",
+   "name": "다목적 공간",
+   "hall": "코엑스 A홀",
+   "category": "행사 공간",
+   "categorySlug": "ctf26-venue-space",
+   "categoryColor": "#BCBCBC",
+   "kind": "facility"
+  },
+  {
+   "code": "B075",
+   "name": "기획관",
+   "hall": "코엑스 A홀",
+   "category": "행사 공간",
+   "categorySlug": "ctf26-venue-space",
+   "categoryColor": "#BCBCBC",
+   "kind": "facility"
+  },
+  {
+   "code": "B121",
+   "name": "KCDF홍보관(공예커넥트, 한지가헌)",
+   "hall": "코엑스 A홀",
+   "category": "행사 공간",
+   "categorySlug": "ctf26-venue-space",
+   "categoryColor": "#BCBCBC",
+   "kind": "facility"
+  },
+  {
+   "code": "B122",
+   "name": "마루누마 예술의 숲",
+   "hall": "코엑스 A홀",
+   "category": "행사 공간",
+   "categorySlug": "ctf26-venue-space",
+   "categoryColor": "#BCBCBC",
+   "kind": "facility"
+  },
+  {
+   "code": "B123",
+   "name": "KCDF홍보관(오늘전통협업)",
+   "hall": "코엑스 A홀",
+   "category": "행사 공간",
+   "categorySlug": "ctf26-venue-space",
+   "categoryColor": "#BCBCBC",
+   "kind": "facility"
+  },
+  {
+   "code": "C002",
+   "name": "전통공예 라운지",
+   "hall": "코엑스 A홀",
+   "category": "행사 공간",
+   "categorySlug": "ctf26-venue-space",
+   "categoryColor": "#BCBCBC",
+   "kind": "facility"
+  },
+  {
+   "code": "E013",
+   "name": "프레스룸",
+   "hall": "코엑스 A홀",
+   "category": "행사 공간",
+   "categorySlug": "ctf26-venue-space",
+   "categoryColor": "#BCBCBC",
+   "kind": "facility"
+  },
+  {
+   "code": "G003",
+   "name": "VIP 라운지",
+   "hall": "코엑스 A홀",
+   "category": "행사 공간",
+   "categorySlug": "ctf26-venue-space",
+   "categoryColor": "#BCBCBC",
+   "kind": "facility"
+  }
+ ]
+}
