@@ -1,0 +1,58 @@
+{
+  "version": "visitor-info.v1",
+  "slug": "craft-trend-fair-2026",
+  "found": true,
+  "reasonIfNotFound": null,
+  "visitorInfo": {
+    "timezone": "Asia/Seoul",
+    "days": [
+      {
+        "date": "2026-12-17",
+        "open": "10:00",
+        "close": "19:00",
+        "lastEntry": null,
+        "closed": false
+      },
+      {
+        "date": "2026-12-18",
+        "open": "10:00",
+        "close": "19:00",
+        "lastEntry": null,
+        "closed": false
+      },
+      {
+        "date": "2026-12-19",
+        "open": "10:00",
+        "close": "19:00",
+        "lastEntry": null,
+        "closed": false
+      },
+      {
+        "date": "2026-12-20",
+        "open": "10:00",
+        "close": "18:00",
+        "lastEntry": null,
+        "closed": false
+      }
+    ],
+    "admission": "1일권 12,000원, 전일권(4일권) 25,000원이에요. 사전 예매와 할인 예매는 마감돼 지금은 현장 예매만 돼요. 초중고 학생과 미취학 아동, 만 65세 이상, 장애인과 동반 보호자 1명, 국가유공자와 기초생활수급자는 무료로 들어가요.",
+    "reentry": "그날 입장 QR이나 초청장, 비표가 있으면 다시 들어올 수 있어요. 전일권은 본인 확인을 할 수 있어요.",
+    "notes": "행사장 안에 겉옷을 맡기는 코트 보관소가 있어요. 휠체어와 유모차로 다닐 수 있고, 휠체어 이용객 전용 현장 예매 창구가 따로 있어요.",
+    "sources": [
+      {
+        "url": "https://www.crafttrendfair.co.kr/tickets/",
+        "label": "공식 홈페이지 티켓"
+      },
+      {
+        "url": "https://www.crafttrendfair.co.kr/news/",
+        "label": "공식 홈페이지 FAQ"
+      },
+      {
+        "url": "https://www.coex.co.kr/en/exhibitions/craft-trend-fair-2026/",
+        "label": "코엑스 영문 행사 페이지(정가)"
+      }
+    ],
+    "checkedAt": "2026-12-16"
+  },
+  "evidence": "공식 티켓 페이지: '관람시간 12.17.(목) – 12.19.(토) 10:00–19:00 12.20.(일) 10:00–18:00', '사전예매가 마감되어 현장예매만 가능합니다', '무료입장 초·중·고 재학생 및 미취학 아동 만 65세 이상 장애인 및 동반 보호자 1인 국가유공자 및 기초생활수급자 바이어 및 프레스 사전 등록자'. 정가: 공식 홈페이지는 할인가만 적었고(사전예매 1일권 6,000원 '정가 대비 50% 할인', 할인예매 9,000원 '25% 할인'), 코엑스 영문 페이지 '1-Day Pass KRW 12,000, 4-Day Pass (All-Days Pass) KRW 25,000'. 할인율과 맞아서(6,000 = 12,000의 50%, 9,000 = 75%) 현장 가격으로 적었다. 재입장: FAQ '당일 유효한 입장 확인 수단(QR 코드, 초청장, 비표 등)을 소지하신 경우 재입장이 가능합니다. 단, 전일권 예매자의 경우 … 간단한 본인확인이 진행될 수 있습니다'. 코트보관소, 휠체어 창구: FAQ 편의시설. 입장 마감 시각은 공식 홈페이지와 코엑스 페이지 모두에 없어 lastEntry는 비웠다(모름)."
+}
