@@ -86,6 +86,17 @@ describe("composeFloorplan", () => {
     expect(fp.entrance).toEqual({ x: 200 + 60, y: 100 + 100 });
   });
 
+  it("세로 축척을 따로 적으면 세로 좌표와 홀 높이만 그걸로 환산한다", () => {
+    const registered = { ...bare, entrance: { x: 3, y: 5 } };
+    const fp = composeFloorplan(
+      layout({ venue: "coex-hall-c", unitsPerMeter: 20, unitsPerMeterY: 10, hallOrigin: { x: 200, y: 100 } }),
+      registered,
+    );
+    expect(fp.entrance).toEqual({ x: 200 + 60, y: 100 + 50 });
+    expect(fp.halls[0].w).toBe(144 * 20);
+    expect(fp.halls[0].h).toBe(72 * 10);
+  });
+
   it("입출구를 아직 모르는 장소는 하단 중앙을 임시 기점으로 쓴다", () => {
     // 없는 위치를 venue 파일에 지어 넣으면 그 홀의 다음 전시까지 물려받는다.
     const fp = composeFloorplan(layout({ venue: "coex-hall-c" }), bare);
