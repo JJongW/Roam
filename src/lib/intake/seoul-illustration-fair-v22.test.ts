@@ -21,8 +21,8 @@ import { GET as listExhibitions } from "@/app/api/exhibitions/route";
 // 서울일러스트레이션페어V.22 브랜드 먼저(2026-11-20 Ted "브랜드 먼저 넣어")를 mock에서 끝까지 돌린다.
 // 운영과 같은 순서: V.21 부스로 브랜드 그래프 백필(운영은 0063) → 행사 행 → brands.v1 미리보기 → 적용 → 다시 돌림.
 const read = (p: string) => JSON.parse(readFileSync(join(process.cwd(), p), "utf8"));
-const file = brandsFileSchema.parse(read("data/brands/sif-2026-winter.json"));
-const exhibitionRow = exhibitionInputSchema.parse(read("data/exhibitions/sif-2026-winter.json"));
+const file = brandsFileSchema.parse(read("data/brands/seoul-illustration-fair-v22.json"));
+const exhibitionRow = exhibitionInputSchema.parse(read("data/exhibitions/seoul-illustration-fair-v22.json"));
 
 beforeEach(() => {
   (globalThis as unknown as { __roamStore?: unknown }).__roamStore = undefined;
@@ -86,13 +86,13 @@ describe("서울일러스트레이션페어V.22 브랜드 먼저(mock)", () => {
       ((await (await listExhibitions(new Request("http://localhost/api/exhibitions?limit=200"))).json()) as {
         data: { data: { slug: string; openable: boolean; availability: string }[] };
       }).data.data;
-    expect((await visitorRows()).find((e) => e.slug === "sif-2026-winter")).toBeUndefined();
+    expect((await visitorRows()).find((e) => e.slug === "seoul-illustration-fair-v22")).toBeUndefined();
     await repo.setExhibitionPublished(ex.id, true, "test");
-    const row = (await visitorRows()).find((e) => e.slug === "sif-2026-winter");
+    const row = (await visitorRows()).find((e) => e.slug === "seoul-illustration-fair-v22");
     expect(row).toMatchObject({ openable: false, availability: "upcoming_no_map" });
 
     console.log(
-      `[sif-2026-winter mock] 파일 ${file.brands.length}곳 → 새 브랜드 ${s.newBrands}, V.21에 이음 ${s.linkedBrands}, 파일 안 묶음 ${s.mergedInFile}, ` +
+      `[seoul-illustration-fair-v22 mock] 파일 ${file.brands.length}곳 → 새 브랜드 ${s.newBrands}, V.21에 이음 ${s.linkedBrands}, 파일 안 묶음 ${s.mergedInFile}, ` +
         `참가 ${mine.length}, 이름만 같음 ${res.plan.nameMatches.length}, 연결 후보 ${s.candidates}, 채운 칸 ${applied.filledFields}`,
     );
   }, 60_000);
@@ -100,13 +100,13 @@ describe("서울일러스트레이션페어V.22 브랜드 먼저(mock)", () => {
   it("부스 인입 파일(오크레오 12-15)은 행사 행 뒤 미리보기에서 오류 없이 965칸을 새로 만든다", async () => {
     const repo = await getRepository();
     const ex = await repo.createExhibition(exhibitionRow);
-    const booths = intakeFileSchema.parse(read("data/intake/sif-2026-winter.json"));
+    const booths = intakeFileSchema.parse(read("data/intake/seoul-illustration-fair-v22.json"));
     const plan = planIntake({
       file: booths,
       booths: await repo.listBoothsFull(ex.id),
       halls: await repo.listHalls(ex.id),
       categories: await repo.listCategories(ex.id),
-      floorplanBooths: FLOORPLANS["sif-2026-winter"].booths,
+      floorplanBooths: FLOORPLANS["seoul-illustration-fair-v22"].booths,
     });
     expect(plan.errors).toEqual([]);
     expect(plan.conflicts).toEqual([]);

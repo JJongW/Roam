@@ -6,9 +6,10 @@
  * - **쓰지 않는다.** 저장소 읽기만 부른다(intake:dry-run, intake:backup과 같은 길).
  * - `.env`는 이 체크아웃, 없으면 본 체크아웃(git common dir의 부모)에서 읽는다. 값은 출력하지 않는다.
  * - 허락(participant_permission)은 그 테이블이 운영에 있을 때만 읽는다(hasParticipantOutreach).
+ * - 행사 행 파일, 관람 안내 파일, 관리자 일정 상수에 적힌 slug가 운영 DB에 없으면 줄마다 ✗로 알린다(lib/admin/slug-refs).
  */
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { config as loadEnv } from "dotenv";
 
@@ -74,6 +75,20 @@ console.log(`운영 행사 slug: ${exhibitions.map((e) => e.slug).join(", ")}`);
 console.log(`운영 행사 ${exhibitions.length}개 중 "${match.join(", ")}" 후보 ${report.fairs.length}개`);
 for (const f of report.fairs)
   console.log(`  ${f.slug} ${f.name} ${f.startDate}~${f.endDate} ${f.venue} | 참가 ${f.participants}, 브랜드 ${f.brands}, 부스 ${f.booths}, 도면 ${f.floorplan ? "있음" : "없음"}`);
+// 손으로 적은 slug(행사 행 파일, 관람 안내 파일, 관리자 일정 상수)가 운영 DB 행사에 있나. 없으면 그 파일과 상수는 조용히 빠진다.
+const { fairScheduleSlugRefs, unknownSlugRefs, visitorInfoSlugRefs } = await import("@/lib/admin/slug-refs");
+const readSlugs = (dir: string) =>
+  readdirSync(dir)
+    .filter((f) => f.endsWith(".json") && !f.startsWith("_"))
+    .map((file) => ({ file, slug: String((JSON.parse(readFileSync(join(dir, file), "utf8")) as { slug?: unknown }).slug ?? "") }));
+const slugRefs = [
+  ...readSlugs("data/exhibitions").map(({ file, slug }) => ({ source: `data/exhibitions/${file}`, slug })),
+  ...visitorInfoSlugRefs(readSlugs("data/visitor-info")),
+  ...fairScheduleSlugRefs(),
+];
+const orphanRefs = unknownSlugRefs(slugRefs, exhibitions.map((e) => e.slug));
+console.log(`slug 참조 ${slugRefs.length}곳 중 운영 DB에 없는 slug ${orphanRefs.length}곳`);
+for (const r of orphanRefs) console.log(`  ✗ ${r.slug} ← ${r.source}`);
 console.log(`참가 허락 테이블(participant_permission): ${outreach ? "있음" : "없음(옛 brand_contact 길)"}`);
 const s = report.summary;
 console.log(

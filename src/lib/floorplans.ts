@@ -12,7 +12,7 @@ import siwse from "@/lib/floorplan-siwse-magok.json";
 import sdf2026 from "@/lib/floorplan-sdf-2026.json";
 import newyearStore2026 from "@/lib/floorplan-newyear-store-2026.json";
 import hometabledeco2026 from "@/lib/floorplan-hometabledeco-2026.json";
-import sif2026Winter from "@/lib/floorplan-sif-2026-winter.json";
+import sifV22 from "@/lib/floorplan-seoul-illustration-fair-v22.json";
 // exporum 배치도 API에서 변환(scripts/floorplan-from-exporum.mjs). 코엑스 전관 두 층을
 // 한 지도에 세로로 쌓았고 venue 합성을 거치지 않는다 — API 좌표가 곧 도면이다.
 import cafeshow from "@/lib/floorplan-cafeshow-2026.json";
@@ -361,7 +361,7 @@ export const VENUE_OF: Record<string, Venue> = {
   "sdf-2026": VENUES[(sdf2026 as { venue: string }).venue],
   "newyear-store-2026": VENUES[(newyearStore2026 as { venue: string }).venue],
   "hometabledeco-2026": VENUES[(hometabledeco2026 as { venue: string }).venue],
-  "sif-2026-winter": VENUES[(sif2026Winter as { venue: string }).venue],
+  "seoul-illustration-fair-v22": VENUES[(sifV22 as { venue: string }).venue],
 };
 
 export const FLOORPLANS: Record<string, Floorplan> = {
@@ -374,8 +374,8 @@ export const FLOORPLANS: Record<string, Floorplan> = {
   "newyear-store-2026": compose(newyearStore2026),
   // 12-07 RX 배치도 PDF는 C홀만 있다. D홀 부스는 배치도가 오면 더한다.
   "hometabledeco-2026": compose(hometabledeco2026),
-  // V.22 오크레오 도면(12-15). 도면이 가로로 늘어 그려져 세로 축척을 따로 적었다(floorplan-sif-2026-winter.test.ts).
-  "sif-2026-winter": compose(sif2026Winter),
+  // V.22 오크레오 도면(12-15). 도면이 가로로 늘어 그려져 세로 축척을 따로 적었다(floorplan-seoul-illustration-fair-v22.test.ts).
+  "seoul-illustration-fair-v22": compose(sifV22),
   "cafeshow-2026": cafeshow as unknown as Floorplan,
   "ddp-designfair-2026": ddpDesignfair as unknown as Floorplan,
   "seoul-furniture-show-2026": seoulFurnitureShow as unknown as Floorplan,
