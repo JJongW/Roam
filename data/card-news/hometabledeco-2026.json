@@ -119,7 +119,7 @@
       "title": "도자기 그릇과 공방 2",
       "status": "brand_review",
       "slideCount": 9,
-      "note": "원고 ep02-copy.md(나눈 표시). 라인플로우 고친 장 확답 기다림",
+      "note": "원고 ep02-copy.md(나눈 표시). 7곳 모두 확답(라인플로우 12-09)",
       "brands": [
         {
           "participantId": "xpt_hevggc74mxcz9x2o",
@@ -131,8 +131,8 @@
           "participantId": "xpt_z3n0bbkymxcz9x2o",
           "name": "라인플로우",
           "slideNo": 3,
-          "confirm": "sent",
-          "note": "12-09 16:42 고친 장(사진 위로) 다시 보냄, 확답 기록 없음"
+          "confirm": "confirmed",
+          "note": "12-09 16:4x 고친 장(사진 위로) 확답(연락 보드 12-09 기록)"
         },
         {
           "participantId": "xpt_n4myw57pmxcz9x2o",
@@ -171,7 +171,7 @@
       "title": "연말 식탁과 한 잔",
       "status": "brand_review",
       "slideCount": 10,
-      "note": "원고 ep0405-cards-final.md, ep0405-caption-a.txt. 로우커피스탠드 고친 장 확답 기다림",
+      "note": "원고 ep0405-cards-final.md, ep0405-caption-a.txt. 8곳 모두 확답(로우커피스탠드 12-15 기준)",
       "brands": [
         {
           "participantId": "xpt_f4juf1f8mxcz9x2n",
@@ -220,17 +220,19 @@
           "participantId": "xpt_w0q9pswtmxcz9x2o",
           "name": "로우커피스탠드",
           "slideNo": 9,
-          "confirm": "sent",
-          "note": "fix-queue 7 고친 장(매장 사진) 12-11 보냄, 확답 기다림"
+          "confirm": "confirmed",
+          "note": "fix-queue 7 고친 장(매장 사진) 12-11 12:19 읽음, 12-15 기준으로 확답 처리"
         }
       ]
     },
     {
       "no": 5,
       "title": "연말 선물 고르기 좋은 브랜드",
-      "status": "brand_review",
+      "status": "posted",
       "slideCount": 9,
       "note": "원고 ep0405-cards-final.md, ep0405-caption-b.txt. 7곳 모두 확답",
+      "postedAt": "2026-12-15T10:07:00+09:00",
+      "permalink": "https://www.instagram.com/p/Dg8z5FEIzm1/",
       "brands": [
         {
           "participantId": "xpt_5c24c7wtmxcz9x2o",
@@ -280,9 +282,11 @@
     {
       "no": 6,
       "title": "가구",
-      "status": "brand_review",
+      "status": "posted",
       "slideCount": 10,
       "note": "원고 ep0607-cards-final.md, ep0607-caption-a.txt. 8곳 모두 확답(토크래프트 12-13)",
+      "postedAt": "2026-12-15T14:35:00+09:00",
+      "permalink": "https://www.instagram.com/p/Dg9SqJzI88O/",
       "brands": [
         {
           "participantId": "xpt_nh5v9dcxmxcz9x2o",
@@ -397,7 +401,7 @@
       "title": "향과 꽃과 화병",
       "status": "brand_review",
       "slideCount": 9,
-      "note": "원고 ep0809-cards-final.md, ep0809-caption-a.txt. 샌더스 고친 장 확답 기다림",
+      "note": "원고 ep0809-cards-final.md, ep0809-caption-a.txt. 7곳 모두 확답(샌더스 12-15)",
       "brands": [
         {
           "participantId": "xpt_g114ijfrmxcz9x2o",
@@ -427,8 +431,8 @@
           "participantId": "xpt_nr1se2q9mxcz9x2o",
           "name": "샌더스",
           "slideNo": 6,
-          "confirm": "sent",
-          "note": "fix-queue 14 고친 장(제품 이름표) 12-11 보냄, 확답 기다림"
+          "confirm": "confirmed",
+          "note": "12-14 15:06 고친 장 12-15 11:10 DM으로 확답"
         },
         {
           "participantId": "xpt_ojipi52emxcz9x2o",
@@ -450,7 +454,7 @@
       "title": "집 꾸밈 오브제",
       "status": "brand_review",
       "slideCount": 10,
-      "note": "원고 ep0809-cards-final.md, ep0809-caption-b.txt. 스토프 나겔X아세르 확답 기다림",
+      "note": "원고 ep0809-cards-final.md, ep0809-caption-b.txt. 8곳 모두 확답(스토프 나겔X아세르 12-15 기준)",
       "brands": [
         {
           "participantId": "xpt_ovodihi2mxcz9x2o",
@@ -501,8 +505,8 @@
           "participantId": "xpt_63rjcdb4mxcz9x2o",
           "name": "스토프 나겔X아세르",
           "slideNo": 9,
-          "confirm": "sent",
-          "note": "12-09 19:33 미리보기 보냄, 확답 기록 없음"
+          "confirm": "confirmed",
+          "note": "12-09 19:33 미리보기 읽음, 12-15 기준으로 확답 처리"
         }
       ]
     },
@@ -647,6 +651,76 @@
           "participantId": "xpt_l9f2wp3lmxcz9x2o",
           "name": "윤현빈",
           "confirm": "confirmed"
+        }
+      ]
+    },
+    {
+      "no": 16,
+      "title": "모이는 대로(16편, 확답 순)",
+      "status": "making",
+      "note": "12-16 Aside 넘김(aside-request-1216-handoff.md B). 13~15편은 Figma와 export에서 이미 찬 편이라 새 편으로 엶. 확답 순 5곳 + 먼저 보낸 이승석우드워커스(답 기다림). 표지, 마지막 장, 캡션, 올릴 시각은 아직",
+      "brands": [
+        {
+          "participantId": null,
+          "name": "오이오호이",
+          "confirm": "confirmed",
+          "note": "부스 DD104. 12-15 11:35 확답(부스 맞음). 장 hometabledeco-2026-11/preview/오이오호이.jpg"
+        },
+        {
+          "participantId": null,
+          "name": "소르나",
+          "confirm": "confirmed",
+          "note": "부스 DI155(장 값. 1215 요청엔 공식 목록 DI153). 12-15 12:01 확답. 장 hometabledeco-2026-11/preview/소르나.jpg"
+        },
+        {
+          "participantId": null,
+          "name": "보스카",
+          "confirm": "confirmed",
+          "note": "부스 DD133. 12-15 14:25 확답(부스 맞음). 장 hometabledeco-2026-11/preview/보스카.jpg"
+        },
+        {
+          "participantId": null,
+          "name": "에이치엘디와이에스",
+          "confirm": "confirmed",
+          "note": "카드 이름 hldys(4개 브랜드 한 장). 부스 CI101. 12-15 17:47 확답. 장 hometabledeco-2026-11/preview/에이치엘디와이에스.jpg"
+        },
+        {
+          "participantId": null,
+          "name": "진세실",
+          "confirm": "confirmed",
+          "note": "부스 DG130(장 값). 12-15 18:15 메일 확답. 장 hometabledeco-2026-11/preview/진세실.jpg"
+        },
+        {
+          "participantId": null,
+          "name": "이승석우드워커스",
+          "confirm": "sent",
+          "note": "부스 CF141. 12-15 10:20 메일 보냄, 답 기다림. 장 hometabledeco-2026-11/preview/이승석우드워커스.jpg"
+        }
+      ]
+    },
+    {
+      "no": 17,
+      "title": "모이는 대로(17편, 쌓는 중)",
+      "status": "making",
+      "note": "12-16 Aside 넘김(aside-request-1216-handoff.md B). 답 기다리는 3곳. 6곳이 차면 닫음. 표지, 마지막 장, 캡션, 올릴 시각은 아직",
+      "brands": [
+        {
+          "participantId": null,
+          "name": "위키노",
+          "confirm": "sent",
+          "note": "부스 CC130. 12-15 14:17 메일 보냄, 답 기다림. 장 hometabledeco-2026-11/preview/위키노.jpg"
+        },
+        {
+          "participantId": null,
+          "name": "비믹스",
+          "confirm": "sent",
+          "note": "부스 CF140(브랜드가 알려 준 값). 12-15 18:53 메일 보냄, 답 기다림. 유링조명 포터블 신제품이 사진에 있는지도 물음. 장 hometabledeco-2026-11/preview/비믹스.jpg"
+        },
+        {
+          "participantId": null,
+          "name": "디앤엠우드워킹",
+          "confirm": "sent",
+          "note": "부스 모름(장엔 브랜드 이름만). 12-16 10:00 DM 보낼 예정, 부스 번호 물음. 장 hometabledeco-2026-11/preview/디앤엠우드워킹.jpg"
         }
       ]
     }
