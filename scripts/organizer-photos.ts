@@ -9,6 +9,8 @@
  *   1. 운영 백업: 대상 부스의 지금 images를 data/intake/_backup/에 뜬다(드라이런도 뜬다)
  *   2. --apply일 때만: 이미 있는 공개 버킷(manifest.bucket)에 올린다(내용 해시 열쇠, 덮지 않음). 버킷이 없으면 멈춘다(만들지 않음)
  *   3. --apply일 때만: 쓰기 직전에 부스를 다시 읽어 아직 비어 있을 때만 booth.images를 쓴다(change_log에 남음)
+ * 대표 브랜드에 브랜드가 보내 준 사진(사람이 확인한 photos 칸, scripts/brand-received.ts가 씀)이 있는 부스는 채우지 않는다.
+ * 받은 자료가 있으면 brand-received를 먼저 돌린다(2026-12-16 Ted 결정).
  *
  * 브랜드 사진 칸과 허락(participant_permission), VOC는 쓰지 않는다. 계획 규칙은 lib/booth/organizer-photos.ts.
  * `.env`는 이 체크아웃, 없으면 본 체크아웃에서 읽는다. 값은 출력하지 않는다.
@@ -75,7 +77,19 @@ if (!exhibitionId) {
 const booths = await repo.listBoothsFull(exhibitionId);
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const publicUrl = (key: string) => `${supabaseUrl.replace(/\/$/, "")}/storage/v1/object/public/${manifest.bucket}/${key}`;
-const plans = planOrganizerPhotos({ manifest: checked, booths, publicUrl });
+
+// 대표 브랜드에 브랜드가 보내 준 사진(사람이 확인한 photos 칸)이 있는 부스. 부스 화면이 고르는 규칙(lib/brands/booth-photos.ts)과 같다.
+// 조회가 실패하면 멈춘다 — 모르는 채로 채우면 주최 측 사진이 브랜드 사진 뒤에 섞인다.
+const { brandPhotoPaths } = await import("@/lib/brands/booth-photos");
+async function boothsWithBrandPhotos(ids: string[]): Promise<Set<string>> {
+  const links = await repo.listPrimaryBrandLinks(ids);
+  const linked = Object.values(links);
+  if (linked.length === 0) return new Set();
+  const { photos } = await repo.listBrandPhotoSources(linked);
+  return new Set(Object.entries(links).filter(([, l]) => brandPhotoPaths(photos[l.exhibitorId]).length > 0).map(([id]) => id));
+}
+const brandPhotoBoothIds = await boothsWithBrandPhotos(booths.map((b) => b.id));
+const plans = planOrganizerPhotos({ manifest: checked, booths, publicUrl, brandPhotoBoothIds });
 
 // 1. 백업(읽기만, gitignore 폴더)
 const at = new Date().toISOString().replace(/[:.]/g, "-");
@@ -94,10 +108,11 @@ const listed = new Set(manifest.booths.map((b) => b.code));
 console.log(`행사 ${manifest.exhibitionSlug}(${exhibitionId}), 버킷 ${manifest.bucket}/${manifest.prefix}, ${apply ? "적용" : "드라이런(쓰지 않음)"}`);
 console.log(`운영 참가 부스 ${exhibitorBooths.length}곳, manifest ${manifest.booths.length}곳`);
 console.log(
-  `채움 ${count("fill")}곳(사진 ${plans.reduce((a, p) => a + p.uploads.length, 0)}장), 이미 사진 있음 ${count("has-images")}, 사진 없음 ${count("no-photos")}, ` +
+  `채움 ${count("fill")}곳(사진 ${plans.reduce((a, p) => a + p.uploads.length, 0)}장), 이미 사진 있음 ${count("has-images")}, 브랜드 사진 있음 ${count("has-brand-photos")}, 사진 없음 ${count("no-photos")}, ` +
     `운영에 없는 번호 ${count("no-booth")}, 시설 ${count("facility")}, 디스크 오류 ${badDisk.size}`,
 );
 for (const p of plans.filter((x) => x.action === "has-images")) console.log(`  · 건너뜀 ${p.code} ${p.name}: 이미 사진 ${p.existing}장`);
+for (const p of plans.filter((x) => x.action === "has-brand-photos")) console.log(`  · 건너뜀 ${p.code} ${p.name}: 브랜드가 보내 준 사진 있음`);
 for (const p of plans.filter((x) => x.action === "no-booth" || x.action === "no-photos")) console.log(`  · 건너뜀 ${p.code}: ${p.action}`);
 for (const [code, why] of badDisk) console.log(`  ✗ ${code}: ${why}`);
 const notListed = exhibitorBooths.filter((b) => !listed.has(b.code ?? ""));
@@ -138,9 +153,9 @@ for (const p of plans) {
   }
   // 쓰기 직전에 다시 읽는다 — 계획 뒤에 관리자나 인입이 사진을 넣었으면 덮지 않는다.
   const now = await repo.getBoothDetail(p.boothId);
-  if (!now || now.booth.images.some((s) => s.trim() !== "")) {
+  if (!now || now.booth.images.some((s) => s.trim() !== "") || (await boothsWithBrandPhotos([p.boothId])).size > 0) {
     raced++;
-    console.log(`  · ${p.code}: 그사이 사진이 생겨 건너뜀`);
+    console.log(`  · ${p.code}: 그사이 부스 사진이나 브랜드 사진이 생겨 건너뜀`);
     continue;
   }
   const wrote = await repo.updateBooth(p.boothId, { images: p.images }, { source: "organizer-photos", actor, reason: `${manifest.source} ${checked.booths.find((b) => b.code === p.code)?.sourceUrl ?? ""}`.trim() });
