@@ -7,8 +7,8 @@ import { planIntake } from "@/lib/intake/plan";
 import { planExhibitionFromRepository } from "@/lib/intake/exhibition-file";
 import { planFromRepository, runCarryover } from "@/lib/exhibitor/service";
 import { applyLinkPlan } from "@/lib/brands/jobs";
-import type { IntakePlan } from "@/lib/intake/plan";
-import type { AuditContext } from "@/lib/audit/diff";
+import { applyIntakePlan } from "@/lib/intake/apply-booths";
+import { budgetUntil, INTAKE_APPLY_BUDGET_MS } from "@/lib/intake/apply-budget";
 
 /**
  * 전시 인입 — 정규형 파일 하나로 부스와 저작 정보를 넣는다.
@@ -22,8 +22,18 @@ import type { AuditContext } from "@/lib/audit/diff";
  * 행사 행 파일(`data/exhibitions/*.json`, exhibition.v1)이면 행사 행 하나를 만든다. 같은 slug가 이미 있으면
  * 미리보기에 "이미 있어요"를 보이고 적용을 막는다 — 덮어쓰지 않는다(lib/intake/exhibition-file.ts,
  * docs/decisions/2026-11-22_행사-행-인입.md).
+ *
+ * 적용은 시간 예산(lib/intake/apply-budget.ts) 안에서 묶음으로 쓰고, 다 못 쓰면 남은 수를 돌려준다
+ * (부스 `applied.remaining`, 브랜드 `applied.remainingFields`, 부스 뒤처리 `followupsPending`).
+ * 화면은 그게 0이 될 때까지 같은 파일로 다시 부른다. 계획은 부를 때마다 다시 세우니 이어서 적용해도
+ * 이미 쓴 것을 다시 쓰지 않는다(docs/decisions/2026-12-16_인입-적용-나눠-쓰기.md).
  */
+// 다른 라우트(cron, slack)와 같은 60초. 값은 lib/intake/apply-budget.ts의 INTAKE_MAX_DURATION_S와 맞춘다
+// (Next는 이 export를 정적으로 읽어서 상수를 가져다 쓸 수 없다).
+export const maxDuration = 60;
+
 export async function POST(req: Request) {
+  const budget = budgetUntil(Date.now() + INTAKE_APPLY_BUDGET_MS);
   const denied = await requireAdmin("read");
   if (denied) return denied;
 
@@ -51,11 +61,16 @@ export async function POST(req: Request) {
     const planned = await planBrandsFromRepository(repo, anyFile);
     if (!planned.ok) return notFound(planned.message);
     if (!apply) return ok({ kind: "brands", plan: planned.plan, applied: null });
-    const applied = await applyBrandsPlan(repo, planned.plan, {
-      source: "intake",
-      actor: await getUserId(),
-      reason: `브랜드 인입 ${anyFile.exhibitionSlug ?? anyFile.source.url}`,
-    });
+    const applied = await applyBrandsPlan(
+      repo,
+      planned.plan,
+      {
+        source: "intake",
+        actor: await getUserId(),
+        reason: `브랜드 인입 ${anyFile.exhibitionSlug ?? anyFile.source.url}`,
+      },
+      budget,
+    );
     return ok({ kind: "brands", plan: planned.plan, applied });
   }
   const file = anyFile;
@@ -86,7 +101,14 @@ export async function POST(req: Request) {
     actor: await getUserId(),
     reason: `인입 ${file.exhibitionSlug}${overwrite ? " (충돌 덮어쓰기)" : ""}`,
   };
-  const applied = await applyPlan(repo, exhibitionId, plan, audit);
+  const applied = await applyIntakePlan(repo, exhibitionId, plan, audit, budget);
+  // 부스가 다 들어가기 전에는 뒤처리를 미룬다 — 남은 부스가 들어간 뒤 한 번만 돌면 된다. 이번에 부스를 썼고
+  // 예산이 다 됐으면 뒤처리도 다음 호출로 미룬다(계획이 비어 있으니 다음 호출은 뒤처리만 하고, 그때는 미루지 않는다).
+  // 다시 돌려도 같은 결과다(planFromRepository는 아직 안 이은 부스만, runCarryover는 빈 칸만).
+  const wrote = applied.createdBooths + applied.filledBooths + applied.createdHalls + applied.createdCategories > 0;
+  if (applied.remaining > 0 || (wrote && budget.exhausted())) {
+    return ok({ kind: "booths", plan, applied, exhibitors: null, followupsPending: true });
+  }
   // 새 부스를 참가사(행사를 넘는 브랜드)에 잇고, 이미 아는 브랜드면 지난 회차 정보를
   // 이월 초안으로 넣는다 — 사람이 따로 돌리지 않아도 인입 한 번에 끝나야 한다
   // (설계 2026-10-02 §5). 실패해도 부스 인입은 이미 끝났으니 결과에만 적는다.
@@ -101,120 +123,5 @@ export async function POST(req: Request) {
   } catch (e) {
     exhibitors = { error: e instanceof Error ? e.message : String(e) };
   }
-  return ok({ kind: "booths", plan, applied, exhibitors });
-}
-
-interface ApplyResult {
-  createdBooths: number;
-  filledBooths: number;
-  createdHalls: number;
-  createdCategories: number;
-  failures: { code: string; message: string }[];
-}
-
-/**
- * 부스 단위로 진행하고 실패한 것만 모아서 돌려준다. 900부스 중 3개 때문에 전부
- * 막히면 도구로서 쓸모가 없다. 홀·카테고리는 부스보다 먼저 — 부스가 그 id를
- * 참조하므로 여기서 실패하면 그 이름을 쓰는 부스는 다 같이 실패한다.
- */
-async function applyPlan(
-  repo: Awaited<ReturnType<typeof getRepository>>,
-  exhibitionId: string,
-  plan: IntakePlan,
-  audit: AuditContext,
-): Promise<ApplyResult> {
-  const result: ApplyResult = {
-    createdBooths: 0,
-    filledBooths: 0,
-    createdHalls: 0,
-    createdCategories: 0,
-    failures: [],
-  };
-
-  const [halls, categories] = await Promise.all([
-    repo.listHalls(exhibitionId),
-    repo.listCategories(exhibitionId),
-  ]);
-  const hallIdByName = new Map(halls.map((h) => [h.name, h.id]));
-  // 분류는 slug로만 찾는다. 이름으로 찾으면 다른 박람회의 같은 이름 분류에 붙는다(2026-12-08 버그).
-  const categoryIdBySlug = new Map(categories.map((c) => [c.slug, c.id]));
-
-  for (const name of plan.newHalls) {
-    try {
-      const hall = await repo.createHall(exhibitionId, name);
-      hallIdByName.set(name, hall.id);
-      result.createdHalls += 1;
-    } catch (e) {
-      result.failures.push({ code: `hall:${name}`, message: msg(e) });
-    }
-  }
-  for (const { slug, name, color } of plan.newCategories) {
-    try {
-      const category = await repo.createCategory({ slug, name, color });
-      categoryIdBySlug.set(slug, category.id);
-      result.createdCategories += 1;
-    } catch (e) {
-      result.failures.push({ code: `category:${name}`, message: msg(e) });
-    }
-  }
-
-  for (const c of plan.creates) {
-    const hallId = hallIdByName.get(c.hallName);
-    const categoryId = categoryIdBySlug.get(c.categorySlug);
-    if (!hallId || !categoryId) {
-      result.failures.push({
-        code: c.code,
-        message: `홀과 카테고리가 준비되지 않았어요 (${c.hallName} / ${c.categoryName}, ${c.categorySlug})`,
-      });
-      continue;
-    }
-    try {
-      const booth = await repo.createBooth({
-        exhibitionId,
-        hallId,
-        categoryId,
-        code: c.code,
-        kind: c.kind,
-        name: c.name,
-        company: c.company,
-        description: c.description,
-        longDescription: c.longDescription,
-        images: c.images,
-        logoUrl: c.logoUrl,
-        instagramUrl: c.instagramUrl,
-        websiteUrl: c.websiteUrl,
-        tags: c.tags,
-        aliases: c.aliases,
-        x: c.x,
-        y: c.y,
-        popularity: 50,
-      });
-      if (c.enrichment) {
-        await repo.upsertBoothEnrichment(booth.id, c.enrichment, audit);
-      }
-      result.createdBooths += 1;
-    } catch (e) {
-      result.failures.push({ code: c.code, message: msg(e) });
-    }
-  }
-
-  for (const f of plan.fills) {
-    try {
-      if (Object.keys(f.boothPatch).length > 0) {
-        await repo.updateBooth(f.boothId, f.boothPatch, audit);
-      }
-      if (f.enrichment) {
-        await repo.upsertBoothEnrichment(f.boothId, f.enrichment, audit);
-      }
-      result.filledBooths += 1;
-    } catch (e) {
-      result.failures.push({ code: f.code, message: msg(e) });
-    }
-  }
-
-  return result;
-}
-
-function msg(e: unknown): string {
-  return e instanceof Error ? e.message : String(e);
+  return ok({ kind: "booths", plan, applied, exhibitors, followupsPending: false });
 }

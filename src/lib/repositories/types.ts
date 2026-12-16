@@ -231,6 +231,9 @@ export interface Repository {
   listBoothsFull(exhibitionId: string): Promise<Booth[]>;
   getBoothDetail(id: string): Promise<BoothDetail | null>;
   createBooth(input: BoothInput): Promise<Booth>;
+  /** 부스 여러 곳을 한 번에 만든다(인입 적용). 넘긴 순서대로 돌려준다. 묶음 하나가 실패하면 그 묶음은
+   *  아무것도 안 쓰고 던진다 — 호출부가 한 곳씩 다시 시도해 실패한 부스만 가린다. */
+  createBooths(inputs: BoothInput[]): Promise<Booth[]>;
   updateBooth(
     id: string,
     input: Partial<BoothInput>,
@@ -331,6 +334,17 @@ export interface Repository {
     status: ProfileFieldStatus;
     actor: string | null;
   }): Promise<ProfileField | null>;
+  /** upsertProfileField를 여러 칸 한 번에(인입 적용). 결과는 넘긴 순서대로이고, 브랜드나 출전이 없는 칸은 null. */
+  upsertProfileFields(
+    inputs: {
+      subject: ProfileSubject;
+      field: string;
+      value: unknown;
+      sources: string[];
+      status: ProfileFieldStatus;
+      actor: string | null;
+    }[],
+  ): Promise<(ProfileField | null)[]>;
   /**
    * 조건부 쓰기(compare-and-set). 워커처럼 읽고 → 오래 걸리는 일(LLM) → 쓰는 쪽이 쓴다.
    * `expected`는 읽을 때 본 그 칸의 상태와 updated_at이다(행이 없었으면 null).
@@ -582,6 +596,8 @@ export interface Repository {
    *  900부스 인입이 이력 한 줄 때문에 통째로 멈추면 도구로서 못 쓴다. 대신
    *  실패는 반드시 에러 로그로 남는다. */
   recordChange(entry: ChangeEntry): Promise<void>;
+  /** recordChange를 여러 줄 한 번에. 실패해도 던지지 않고 로그를 남기는 것도 같다. */
+  recordChanges(entries: ChangeEntry[]): Promise<void>;
   /** 이력 조회. id, entity, entityId, scopeId로 좁힌다. */
   listChanges(opts?: {
     id?: string;
@@ -618,6 +634,10 @@ export interface Repository {
     /** 누가·어디서 바꿨나. 없으면 이력이 안 남는다 — 호출부가 출처를 밝히게 한다. */
     audit?: AuditContext,
   ): Promise<void>;
+  /** 방금 만든 부스들의 저작 정보를 한 번에 넣는다(인입 적용). 저작 정보 줄이 아직 없는 부스만 넘긴다 —
+   *  이미 있으면 그 묶음이 실패한다. 이력은 남기지 않는다(호출부가 recordChanges로 한 번에 남긴다).
+   *  undefined 칸은 upsertBoothEnrichment처럼 페이로드에서 뺀다. */
+  insertBoothEnrichments(items: { boothId: string; input: BoothEnrichmentPatch }[]): Promise<void>;
   deleteBooth(id: string): Promise<boolean>;
 
   // categories / halls

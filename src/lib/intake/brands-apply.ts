@@ -6,7 +6,7 @@
  * 누가 칸을 채웠으면 그 칸은 건너뛴다).
  */
 import type { Repository } from "@/lib/repositories/types";
-import type { AuditContext } from "@/lib/audit/diff";
+import type { AuditContext, ChangeEntry } from "@/lib/audit/diff";
 import { diffFields } from "@/lib/audit/diff";
 import { AUDIT_SPECS } from "@/lib/audit/entities";
 import { existingExhibitors } from "@/lib/exhibitor/service";
@@ -14,6 +14,7 @@ import { candidateKeys } from "@/lib/exhibitor/plan";
 import { diffGraph, enqueueBrandDrafts, markStaleForNewAppearance } from "@/lib/brands/jobs";
 import { existingTargets, planBrands, type BrandsPlan } from "./brands-plan";
 import type { BrandsFile } from "./brands-schema";
+import { chunks, NO_BUDGET, type ApplyBudget } from "./apply-budget";
 
 /** 사람이 아닌 경로로 칸을 썼다는 표시. 관리자가 적용했으면 그 사람 id가 앞선다. */
 export const BRANDS_INTAKE_ACTOR = "system:brands-intake";
@@ -65,9 +66,22 @@ export interface BrandsApplyResult {
   staled: number;
   enqueued: { jobIds: string[]; brands: number };
   failures: { key: string; message: string }[];
+  /** 시간 예산이 다 돼 이번에 쓰지 않은 칸 수. 0이면 계획을 끝까지 돌았다. 다시 적용하면 남은 칸만 쓴다. */
+  remainingFields: number;
 }
 
-export async function applyBrandsPlan(repo: Repository, plan: BrandsPlan, audit: AuditContext): Promise<BrandsApplyResult> {
+/**
+ * 쓰기는 묶음으로 한다. 예전엔 이력 한 줄, 칸 하나마다 왕복을 기다려(브랜드 290곳, 칸 590개면 2천 번이 넘는다)
+ * 함수 시간 상한에 닿았고, 화면은 언제 끝났는지 몰랐다(2026-12-16). 칸 쓰기는 예산(apply-budget.ts)이 다 되면
+ * 새 묶음을 시작하지 않고 `remainingFields`로 남은 수를 돌려준다. 브랜드와 참가 사실, 그 이력, 새 출전 뒤처리는
+ * 예산과 상관없이 이번에 끝낸다 — 다음 적용에서는 그것들이 "이미 있음"이라 다시 잡히지 않는다.
+ */
+export async function applyBrandsPlan(
+  repo: Repository,
+  plan: BrandsPlan,
+  audit: AuditContext,
+  budget: ApplyBudget = NO_BUDGET,
+): Promise<BrandsApplyResult> {
   const result: BrandsApplyResult = {
     createdBrands: 0,
     createdParticipants: 0,
@@ -76,6 +90,7 @@ export async function applyBrandsPlan(repo: Repository, plan: BrandsPlan, audit:
     staled: 0,
     enqueued: { jobIds: [], brands: 0 },
     failures: [],
+    remainingFields: 0,
   };
   const before = await repo.loadExhibitorGraph();
 
@@ -96,11 +111,12 @@ export async function applyBrandsPlan(repo: Repository, plan: BrandsPlan, audit:
   }
   const resolve = (r: BrandsPlan["fields"][number]["target"]) => ("existing" in r ? r.existing : ids.exhibitors[r.new]);
 
-  // 변경 이력 — intake.v1과 같은 원장(change_log, source "intake").
+  // 변경 이력 — intake.v1과 같은 원장(change_log, source "intake"). 한 번에 적재한다.
+  const changes: ChangeEntry[] = [];
   for (const e of xp.exhibitors) {
     const id = ids.exhibitors[e.key];
     if (!id) continue;
-    await repo.recordChange({
+    changes.push({
       entity: "exhibitor",
       entityId: id,
       scopeId: plan.exhibitionId,
@@ -123,7 +139,7 @@ export async function applyBrandsPlan(repo: Repository, plan: BrandsPlan, audit:
     const id = ids.participants[p.key];
     const exhibitorId = "existing" in p.exhibitorRef ? p.exhibitorRef.existing : ids.exhibitors[p.exhibitorRef.new];
     if (!id) continue;
-    await repo.recordChange({
+    changes.push({
       entity: "exhibition_participant",
       entityId: id,
       scopeId: p.exhibitionId,
@@ -143,46 +159,32 @@ export async function applyBrandsPlan(repo: Repository, plan: BrandsPlan, audit:
     });
   }
 
+  await repo.recordChanges(changes);
+
   // 2) 프로필 칸 — 쓰기 직전에 한 번 더 비었는지 본다.
   const targets = [...new Set(plan.fields.map((f) => resolve(f.target)).filter((x): x is string => !!x))];
   const now = targets.length ? await repo.listProfileFields({ exhibitorIds: targets }) : [];
   const has = new Set(now.map((f) => `${f.exhibitorId}|${f.field}`));
+  const todo: { f: BrandsPlan["fields"][number]; exhibitorId: string }[] = [];
   for (const f of plan.fields) {
     const exhibitorId = resolve(f.target);
     if (!exhibitorId) {
       result.failures.push({ key: f.brandKey, message: `${f.field}: 브랜드가 만들어지지 않아 건너뛰어요` });
       continue;
     }
-    if (has.has(`${exhibitorId}|${f.field}`)) continue;
-    try {
-      const saved = await repo.upsertProfileField({
-        subject: { exhibitorId },
-        field: f.field,
-        value: f.value,
-        sources: f.sources,
-        status: f.status,
-        actor: audit.actor ?? BRANDS_INTAKE_ACTOR,
-      });
-      if (!saved) {
-        result.failures.push({ key: f.brandKey, message: `${f.field}: 브랜드를 찾을 수 없어요` });
-        continue;
-      }
-      has.add(`${exhibitorId}|${f.field}`);
-      result.filledFields++;
-      await repo.recordChange({
-        entity: "brand_profile_field",
-        entityId: saved.id,
-        scopeId: exhibitorId,
-        ...audit,
-        fieldDiffs: diffFields(
-          null,
-          { value: saved.value, status: saved.status, sources: saved.sources },
-          AUDIT_SPECS.brand_profile_field.fields,
-        ),
-      });
-    } catch (e) {
-      result.failures.push({ key: f.brandKey, message: `${f.field}: ${msg(e)}` });
+    const k = `${exhibitorId}|${f.field}`;
+    if (has.has(k)) continue;
+    has.add(k); // 파일 안에서 같은 칸이 두 번 나오면 처음 것만
+    todo.push({ f, exhibitorId });
+  }
+  const fieldChunks = chunks(todo);
+  for (let i = 0; i < fieldChunks.length; i++) {
+    // 한 번 부를 때 묶음 하나는 반드시 쓴다 — 계획을 세우는 데만 예산을 다 써도 다음 적용이 앞으로 간다.
+    if (i > 0 && budget.exhausted()) {
+      result.remainingFields = fieldChunks.slice(i).reduce((n, c) => n + c.length, 0);
+      break;
     }
+    await writeFieldChunk(repo, fieldChunks[i], audit, result);
   }
 
   // 3) 새 출전이 이어진 기존 브랜드 — 부스 인입(applyLinkPlan)과 같은 뒤처리.
@@ -200,6 +202,53 @@ export async function applyBrandsPlan(repo: Repository, plan: BrandsPlan, audit:
     result.failures.push({ key: "followups", message: msg(e) });
   }
   return result;
+}
+
+type FieldTodo = { f: BrandsPlan["fields"][number]; exhibitorId: string };
+
+/** 칸 묶음을 한 번에 쓰고 이력도 한 번에 남긴다. 묶음이 실패하면 한 칸씩 다시 써서 실패한 칸만 가린다. */
+async function writeFieldChunk(repo: Repository, chunk: FieldTodo[], audit: AuditContext, result: BrandsApplyResult) {
+  const input = (t: FieldTodo) => ({
+    subject: { exhibitorId: t.exhibitorId },
+    field: t.f.field,
+    value: t.f.value,
+    sources: t.f.sources,
+    status: t.f.status,
+    actor: audit.actor ?? BRANDS_INTAKE_ACTOR,
+  });
+  let saved: Awaited<ReturnType<Repository["upsertProfileFields"]>>;
+  const thrown = new Set<number>();
+  try {
+    saved = await repo.upsertProfileFields(chunk.map(input));
+  } catch {
+    saved = [];
+    for (const [i, t] of chunk.entries()) {
+      try {
+        saved.push(await repo.upsertProfileField(input(t)));
+      } catch (e) {
+        saved.push(null);
+        thrown.add(i);
+        result.failures.push({ key: t.f.brandKey, message: `${t.f.field}: ${msg(e)}` });
+      }
+    }
+  }
+  const changes: ChangeEntry[] = [];
+  chunk.forEach((t, i) => {
+    const row = saved[i];
+    if (!row) {
+      if (!thrown.has(i)) result.failures.push({ key: t.f.brandKey, message: `${t.f.field}: 브랜드를 찾을 수 없어요` });
+      return;
+    }
+    result.filledFields++;
+    changes.push({
+      entity: "brand_profile_field",
+      entityId: row.id,
+      scopeId: t.exhibitorId,
+      ...audit,
+      fieldDiffs: diffFields(null, { value: row.value, status: row.status, sources: row.sources }, AUDIT_SPECS.brand_profile_field.fields),
+    });
+  });
+  await repo.recordChanges(changes);
 }
 
 function msg(e: unknown): string {

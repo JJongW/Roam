@@ -110,6 +110,9 @@ export function BrandsIntakePreview({
             적용했어요. 새 브랜드 {applied.createdBrands}, 참가 사실 {applied.createdParticipants}, 채운 칸 {applied.filledFields}, 연결
             확인 {applied.createdCandidates ?? 0}
           </p>
+          {(applied.remainingFields ?? 0) > 0 && (
+            <p className="text-sm text-warning">칸 {applied.remainingFields}개가 아직 남았어요. 적용을 다시 눌러 이어서 적용해요</p>
+          )}
           {(applied.staled > 0 || applied.enqueued.brands > 0) && (
             <p className="text-sm text-muted-foreground">
               새 출전이 이어진 기존 브랜드: 다시 볼 칸 {applied.staled}개, 초안 잡 {applied.enqueued.brands}곳
