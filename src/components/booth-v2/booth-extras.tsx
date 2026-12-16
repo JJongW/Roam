@@ -148,7 +148,7 @@ export function AppearancesSection({ items }: { items: Appearance[] }) {
   );
 }
 
-/** 한 부스 자리에 함께 들어온 브랜드 이름(주최 목록 원문). */
+/** 한 부스 자리에 함께 들어온 브랜드 이름. booth.aliases를 그대로 넘기지 말고 coExhibitorNames로 거른 것을 넘긴다. */
 export function AliasesSection({ names }: { names?: string[] }) {
   if (!names?.length) return null;
   return (

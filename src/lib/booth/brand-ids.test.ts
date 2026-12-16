@@ -26,6 +26,17 @@ describe("withBrandIds", () => {
     expect(out[1]).toEqual({ id: "b2" });
   });
 
+  it("brandNames는 부를 때만 붙고 API 기본 응답에는 없다", async () => {
+    const g = graph();
+    g.exhibitors.push({ id: "ex9", canonicalName: "오수빈 (폴스킨터)", aliases: ["Subeen Oh (Polskinter)"] });
+    g.participants.push({ id: "pt9", exhibitorId: "ex9", exhibitionId: "e", displayName: "오수빈 (폴스킨터)" });
+    g.assignments.push({ boothId: "b9", participantId: "pt9", role: "primary" });
+    const [plain] = await withBrandIds(repo, [{ id: "b9" }]);
+    expect(plain).not.toHaveProperty("brandNames");
+    const [withNames] = await withBrandIds(repo, [{ id: "b9" }], { brandNames: true });
+    expect(withNames.brandNames).toEqual(["Subeen Oh (Polskinter)", "오수빈 (폴스킨터)"]);
+  });
+
   it("조회가 실패해도 부스는 그대로 돌려준다", async () => {
     const broken = { listPrimaryBrandLinks: async () => { throw new Error("x"); } };
     const out = await withBrandIds(broken as never, [{ id: "b1" }]);

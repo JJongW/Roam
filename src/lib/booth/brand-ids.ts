@@ -16,11 +16,14 @@ export type BoothBrandIds = {
   /** 브랜드(exhibitor) 이름. 배정은 있는데 이름을 못 읽으면 null — 앱은 부스 이름으로 물러선다
    *  (2026-11-19 상세 UI 19-A1, 2026-12-13 목록). */
   exhibitorName?: string | null;
+  /** 같은 브랜드의 다른 이름. `{ brandNames: true }`로 부를 때만 붙는다 — 부스 API 응답에는 싣지 않는다. */
+  brandNames?: string[];
 };
 
 export async function withBrandIds<T extends { id: string }>(
   repo: Repository,
   booths: T[],
+  opts?: { brandNames?: boolean },
 ): Promise<(T & BoothBrandIds)[]> {
   if (booths.length === 0) return booths;
   let links: Awaited<ReturnType<Repository["listPrimaryBrandLinks"]>>;
@@ -37,6 +40,7 @@ export async function withBrandIds<T extends { id: string }>(
       exhibitorId: l.exhibitorId,
       participantId: l.participantId,
       exhibitorName: l.exhibitorName?.trim() || null,
+      ...(opts?.brandNames && l.brandNames?.length ? { brandNames: l.brandNames } : {}),
     };
   });
 }
