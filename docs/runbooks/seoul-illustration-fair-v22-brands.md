@@ -11,12 +11,13 @@ _Ted 결정(11-20): "브랜드 먼저 넣어". 부스와 배치도는 공개되�
 | 파일 | 내용 |
 |---|---|
 | `data/exhibitions/seoul-illustration-fair-v22.json` | 행사 행 본문(`POST /api/exhibitions`). `mapWidth`, `mapHeight`는 V.21 C홀 도면 값(임시) |
-| `data/brands/seoul-illustration-fair-v22.json` | brands.v1 964곳(12-13 #208 판정으로 다시 만듦). 새 참가 561, V.21과 같은 작가 400(인스타, 웹, 소개를 이어 적음), 같은 이름이지만 다른 작가 3 |
-| `data/brands/_seoul-illustration-fair-v22-held.tsv` | 판정을 기다리느라 뺀 곳. 12-13 0곳(11-20엔 링크 모음 주소 때문에 82곳) |
+| `data/brands/seoul-illustration-fair-v22.json` | brands.v1 965곳. 12-16에 12-15 부스 명단에 맞춤(아래 "12-15 부스 명단에 맞춤"). 그 전엔 11-20 명단 964곳(12-13 #208 판정) |
+| `data/brands/_seoul-illustration-fair-v22-held.tsv` | 파일에서 뺀 곳. 12-16 19곳 모두 "부스 명단에 없음"(판정 보류는 12-13부터 0곳, 11-20엔 링크 모음 주소 때문에 82곳) |
+| `data/brands/_seoul-illustration-fair-v22-renames.tsv` | 11-20 → 12-15 이름 바뀐 팀 4곳과 근거. 근거가 있는 곳만 적는다 |
 | `data/brands/_seoul-illustration-fair-v22-dropped-intros.tsv` | V.21 소개 중 지난 회차 부스 번호, 날짜, 회차 표기가 있어 비운 122곳(원문과 걸린 표기) |
-| `scripts/brands-from-sif.ts` | 명단 TSV + 프로필 대조 → brands.v1 (`npm run brands:sif`) |
+| `scripts/brands-from-sif.ts` | 명단 TSV + 프로필 대조 → brands.v1 (`npm run brands:sif`), `--booths`로 부스 명단에 맞춤 |
 
-명단 964줄 = 파일 964 + 보류 0.
+11-20 명단 964줄 + 12-15 새 팀 20 - 부스 명단에 없는 19 = 파일 965 = 부스 965.
 
 - V.21에서 잇는 소개 중 "서일페 D40", "7/30~8/2", "7월", "V.21"처럼 지난 회차 부스 번호, 날짜, 회차 표기가 있는 101곳은 비웠다(11-20 Ted).
   작가 원문이라 고쳐 쓰지 않고(가운뎃점 포함) 통째로 뺀다. 12-13 판에서 122곳, 남은 소개는 238곳. 생성할 때 `--dropped-intros`로 비운 목록을 뽑아 눈으로 훑는다.
@@ -40,6 +41,35 @@ V.21 브랜드에는 V.21 웹 주소로 이어진다(mock에서 이음 확인). 
 | 브르 | @13u12u | @baksaesama_ | K53 | linktr.ee/babybrr |
 | 서로 | @seoro__d | @seoro_illust | L20 | V.21 웹(구글 드라이브 주소) |
 | 히밍 | @heemingraphics | @heemingraphic | P15 | linktr.ee/heemingraphic |
+
+## 12-15 부스 명단에 맞춤 (12-16) — 지금 올리는 순서
+
+근거와 숫자는 `docs/decisions/2026-12-16_서일페-V22-브랜드-12-15-명단에-맞춤.md`. 행사 행은 운영에 이미 있다(`exh_seoul_illustration_fair_v22`, 12-11). 아래 1~6은 이 순서를 대신한다.
+
+다시 만들기(읽기만, 운영 브랜드가 바뀌었을 때):
+
+```bash
+npm run intake:dry-run -- data/brands/seoul-illustration-fair-v22.json --json /tmp/sif22-brands-plan.json
+npm run brands:sif -- --dir ../Roam-design/docs/content/engine/runs/sif-2026-v22 --slug seoul-illustration-fair-v22 \
+  --out data/brands/seoul-illustration-fair-v22.json --held data/brands/_seoul-illustration-fair-v22-held.tsv \
+  --dropped-intros data/brands/_seoul-illustration-fair-v22-dropped-intros.tsv \
+  --booths ../Roam-design/docs/content/engine/runs/sif-2026-v22/official-participants-booths-2026-12-15.tsv \
+  --renames data/brands/_seoul-illustration-fair-v22-renames.tsv --name-matches /tmp/sif22-brands-plan.json
+```
+
+올리는 순서(Ted):
+
+1. 이 PR 머지, dev → main 배포 확인.
+2. 백업: `npm run intake:backup -- seoul-illustration-fair-v22 --label before-sif22-brands`
+3. 브랜드 미리보기: `npm run intake:dry-run -- data/brands/seoul-illustration-fair-v22.json`
+   12-16 값: 새 브랜드 568, 기존에 이음 396, 파일 안 묶음 1, 참가 사실 새로 962(이미 2), 오류 0.
+   "이음 … → <기존 이름>"에서 이름이 다른 줄 중 깜보냥이 → 스튜디오 퐁듀, 달리 → 쪼꼬지 패밀리, 밀디블랙 → 유럽에서 100일, 수집가 무무 → 옐.이는 **운영 브랜드가 이미 뭉친 곳**이다. 그대로 올리면 V.22 작가 둘이 브랜드 하나에 붙는다. 운영 브랜드를 먼저 가를지, 그대로 올리고 나중에 가를지 정한다.
+4. 부스까지 미리보기: `npm run intake:dry-run -- data/intake/seoul-illustration-fair-v22.json --after-brands data/brands/seoul-illustration-fair-v22.json`
+   12-16 값: 새로 965, 충돌 0, 오류 0, 부스 965 → 브랜드 962, **부스 단계 새 브랜드 0**. 0이 아니면 멈춘다.
+5. `/admin/intake`에 `data/brands/seoul-illustration-fair-v22.json` 올려 미리보기 확인 뒤 적용.
+6. 백업: `npm run intake:backup -- seoul-illustration-fair-v22 --label before-sif22-booths`
+7. `npm run intake:dry-run -- data/intake/seoul-illustration-fair-v22.json`이 "부스 단계 새 브랜드 0"인지 다시 보고 `/admin/intake`에 `data/intake/seoul-illustration-fair-v22.json` 올려 적용.
+8. `npm run intake:dry-run -- data/brands/seoul-illustration-fair-v22.json`을 다시 돌려 새 브랜드 0, 참가 사실 새로 0. `/admin/brands/links`에서 이름만 같은 후보(와콤코리아, 빵부스러기, 치즈민트 등)를 본다.
 
 ## 1. 백업 (읽기만)
 
