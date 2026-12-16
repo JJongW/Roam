@@ -4,10 +4,14 @@
 //  - 편과 브랜드 줄을 지우지 않는다. DB에만 있는 편은 "파일에 없음"으로 알리기만 한다.
 //  - 올릴 시각은 관리자(/admin/content)에서 정한다(2026-12-14). DB에 정한 시각(시각 미정 아님)이 있고 파일 시각이 다르면
 //    DB를 두고 알리기만 한다. 파일 시각은 DB가 비었거나 시각 미정일 때만 들어간다. 파일로 덮으려면 plannedFromFile.
+//  - 관리자에서 고친 칸(change_log source=admin, lib/card-news/admin-edits.ts)은 파일이 덮지 않는다. 편 상태, 올린 시각과 주소,
+//    메모, 브랜드 확답처럼 운영 중에 바뀌는 사실은 관리자가 원천이다(2026-12-16). 파일 값이 다르면 DB를 두고 알리기만 한다.
+//    파일로 덮으려면 adminFromFile(--admin-from-file). 관리자가 안 건드린 칸과 새 편, 새 브랜드 줄은 예전처럼 파일이 채운다.
 //  - participantId 없이 이름만 적힌 브랜드는 그 박람회 출전 표기 이름(flatName)으로 찾는다. 하나로 안 정해지면 쓰지 않고 알린다.
 import { flatName } from "@/lib/exhibitor/identity";
 import type { Repository } from "@/lib/repositories/types";
 import type { CardNewsBrandPatch, CardNewsEpisode, CardNewsEpisodePatch } from "@/lib/types";
+import { brandEntityId, type CardNewsAdminEdits } from "./admin-edits";
 import type { CardNewsFile, CardNewsFileBrand, CardNewsFileEpisode } from "./schema";
 
 export interface FieldDiff {
@@ -22,6 +26,15 @@ export interface BrandPlan {
   kind: "create" | "update" | "same";
   diffs: FieldDiff[];
   patch: CardNewsBrandPatch;
+  /** 관리자에서 고친 칸이라 파일 값을 쓰지 않은 것. */
+  kept: KeptField[];
+}
+
+/** 관리자에서 고친 칸이라 DB를 두고 파일 값을 쓰지 않은 칸. */
+export interface KeptField {
+  field: string;
+  db: unknown;
+  file: unknown;
 }
 
 export interface EpisodePlan {
@@ -38,11 +51,17 @@ export interface EpisodePlan {
   brandsNotInFile: string[];
   /** 관리자에서 정한 올릴 시각이 파일과 달라 DB를 둔 경우. 쓰지 않는다. */
   plannedKept: { db: string; file: string | null } | null;
+  /** 관리자에서 고친 칸이라 DB를 둔 칸(올릴 시각 말고). */
+  kept: KeptField[];
 }
 
 export interface CardNewsSyncOptions {
   /** 관리자에서 정한 올릴 시각도 파일 값으로 덮는다(npm run card-news --planned-from-file). */
   plannedFromFile?: boolean;
+  /** 관리자에서 고친 칸(change_log). 없으면 막지 않는다. */
+  adminEdits?: CardNewsAdminEdits;
+  /** 관리자에서 고친 칸도 파일 값으로 덮는다(npm run card-news --admin-from-file). */
+  adminFromFile?: boolean;
 }
 
 export interface CardNewsSyncPlan {
@@ -81,7 +100,7 @@ export function resolveParticipantByName(
   return { ok: false, reason: `같은 이름 출전이 ${hits.length}곳이에요(${hits.map((h) => h.id).join(", ")})` };
 }
 
-function planBrand(fb: CardNewsFileBrand, pid: string, cur: CardNewsEpisode | undefined): BrandPlan {
+function planBrand(fb: CardNewsFileBrand, pid: string, cur: CardNewsEpisode | undefined, adminFields: Set<string> | undefined): BrandPlan {
   const row = cur?.brands.find((b) => b.participantId === pid);
   const want: CardNewsBrandPatch = { confirm: fb.confirm };
   if (fb.slideNo !== undefined) want.slideNo = fb.slideNo;
@@ -93,17 +112,23 @@ function planBrand(fb: CardNewsFileBrand, pid: string, cur: CardNewsEpisode | un
       kind: "create",
       diffs: Object.entries(want).map(([field, to]) => ({ field, from: null, to })),
       patch: want,
+      kept: [],
     };
   }
   const diffs: FieldDiff[] = [];
+  const kept: KeptField[] = [];
   const patch: CardNewsBrandPatch = {};
   for (const [field, to] of Object.entries(want) as [keyof CardNewsBrandPatch, unknown][]) {
     if (!same(field, row[field], to)) {
+      if (adminFields?.has(field)) {
+        kept.push({ field, db: row[field], file: to });
+        continue;
+      }
       diffs.push({ field, from: row[field], to });
       (patch as Record<string, unknown>)[field] = to;
     }
   }
-  return { participantId: pid, name: row.name || fb.name, kind: diffs.length ? "update" : "same", diffs, patch };
+  return { participantId: pid, name: row.name || fb.name, kind: diffs.length ? "update" : "same", diffs, patch, kept };
 }
 
 function planEpisode(fe: CardNewsFileEpisode, cur: CardNewsEpisode | undefined, participants: FairParticipant[], opts: CardNewsSyncOptions): EpisodePlan {
@@ -129,15 +154,21 @@ function planEpisode(fe: CardNewsFileEpisode, cur: CardNewsEpisode | undefined, 
   // 파일이 올릴 시각을 정했는데 임시 표시를 적지 않았으면, DB에 남은 "시각 미정"을 푼다(0100).
   if (want.plannedAt !== undefined && want.plannedTentative === undefined && cur?.plannedTentative) want.plannedTentative = false;
   const diffs: FieldDiff[] = [];
+  const kept: KeptField[] = [];
   let patch: CardNewsEpisodePatch;
   if (!cur) {
     patch = want;
     for (const [field, to] of Object.entries(want)) if (to !== null) diffs.push({ field, from: null, to });
   } else {
     patch = {};
+    const adminFields = opts.adminFromFile ? undefined : opts.adminEdits?.episodes.get(cur.id);
     for (const [field, to] of Object.entries(want)) {
       const from = (cur as unknown as Record<string, unknown>)[field];
       if (!same(field, from, to)) {
+        if (adminFields?.has(field)) {
+          kept.push({ field, db: from ?? null, file: to });
+          continue;
+        }
         diffs.push({ field, from, to });
         (patch as Record<string, unknown>)[field] = to;
       }
@@ -165,7 +196,8 @@ function planEpisode(fe: CardNewsFileEpisode, cur: CardNewsEpisode | undefined, 
       unresolved.push({ name: fb.name, reason: `같은 출전(${pid})이 이 편에 두 번 있어요` });
       continue;
     }
-    brands.push(planBrand(fb, pid, cur));
+    const brandAdmin = cur && !opts.adminFromFile ? opts.adminEdits?.brands.get(brandEntityId(cur.id, pid)) : undefined;
+    brands.push(planBrand(fb, pid, cur, brandAdmin));
   }
   const filePids = new Set(brands.map((b) => b.participantId));
   const brandsNotInFile = (cur?.brands ?? []).filter((b) => !filePids.has(b.participantId)).map((b) => b.name || b.participantId);
@@ -182,6 +214,7 @@ function planEpisode(fe: CardNewsFileEpisode, cur: CardNewsEpisode | undefined, 
     unresolved,
     brandsNotInFile,
     plannedKept,
+    kept,
   };
 }
 
@@ -222,6 +255,11 @@ export function formatCardNewsPlan(plan: CardNewsSyncPlan): string[] {
       out.push(
         `      ! plannedAt: 관리자에서 정한 ${show(e.plannedKept.db)}를 두고 파일 값 ${show(e.plannedKept.file)}는 쓰지 않아요. 파일을 관리자 시각에 맞추거나, 파일로 덮으려면 --planned-from-file`,
       );
+    for (const k of e.kept)
+      out.push(`      ! ${k.field}: 관리자에서 고친 ${show(k.db)}를 두고 파일 값 ${show(k.file)}는 쓰지 않아요. 파일로 덮으려면 --admin-from-file`);
+    for (const b of e.brands)
+      for (const k of b.kept)
+        out.push(`      ! 브랜드 ${b.name} ${k.field}: 관리자에서 고친 ${show(k.db)}를 두고 파일 값 ${show(k.file)}는 쓰지 않아요`);
     for (const b of e.brands) {
       if (b.kind === "same") continue;
       out.push(`      ${b.kind === "create" ? "+" : "~"} 브랜드 ${b.name}(${b.participantId}) ${b.diffs.map((d) => `${d.field} ${show(d.from)} → ${show(d.to)}`).join(", ")}`);

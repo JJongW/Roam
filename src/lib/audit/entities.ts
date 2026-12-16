@@ -114,4 +114,13 @@ export const AUDIT_SPECS: Record<AuditEntity, EntitySpec> = {
     fields: ["text", "origin", "hidden", "tagLine", "issues"],
     emptyFor: (field) => (field === "issues" ? [] : field === "hidden" ? false : ""),
   },
+  // 카드뉴스 편과 브랜드 줄(0084)을 관리자에서 고친 기록(2026-12-16). 파일 들이기가 이 칸들을 덮지 않는 근거다(lib/card-news/admin-edits.ts).
+  card_news_episode: {
+    fields: ["status", "plannedAt", "plannedTentative", "postedAt", "permalink", "mediaId", "note"],
+    emptyFor: () => null,
+  },
+  card_news_episode_brand: {
+    fields: ["confirm", "slideNo", "note"],
+    emptyFor: () => null,
+  },
 };

@@ -109,8 +109,10 @@ framer-motion · zustand · Zod · Supabase(Postgres) · Google Gemini(@google/g
   - 아티클 [승인] [반려]는 [되돌리기]로 draft로 돌린다(`lib/articles/button.ts`). `docs/decisions/2026-12-02_아티클-결정-되돌리기.md`.
   - 달력토끼 `npm run tokki -- --slot|--poll --dry-run`: 할 일 `ops_task`, 틀 `ops_template`. 새 박람회 추천안은 **제안**(`status=proposed`)이고 [고른 것 확정] 뒤에야 알림에 실린다.
     제안 규칙은 `lib/tokki/plan.ts` 한 곳, 스레드 답장 문법은 `lib/tokki/reply.ts`(결정적, LLM 금지). `docs/decisions/2026-12-02_달력토끼-일정과-할-일.md`.
-  - 카드뉴스 편(0084)과 게시 승인은 `/admin/content` 한 화면이고 상태를 손으로 고치는 칸은 없다(`lib/card-news/review.ts`, `docs/decisions/2026-12-13_카드뉴스-뷰-장과-판단.md`).
-    원천은 `data/card-news/<slug>.json`(헤더가 고침), `npm run card-news -- --file <파일>`(드라이런 기본, `--apply`는 Ted만). 파일에 적은 칸만 맞추고 편을 지우지 않는다.
+  - 카드뉴스 편(0084)과 게시 승인은 `/admin/content` 한 화면이다(`lib/card-news/review.ts`, `docs/decisions/2026-12-13_카드뉴스-뷰-장과-판단.md`).
+    **운영 중에 바뀌는 칸(편 상태, 올릴 시각, 올린 게시물, 브랜드 확답)은 그 화면에서 고치고 바로 들어간다.** 고친 칸은 `change_log`(entity `card_news_episode`, `card_news_episode_brand`, source admin)에 남고
+    파일 들이기(`card-news`, `card-news:runs`)는 그 칸을 덮지 않는다(`--admin-from-file`만 예외). 칩의 "연락 …"은 `participant_permission` 읽기이고 확답과 합치지 않는다. `lib/card-news/admin-edits.ts`, `docs/decisions/2026-12-16_카드뉴스-확답과-상태-관리자에서.md`.
+    새 편과 브랜드 줄은 `data/card-news/<slug>.json`(헤더가 고침), `npm run card-news -- --file <파일>`(드라이런 기본, `--apply`는 Ted만). 파일에 적은 칸만 맞추고 편을 지우지 않는다.
     올릴 시각은 편 카드에서 정한다(`plan` 동작). DB에 정한 시각이 있으면 파일 시각은 쓰지 않고 알리기만 한다(덮기는 `--planned-from-file`). 시각을 바꾸면 승인이 풀린다(0086 planned_at). `docs/decisions/2026-12-14_카드뉴스-올릴-시각-관리자에서.md`.
     `ig:publish --episode <slug>:<번호>`는 실제 게시 뒤에만 올림으로 표시한다. `docs/decisions/2026-12-03_카드뉴스-편-관리.md`.
     인스타 게시물 잇기: `--publish`는 --episode와 상관없이 `ig_media_snapshot`에 숫자 없는 기본 줄을 남겨 잇기 목록에 바로 뜬다. 목록에 없으면 주소나 media id로 잇는다(수집 표 → Graph `/me/media`). 숫자 없는 줄은 `hasMetrics`가 걸러 24시간, 7일, 마지막 값으로 고르지 않는다. 올린 편의 잇기 고치기는 게시된 회차 성과 줄에. `docs/decisions/2026-12-14_인스타-게시물-잇기-수집-전에도.md`.
