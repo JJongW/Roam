@@ -603,6 +603,22 @@ export const linkDecisionBatchSchema = z
   })
   .strict();
 
+/** 참가 옮기기(lib/exhibitor/move.ts). apply가 false면 미리보기만 한다. */
+const optUrl = z.string().trim().max(500).url().optional().or(z.literal("").transform(() => undefined));
+export const participationMoveSchema = z
+  .object({
+    participantId: z.string().trim().min(1).max(120),
+    target: z.union([
+      z.object({ exhibitorId: z.string().trim().min(1).max(120) }).strict(),
+      z
+        .object({ newBrand: z.object({ name: z.string().trim().min(1).max(120), instagramUrl: optUrl, websiteUrl: optUrl }).strict() })
+        .strict(),
+    ]),
+    boothIds: z.array(z.string().trim().min(1).max(120)).min(1).max(50).optional(),
+    apply: z.boolean().default(false),
+  })
+  .strict();
+
 // --- 취향 태그(0083) ---------------------------------------------------------
 // 어드민 태그 검토 API와 자동 태깅 결과가 같은 스키마를 쓴다. 입력 칸은 태그 검색 하나뿐이다(어드민 입력 0 원칙).
 

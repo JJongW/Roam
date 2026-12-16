@@ -162,6 +162,7 @@ import {
 } from "@/lib/tags/review";
 import type { PrimaryBrandLink, TagCandidateResult, TagVerdictResult } from "@/lib/repositories/types";
 import type { ExhibitorPlan, Ref } from "@/lib/exhibitor/plan";
+import { moveChangeEntries, type MovePlan } from "@/lib/exhibitor/move";
 import { exhibitionIdFor } from "@/lib/exhibition/id";
 import { applyNoteInput, heartOf, type NoteState } from "@/lib/notes/apply";
 import {
@@ -2044,6 +2045,115 @@ export class SupabaseRepository implements Repository {
       .select("*")
       .single();
     return mapLinkCandidate(wrote(res, "연결 후보 판단") as Row);
+  }
+
+  async moveParticipation(plan: MovePlan, audit: AuditContext): Promise<{ exhibitorId: string; participantId: string }> {
+    const db = createServiceClient();
+    const P = plan.participantId;
+    // 0. 계획을 세운 뒤 바뀌지 않았나 — 참가의 브랜드와 부스 배정. 다르면 아무것도 쓰지 않는다.
+    const { data: cur, error: e0 } = await db.from("exhibition_participant").select("exhibitor_id").eq("id", P).maybeSingle();
+    if (e0) throw new Error(`참가 조회 실패: ${e0.message}`);
+    if (!cur || str((cur as Row).exhibitor_id) !== plan.from.exhibitorId) throw new Error("참가의 브랜드가 그사이 바뀌었어요. 새로 고친 뒤 다시 해 주세요");
+    const { data: asg, error: e1 } = await db.from("booth_participant").select("booth_id").eq("participant_id", P);
+    if (e1) throw new Error(`부스 배정 조회 실패: ${e1.message}`);
+    const now0 = new Set(((asg ?? []) as Row[]).map((r) => str(r.booth_id)));
+    const planned = new Set([...plan.boothIds, ...plan.keptBoothIds]);
+    if (now0.size !== planned.size || [...planned].some((id) => !now0.has(id)))
+      throw new Error("참가의 부스가 그사이 바뀌었어요. 새로 고친 뒤 다시 해 주세요");
+    // merge는 P를 지운다. 카드뉴스 편 줄(0084)은 on delete cascade라 먼저 옮기는데, 같은 편에 남는 참가도 있으면 옮길 수 없다.
+    let episodes: string[] = [];
+    if (plan.action === "merge") {
+      const { data: eps, error: e2 } = await db.from("card_news_episode_brand").select("episode_id,participant_id").in("participant_id", [P, plan.into!.participantId]);
+      if (e2 && !isMissingTable(e2)) throw new Error(`카드뉴스 편 조회 실패: ${e2.message}`);
+      const rows = (eps ?? []) as Row[];
+      episodes = rows.filter((r) => r.participant_id === P).map((r) => str(r.episode_id));
+      const both = episodes.filter((id) => rows.some((r) => r.participant_id === plan.into!.participantId && r.episode_id === id));
+      if (both.length) throw new Error(`두 참가가 같은 카드뉴스 편(${both.join(", ")})에 들어 있어요. 편에서 하나를 빼고 다시 해 주세요`);
+    }
+
+    // 1. 대상 브랜드와 참가(필요하면 만든다).
+    let exhibitorId: string;
+    if ("new" in plan.target) {
+      const made = await this.applyExhibitorPlan({
+        exhibitors: [
+          {
+            key: "new:move",
+            canonicalName: plan.target.new.name,
+            instagramUrl: plan.target.new.instagramUrl,
+            websiteUrl: plan.target.new.websiteUrl,
+            metadata: { movedFrom: { participantId: P, exhibitorId: plan.from.exhibitorId } },
+          },
+        ],
+        participants: [],
+        assignments: [],
+        candidates: [],
+      });
+      exhibitorId = made.ids.exhibitors["new:move"];
+    } else exhibitorId = plan.target.exhibitorId;
+
+    let participantId: string;
+    if (plan.action === "reassign") {
+      wrote(
+        await db.from("exhibition_participant").update({ exhibitor_id: exhibitorId, updated_at: now() }).eq("id", P).eq("exhibitor_id", plan.from.exhibitorId).select("id"),
+        "참가 옮기기",
+      );
+      participantId = P;
+    } else {
+      if (plan.into) participantId = plan.into.participantId;
+      else {
+        const made = await this.applyExhibitorPlan({
+          exhibitors: [],
+          participants: [
+            {
+              key: "new:split",
+              exhibitorRef: { existing: exhibitorId },
+              exhibitionId: plan.exhibitionId,
+              displayName: plan.newParticipantName ?? plan.displayName,
+              metadata: { splitFrom: P },
+            },
+          ],
+          assignments: [],
+          candidates: [],
+        });
+        participantId = made.ids.participants["new:split"];
+      }
+      // 2. 부스 배정을 옮긴다. 지우고 다시 넣지 않고 고친다 — 중간에 실패해도 부스가 브랜드 없이 남지 않는다.
+      if (plan.boothIds.length) {
+        const moved = maybeWrote(
+          await db.from("booth_participant").update({ participant_id: participantId }).eq("participant_id", P).in("booth_id", plan.boothIds).select("booth_id"),
+          "부스 배정 옮기기",
+        );
+        if ((moved ?? []).length !== plan.boothIds.length) throw new Error("부스 배정을 다 옮기지 못했어요. 새로 고친 뒤 다시 해 주세요");
+      }
+      if (plan.action === "merge") {
+        if (episodes.length)
+          maybeWrote(
+            await db.from("card_news_episode_brand").update({ participant_id: participantId, updated_at: now() }).eq("participant_id", P).select("episode_id"),
+            "카드뉴스 편 줄 옮기기",
+          );
+        // 출전 칸(0061)과 허락(0062)은 지우면 cascade로 사라지거나(칸) 막힌다(허락) — 먼저 옮긴다. mergeExhibitor와 같은 순서.
+        await this.moveProfileFields({ participantId: P }, { participantId });
+        if (await this.hasParticipantOutreach()) await this.moveOutreach("move_participant_permission", P, participantId);
+        maybeWrote(await db.from("exhibition_participant").delete().eq("id", P).select("id"), "옮긴 참가 정리");
+      }
+    }
+
+    // 3. 대기 후보 닫기(사람이 방금 정한 것).
+    for (const c of plan.closeCandidates)
+      maybeWrote(
+        await db
+          .from("exhibitor_link_candidate")
+          .update({ status: c.status, reviewed_at: now(), reviewed_by: audit.actor ?? null })
+          .eq("participant_id", c.participantId)
+          .eq("exhibitor_id", c.exhibitorId)
+          .eq("status", "pending")
+          .select("id"),
+        "연결 후보 닫기",
+      );
+
+    const done = { exhibitorId, participantId };
+    await this.recordChanges(moveChangeEntries(plan, done, audit));
+    return done;
   }
 
   // --- 브랜드 컨택(0061) ---------------------------------------------------

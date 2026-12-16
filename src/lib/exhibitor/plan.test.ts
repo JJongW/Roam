@@ -331,3 +331,58 @@ describe("planExhibitorLinks — 브랜드 먼저 들어온 참가 사실에 부
     ]);
   });
 });
+
+// 2026-12-16 V.22 L28 "백상아": 인스타는 백상아에, 공용 주소 "cara.app"은 빠뻬뜨히 아뜰리에에 맞았다.
+// 예전엔 기존 브랜드 둘이 한 묶음이 되어 그중 하나(빠뻬뜨히 아뜰리에)를 말없이 골랐다.
+describe("planExhibitorLinks — 인스타·도메인이 기존 브랜드 여러 곳에 맞을 때", () => {
+  const baek = { id: "exBaek", keys: ["instagram.com/baek_sanga", "x.com/baek_sanga"], names: ["백상아"] };
+  const papeterie = { id: "exPap", keys: ["instagram.com/papeterie.atelier", "shared-host"], names: ["빠뻬뜨히 아뜰리에"] };
+  const booth = b({
+    id: "L28",
+    exhibitionId: "v22",
+    name: "백상아",
+    instagramUrl: "https://www.instagram.com/baek_sanga",
+    websiteUrl: "https://shared-host.com",
+  });
+
+  it("같은 행사의 부스 없는 참가가 이름으로 그중 한 곳을 가리키면 그 참가에 배정한다", () => {
+    const plan = planExhibitorLinks({
+      booths: [booth],
+      exhibitors: [papeterie, baek],
+      participants: [{ id: "ptBaek", exhibitorId: "exBaek", exhibitionId: "v22", displayName: "백상아", hasBooth: false }],
+    });
+    expect(plan.exhibitors).toEqual([]);
+    expect(plan.participants).toEqual([]);
+    expect(plan.assignments).toEqual([{ boothId: "L28", participantRef: { existing: "ptBaek" }, role: "primary" }]);
+    expect(plan.candidates.filter((c) => "existing" in c.target && c.target.existing === "exPap")).toEqual([]);
+  });
+
+  it("이름으로도 못 가르면 새 브랜드를 만들고 맞은 곳마다 후보를 낸다", () => {
+    const plan = planExhibitorLinks({ booths: [{ ...booth, name: "Baek" }], exhibitors: [papeterie, baek] });
+    expect(plan.exhibitors).toHaveLength(1);
+    expect(plan.participants[0].exhibitorRef).toEqual({ new: plan.exhibitors[0].key });
+    const targets = plan.candidates.map((c) => ("existing" in c.target ? c.target.existing : "")).sort();
+    expect(targets).toEqual(["exBaek", "exPap"]);
+    expect(plan.candidates.every((c) => c.boothId === "L28")).toBe(true);
+  });
+
+  it("이미 판단한 짝은 다시 내지 않는다", () => {
+    const plan = planExhibitorLinks({
+      booths: [{ ...booth, name: "Baek" }],
+      exhibitors: [papeterie, baek],
+      decidedCandidates: new Set(["L28|exPap"]),
+    });
+    expect(plan.candidates.map((c) => c.target)).toEqual([{ existing: "exBaek" }]);
+  });
+
+  it("기존 브랜드끼리 키를 나눠 가져도 부스는 제 키가 맞은 브랜드에만 붙는다", () => {
+    const plan = planExhibitorLinks({
+      booths: [b({ id: "b1", exhibitionId: "v22", name: "백상아", instagramUrl: "https://instagram.com/baek_sanga" })],
+      exhibitors: [{ ...baek, keys: [...baek.keys, "shared-host"] }, papeterie],
+    });
+    expect(plan.participants).toEqual([
+      { key: "ex:exBaek|v22", exhibitorRef: { existing: "exBaek" }, exhibitionId: "v22", displayName: "백상아" },
+    ]);
+    expect(plan.candidates).toEqual([]);
+  });
+});
