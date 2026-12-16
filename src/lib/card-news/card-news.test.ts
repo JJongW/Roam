@@ -6,6 +6,7 @@ import type { CardNewsEpisode } from "@/lib/types";
 import { nextAction, summarizeEpisodes, fromKstInput, toKstInput, formatKst } from "./model";
 import { findEpisode, markEpisodePosted } from "./posted";
 import { cardNewsEpisodeActionSchema, cardNewsFileSchema, parseEpisodeRef, type CardNewsFile } from "./schema";
+import { adminEditsFrom, brandEntityId, emptyAdminEdits } from "./admin-edits";
 import { applyCardNewsSync, formatCardNewsPlan, hasWrites, planCardNewsSync, resolveParticipantByName } from "./sync";
 
 type GlobalStore = { __roamStore?: { exhibitorGraph: { participants: { id: string; exhibitorId: string; exhibitionId: string; displayName: string }[] }; cardNewsEpisodes?: unknown[]; cardNewsBrands?: unknown[] } };
@@ -166,6 +167,57 @@ describe("파일 ↔ DB 맞추기(mock)", () => {
     const forced = planCardNewsSync(f, await repo.listCardNewsEpisodes({ exhibitionId: fair.id }), participants, { plannedFromFile: true });
     expect(forced.episodes[0].diffs.map((d) => d.field)).toEqual(["plannedAt"]);
     expect(forced.episodes[0].plannedKept).toBeNull();
+  });
+
+  it("관리자에서 고친 상태와 확답은 파일이 덮지 않고, 안 건드린 칸과 새 브랜드 줄은 채운다", async () => {
+    const { repo, fair, participants } = ctx;
+    const ep = await repo.upsertCardNewsEpisode(fair.id, 1, { title: "행사 소개", status: "brand_review" });
+    await repo.upsertCardNewsEpisodeBrand(ep.id, "xpt_t1", { confirm: "sent", slideNo: 2 });
+    // 관리자에서 상태를 준비 끝으로, 배지혜 확답을 확인으로 바꾼 기록(route가 남기는 것과 같은 모양).
+    await repo.updateCardNewsEpisode(ep.id, { status: "ready" });
+    await repo.upsertCardNewsEpisodeBrand(ep.id, "xpt_t1", { confirm: "confirmed" });
+    const edits = adminEditsFrom([
+      { entity: "card_news_episode", entityId: ep.id, source: "admin", fieldDiffs: { status: { before: "brand_review", after: "ready" } } },
+      { entity: "card_news_episode_brand", entityId: brandEntityId(ep.id, "xpt_t1"), source: "admin", fieldDiffs: { confirm: { before: "sent", after: "confirmed" } } },
+    ]);
+    // 파일은 아직 예전 값(브랜드 확인 대기, 답 기다림)이고 메모와 새 브랜드가 더 있다.
+    const f = file(fair.id, "x", [
+      {
+        no: 1,
+        title: "행사 소개",
+        status: "brand_review",
+        note: "파일 메모",
+        brands: [
+          { participantId: "xpt_t1", name: "배지혜", slideNo: 3, confirm: "sent" },
+          { participantId: "xpt_t2", name: "가가77페이지 x 새벽감성 1집", slideNo: 4, confirm: "sent" },
+        ],
+      },
+    ]);
+    const plan = planCardNewsSync(f, await repo.listCardNewsEpisodes({ exhibitionId: fair.id }), participants, { adminEdits: edits });
+    const e = plan.episodes[0];
+    expect(e.diffs.map((d) => d.field)).toEqual(["note"]);
+    expect(e.kept).toEqual([{ field: "status", db: "ready", file: "brand_review" }]);
+    const [t1, t2] = e.brands;
+    expect(t1.diffs.map((d) => d.field)).toEqual(["slideNo"]);
+    expect(t1.kept).toEqual([{ field: "confirm", db: "confirmed", file: "sent" }]);
+    expect(t2.kind).toBe("create");
+    const lines = formatCardNewsPlan(plan).join("\n");
+    expect(lines).toContain("status: 관리자에서 고친 ready를 두고 파일 값 brand_review는 쓰지 않아요");
+    expect(lines).toContain("브랜드 배지혜 confirm: 관리자에서 고친 confirmed를 두고");
+    await applyCardNewsSync(repo, plan);
+    const [after] = await repo.listCardNewsEpisodes({ exhibitionId: fair.id });
+    expect([after.status, after.note]).toEqual(["ready", "파일 메모"]);
+    expect(after.brands.map((b) => [b.participantId, b.slideNo, b.confirm])).toEqual([
+      ["xpt_t1", 3, "confirmed"],
+      ["xpt_t2", 4, "sent"],
+    ]);
+    // 다시 돌려도 관리자 값을 쓰려 하지 않는다.
+    expect(hasWrites(planCardNewsSync(f, [after], participants, { adminEdits: edits }))).toBe(false);
+    // 기록이 없으면 예전처럼 파일이 덮고, --admin-from-file이면 기록이 있어도 덮는다.
+    expect(planCardNewsSync(f, [after], participants, { adminEdits: emptyAdminEdits() }).episodes[0].diffs.map((d) => d.field)).toEqual(["status"]);
+    const forced = planCardNewsSync(f, [after], participants, { adminEdits: edits, adminFromFile: true });
+    expect(forced.episodes[0].diffs.map((d) => d.field)).toEqual(["status"]);
+    expect(forced.episodes[0].brands[0].diffs.map((d) => d.field)).toEqual(["confirm"]);
   });
 
   it("DB 시각이 비었거나 시각 미정이면 파일 시각이 들어간다", async () => {

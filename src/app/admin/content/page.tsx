@@ -28,6 +28,7 @@ import { getInsightsStore } from "@/lib/instagram/insights-server";
 import { IG_VIEW_DAYS } from "@/lib/admin/ig-load";
 import { CalendarFilters, ContentCalendar, ContentHeader, ContentWarnings, PerfTable } from "@/components/admin/content/content-view";
 import { seedCardNewsFixture } from "@/lib/card-news/dev-fixture";
+import { CONTACT_STATUS_VIEW_LABEL } from "@/lib/brands/contact";
 
 export const metadata = { title: "카드뉴스" };
 export const dynamic = "force-dynamic";
@@ -69,7 +70,19 @@ async function load(today: string) {
   } catch (e) {
     igError = e instanceof Error ? e.message : String(e);
   }
-  return { today, fairs, episodes, episodeError, articles, previews, approvals, approvalError, canApprove, igPosts, igError, store };
+  // 연락 보드의 허락 상태(participant_permission). 확답(이 카드로 괜찮다)과 뜻이 달라 합치지 않고 칩 옆에 읽기로만 보인다.
+  // 표가 없거나(STEP 1 전) 읽기에 실패하면 칸만 비고 화면은 그대로다.
+  const permissionOf = new Map<string, string>();
+  try {
+    if (episodes.length && (await repo.hasParticipantOutreach())) {
+      const fairIds = [...new Set(episodes.filter(needsReview).map((e) => e.exhibitionId))];
+      const perms = (await Promise.all(fairIds.map((id) => repo.listParticipantPermissions(id)))).flat();
+      for (const p of perms) permissionOf.set(p.participantId, CONTACT_STATUS_VIEW_LABEL[p.status] ?? p.status);
+    }
+  } catch (e) {
+    console.error("[admin/content] 허락 상태 읽기", e);
+  }
+  return { today, fairs, episodes, episodeError, articles, previews, approvals, approvalError, canApprove, igPosts, igError, store, permissionOf };
 }
 
 /**
@@ -101,7 +114,8 @@ async function signAll(
  * 관리자 > 카드뉴스(/admin/content, 2026-12-13 다시 짬. 처음 판은 2026-12-07 PRD 인터뷰 10 시안 A 게시 달력).
  * 이 뷰의 쓰임은 "이 편을 지금 올려도 되나"를 보고 승인하는 것이다. 위에 편성 한눈에 보기(달력), 아래에 올리지 않은 편마다
  * 실제 장 전부, 캡션 전문, 올릴 시각, 브랜드마다 확답과 허락 문 결과, 결론 한 줄과 승인 버튼 하나를 둔다.
- * 상태를 손으로 고치는 칸은 없다(헤더가 파일과 스크립트로 채운다). 옛 /admin/tasks/card-news는 여기로 넘긴다.
+ * 운영 중에 바뀌는 사실(편 상태, 올릴 시각, 올린 게시물, 브랜드 확답)은 여기서 고치고 바로 들어간다(2026-12-16). 고친 칸은
+ * change_log에 남고 파일 들이기가 덮지 않는다. 옛 /admin/tasks/card-news는 여기로 넘긴다.
  * 승인은 기록만 남긴다. 실제 게시는 지금처럼 npm run ig:publish가 한다.
  */
 export default async function AdminContentPage({ searchParams }: { searchParams: SP }) {
@@ -157,6 +171,8 @@ export default async function AdminContentPage({ searchParams }: { searchParams:
       episodeId: ep.id,
       label: `${shortFairName(fairOf.get(ep.exhibitionId)?.name ?? "행사 기록 없음")} ${ep.no}편`,
       title: ep.title,
+      status: ep.status,
+      permissions: Object.fromEntries(chips.map((c) => [c.participantId, d.permissionOf.get(c.participantId) ?? null])),
       plannedAt: ep.plannedAt,
       plannedTentative: !!ep.plannedTentative,
       slideCount: ep.slideCount,

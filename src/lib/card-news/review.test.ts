@@ -108,6 +108,19 @@ describe("결론 한 줄", () => {
     expect(verdict(ep(), null).line).toContain("카드 장 미리보기와 캡션 기록이 없어요");
   });
 
+  it("관리자에서 확답으로 바꾼 값을 읽으면 바로 풀린다(파일 반영 없이)", () => {
+    const waiting = ep({ brands: [brand("p1", "두와", "sent", 2), brand("p2", "소록", "waiting_photo", 3)] });
+    expect(verdict(waiting, preview()).line).toBe("막혔어요. 확답 없음 2곳(두와, 소록)");
+    const one = ep({ brands: [brand("p1", "두와", "confirmed", 2), brand("p2", "소록", "waiting_photo", 3)] });
+    expect(verdict(one, preview()).line).toBe("막혔어요. 확답 없음 1곳(소록)");
+    expect(brandChips(one, preview().gateResult).chips.map((c) => [c.name, c.confirmLabel, c.blocked])).toEqual([
+      ["두와", "확답", false],
+      ["소록", "사진 기다림", true],
+    ]);
+    const all = ep({ brands: [brand("p1", "두와", "confirmed", 2), brand("p2", "소록", "confirmed", 3)] });
+    expect(verdict(all, preview()).state).toBe("ok");
+  });
+
   it("승인 API도 확답 없는 편을 막는다", () => {
     expect(approveBlock(ep({ brands: [brand("p1", "두와", "revision")] }), preview())).toBe("확답이 없는 브랜드가 있어요(두와)");
   });

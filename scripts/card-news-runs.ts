@@ -150,6 +150,7 @@ if (!hasSupabase) {
 const { getRepository } = await import("@/lib/repositories");
 const { planCardNewsSync, formatCardNewsPlan, hasWrites, applyCardNewsSync } = await import("@/lib/card-news/sync");
 const { summarizeEpisodes } = await import("@/lib/card-news/model");
+const { loadCardNewsAdminEdits } = await import("@/lib/card-news/admin-edits");
 const repo = await getRepository();
 const graph = await repo.loadExhibitorGraph();
 
@@ -172,7 +173,9 @@ async function planFor(r: (typeof reads)[number], exhibitionId: string) {
   }
   const participants = graph.participants.filter((p) => p.exhibitionId === exhibitionId);
   // 이 스크립트는 있는 브랜드 줄을 고치지 않는다(새로 만들기만).
-  return { plan: applyCreateOnlyBrands(planCardNewsSync(file.data, current, participants)), current, guarded, pastLines };
+  // 관리자에서 고친 칸(상태 등)은 앞으로만 규칙으로도 옮기지 않는다(lib/card-news/admin-edits.ts).
+  const adminEdits = await loadCardNewsAdminEdits(repo, exhibitionId);
+  return { plan: applyCreateOnlyBrands(planCardNewsSync(file.data, current, participants, { adminEdits })), current, guarded, pastLines };
 }
 
 let anyWrites = false;
