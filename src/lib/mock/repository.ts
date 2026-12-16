@@ -890,8 +890,10 @@ export class MockRepository implements Repository {
       const p = gph.participants.find((x) => x.id === a.participantId);
       if (!p) continue;
       const link: PrimaryBrandLink = { exhibitorId: p.exhibitorId, participantId: p.id };
-      const name = gph.exhibitors.find((e) => e.id === p.exhibitorId)?.canonicalName;
-      if (name) link.exhibitorName = name;
+      const ex = gph.exhibitors.find((e) => e.id === p.exhibitorId);
+      if (ex?.canonicalName) link.exhibitorName = ex.canonicalName;
+      const brandNames = [...(ex?.aliases ?? []), p.displayName, ...(p.aliases ?? [])].filter(Boolean);
+      if (brandNames.length) link.brandNames = [...new Set(brandNames)];
       out[a.boothId] = link;
     }
     return out;

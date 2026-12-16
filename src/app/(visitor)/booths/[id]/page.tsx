@@ -14,6 +14,7 @@ import { FLOORPLANS } from "@/lib/floorplans";
 import { boothHallLabel } from "@/lib/floorplan/hall-of";
 import { devSkeletonDelay } from "@/lib/dev/skeleton-delay";
 import { withBrandIds } from "@/lib/booth/brand-ids";
+import { coExhibitorNames } from "@/lib/booth/co-exhibitors";
 import { exhibitionStatus } from "@/lib/exhibition/status";
 import { todayISO } from "@/lib/exhibition/current";
 
@@ -54,7 +55,7 @@ export default async function BoothDetailPage({ params, searchParams }: Props) {
     // 같은 브랜드의 다른 행사 출전(참가사 연결). 실패해도 페이지는 뜬다.
     repo.boothAppearances(booth.id).catch(() => []),
     // 대표 브랜드 id와 이름(UI 19 브랜드 줄, #191). 실패하면 id 없이 와서 브랜드 줄만 안 그린다.
-    withBrandIds(repo, [{ id: booth.id }]),
+    withBrandIds(repo, [{ id: booth.id }], { brandNames: true }),
     // 사진 순서(2026-12-04 Ted): 브랜드가 보내 준 허락 사진 먼저, 주최 측 사진 뒤(lib/brands/booth-photos.ts).
     withBrandPhotos(repo, [{ id: booth.id, images: booth.images }]),
   ]);
@@ -107,7 +108,12 @@ export default async function BoothDetailPage({ params, searchParams }: Props) {
           displayName: a.displayName,
           boothCode: a.boothCode,
         }))}
-        aliases={booth.aliases}
+        // aliases는 검색용 다른 이름이라 같은 브랜드의 영문 이름, 표기 변형이 많다. 함께 나온 브랜드는 그걸 뺀 것만(lib/booth/co-exhibitors.ts).
+        aliases={coExhibitorNames(booth.aliases, {
+          name: booth.name,
+          company: booth.company,
+          brandNames: [brandIds?.exhibitorName, ...(brandIds?.brandNames ?? [])],
+        })}
         fairEnded={fairEnded}
         canRoute={canRoute}
         brand={

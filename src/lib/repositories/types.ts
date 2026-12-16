@@ -148,8 +148,15 @@ export interface ListBoothQuery {
  */
 export type AdminRead = { asAdmin?: boolean };
 
-/** 부스의 대표 브랜드 연결. exhibitorName은 브랜드(exhibitor) 이름 — 못 읽으면 없다. */
-export type PrimaryBrandLink = { exhibitorId: string; participantId: string; exhibitorName?: string };
+/** 부스의 대표 브랜드 연결. exhibitorName은 브랜드(exhibitor) 이름 — 못 읽으면 없다.
+ *  brandNames는 같은 브랜드의 다른 이름(exhibitor legal_name, aliases와 참가의 display_name, aliases).
+ *  부스 상세가 booth.aliases에서 같은 브랜드 이름을 걸러 낼 때만 쓴다(lib/booth/co-exhibitors.ts). */
+export type PrimaryBrandLink = {
+  exhibitorId: string;
+  participantId: string;
+  exhibitorName?: string;
+  brandNames?: string[];
+};
 
 /** 태그 판단 결과. 다른 태그로 바꿀 수 없으면 이유를 준다(lib/tags/review.ts checkReplacement). */
 export type TagVerdictResult<T> =
