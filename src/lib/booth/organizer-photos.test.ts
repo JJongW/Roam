@@ -46,6 +46,12 @@ describe("planOrganizerPhotos", () => {
     expect(by("F001").action).toBe("facility");
   });
 
+  it("브랜드가 보내 준 사진이 있는 부스는 주최 측 사진을 넣지 않는다", () => {
+    const withBrand = planOrganizerPhotos({ manifest, booths, publicUrl: (k) => k, brandPhotoBoothIds: new Set(["b1"]) });
+    expect(withBrand.find((p) => p.code === "A001")).toMatchObject({ action: "brand-photos", uploads: [], images: [] });
+    expect(withBrand.find((p) => p.code === "A003")!.action).toBe("no-photos");
+  });
+
   it("열쇠는 내용 해시라 다시 돌려도 같다", () => {
     expect(organizerPhotoKey("organizer/fair", "A001", sha("a"))).toBe(`organizer/fair/a001/${"a".repeat(16)}.webp`);
   });

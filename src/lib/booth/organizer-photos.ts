@@ -7,6 +7,8 @@
  *
  * 규칙
  * - 빈 칸만 채운다. 운영 부스에 사진이 하나라도 있으면 건너뛴다(덮지 않음, 인입과 같은 규칙).
+ * - 브랜드가 보내 준 사진이 있는 부스는 건너뛴다(브랜드 사진 먼저, 2026-12-04 Ted). 부스 화면은 대표 브랜드의 사람이 확인한
+ *   사진 칸을 booth.images 앞에 붙이니(lib/brands/booth-photos.ts) 주최 측 사진은 브랜드 사진이 없는 부스에만 넣는다.
  * - 시설 칸(kind facility)과 운영에 없는 부스 번호는 건너뛴다.
  * - Storage 열쇠는 내용 해시라 다시 돌려도 같은 열쇠이고, 이미 있는 파일은 그대로 둔다.
  */
@@ -39,6 +41,8 @@ export const organizerPhotosManifestSchema = z
         z
           .object({
             code: z.string().min(1),
+            /** 주최 측 명단의 부스 이름. 드라이런이 운영 부스 이름과 대조해 보여 준다(맞추기는 번호로만). */
+            name: z.string().optional(),
             sourceUrl: z.string().url(),
             photos: z.array(photoSchema),
           })
@@ -50,7 +54,7 @@ export const organizerPhotosManifestSchema = z
 
 export type OrganizerPhotosManifest = z.infer<typeof organizerPhotosManifestSchema>;
 
-export type OrganizerPhotoAction = "fill" | "has-images" | "no-booth" | "facility" | "no-photos";
+export type OrganizerPhotoAction = "fill" | "has-images" | "brand-photos" | "no-booth" | "facility" | "no-photos";
 
 export interface OrganizerPhotoPlan {
   code: string;
@@ -72,14 +76,17 @@ export function planOrganizerPhotos(input: {
   manifest: OrganizerPhotosManifest;
   booths: Pick<Booth, "id" | "code" | "name" | "kind" | "images">[];
   publicUrl: (key: string) => string;
+  /** 대표 브랜드에 브랜드가 보내 준 사진(사람이 확인한 사진 칸)이 있는 부스 id. */
+  brandPhotoBoothIds?: ReadonlySet<string>;
 }): OrganizerPhotoPlan[] {
-  const { manifest, booths, publicUrl } = input;
+  const { manifest, booths, publicUrl, brandPhotoBoothIds } = input;
   const byCode = new Map(booths.map((b) => [b.code, b]));
   return manifest.booths.map((m) => {
     const booth = byCode.get(m.code);
     const base = { code: m.code, boothId: booth?.id ?? null, name: booth?.name ?? null, uploads: [], images: [], existing: 0 };
     if (!booth) return { ...base, action: "no-booth" as const };
     if (booth.kind === "facility") return { ...base, action: "facility" as const };
+    if (brandPhotoBoothIds?.has(booth.id)) return { ...base, action: "brand-photos" as const };
     const existing = (booth.images ?? []).filter((s) => typeof s === "string" && s.trim() !== "").length;
     if (existing > 0) return { ...base, action: "has-images" as const, existing };
     const seen = new Set<string>();
