@@ -2,6 +2,7 @@ import { uid, shortId } from "@/lib/utils";
 import { buildReviewQueue, checkReplacement, collectTagPaths, planVerdict, searchTaxonomy, type TaxonomySearchOpts } from "@/lib/tags/review";
 import type { PrimaryBrandLink, TagCandidateResult, TagVerdictResult } from "@/lib/repositories/types";
 import type { ExhibitorPlan, Ref } from "@/lib/exhibitor/plan";
+import { moveChangeEntries, type MovePlan } from "@/lib/exhibitor/move";
 import { exhibitionIdFor } from "@/lib/exhibition/id";
 import { isBoothPlaced } from "@/lib/exhibition/openable";
 import { isExhibitionPublished } from "@/lib/exhibition/publish";
@@ -782,6 +783,80 @@ export class MockRepository implements Repository {
     }
     Object.assign(c, { status: decision, reviewedAt: now(), reviewedBy: actor });
     return c;
+  }
+
+  /** supabase moveParticipation과 같은 순서와 검사. */
+  async moveParticipation(plan: MovePlan, audit: AuditContext): Promise<{ exhibitorId: string; participantId: string }> {
+    const st = store();
+    const gph = st.exhibitorGraph;
+    const P = plan.participantId;
+    const p = gph.participants.find((x) => x.id === P);
+    if (!p || p.exhibitorId !== plan.from.exhibitorId) throw new Error("참가의 브랜드가 그사이 바뀌었어요. 새로 고친 뒤 다시 해 주세요");
+    const now0 = new Set(gph.assignments.filter((a) => a.participantId === P).map((a) => a.boothId));
+    const planned = new Set([...plan.boothIds, ...plan.keptBoothIds]);
+    if (now0.size !== planned.size || [...planned].some((id) => !now0.has(id)))
+      throw new Error("참가의 부스가 그사이 바뀌었어요. 새로 고친 뒤 다시 해 주세요");
+    const cn = this.cardNewsStore();
+    if (plan.action === "merge") {
+      const mine = cn.cardNewsBrands.filter((r) => r.participantId === P).map((r) => r.episodeId);
+      const both = mine.filter((id) => cn.cardNewsBrands.some((r) => r.participantId === plan.into!.participantId && r.episodeId === id));
+      if (both.length) throw new Error(`두 참가가 같은 카드뉴스 편(${both.join(", ")})에 들어 있어요. 편에서 하나를 빼고 다시 해 주세요`);
+    }
+
+    let exhibitorId: string;
+    if ("new" in plan.target) {
+      const made = await this.applyExhibitorPlan({
+        exhibitors: [
+          {
+            key: "new:move",
+            canonicalName: plan.target.new.name,
+            instagramUrl: plan.target.new.instagramUrl,
+            websiteUrl: plan.target.new.websiteUrl,
+          },
+        ],
+        participants: [],
+        assignments: [],
+        candidates: [],
+      });
+      exhibitorId = made.ids.exhibitors["new:move"];
+    } else exhibitorId = plan.target.exhibitorId;
+
+    let participantId: string;
+    if (plan.action === "reassign") {
+      p.exhibitorId = exhibitorId;
+      participantId = P;
+    } else {
+      if (plan.into) participantId = plan.into.participantId;
+      else {
+        const made = await this.applyExhibitorPlan({
+          exhibitors: [],
+          participants: [
+            { key: "new:split", exhibitorRef: { existing: exhibitorId }, exhibitionId: plan.exhibitionId, displayName: plan.newParticipantName ?? plan.displayName },
+          ],
+          assignments: [],
+          candidates: [],
+        });
+        participantId = made.ids.participants["new:split"];
+      }
+      const moving = new Set(plan.boothIds);
+      for (const a of gph.assignments) if (a.participantId === P && moving.has(a.boothId)) a.participantId = participantId;
+      if (plan.action === "merge") {
+        for (const r of cn.cardNewsBrands) if (r.participantId === P) r.participantId = participantId;
+        this.moveProfileFields({ participantId: P }, { participantId });
+        if (await this.hasParticipantOutreach()) this.moveParticipantPermission(P, participantId);
+        gph.participants = gph.participants.filter((x) => x.id !== P);
+        st.linkCandidates = st.linkCandidates.filter((c) => c.participantId !== P);
+      }
+    }
+
+    for (const c of plan.closeCandidates)
+      for (const x of st.linkCandidates)
+        if (x.participantId === c.participantId && x.exhibitorId === c.exhibitorId && x.status === "pending")
+          Object.assign(x, { status: c.status, reviewedAt: now(), reviewedBy: audit.actor ?? null });
+
+    const done = { exhibitorId, participantId };
+    await this.recordChanges(moveChangeEntries(plan, done, audit));
+    return done;
   }
 
   async createEnrichmentCandidates(

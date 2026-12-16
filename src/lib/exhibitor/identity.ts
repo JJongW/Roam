@@ -78,6 +78,10 @@ const ACCOUNT_RULES: Record<string, AccountRule> = {
   "allmylinks.com": first,
   "revind.io": first,
   "pixpills.com": first,
+  // 도메인 이름이 짧아(MIN_STEM 미만) 호스트 전체가 키가 되던 곳. 2026-12-16 V.22에서 cara.app을 쓰는 두 작가가
+  // 같은 키 "cara.app"을 가져 백상아(L28) 부스가 빠뻬뜨히 아뜰리에에 붙었다.
+  "lnk.bio": first,
+  "cara.app": first,
   // 포트폴리오, 글
   "notefolio.net": first,
   "behance.net": first,

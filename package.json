@@ -46,6 +46,7 @@
     "brand-heart:backfill": "vite-node -c worker/vite.config.ts scripts/brand-heart-backfill.ts --",
     "fair:audit": "vite-node -c worker/vite.config.ts scripts/fair-audit.ts --",
     "brand-photos": "vite-node -c worker/vite.config.ts scripts/brand-photos.ts --",
+    "organizer-photos": "vite-node -c worker/vite.config.ts scripts/organizer-photos.ts --",
     "brand-received": "vite-node -c worker/vite.config.ts scripts/brand-received.ts --",
     "brand-fix": "vite-node -c worker/vite.config.ts scripts/brand-fix.ts --",
     "booth-fix": "vite-node -c worker/vite.config.ts scripts/booth-fix.ts --",

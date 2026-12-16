@@ -60,6 +60,8 @@ const EXPECTED: Record<string, string[]> = {
   // 미리보기는 읽기, 적용(apply)만 운영 등록
   "admin/intake POST": ["read", "destructive"],
   "admin/exhibitors/backfill POST": ["read", "destructive"],
+  // 참가 옮기기(2026-12-16): 미리보기는 읽기, 옮기기는 브랜드 합치기와 같은 운영 등록
+  "admin/brands/move POST": ["read", "destructive"],
   // 고른 행사 쿠키만 바꾼다(보기 설정)
   "admin/exhibition-selection POST": ["read"],
 };

@@ -79,6 +79,9 @@ describe("anchorKey — 여러 사람이 나눠 쓰는 서비스는 계정이 �
     ["https://linkfly.to/61110hv3z7C", "linkfly.to/61110hv3z7C", "https://linkfly.to/50530xCe3VR"],
     ["https://revind.io/plan302", "revind.io/plan302", "revind.io/mojopindrawing"],
     ["https://pixpills.com/seosung", "pixpills.com/seosung/", "https://pixpills.com/dawnitive.wave/"],
+    // 2026-12-16 V.22: 짧은 도메인이라 호스트 전체("cara.app")가 키였다. 백상아 부스가 빠뻬뜨히 아뜰리에에 붙었다.
+    ["https://cara.app/baeksanga", "cara.app/baeksanga/all", "https://cara.app/papeeterie"],
+    ["https://lnk.bio/somebody", "lnk.bio/somebody/", "https://lnk.bio/another"],
     ["https://blog.naver.com/gionharo_eu", "https://blog.naver.com/PostView.naver?blogId=gionharo_eu&logNo=1", "https://blog.naver.com/other_id"],
     ["https://smartstore.naver.com/brand_a", "https://smartstore.naver.com/brand_a/products/123", "https://smartstore.naver.com/brand_b"],
     ["https://www.idus.com/w/artist/abc-123", "https://idus.com/w/artist/abc-123/product", "https://www.idus.com/w/artist/def-456"],
