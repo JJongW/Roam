@@ -7,6 +7,7 @@ import { FairNotOpen } from "@/components/exhibition/fair-not-open";
 import { isExhibitionOpenCached } from "@/lib/exhibition/open-gate";
 import { BoothListScreen } from "@/components/browse/booth-list-screen";
 import type { ListBooth } from "@/lib/browse/booth-list";
+import { boothBrandLinks } from "@/lib/booth/brand-ids";
 
 export const metadata = { title: "부스 목록" };
 
@@ -44,6 +45,8 @@ export default async function BoothListPage({ params, searchParams }: Props) {
       hall: floorplanHallOf(floorplan, b.code) ?? hallName.get(b.hallId),
       image: b.images[0] ?? b.logoUrl,
     }));
+  // 부스 → 대표 브랜드. 지난 박람회에서 하트 남긴 브랜드의 부스를 같은 하트로 칠한다(2026-12-16). 실패하면 빈 값.
+  const boothBrands = await boothBrandLinks(repo, booths.map((b) => b.id));
   // 홀 순서: 배치도가 있으면 배치도 순(지도와 같은 말), 그다음 부스 데이터의 홀 순.
   const hallOrder = [
     ...(floorplan?.halls.map((h) => h.name) ?? []),
@@ -54,6 +57,7 @@ export default async function BoothListPage({ params, searchParams }: Props) {
     <BoothListScreen
       slug={slug}
       booths={booths}
+      boothBrands={boothBrands}
       categories={detail.categories.map((cat) => ({ id: cat.id, name: cat.name }))}
       hallOrder={hallOrder}
       category={c}

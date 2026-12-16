@@ -12,6 +12,8 @@ import { takeLoginPrompt } from "@/components/booth-v2/booth-actions";
 import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { isHearted, pushNote, useVisitStore } from "@/lib/stores/visit";
 import { useAuthStore } from "@/lib/stores/auth";
+import { removeShownHeartViaBrand, useBoothBrandLinks, useShownRecords } from "@/lib/stores/booth-brands";
+import type { BoothBrandLink } from "@/lib/brands/guest-hearts";
 import { label, romi, system } from "@/lib/copy/v1";
 import { entryCopy } from "@/lib/copy/map-entry";
 import {
@@ -44,19 +46,27 @@ const HEARTS = "hearts";
 export function BoothListScreen({
   slug,
   booths,
+  boothBrands = {},
   categories,
   hallOrder,
   category,
 }: {
   slug: string;
   booths: ListBooth[];
+  /** 부스 → 대표 브랜드(lib/booth/brand-ids.ts boothBrandLinks). 지난 박람회에서 하트 남긴 브랜드의 부스도 하트로 칠한다. */
+  boothBrands?: Record<string, BoothBrandLink>;
   categories: { id: string; name: string }[];
   hallOrder: string[];
   /** `?c=` 분류 id, "hearts", 또는 없음(8-01) */
   category?: string;
 }) {
   const hydrated = useHydrated();
-  const records = useVisitStore((s) => s.records);
+  // 하트 칠은 부스 하트 또는 하트 남긴 브랜드(2026-12-16, lib/stores/booth-brands.ts). 하트 줄(8-01 맨 위)도 같은 기록으로 센다.
+  useBoothBrandLinks(
+    booths.map((b) => b.id),
+    boothBrands,
+  );
+  const records = useShownRecords();
   const listHref = `/exhibitions/${slug}/booths`;
   const mapHref = `/exhibitions/${slug}/map`;
 
@@ -287,17 +297,41 @@ function ListRow({
 /** 목록 줄의 하트(8-02, 8-04). 빼기는 5-08 되돌리기, 첫 하트는 5-02 로그인 제안(지도 카드와 한 번을 같이 센다). */
 function useListHearts(slug: string, screen: (typeof SCREEN)[keyof typeof SCREEN]) {
   const hydrated = useHydrated();
-  const records = useVisitStore((s) => s.records);
+  const records = useShownRecords();
   const signedIn = useAuthStore((s) => !!s.user);
   const [snack, setSnack] = useState<SnackbarState | null>(null);
   const closeSnack = useCallback(() => setSnack(null), []);
 
   const toggleHeart = (b: ListBooth) => {
     const before = useVisitStore.getState().records[b.id];
-    const next = !isHearted(before);
+    const next = !isHearted(records[b.id]);
+    const base = { screen, exhibitionSlug: slug, boothId: b.id };
+    // 브랜드 하트로 칠한 하트를 빼면 브랜드 하트를 뺀다(11-24 규칙, lib/stores/booth-brands.ts). 되돌리기는 같은 자리, 같은 문구다.
+    if (!next) {
+      const viaBrand = removeShownHeartViaBrand(b.id, signedIn);
+      if (viaBrand === "failed") return setSnack({ key: Date.now(), message: system.brandHeartSaveFailed });
+      if (viaBrand) {
+        track("heart_remove", { ...base, props: { surface: "list", via_brand: true } });
+        setSnack({
+          key: Date.now(),
+          message: system.heartRemoved(b.name),
+          actionLabel: label.undo,
+          onAction: () => {
+            void viaBrand.undo().then((ok) => {
+              if (!ok) return setSnack({ key: Date.now(), message: system.brandHeartSaveFailed });
+              track("heart_add", {
+                ...base,
+                screen: SCREEN.heartUndo,
+                props: { surface: "list", undo: true, via_brand: true },
+              });
+            });
+          },
+        });
+        return;
+      }
+    }
     useVisitStore.getState().setHeart(b.id, next);
     void pushNote(b.id, { heart: true });
-    const base = { screen, exhibitionSlug: slug, boothId: b.id };
     track(next ? "heart_add" : "heart_remove", { ...base, props: { surface: "list" } });
     if (!next) {
       // 5-08과 같은 되돌리기. 다녀왔어요와 메모는 그대로다(setHeart만 바꾼다).

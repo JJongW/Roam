@@ -10,6 +10,8 @@ import { label } from "@/lib/copy/v1";
 import { isHearted, pushNote, useVisitStore, type BoothRecord, type VerdictValue } from "@/lib/stores/visit";
 import { PICK_MEMO_MAX, updateRateState, withPickMemo, withVerdict } from "@/lib/rating/ui29";
 import { SCREEN, track } from "@/lib/analytics/app-track";
+import { useAuthStore } from "@/lib/stores/auth";
+import { getShownRecords, removeShownHeartViaBrand, useShownRecords } from "@/lib/stores/booth-brands";
 
 /** 묻는 화면 한 줄, 한 장에 쓰는 부스. 사진은 브랜드 허락 사진이 앞에 붙은 booth.images 첫 장. */
 export interface RateItem {
@@ -412,9 +414,13 @@ export function HeartPickScreen({
   /** 다 했어요. 지금 하트가 켜진 곳 수. */
   onDone: (hearted: number) => void;
 }) {
-  const records = useVisitStore((s) => s.records);
+  // 하트 칠은 부스 하트 또는 하트 남긴 브랜드(2026-12-16, lib/stores/booth-brands.ts).
+  const records = useShownRecords();
+  const signedIn = useAuthStore((s) => !!s.user);
+  // 브랜드 하트까지 뺀 곳의 되돌리기. 같은 하트를 다시 누르면 뺀 브랜드 하트와 그 부스 하트를 그대로 살린다.
+  const brandUndo = useRef(new Map<string, () => Promise<boolean>>());
   // 들어올 때 이미 하트가 있던 곳(Figma "이미 하트를 남긴 곳"). 화면 안에서 바뀌어도 그대로 둔다.
-  const [already] = useState(() => new Set(items.filter((i) => isHearted(useVisitStore.getState().records[i.id])).map((i) => i.id)));
+  const [already] = useState(() => new Set(items.filter((i) => isHearted(getShownRecords()[i.id])).map((i) => i.id)));
   const ctx = { screen: SCREEN.heartScreen, exhibitionSlug: slug };
   useEffect(() => {
     track("screen_view", { ...ctx, props: { count: items.length } });
@@ -422,7 +428,24 @@ export function HeartPickScreen({
   }, [slug]);
 
   const toggle = (it: RateItem) => {
-    const on = !isHearted(useVisitStore.getState().records[it.id]);
+    const on = !isHearted(getShownRecords()[it.id]);
+    const undo = brandUndo.current.get(it.id);
+    brandUndo.current.delete(it.id);
+    if (on && undo) {
+      void undo();
+      track("heart_add", { ...ctx, boothId: it.id, props: { surface: "notify", via_brand: true } });
+      return;
+    }
+    if (!on) {
+      // 브랜드 하트로 칠한 하트를 빼면 브랜드 하트를 뺀다(11-24 규칙).
+      const viaBrand = removeShownHeartViaBrand(it.id, signedIn);
+      if (viaBrand === "failed") return;
+      if (viaBrand) {
+        brandUndo.current.set(it.id, viaBrand.undo);
+        track("heart_remove", { ...ctx, boothId: it.id, props: { surface: "notify", via_brand: true } });
+        return;
+      }
+    }
     useVisitStore.getState().setHeart(it.id, on);
     void pushNote(it.id, { heart: true });
     track(on ? "heart_add" : "heart_remove", { ...ctx, boothId: it.id, props: { surface: "notify" } });

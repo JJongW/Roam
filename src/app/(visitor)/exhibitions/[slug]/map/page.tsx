@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { isAdminAuthed } from "@/lib/api/http";
 import { getRepository } from "@/lib/repositories";
 import { withBrandPhotos } from "@/lib/brands/booth-photos";
+import { boothBrandLinks } from "@/lib/booth/brand-ids";
 import { FairMapScreen } from "@/components/map-v2/fair-map-screen";
 import { hasUsableLayout } from "@/lib/floorplan/usable";
 import { BackButton } from "@/components/v2/back-button";
@@ -51,6 +52,9 @@ export default async function MapPage({ params, searchParams }: Props) {
     );
   }
 
+  // 부스 → 대표 브랜드. 지난 박람회에서 하트 남긴 브랜드의 부스를 같은 하트로 칠한다(2026-12-16). 실패하면 빈 값.
+  const boothBrands = await boothBrandLinks(repo, booths.map((b) => b.id));
+
   // `?booth=<id>&route=1`: 부스 상세 아래 바 "길 안내"(4-02)로 왔다. 지도에서 그 부스로 길 안내(UI 9)를 바로 시작한다.
   return (
     <FairMapScreen
@@ -59,6 +63,7 @@ export default async function MapPage({ params, searchParams }: Props) {
       key={booth ?? ""}
       detail={detail}
       booths={booths}
+      boothBrands={boothBrands}
       initialFocusId={booth}
       initialRoute={!!booth && route === "1"}
       // `?romi=known`: 부스 목록 8-04 "답 바꾸기"로 왔다. 로미 시트를 1-07 제가 알고 있는 것으로 연다.

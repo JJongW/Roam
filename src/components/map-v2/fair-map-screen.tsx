@@ -82,6 +82,8 @@ import type { RoutePt } from "@/lib/aisle-route";
 import { exhibitionStatus } from "@/lib/exhibition/status";
 import { todayISO } from "@/lib/exhibition/current";
 import { useAuthStore } from "@/lib/stores/auth";
+import { getShownRecords, useBoothBrandLinks, useShownRecords } from "@/lib/stores/booth-brands";
+import type { BoothBrandLink } from "@/lib/brands/guest-hearts";
 import { BoothCardV2 } from "@/components/map-v2/booth-card";
 import { HallSwitch } from "@/components/map-v2/hall-switch";
 import { MapCompass } from "@/components/map-v2/map-compass";
@@ -201,12 +203,15 @@ interface RouteSession {
 export function FairMapScreen({
   detail,
   booths,
+  boothBrands = {},
   initialFocusId,
   initialRoute,
   initialRomi,
 }: {
   detail: ExhibitionDetail;
   booths: BoothListItem[];
+  /** 부스 → 대표 브랜드(lib/booth/brand-ids.ts boothBrandLinks). 지난 박람회에서 하트 남긴 브랜드의 부스를 같은 하트로 칠한다. */
+  boothBrands?: Record<string, BoothBrandLink>;
   initialFocusId?: string;
   /** 부스 상세 "길 안내"(4-02)로 왔으면 그 부스(initialFocusId)로 길 안내(UI 9)를 바로 시작한다. */
   initialRoute?: boolean;
@@ -220,7 +225,13 @@ export function FairMapScreen({
   const router = useRouter();
   const mapRef = useRef<MapHandle>(null);
   const hydrated = useHydrated();
-  const records = useVisitStore((s) => s.records);
+  // 화면의 하트 칠은 부스 하트 또는 하트 남긴 브랜드(2026-12-16, lib/stores/booth-brands.ts). 지도 표식, 카드, 로미 시트,
+  // 길 안내, 하트 수 세기가 모두 이 기록을 읽는다. 브랜드 하트로 칠한 부스에 부스 하트 줄을 쓰지는 않는다.
+  useBoothBrandLinks(
+    booths.map((b) => b.id),
+    boothBrands,
+  );
+  const records = useShownRecords();
   const [selectedId, setSelectedId] = useState<string | null>(
     initialFocusId ?? null,
   );
@@ -527,7 +538,7 @@ export function FairMapScreen({
     if (!hydrated || decided.current) return;
     decided.current = true;
     const st = readFairState(slug);
-    const recs = useVisitStore.getState().records;
+    const recs = getShownRecords();
     const heartsHere = booths.filter((b) => isHearted(recs[b.id])).length;
     // 아래 setState는 브라우저 저장소(외부 상태)를 읽은 결과다.
     /* eslint-disable react-hooks/set-state-in-effect */
@@ -619,7 +630,7 @@ export function FairMapScreen({
   }, [hydrated]);
 
   const startFirstPicks = (st: FairOnboardingState) => {
-    const recs = useVisitStore.getState().records;
+    const recs = getShownRecords();
     const hearted = new Set(booths.filter((b) => isHearted(recs[b.id])).map((b) => b.id));
     const list = computeFirstPicks(
       st.moodBoothIds,
@@ -696,7 +707,7 @@ export function FairMapScreen({
   /** 1-05 세 곳이 끝나면 고른 곳이 더 있을 때 8-06 줄을 한 번(iOS firstPicksEnded). */
   const firstPicksEnded = () => {
     const st = readFairState(slug);
-    const recs = useVisitStore.getState().records;
+    const recs = getShownRecords();
     const hearted = new Set(booths.filter((b) => isHearted(recs[b.id])).map((b) => b.id));
     const more = computeMorePicks(
       st.moodBoothIds,
@@ -741,7 +752,7 @@ export function FairMapScreen({
     setPickPreview(false);
     const b = booths.find((x) => x.id === currentPick.boothId);
     if (action === "heart") {
-      if (!isHearted(useVisitStore.getState().records[currentPick.boothId])) {
+      if (!isHearted(getShownRecords()[currentPick.boothId])) {
         useVisitStore.getState().setHeart(currentPick.boothId, true);
         void pushNote(currentPick.boothId, { heart: true });
         track("heart_add", {
@@ -1460,7 +1471,7 @@ export function FairMapScreen({
     const cell = (b: BoothListItem) => (b.code ? floorplan?.booths.find((fb) => fb.code === b.code) : undefined);
     const c0 = cell(from);
     if (!c0) return undefined;
-    const recs = useVisitStore.getState().records;
+    const recs = getShownRecords();
     const reach = Math.max(c0.w, c0.h) * 6;
     let best: { b: BoothListItem; d: number } | undefined;
     for (const b of booths) {
@@ -1476,7 +1487,7 @@ export function FairMapScreen({
   /** 28-01a 그날 처음 지도 열기. 하트가 있으면 이름과 홀, 없으면 박람회 이름과 할 수 있는 일. */
   const speakFirstOpen = () => {
     const hearts = heartsFirstUnvisited(
-      booths.filter((b) => b.kind !== "facility" && isHearted(useVisitStore.getState().records[b.id])),
+      booths.filter((b) => b.kind !== "facility" && isHearted(getShownRecords()[b.id])),
     );
     if (!hearts.length) {
       // 화장실을 같이 찾는다는 말은 화장실 정보가 있는 박람회에서만(hasFacilities).
@@ -1511,7 +1522,7 @@ export function FairMapScreen({
   /** 28-01c 홀을 바꿨는데 그 홀에 하트 남긴 곳이 있을 때만. 셋 이상은 "외 N곳". */
   const speakHallChange = (h: string) => {
     if (quietNow()) return;
-    const recs = useVisitStore.getState().records;
+    const recs = getShownRecords();
     const here = heartsFirstUnvisited(
       booths.filter((b) => b.kind !== "facility" && isHearted(recs[b.id]) && hallOf(b) === h),
     );
@@ -1530,7 +1541,7 @@ export function FairMapScreen({
   /** 28-05 마감 한 시간 전 한 번(Q5 A). 하트 남기고 아직 안 다녀온 곳이 있을 때만. 운영 시간을 모르면 말하지 않는다. */
   const speakClosingSoon = (close: string) => {
     if (quietNow()) return;
-    const recs = useVisitStore.getState().records;
+    const recs = getShownRecords();
     const left = booths.filter(
       (b) => b.kind !== "facility" && isHearted(recs[b.id]) && !isVisited(recs[b.id]),
     );

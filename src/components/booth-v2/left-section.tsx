@@ -4,7 +4,8 @@ import { useState } from "react";
 import { Footprints, Heart, Pencil } from "lucide-react";
 import { LineInput } from "@/components/v2/line-input";
 import { saveMemo } from "@/components/booth-v2/booth-actions";
-import { isHearted, isVisited, useVisitStore } from "@/lib/stores/visit";
+import { isVisited, useVisitStore } from "@/lib/stores/visit";
+import { useShownHeart } from "@/lib/stores/booth-brands";
 import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { clockKo, label, system } from "@/lib/copy/v1";
 import type { ScreenId } from "@/lib/analytics/app-track";
@@ -33,6 +34,8 @@ export function LeftSection({
 }) {
   const hydrated = useHydrated();
   const record = useVisitStore((s) => s.records[boothId]);
+  // 아래 바 하트와 같은 칠(지난 박람회에서 하트 남긴 브랜드 포함, 2026-12-16).
+  const hearted = useShownHeart(boothId);
   const [editing, setEditing] = useState(false);
   if (!hydrated) return null;
   const memo = record?.memo?.trim() ?? "";
@@ -43,7 +46,7 @@ export function LeftSection({
       <h2 className="text-v2-t4 font-v2-bold text-v2-fg-neutral">
         {label.leftSection}
       </h2>
-      {isHearted(record) && (
+      {hearted && (
         <p className={row}>
           <Heart
             aria-hidden

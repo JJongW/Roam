@@ -10,6 +10,7 @@ import {
   type VerdictValue,
 } from "@/lib/stores/visit";
 import { useAuthStore } from "@/lib/stores/auth";
+import { removeShownHeartViaBrand, useShownHeart } from "@/lib/stores/booth-brands";
 import { label, system } from "@/lib/copy/v1";
 import { SCREEN, track, type ScreenId } from "@/lib/analytics/app-track";
 import type { SnackbarState } from "@/components/v2/snackbar";
@@ -61,7 +62,8 @@ export function useBoothSignals({
   const record = useVisitStore((s) => s.records[boothId]);
   const signedIn = useAuthStore((s) => !!s.user);
   const [snack, setSnack] = useState<SnackbarState | null>(null);
-  const hearted = isHearted(record);
+  // 칠한 하트: 부스 하트 또는 지난 박람회에서 하트 남긴 브랜드(2026-12-16, lib/stores/booth-brands.ts).
+  const hearted = useShownHeart(boothId);
   const visited = isVisited(record);
   const base = { exhibitionSlug, boothId };
 
@@ -78,6 +80,25 @@ export function useBoothSignals({
   const toggleHeart = () => {
     const before = useVisitStore.getState().records[boothId];
     const next = !hearted;
+    // 브랜드 하트로 칠한 하트를 빼면 브랜드 하트를 뺀다(11-24 규칙). 되돌리기는 같은 자리, 같은 문구다.
+    if (!next) {
+      const viaBrand = removeShownHeartViaBrand(boothId, signedIn);
+      if (viaBrand === "failed") return confirm({ message: system.brandHeartSaveFailed });
+      if (viaBrand) {
+        track("heart_remove", { ...base, screen, props: { surface, via_brand: true } });
+        confirm({
+          message: system.heartRemoved(name),
+          actionLabel: label.undo,
+          onAction: () => {
+            void viaBrand.undo().then((ok) => {
+              if (!ok) return confirm({ message: system.brandHeartSaveFailed });
+              track("heart_add", { ...base, screen: SCREEN.heartUndo, props: { surface, undo: true, via_brand: true } });
+            });
+          },
+        });
+        return;
+      }
+    }
     useVisitStore.getState().setHeart(boothId, next);
     void pushNote(boothId, { heart: true });
     track(next ? "heart_add" : "heart_remove", {
