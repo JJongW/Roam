@@ -5,6 +5,7 @@ import { diffFields } from "@/lib/audit/diff";
 import { AUDIT_SPECS } from "@/lib/audit/entities";
 import type { CurveInput } from "@/lib/memory/learning-curve";
 import { uid } from "@/lib/utils";
+import { FLOORPLANS } from "@/lib/floorplans";
 import { compareCardNewsBrands } from "@/lib/card-news/model";
 import { carryIdentity } from "@/lib/exhibitor/merge";
 import { computeJourneyFunnel } from "@/lib/admin/journey-funnel";
@@ -530,8 +531,9 @@ function mapExhibition(r: Row): Exhibition {
     coverImageUrl:
       r.cover_image_url == null ? undefined : String(r.cover_image_url),
     mapImageUrl: r.map_image_url == null ? undefined : String(r.map_image_url),
-    mapWidth: num(r.map_width),
-    mapHeight: num(r.map_height),
+    // 도면이 등록된 박람회는 지도 크기를 도면에서 읽는다. DB map_width/height는 도면 없는 박람회만 쓴다(두 곳이 어긋나지 않게).
+    mapWidth: FLOORPLANS[str(r.slug)]?.width ?? num(r.map_width),
+    mapHeight: FLOORPLANS[str(r.slug)]?.height ?? num(r.map_height),
     tips: (r.tips ?? {}) as ExhibitionTips,
     organizerId: r.organizer_id == null ? undefined : String(r.organizer_id),
     createdAt: str(r.created_at),
