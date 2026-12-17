@@ -49,7 +49,23 @@ export interface ParsedMd {
   title?: string;
   organizerNo?: number;
   instagram?: string;
+  /** 주최 측 번호가 없는 행사(홈테이블데코 등)의 부스 번호. 머리의 "키: 부스 DB113"이나 "- 부스 위치: 코엑스 D홀 DB113" 줄에서 읽는다. */
+  boothCode?: string;
   sections: MdSection[];
+}
+
+/**
+ * 소개.md 머리 줄에서 부스 번호를 읽는다. 홈테이블데코페어처럼 주최 측 브랜드 번호가 없는 행사는 brands.v1 키나 인스타로만 맞춰
+ * 왔는데, D홀처럼 brands.v1에 없는 부스와 운영 인스타가 비어 있는 부스는 그 두 길로 못 맞춘다(12-17 드라이런 22곳). 부스 번호는
+ * 운영 부스 code와 바로 맞으니 Aside 폴더가 "키: 부스 <번호>"를 적는다(12-17). 예전 폴더의 "- 부스 위치: 코엑스 D홀 DF118",
+ * "- 부스: CG130 (…)" 줄도 같이 읽는다. 본문 안 "부스"는 읽지 않는다(글머리 줄과 "키:" 줄만).
+ */
+export function parseBoothCode(text: string): string | undefined {
+  const code = "([A-Z]{1,2}\\d{3})(?![\\d])";
+  const m =
+    text.match(new RegExp(`^\\s*(?:-\\s*)?키:\\s*부스\\s*(?:코엑스\\s*[A-Z]홀\\s*)?${code}`, "m")) ??
+    text.match(new RegExp(`^-\\s*[^\\n:]{0,30}부스(?:\\s*위치)?:\\s*(?:코엑스\\s*[A-Z]홀\\s*)?${code}`, "m"));
+  return m?.[1];
 }
 
 const nfc = (s: string) => s.normalize("NFC");
@@ -63,6 +79,8 @@ export function parseReceivedMd(raw: string): ParsedMd {
   if (no) out.organizerNo = Number(no[1]);
   const ig = text.match(/^-\s*인스타:\s*@([A-Za-z0-9._]+)/m);
   if (ig) out.instagram = ig[1];
+  const code = parseBoothCode(text);
+  if (code) out.boothCode = code;
   const parts = text.split(/^##\s+/m).slice(1);
   for (const p of parts) {
     const nl = p.indexOf("\n");
@@ -575,9 +593,17 @@ export function scanToManifest(input: {
         ? brandByNo.get(no)
         : (input.local.brands.find((lb) => lb.key === mdKey) ??
           (instagram ? input.local.brands.find((lb) => igHandle(lb.instagramUrl) === instagram) : undefined));
-    const localBooth = no !== undefined ? boothByNo.get(no) : undefined;
+    // 번호가 없는 행사의 부스: 소개.md의 부스 번호("키: 부스 DB113") → 없으면 인입 파일 부스를 인스타로. 운영 맞추기는 부스 code → 대표 참가 → 브랜드(plan 1).
+    const mdBoothCode = no === undefined ? md.boothCode : undefined;
+    const localBooth =
+      no !== undefined
+        ? boothByNo.get(no)
+        : (mdBoothCode ? input.local.booths.find((lb) => lb.code === mdBoothCode) : undefined) ??
+          (instagram ? input.local.booths.find((lb) => igHandle(lb.instagramUrl) === instagram) : undefined);
+    const boothCode = mdBoothCode ?? localBooth?.code;
     if (no !== undefined && !localBrand) notes.push(`brands.v1 파일에 ny-${no}가 없어요`);
-    if (no === undefined) notes.push("주최 측 번호가 없어요 — 인스타나 이름으로만 맞춰요");
+    if (mdBoothCode && !localBooth) notes.push(`소개.md의 부스 번호 ${mdBoothCode}가 인입 파일에 없어요 — 운영 부스 번호로 맞춰 봐요`);
+    if (no === undefined && !boothCode) notes.push("주최 측 번호와 부스 번호가 없어요 — brands.v1 키, 인스타, 이름으로만 맞춰요");
 
     const serviceOnly = isServiceOnlyFolder(md.sections, f.photos.length);
     // 소개 칸 제목이 없으면 받은 답장 칸 안에서 소개 글을 찾는다(애매하면 review). 주최 측 번호가 없는 행사(홈테이블데코 등)의
@@ -633,7 +659,7 @@ export function scanToManifest(input: {
       ...(instagram ? { instagram } : {}),
       ...(no !== undefined ? { organizerNo: no } : {}),
       ...(localBrand ? { brandKey: `brands.v1:${input.exhibitionSlug}#${localBrand.key}` } : {}),
-      ...(localBooth ? { boothCode: localBooth.code } : {}),
+      ...(boothCode ? { boothCode } : {}),
       ...(serviceOnly ? { mode: "service-only" as const, roamIntro } : {}),
       intro: intro ?? null,
       photoOrigin: origin,
@@ -813,6 +839,7 @@ export function planReceivedIntake(input: PlanInput): ReceivedPlan[] {
     let booth = b.organizerNo !== undefined ? boothByNo.get(b.organizerNo) : undefined;
     if (!booth && b.boothCode) booth = boothByCode.get(b.boothCode);
     if (booth && b.boothCode && booth.code !== b.boothCode) warnings.push(`인입 파일 부스 코드(${b.boothCode})와 운영 부스 코드(${booth.code})가 달라요`);
+    if (!booth && b.boothCode) warnings.push(`부스 번호 ${b.boothCode}가 운영 이 행사에 없어요 — 번호를 확인해 주세요`);
     const viaBooth = booth ? participantById.get(primaryByBooth.get(booth.id) ?? "") : undefined;
     vote(viaBooth?.exhibitorId, "booth");
     // 2) brands.v1 파일 키

@@ -49,6 +49,36 @@ describe("parseReceivedMd", () => {
     expect(p.instagram).toBe("kkotjam");
     expect(p.title).toBe("꽃잠");
     expect(p.sections.map((s) => s.heading)).toEqual(["브랜드 소개", "새해 추천 아이템"]);
+    expect(p.boothCode).toBeUndefined();
+  });
+
+  it("번호 없는 행사의 부스 번호: '키: 부스 <번호>'와 예전 '- 부스 위치:' 줄을 읽고 본문 속 부스는 읽지 않는다", () => {
+    expect(parseReceivedMd("# 기억도자기 @memoryceramic\n\n키: 부스 DB113\n\n## Roam 부스 요약\n여주 도자기예요.\n").boothCode).toBe("DB113");
+    expect(parseReceivedMd("# 담오\n\n- 키: 부스 코엑스 D홀 DF118\n").boothCode).toBe("DF118");
+    expect(parseReceivedMd("# 담오\n\n- 부스 위치: 코엑스 D홀 DF118\n").boothCode).toBe("DF118");
+    expect(parseReceivedMd("# 채도\n\n- 부스: CG130 (브랜드가 메일로 알려줌)\n").boothCode).toBe("CG130");
+    expect(parseReceivedMd("# 기억도자기\n\n- 홈테이블데코페어 2026 부스: 코엑스 D홀 DB113 (블로그 글)\n").boothCode).toBe("DB113");
+    expect(parseReceivedMd("# 꽃잠\n\n## 받은 답장\n부스 DB113 옆에 있어요. 2025 경기도자페어 D홀 DA106\n").boothCode).toBeUndefined();
+  });
+
+  it("scan: 부스 번호가 있으면 manifest boothCode로 넘기고(인입 파일에 없어도), 없으면 인입 파일 부스를 인스타로 찾는다", () => {
+    const m = scanToManifest({
+      exhibitionSlug: "hometabledeco-2026",
+      bucket: "brand-photos",
+      root: "/disk",
+      scannedAt: "2026-12-17",
+      folders: [
+        { folder: "담오 - dam.o_korea", md: "# 담오 @dam.o_korea\n\n키: 부스 DF118\n\n## Roam 부스 요약\n향 브랜드예요.\n", photos: [], otherFiles: [] },
+        { folder: "구구공 - 990craft", md: "# 구구공\n\n## 받은 답장\n구구공은 도자기를 만듭니다.\n", photos: [], otherFiles: [] },
+        { folder: "거무스레 - geomusre", md: "# 거무스레\n\n## 받은 답장\n블랙 컬렉션 브랜드입니다.\n", photos: [], otherFiles: [] },
+      ],
+      local: { brands: [], booths: [{ code: "DB125", name: "구구공", instagramUrl: "https://www.instagram.com/990craft/" }] },
+    });
+    expect(m.brands[0].boothCode).toBe("DF118");
+    expect(m.brands[0].notes).toContain("소개.md의 부스 번호 DF118가 인입 파일에 없어요 — 운영 부스 번호로 맞춰 봐요");
+    expect(m.brands[1].boothCode).toBe("DB125");
+    expect(m.brands[2].boothCode).toBeUndefined();
+    expect(m.brands[2].notes.some((n) => n.includes("부스 번호가 없어요"))).toBe(true);
   });
 });
 

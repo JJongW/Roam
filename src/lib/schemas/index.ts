@@ -128,6 +128,16 @@ export const bookmarkInputSchema = z.object({
 });
 export type BookmarkInput = z.infer<typeof bookmarkInputSchema>;
 
+/** 표지 사진 주소. 같은 배포본 안의 파일(`/hometabledeco-2026-cover.webp`)은 `/` 경로로,
+ *  바깥 사진은 https 주소로 받는다. `.url()`만 쓰면 public 폴더의 사진을 어드민에서 못 넣는다. */
+export const imageRefSchema = z
+  .string()
+  .trim()
+  .refine(
+    (s) => /^\/[^\s]+$/.test(s) || /^https:\/\/[^\s]+$/.test(s),
+    "/로 시작하는 경로나 https 주소를 적어 주세요",
+  );
+
 /** 전시 필드 — default 없음. 부분 수정(exhibitionPatchInputSchema)이 이걸 쓴다. */
 const exhibitionFields = z.object({
   slug: z
@@ -139,7 +149,7 @@ const exhibitionFields = z.object({
   description: z.string().max(2000),
   startDate: z.string(),
   endDate: z.string(),
-  coverImageUrl: z.string().url().optional(),
+  coverImageUrl: imageRefSchema.optional(),
   mapImageUrl: z.string().url().optional(),
   mapWidth: z.number().int().min(100).max(10000),
   mapHeight: z.number().int().min(100).max(10000),

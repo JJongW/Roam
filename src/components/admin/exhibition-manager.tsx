@@ -95,6 +95,7 @@ export function ExhibitionManager({
     // 주소를 조용히 지어내지 않는다 — 비었거나 겹치면 칸 아래에 이유를 띄우고 멈춘다.
     const slug = (draft.slug ?? "").trim();
     const slugError = checkExhibitionSlug(slug, exhibitions, editing?.id);
+    const cover = (draft.coverImageUrl ?? "").trim();
     const payload = {
       slug,
       name: draft.name ?? "",
@@ -105,6 +106,8 @@ export function ExhibitionManager({
       mapWidth: Number(draft.mapWidth ?? 1000),
       mapHeight: Number(draft.mapHeight ?? 700),
       tips: draft.tips ?? {},
+      // 빈 칸은 보내지 않는다 — 실수로 지운 채 저장해도 운영 행의 표지가 사라지지 않게.
+      ...(cover ? { coverImageUrl: cover } : {}),
     };
     const parsed = exhibitionInputSchema.safeParse(payload);
     if (!parsed.success || slugError) {
@@ -252,6 +255,31 @@ export function ExhibitionManager({
                 />
               </Field>
             </div>
+            {/* 표지 사진(홈 행사 줄, 하트 브랜드 묶음). 배포본 안의 파일은 `/` 경로, 바깥 사진은 https 주소.
+                빈 칸은 저장 요청에서 빼서 운영 행의 표지를 지우지 않는다(12-17). */}
+            <Field
+              label="표지 사진 주소"
+              error={fieldErrors.coverImageUrl}
+              description="/로 시작하는 경로나 https 주소. 비우면 지금 값을 그대로 둬요"
+            >
+              <Input
+                value={draft.coverImageUrl ?? ""}
+                placeholder="/hometabledeco-2026-cover.webp"
+                autoCapitalize="off"
+                spellCheck={false}
+                onChange={(e) =>
+                  setDraft({ ...draft, coverImageUrl: e.target.value })
+                }
+              />
+              {(draft.coverImageUrl ?? "").trim() && (
+                // eslint-disable-next-line @next/next/no-img-element -- 표지는 외부 주소가 제각각이라 next/image 도메인 목록에 다 넣을 수 없다
+                <img
+                  src={(draft.coverImageUrl ?? "").trim()}
+                  alt="표지 사진 미리보기"
+                  className="mt-2 aspect-video w-40 rounded-md border border-border bg-secondary object-cover"
+                />
+              )}
+            </Field>
             {/* 지도 크기(도면 단위). 도면 파일을 바꿔 크기가 달라졌을 때 머지와 배포 없이 여기서 맞춘다(12-16).
                 빈 칸은 기본값으로 조용히 바꾸지 않고 칸 아래 오류로 보인다. */}
             <div className="grid grid-cols-2 gap-3">
