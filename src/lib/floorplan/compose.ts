@@ -65,6 +65,11 @@ export interface Layout {
    *  venue.gates의 id로 고르고 kind(·label)를 덮어쓴다. 비우면 장소의 문을 전부 쓴다. */
   gates?: Array<{ id: string; kind: "in" | "out"; label?: string }>;
   booths: LayoutBooth[];
+  /** 같은 도면에 더 얹는 홀. 한 행사가 홀 둘을 쓰면(홈테이블데코페어 2026 C홀과 D홀) 둘째 홀부터 여기 적는다.
+   *  홀마다 자기 장소(벽, 문, 화장실)와 원점(도면 단위)을 갖고, 축척은 이 도면 것을 같이 쓴다. 부스는 위 booths에 다 있다. */
+  moreHalls?: Array<{ venue: string; hallOrigin: Pt; gates?: Layout["gates"] }>;
+  /** 홀 밖이지만 걸어 다니는 곳(홀 사이 통로). 도면 단위, 좌상단 기준. 걷는 영역에 홀과 함께 들어간다. */
+  passages?: Array<{ x: number; y: number; w: number; h: number }>;
 }
 
 export interface LayoutBooth {
@@ -112,7 +117,34 @@ function bbox(rects: FloorplanRect[]): FloorplanRect {
  * 새 전시를 붙일 때 벽·입구·화장실을 다시 적지 않는다 — 어느 장소인지만 말하면
  * 그건 venue가 안다. 전시가 말하는 건 부스 배치뿐이다.
  */
-export function composeFloorplan(layout: Layout, venue: Venue): Floorplan {
+export function composeFloorplan(layout: Layout, venue: Venue, moreVenues: Venue[] = []): Floorplan {
+  const main = composeHall(layout, venue);
+  const more = layout.moreHalls ?? [];
+  if (!more.length && !layout.passages?.length) return main;
+  // 둘째 홀부터: 부스 없이 그 홀의 벽, 문, 화장실만 합성해 붙인다. 시작, 끝점은 첫 홀 것을 그대로 둔다.
+  const extra = more.map((h, i) => {
+    const v = moreVenues[i];
+    if (!v || v.id !== h.venue) throw new Error(`moreHalls[${i}]의 장소가 없어요: ${h.venue}`);
+    return composeHall({ ...layout, venue: h.venue, hallOrigin: h.hallOrigin, gates: h.gates, booths: [] }, v);
+  });
+  const gates = [...(main.gates ?? []), ...extra.flatMap((f) => f.gates ?? [])];
+  const passages = (layout.passages ?? []).map((r) => ({ x: r.x + r.w / 2, y: r.y + r.h / 2, w: r.w, h: r.h }));
+  return {
+    ...main,
+    halls: [...main.halls, ...extra.flatMap((f) => f.halls)],
+    decor: [...main.decor, ...extra.flatMap((f) => f.decor)],
+    interior: [
+      ...(main.interior ?? []),
+      ...extra.flatMap((f) => f.interior ?? []),
+      ...passages,
+    ],
+    ...(passages.length ? { passages } : {}),
+    ...(gates.length ? { gates } : {}),
+  };
+}
+
+/** 홀 하나: venue + layout → Floorplan. */
+function composeHall(layout: Layout, venue: Venue): Floorplan {
   const upm = layout.unitsPerMeter ?? venue.unitsPerMeter;
   const upmY = layout.unitsPerMeterY ?? upm;
   const org = layout.hallOrigin ?? { x: 0, y: 0 };

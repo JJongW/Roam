@@ -162,6 +162,17 @@ export const MapLayerV2 = memo(function MapLayerV2({
           strokeWidth={hallStroke}
         />
       ))}
+      {/* 홀 사이 통로: 홀 바닥과 같은 색으로 칠하고, 통로에 걸린 홀 벽선을 덮는다(벽이 아니라 길이다). */}
+      {floorplan?.passages?.map((r) => (
+        <rect
+          key={`passage-${r.x}-${r.y}`}
+          x={r.x - r.w / 2}
+          y={r.y - r.h / 2 - hallStroke}
+          width={r.w}
+          height={r.h + hallStroke * 2}
+          fill={C("map-floor")}
+        />
+      ))}
 
       {ordered.map((b) => {
         const g = geomOf(b);
