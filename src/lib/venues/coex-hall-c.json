@@ -47,14 +47,14 @@
       "type": "entrance",
       "x": 36,
       "y": 72,
-      "text": "C3, C4 주출입구",
+      "text": "출입구",
       "dir": "up"
     },
     {
       "type": "entrance",
       "x": 108,
       "y": 72,
-      "text": "C1, C2 주출입구",
+      "text": "출입구",
       "dir": "up"
     }
   ],
