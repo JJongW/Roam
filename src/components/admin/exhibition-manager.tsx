@@ -38,6 +38,11 @@ import {
 
 type Draft = Partial<Exhibition>;
 
+/** 숫자 칸 표시값. 지운 칸(NaN)은 빈 칸으로 보이고, 저장 때 스키마(100~10000)가 막는다. */
+function mapSizeValue(n: number | undefined): string {
+  return n === undefined || Number.isNaN(n) ? "" : String(n);
+}
+
 /** 행사별 서비스 노출(0101). "pending" = 0101 적용 전, "error" = 읽기 실패. */
 export interface PublishProps {
   states: Record<string, ExhibitionPublishState> | "pending" | "error";
@@ -243,6 +248,34 @@ export function ExhibitionManager({
                   value={draft.endDate ?? ""}
                   onChange={(e) =>
                     setDraft({ ...draft, endDate: e.target.value })
+                  }
+                />
+              </Field>
+            </div>
+            {/* 지도 크기(도면 단위). 도면 파일을 바꿔 크기가 달라졌을 때 머지와 배포 없이 여기서 맞춘다(12-16).
+                빈 칸은 기본값으로 조용히 바꾸지 않고 칸 아래 오류로 보인다. */}
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="지도 가로" error={fieldErrors.mapWidth} description="도면 단위, 100~10000">
+                <Input
+                  type="number"
+                  inputMode="numeric"
+                  min={100}
+                  max={10000}
+                  value={mapSizeValue(draft.mapWidth)}
+                  onChange={(e) =>
+                    setDraft({ ...draft, mapWidth: Number(e.target.value) })
+                  }
+                />
+              </Field>
+              <Field label="지도 세로" error={fieldErrors.mapHeight} description="도면 단위, 100~10000">
+                <Input
+                  type="number"
+                  inputMode="numeric"
+                  min={100}
+                  max={10000}
+                  value={mapSizeValue(draft.mapHeight)}
+                  onChange={(e) =>
+                    setDraft({ ...draft, mapHeight: Number(e.target.value) })
                   }
                 />
               </Field>
