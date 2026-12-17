@@ -109,6 +109,9 @@ export interface Floorplan {
    *  rects. The router blocks anything outside this union; the map shades the
    *  exterior as walls. */
   interior?: FloorplanRect[];
+  /** 홀 사이 통로(중심 기준). 두 홀이 한 판으로 이어진 박람회(홈테이블데코페어 2026 C홀과 D홀 사이 SS 구역)에서
+   *  지도가 이 자리를 홀 바닥처럼 칠하고 홀 벽선을 지운다 — 막힌 벽이 아니라 지나가는 길이다. interior에도 들어 있다. */
+  passages?: FloorplanRect[];
 }
 
 /** A walkable-area rectangle (centre-based). */
@@ -349,7 +352,12 @@ function compose(layout: unknown): Floorplan {
   const l = layout as Layout;
   const venue = VENUES[l.venue];
   if (!venue) throw new Error(`알 수 없는 장소: ${l.venue}`);
-  return composeFloorplan(l, venue);
+  const more = (l.moreHalls ?? []).map((h) => {
+    const v = VENUES[h.venue];
+    if (!v) throw new Error(`알 수 없는 장소: ${h.venue}`);
+    return v;
+  });
+  return composeFloorplan(l, venue, more);
 }
 
 /** 전시 slug → 그 전시가 쓰는 장소. 도면과 함께 내보내야 클라이언트가 픽셀이 아닌
@@ -374,7 +382,7 @@ export const FLOORPLANS: Record<string, Floorplan> = {
   "siwse-magok-2026": compose(siwse),
   "sdf-2026": compose(sdf2026),
   "newyear-store-2026": compose(newyearStore2026),
-  // 12-07 RX 배치도 PDF는 C홀만 있다. D홀 부스는 배치도가 오면 더한다.
+  // C홀은 12-07 RX 배치도 PDF, D홀과 SS 통로는 12-17 현장 안내판 사진(moreHalls로 한 도면에).
   "hometabledeco-2026": compose(hometabledeco2026),
   // V.22 오크레오 도면(12-15). 도면이 가로로 늘어 그려져 세로 축척을 따로 적었다(floorplan-seoul-illustration-fair-v22.test.ts).
   "seoul-illustration-fair-v22": compose(sifV22),

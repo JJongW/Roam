@@ -1624,6 +1624,1888 @@
       "name": "ZERO",
       "hall": "코엑스 C홀",
       "kind": "exhibitor"
+    },
+    {
+      "code": "DA122",
+      "name": "이구도예",
+      "hall": "코엑스 D홀",
+      "category": "2026 경기도자페어",
+      "categorySlug": "htd-g-ceramic-fair",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/igoo1999/"
+    },
+    {
+      "code": "DA121",
+      "name": "임의섭도예작업장",
+      "hall": "코엑스 D홀",
+      "category": "2026 경기도자페어",
+      "categorySlug": "htd-g-ceramic-fair",
+      "kind": "exhibitor",
+      "websiteUrl": "https://smartstore.naver.com/imjak"
+    },
+    {
+      "code": "DA119",
+      "name": "윤석준",
+      "hall": "코엑스 D홀",
+      "category": "2026 경기도자페어",
+      "categorySlug": "htd-g-ceramic-fair",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/yoond.o/"
+    },
+    {
+      "code": "DA117",
+      "name": "락도",
+      "hall": "코엑스 D홀",
+      "category": "2026 경기도자페어",
+      "categorySlug": "htd-g-ceramic-fair",
+      "kind": "exhibitor"
+    },
+    {
+      "code": "DA115",
+      "name": "안담",
+      "hall": "코엑스 D홀",
+      "category": "2026 경기도자페어",
+      "categorySlug": "htd-g-ceramic-fair",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/songjiho_craft/"
+    },
+    {
+      "code": "DA112",
+      "name": "홍수희도자기",
+      "hall": "코엑스 D홀",
+      "category": "2026 경기도자페어",
+      "categorySlug": "htd-g-ceramic-fair",
+      "kind": "exhibitor",
+      "websiteUrl": "https://smartstore.naver.com/ceraist_sh"
+    },
+    {
+      "code": "DA110",
+      "name": "김석빈 도자기",
+      "hall": "코엑스 D홀",
+      "category": "KITCHEN & TABLEWARE",
+      "categorySlug": "htd-kitchen-tableware",
+      "kind": "exhibitor",
+      "websiteUrl": "https://smartstore.naver.com/kimseokbinn-ceramics"
+    },
+    {
+      "code": "DA107",
+      "name": "여토공방",
+      "hall": "코엑스 D홀",
+      "category": "2026 경기도자페어",
+      "categorySlug": "htd-g-ceramic-fair",
+      "kind": "exhibitor",
+      "websiteUrl": "https://www.yeotogongbang.com/"
+    },
+    {
+      "code": "DA105",
+      "name": "한국여류도예가협회",
+      "hall": "코엑스 D홀",
+      "category": "KITCHEN & TABLEWARE",
+      "categorySlug": "htd-kitchen-tableware",
+      "kind": "exhibitor"
+    },
+    {
+      "code": "DA102",
+      "name": "두와",
+      "hall": "코엑스 D홀",
+      "category": "KITCHEN & TABLEWARE",
+      "categorySlug": "htd-kitchen-tableware",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/doohwacft/",
+      "aliases": [
+        "DOOHWA CERAMIC CRAFT"
+      ]
+    },
+    {
+      "code": "DA100",
+      "name": "이자가",
+      "hall": "코엑스 D홀",
+      "category": "2026 경기도자페어",
+      "categorySlug": "htd-g-ceramic-fair",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/ijaga_pottery/",
+      "websiteUrl": "https://smartstore.naver.com/ijagastudio"
+    },
+    {
+      "code": "DA124",
+      "name": "빈토블루",
+      "hall": "코엑스 D홀",
+      "category": "2026 경기도자페어",
+      "categorySlug": "htd-g-ceramic-fair",
+      "kind": "exhibitor"
+    },
+    {
+      "code": "DB148",
+      "name": "은담도예",
+      "hall": "코엑스 D홀",
+      "category": "KITCHEN & TABLEWARE",
+      "categorySlug": "htd-kitchen-tableware",
+      "kind": "exhibitor"
+    },
+    {
+      "code": "DB147",
+      "name": "흙내가마",
+      "hall": "코엑스 D홀",
+      "category": "2026 경기도자페어",
+      "categorySlug": "htd-g-ceramic-fair",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/park_jae_guk/",
+      "websiteUrl": "https://www.parkjaeguk.com/",
+      "aliases": [
+        "Heuknaegama"
+      ]
+    },
+    {
+      "code": "DB146",
+      "name": "운도세라믹",
+      "hall": "코엑스 D홀",
+      "category": "KITCHEN & TABLEWARE",
+      "categorySlug": "htd-kitchen-tableware",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/undo.ceramic/",
+      "websiteUrl": "https://undoceramic.com/",
+      "aliases": [
+        "UNDO ceramic"
+      ]
+    },
+    {
+      "code": "DC169",
+      "name": "모모스키친",
+      "hall": "코엑스 D홀",
+      "category": "KITCHEN & TABLEWARE",
+      "categorySlug": "htd-kitchen-tableware",
+      "kind": "exhibitor",
+      "websiteUrl": "https://smartstore.naver.com/momoskitchen"
+    },
+    {
+      "code": "DD146",
+      "name": "에코씽",
+      "hall": "코엑스 D홀",
+      "category": "KITCHEN & TABLEWARE",
+      "categorySlug": "htd-kitchen-tableware",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/ecosing_official/",
+      "websiteUrl": "http://ecosing.co.kr/"
+    },
+    {
+      "code": "DE146",
+      "name": "까사무띠",
+      "hall": "코엑스 D홀",
+      "category": "KITCHEN & TABLEWARE",
+      "categorySlug": "htd-kitchen-tableware",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/casamuutti_official/",
+      "websiteUrl": "https://casamt.co.kr/"
+    },
+    {
+      "code": "DF146",
+      "name": "포세이온",
+      "hall": "코엑스 D홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/poseion__official/",
+      "websiteUrl": "http://www.poseion.com/"
+    },
+    {
+      "code": "DF145",
+      "name": "Bazhou Maiba Hardware Products Co., Ltd.",
+      "hall": "코엑스 D홀",
+      "category": "ASIA SELECTION",
+      "categorySlug": "htd-asia-selection",
+      "kind": "exhibitor"
+    },
+    {
+      "code": "DF143",
+      "name": "BAODING YUGUANG TEXTILE CO.,LTD.",
+      "hall": "코엑스 D홀",
+      "category": "ASIA SELECTION",
+      "categorySlug": "htd-asia-selection",
+      "kind": "exhibitor"
+    },
+    {
+      "code": "DG148",
+      "name": "케일린여",
+      "hall": "코엑스 D홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/kaylinyeo_living/",
+      "websiteUrl": "https://kaylinyeo.com/"
+    },
+    {
+      "code": "DG146",
+      "name": "도슨트 홈",
+      "hall": "코엑스 D홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/be_llemaison/",
+      "websiteUrl": "https://smartstore.naver.com/82892789"
+    },
+    {
+      "code": "DI156",
+      "name": "비카부카",
+      "hall": "코엑스 D홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/bikabuka.official/",
+      "websiteUrl": "https://www.bikabuka.net/",
+      "aliases": [
+        "BIKABUKA"
+      ]
+    },
+    {
+      "code": "DI155",
+      "name": "소르나",
+      "hall": "코엑스 D홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/sorna_objet/",
+      "websiteUrl": "https://smartstore.naver.com/sorna"
+    },
+    {
+      "code": "DB141",
+      "name": "토은",
+      "hall": "코엑스 D홀",
+      "category": "KITCHEN & TABLEWARE",
+      "categorySlug": "htd-kitchen-tableware",
+      "kind": "exhibitor",
+      "websiteUrl": "https://smartstore.naver.com/toeun"
+    },
+    {
+      "code": "DB137",
+      "name": "비토도예",
+      "hall": "코엑스 D홀",
+      "category": "2026 경기도자페어",
+      "categorySlug": "htd-g-ceramic-fair",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/vito_pottery/"
+    },
+    {
+      "code": "DB142",
+      "name": "규담요",
+      "hall": "코엑스 D홀",
+      "category": "2026 경기도자페어",
+      "categorySlug": "htd-g-ceramic-fair",
+      "kind": "exhibitor",
+      "websiteUrl": "https://smartstore.naver.com/kyudam_ceramics"
+    },
+    {
+      "code": "DB140",
+      "name": "스튜디오포터리",
+      "hall": "코엑스 D홀",
+      "category": "KITCHEN & TABLEWARE",
+      "categorySlug": "htd-kitchen-tableware",
+      "kind": "exhibitor"
+    },
+    {
+      "code": "DB138",
+      "name": "이음아트세라믹",
+      "hall": "코엑스 D홀",
+      "category": "2026 경기도자페어",
+      "categorySlug": "htd-g-ceramic-fair",
+      "kind": "exhibitor"
+    },
+    {
+      "code": "DB136",
+      "name": "형상세라믹스튜디오",
+      "hall": "코엑스 D홀",
+      "category": "KITCHEN & TABLEWARE",
+      "categorySlug": "htd-kitchen-tableware",
+      "kind": "exhibitor"
+    },
+    {
+      "code": "DB133",
+      "name": "글라씨스튜디오",
+      "hall": "코엑스 D홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/glassy__studio/",
+      "websiteUrl": "https://glassystudio.co.kr/",
+      "aliases": [
+        "글라씨스튜디오 | Glassy Studio"
+      ]
+    },
+    {
+      "code": "DB131",
+      "name": "믹송",
+      "hall": "코엑스 D홀",
+      "category": "2026 경기도자페어",
+      "categorySlug": "htd-g-ceramic-fair",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/mix_ong/",
+      "websiteUrl": "https://mixong.co.kr/",
+      "aliases": [
+        "믹송 (MIXONG)"
+      ]
+    },
+    {
+      "code": "DB132",
+      "name": "세욱세라믹랩",
+      "hall": "코엑스 D홀",
+      "category": "2026 경기도자페어",
+      "categorySlug": "htd-g-ceramic-fair",
+      "kind": "exhibitor"
+    },
+    {
+      "code": "DB130",
+      "name": "가기",
+      "hall": "코엑스 D홀",
+      "category": "2026 경기도자페어",
+      "categorySlug": "htd-g-ceramic-fair",
+      "kind": "exhibitor"
+    },
+    {
+      "code": "DB127",
+      "name": "호사",
+      "hall": "코엑스 D홀",
+      "category": "2026 경기도자페어",
+      "categorySlug": "htd-g-ceramic-fair",
+      "kind": "exhibitor"
+    },
+    {
+      "code": "DB125",
+      "name": "구구공",
+      "hall": "코엑스 D홀",
+      "category": "2026 경기도자페어",
+      "categorySlug": "htd-g-ceramic-fair",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/990craft/"
+    },
+    {
+      "code": "DB126",
+      "name": "토기장이",
+      "hall": "코엑스 D홀",
+      "category": "KITCHEN & TABLEWARE",
+      "categorySlug": "htd-kitchen-tableware",
+      "kind": "exhibitor"
+    },
+    {
+      "code": "DB124",
+      "name": "연서 세라믹스",
+      "hall": "코엑스 D홀",
+      "category": "KITCHEN & TABLEWARE",
+      "categorySlug": "htd-kitchen-tableware",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/choi_yeonseo_ceramics/"
+    },
+    {
+      "code": "DB121",
+      "name": "한스도예공방",
+      "hall": "코엑스 D홀",
+      "category": "KITCHEN & TABLEWARE",
+      "categorySlug": "htd-kitchen-tableware",
+      "kind": "exhibitor"
+    },
+    {
+      "code": "DB119",
+      "name": "우리집고양이",
+      "hall": "코엑스 D홀",
+      "category": "KITCHEN & TABLEWARE",
+      "categorySlug": "htd-kitchen-tableware",
+      "kind": "exhibitor"
+    },
+    {
+      "code": "DB120",
+      "name": "진영환경도자",
+      "hall": "코엑스 D홀",
+      "category": "ART LIVING & CRAFT",
+      "categorySlug": "htd-art-living-craft",
+      "kind": "exhibitor",
+      "websiteUrl": "https://artceramic.co.kr/"
+    },
+    {
+      "code": "DB118",
+      "name": "로즈핸즈",
+      "hall": "코엑스 D홀",
+      "category": "2026 경기도자페어",
+      "categorySlug": "htd-g-ceramic-fair",
+      "kind": "exhibitor"
+    },
+    {
+      "code": "DB115",
+      "name": "콥데사니",
+      "hall": "코엑스 D홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/cobdesani_studio/"
+    },
+    {
+      "code": "DB113",
+      "name": "기억도자기",
+      "hall": "코엑스 D홀",
+      "category": "2026 경기도자페어",
+      "categorySlug": "htd-g-ceramic-fair",
+      "kind": "exhibitor",
+      "websiteUrl": "https://smartstore.naver.com/memoryceramic"
+    },
+    {
+      "code": "DB114",
+      "name": "황우요",
+      "hall": "코엑스 D홀",
+      "category": "2026 경기도자페어",
+      "categorySlug": "htd-g-ceramic-fair",
+      "kind": "exhibitor"
+    },
+    {
+      "code": "DB112",
+      "name": "딥토",
+      "hall": "코엑스 D홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/deepto.kr_official/",
+      "websiteUrl": "https://deepto.kr/",
+      "aliases": [
+        "DeepTo 딥토",
+        "딥토 [DeepTo]"
+      ]
+    },
+    {
+      "code": "DB106",
+      "name": "세라믹몽",
+      "hall": "코엑스 D홀",
+      "category": "KITCHEN & TABLEWARE",
+      "categorySlug": "htd-kitchen-tableware",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/ceramic_mong/",
+      "websiteUrl": "https://ceramicmong.com/"
+    },
+    {
+      "code": "DC100",
+      "name": "경기도자페어 홍보관",
+      "hall": "코엑스 D홀",
+      "category": "주최 기획",
+      "categorySlug": "htd-organizer-program",
+      "kind": "facility",
+      "aliases": [
+        "경기도자페어",
+        "G-CERAMIC FAIR 2026"
+      ]
+    },
+    {
+      "code": "DC163",
+      "name": "가마지기",
+      "hall": "코엑스 D홀",
+      "category": "2026 경기도자페어",
+      "categorySlug": "htd-g-ceramic-fair",
+      "kind": "exhibitor",
+      "websiteUrl": "https://smartstore.naver.com/gamajigi"
+    },
+    {
+      "code": "DC161",
+      "name": "영주헌 세라믹 스튜디오",
+      "hall": "코엑스 D홀",
+      "category": "2026 경기도자페어",
+      "categorySlug": "htd-g-ceramic-fair",
+      "kind": "exhibitor"
+    },
+    {
+      "code": "DC158",
+      "name": "오로지도자기공방",
+      "hall": "코엑스 D홀",
+      "category": "2026 경기도자페어",
+      "categorySlug": "htd-g-ceramic-fair",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/orozy_ceramic/",
+      "websiteUrl": "http://smartstore.naver.com/ceramic_studio_orozy"
+    },
+    {
+      "code": "DC154",
+      "name": "아리아",
+      "hall": "코엑스 D홀",
+      "category": "KITCHEN & TABLEWARE",
+      "categorySlug": "htd-kitchen-tableware",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/ariaworkroom/",
+      "websiteUrl": "https://www.ariaworkroom.com/"
+    },
+    {
+      "code": "DC162",
+      "name": "딥코발트",
+      "hall": "코엑스 D홀",
+      "category": "2026 경기도자페어",
+      "categorySlug": "htd-g-ceramic-fair",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/deepcobalt_official/"
+    },
+    {
+      "code": "DC159",
+      "name": "고자까",
+      "hall": "코엑스 D홀",
+      "category": "KITCHEN & TABLEWARE",
+      "categorySlug": "htd-kitchen-tableware",
+      "kind": "exhibitor"
+    },
+    {
+      "code": "DC153",
+      "name": "우기세라믹",
+      "hall": "코엑스 D홀",
+      "category": "2026 경기도자페어",
+      "categorySlug": "htd-g-ceramic-fair",
+      "kind": "exhibitor",
+      "websiteUrl": "https://smartstore.naver.com/woogiceramics"
+    },
+    {
+      "code": "DC148",
+      "name": "토비락",
+      "hall": "코엑스 D홀",
+      "category": "2026 경기도자페어",
+      "categorySlug": "htd-g-ceramic-fair",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/tobirak2017/"
+    },
+    {
+      "code": "DC145",
+      "name": "스튜디오 비옥",
+      "hall": "코엑스 D홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/beoc.kr/",
+      "websiteUrl": "https://smartstore.naver.com/vivid_stone",
+      "aliases": [
+        "스튜디오 비옥 (Studio Be:oc)"
+      ]
+    },
+    {
+      "code": "DC147",
+      "name": "맑은흙도예",
+      "hall": "코엑스 D홀",
+      "category": "2026 경기도자페어",
+      "categorySlug": "htd-g-ceramic-fair",
+      "kind": "exhibitor",
+      "websiteUrl": "https://smartstore.naver.com/freshclay"
+    },
+    {
+      "code": "DC144",
+      "name": "사푼",
+      "hall": "코엑스 D홀",
+      "category": "KITCHEN & TABLEWARE",
+      "categorySlug": "htd-kitchen-tableware",
+      "kind": "exhibitor"
+    },
+    {
+      "code": "DC140",
+      "name": "휴움",
+      "hall": "코엑스 D홀",
+      "category": "2026 경기도자페어",
+      "categorySlug": "htd-g-ceramic-fair",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/hueum_official/",
+      "websiteUrl": "https://www.hueum.com/",
+      "aliases": [
+        "HUEUM(휴움)"
+      ]
+    },
+    {
+      "code": "DC137",
+      "name": "혜화요",
+      "hall": "코엑스 D홀",
+      "category": "2026 경기도자페어",
+      "categorySlug": "htd-g-ceramic-fair",
+      "kind": "exhibitor",
+      "websiteUrl": "https://smartstore.naver.com/hyehwayo"
+    },
+    {
+      "code": "DC139",
+      "name": "전상우도자기",
+      "hall": "코엑스 D홀",
+      "category": "KITCHEN & TABLEWARE",
+      "categorySlug": "htd-kitchen-tableware",
+      "kind": "exhibitor"
+    },
+    {
+      "code": "DC136",
+      "name": "구름공장",
+      "hall": "코엑스 D홀",
+      "category": "KITCHEN & TABLEWARE",
+      "categorySlug": "htd-kitchen-tableware",
+      "kind": "exhibitor"
+    },
+    {
+      "code": "DC131",
+      "name": "그루도자기",
+      "hall": "코엑스 D홀",
+      "category": "KITCHEN & TABLEWARE",
+      "categorySlug": "htd-kitchen-tableware",
+      "kind": "exhibitor",
+      "websiteUrl": "https://xn--2i0b5d91pn4fblv.com/"
+    },
+    {
+      "code": "DC128",
+      "name": "화요일",
+      "hall": "코엑스 D홀",
+      "category": "2026 경기도자페어",
+      "categorySlug": "htd-g-ceramic-fair",
+      "kind": "exhibitor",
+      "websiteUrl": "https://www.hwayoilstore.com/"
+    },
+    {
+      "code": "DC130",
+      "name": "온도아리아",
+      "hall": "코엑스 D홀",
+      "category": "KITCHEN & TABLEWARE",
+      "categorySlug": "htd-kitchen-tableware",
+      "kind": "exhibitor"
+    },
+    {
+      "code": "DC127",
+      "name": "러빗세라믹",
+      "hall": "코엑스 D홀",
+      "category": "2026 경기도자페어",
+      "categorySlug": "htd-g-ceramic-fair",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/luvit_ceramic/",
+      "websiteUrl": "https://smartstore.naver.com/luvit_ceramic"
+    },
+    {
+      "code": "DC122",
+      "name": "신광섭 도자기",
+      "hall": "코엑스 D홀",
+      "category": "2026 경기도자페어",
+      "categorySlug": "htd-g-ceramic-fair",
+      "kind": "exhibitor"
+    },
+    {
+      "code": "DC119",
+      "name": "우시아웨어",
+      "hall": "코엑스 D홀",
+      "category": "2026 경기도자페어",
+      "categorySlug": "htd-g-ceramic-fair",
+      "kind": "exhibitor",
+      "websiteUrl": "https://www.ousiaware.com/index.html"
+    },
+    {
+      "code": "DC121",
+      "name": "이재",
+      "hall": "코엑스 D홀",
+      "category": "2026 경기도자페어",
+      "categorySlug": "htd-g-ceramic-fair",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/Ijae_atelier/",
+      "aliases": [
+        "브랜드 : IJAE (이재도자기)"
+      ]
+    },
+    {
+      "code": "DC118",
+      "name": "메이릴리아트도자기",
+      "hall": "코엑스 D홀",
+      "category": "KITCHEN & TABLEWARE",
+      "categorySlug": "htd-kitchen-tableware",
+      "kind": "exhibitor"
+    },
+    {
+      "code": "DC109",
+      "name": "무자기",
+      "hall": "코엑스 D홀",
+      "category": "2026 경기도자페어",
+      "categorySlug": "htd-g-ceramic-fair",
+      "kind": "exhibitor",
+      "websiteUrl": "https://mujagi.com/index.html"
+    },
+    {
+      "code": "DD141",
+      "name": "글뤼바인코리아",
+      "hall": "코엑스 D홀",
+      "category": "ART LIVING & CRAFT",
+      "categorySlug": "htd-art-living-craft",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/gluehwein_korea/"
+    },
+    {
+      "code": "DD139",
+      "name": "SUN SHINE",
+      "hall": "코엑스 D홀",
+      "category": "KITCHEN & TABLEWARE",
+      "categorySlug": "htd-kitchen-tableware",
+      "kind": "exhibitor"
+    },
+    {
+      "code": "DD137",
+      "name": "TIAN GAN",
+      "hall": "코엑스 D홀",
+      "category": "KITCHEN & TABLEWARE",
+      "categorySlug": "htd-kitchen-tableware",
+      "kind": "exhibitor"
+    },
+    {
+      "code": "DD140",
+      "name": "예스코리아",
+      "hall": "코엑스 D홀",
+      "category": "KITCHEN & TABLEWARE",
+      "categorySlug": "htd-kitchen-tableware",
+      "kind": "exhibitor"
+    },
+    {
+      "code": "DD138",
+      "name": "GAN.MING.TEA",
+      "hall": "코엑스 D홀",
+      "category": "KITCHEN & TABLEWARE",
+      "categorySlug": "htd-kitchen-tableware",
+      "kind": "exhibitor"
+    },
+    {
+      "code": "DD136",
+      "name": "NEO DECOR INDUSTRIAL CO., LTD.",
+      "hall": "코엑스 D홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor"
+    },
+    {
+      "code": "DD133",
+      "name": "보스카",
+      "hall": "코엑스 D홀",
+      "category": "KITCHEN & TABLEWARE",
+      "categorySlug": "htd-kitchen-tableware",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/thedutch.korea/",
+      "websiteUrl": "https://smartstore.naver.com/thedutchkorea"
+    },
+    {
+      "code": "DD131",
+      "name": "드내뜰",
+      "hall": "코엑스 D홀",
+      "category": "KITCHEN & TABLEWARE",
+      "categorySlug": "htd-kitchen-tableware",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/shine_in_my_yard/",
+      "websiteUrl": "https://shineinmyyard.com/"
+    },
+    {
+      "code": "DD129",
+      "name": "파다르",
+      "hall": "코엑스 D홀",
+      "category": "KITCHEN & TABLEWARE",
+      "categorySlug": "htd-kitchen-tableware",
+      "kind": "exhibitor"
+    },
+    {
+      "code": "DD127",
+      "name": "리토",
+      "hall": "코엑스 D홀",
+      "category": "KITCHEN & TABLEWARE",
+      "categorySlug": "htd-kitchen-tableware",
+      "kind": "exhibitor",
+      "websiteUrl": "https://smartstore.naver.com/ritoceramic"
+    },
+    {
+      "code": "DD125",
+      "name": "엘라다이닝",
+      "hall": "코엑스 D홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/eladining/",
+      "websiteUrl": "https://www.eladining.co.kr/"
+    },
+    {
+      "code": "DD128",
+      "name": "헬레닉와인",
+      "hall": "코엑스 D홀",
+      "category": "KITCHEN & TABLEWARE",
+      "categorySlug": "htd-kitchen-tableware",
+      "kind": "exhibitor"
+    },
+    {
+      "code": "DD126",
+      "name": "유어와인즈",
+      "hall": "코엑스 D홀",
+      "category": "KITCHEN & TABLEWARE",
+      "categorySlug": "htd-kitchen-tableware",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/yourwines_official/"
+    },
+    {
+      "code": "DD121",
+      "name": "고흥분청문화박물관",
+      "hall": "코엑스 D홀",
+      "category": "ART LIVING & CRAFT",
+      "categorySlug": "htd-art-living-craft",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/goheung_buncheongmuseum/",
+      "websiteUrl": "https://buncheong.goheung.go.kr/site/buncheong",
+      "aliases": [
+        "운대1450"
+      ]
+    },
+    {
+      "code": "DD119",
+      "name": "춘애킴",
+      "hall": "코엑스 D홀",
+      "category": "KITCHEN & TABLEWARE",
+      "categorySlug": "htd-kitchen-tableware",
+      "kind": "exhibitor"
+    },
+    {
+      "code": "DD117",
+      "name": "온이포터리",
+      "hall": "코엑스 D홀",
+      "category": "ART LIVING & CRAFT",
+      "categorySlug": "htd-art-living-craft",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/oni_pottery_/",
+      "websiteUrl": "https://www.onipottery.com/"
+    },
+    {
+      "code": "DD115",
+      "name": "재은세라믹",
+      "hall": "코엑스 D홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/jaeeun_ceramic/",
+      "websiteUrl": "https://jaeeun-ceramic.kr/"
+    },
+    {
+      "code": "DD118",
+      "name": "산조상공회의소",
+      "hall": "코엑스 D홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "websiteUrl": "https://www.sanjo-cci.or.jp/"
+    },
+    {
+      "code": "DD112",
+      "name": "하이브코리아",
+      "hall": "코엑스 D홀",
+      "category": "KITCHEN & TABLEWARE",
+      "categorySlug": "htd-kitchen-tableware",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/brooklynhouseware/",
+      "websiteUrl": "http://www.hivekr.co.kr/",
+      "aliases": [
+        "브루클린",
+        "델리원",
+        "쉘부르"
+      ]
+    },
+    {
+      "code": "DD107",
+      "name": "토토방",
+      "hall": "코엑스 D홀",
+      "category": "KITCHEN & TABLEWARE",
+      "categorySlug": "htd-kitchen-tableware",
+      "kind": "exhibitor"
+    },
+    {
+      "code": "DD105",
+      "name": "조신현도예연구소",
+      "hall": "코엑스 D홀",
+      "category": "KITCHEN & TABLEWARE",
+      "categorySlug": "htd-kitchen-tableware",
+      "kind": "exhibitor"
+    },
+    {
+      "code": "DD103",
+      "name": "온도감각",
+      "hall": "코엑스 D홀",
+      "category": "KITCHEN & TABLEWARE",
+      "categorySlug": "htd-kitchen-tableware",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/ondogamgak/"
+    },
+    {
+      "code": "DD101",
+      "name": "미노항 코리아",
+      "hall": "코엑스 D홀",
+      "category": "KITCHEN & TABLEWARE",
+      "categorySlug": "htd-kitchen-tableware",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/minohan_korea/",
+      "websiteUrl": "https://www.minohan.kr/"
+    },
+    {
+      "code": "DD106",
+      "name": "떼르모까유",
+      "hall": "코엑스 D홀",
+      "category": "KITCHEN & TABLEWARE",
+      "categorySlug": "htd-kitchen-tableware",
+      "kind": "exhibitor",
+      "websiteUrl": "https://gtreecraft.com/",
+      "aliases": [
+        "떼르모까유(Thermo Cayu)",
+        "지트리(GTree)"
+      ]
+    },
+    {
+      "code": "DD104",
+      "name": "오이오호이",
+      "hall": "코엑스 D홀",
+      "category": "KITCHEN & TABLEWARE",
+      "categorySlug": "htd-kitchen-tableware",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/oiohooi/"
+    },
+    {
+      "code": "DD102",
+      "name": "소록",
+      "hall": "코엑스 D홀",
+      "category": "KITCHEN & TABLEWARE",
+      "categorySlug": "htd-kitchen-tableware",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/so.rok_/"
+    },
+    {
+      "code": "DD100",
+      "name": "라인플로우",
+      "hall": "코엑스 D홀",
+      "category": "ART LIVING & CRAFT",
+      "categorySlug": "htd-art-living-craft",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/lineflow_ceramic/",
+      "websiteUrl": "https://lineflowceramic.com/"
+    },
+    {
+      "code": "DE137",
+      "name": "코웨이",
+      "hall": "코엑스 D홀",
+      "kind": "exhibitor"
+    },
+    {
+      "code": "DE140",
+      "name": "마리슈타이거",
+      "hall": "코엑스 D홀",
+      "category": "KITCHEN & TABLEWARE",
+      "categorySlug": "htd-kitchen-tableware",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/maristeiger_story/",
+      "websiteUrl": "https://carahan.com/",
+      "aliases": [
+        "MARI STEIGER",
+        "HUBATT",
+        "MONEUF"
+      ]
+    },
+    {
+      "code": "DE136",
+      "name": "스튜디오준",
+      "hall": "코엑스 D홀",
+      "category": "KITCHEN & TABLEWARE",
+      "categorySlug": "htd-kitchen-tableware",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/studio.june/",
+      "websiteUrl": "https://studiojune.co.kr/"
+    },
+    {
+      "code": "DE133",
+      "name": "라이프더화원",
+      "hall": "코엑스 D홀",
+      "category": "KITCHEN & TABLEWARE",
+      "categorySlug": "htd-kitchen-tableware",
+      "kind": "exhibitor"
+    },
+    {
+      "code": "DE129",
+      "name": "월간도예",
+      "hall": "코엑스 D홀",
+      "category": "TOTAL LIVING & INTERIOR",
+      "categorySlug": "htd-total-living-interior",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/monthly_ceramic.art/",
+      "websiteUrl": "http://www.cerazine.co.kr/"
+    },
+    {
+      "code": "DE127",
+      "name": "세라프레임 타진",
+      "hall": "코엑스 D홀",
+      "category": "KITCHEN & TABLEWARE",
+      "categorySlug": "htd-kitchen-tableware",
+      "kind": "exhibitor"
+    },
+    {
+      "code": "DE125",
+      "name": "바우하우스",
+      "hall": "코엑스 D홀",
+      "kind": "exhibitor"
+    },
+    {
+      "code": "DE130",
+      "name": "닥터하우스",
+      "hall": "코엑스 D홀",
+      "category": "TOTAL LIVING & INTERIOR",
+      "categorySlug": "htd-total-living-interior",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/dr.hows_official/",
+      "websiteUrl": "https://drhows.co.kr/",
+      "aliases": [
+        "기술력과 디자인으로 주방의 가치를 높이는 키친웨어 브랜드"
+      ]
+    },
+    {
+      "code": "DE128",
+      "name": "백석대 문화상품디자인전공",
+      "hall": "코엑스 D홀",
+      "category": "ART LIVING & CRAFT",
+      "categorySlug": "htd-art-living-craft",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/bucd_graduation26/",
+      "websiteUrl": "https://www.bu.ac.kr/sites/web/intro/intro.html"
+    },
+    {
+      "code": "DE124",
+      "name": "이지앤프리",
+      "hall": "코엑스 D홀",
+      "category": "KITCHEN & TABLEWARE",
+      "categorySlug": "htd-kitchen-tableware",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/easyn_free/",
+      "websiteUrl": "https://www.easynfreemall.com/",
+      "aliases": [
+        "이지앤프리(EASY&FREE)"
+      ]
+    },
+    {
+      "code": "DE112",
+      "name": "컷코",
+      "hall": "코엑스 D홀",
+      "category": "KITCHEN & TABLEWARE",
+      "categorySlug": "htd-kitchen-tableware",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/cutco_korea/",
+      "websiteUrl": "https://www.cutcokorea.co.kr/"
+    },
+    {
+      "code": "DE107",
+      "name": "COOKER KING",
+      "hall": "코엑스 D홀",
+      "category": "KITCHEN & TABLEWARE",
+      "categorySlug": "htd-kitchen-tableware",
+      "kind": "exhibitor",
+      "websiteUrl": "http://en.cook-king.com/",
+      "aliases": [
+        "Cooker King"
+      ]
+    },
+    {
+      "code": "DE105",
+      "name": "보나페티",
+      "hall": "코엑스 D홀",
+      "category": "KITCHEN & TABLEWARE",
+      "categorySlug": "htd-kitchen-tableware",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/bonappetit_js/"
+    },
+    {
+      "code": "DE100",
+      "name": "멜로즈샵",
+      "hall": "코엑스 D홀",
+      "category": "KITCHEN & TABLEWARE",
+      "categorySlug": "htd-kitchen-tableware",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/melroseshop.official/",
+      "websiteUrl": "https://smartstore.naver.com/melrose-shop"
+    },
+    {
+      "code": "DE106",
+      "name": "아틱앤베이스",
+      "hall": "코엑스 D홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/lilfant_official/",
+      "websiteUrl": "https://lilfant.com/"
+    },
+    {
+      "code": "DE104",
+      "name": "옻칠채",
+      "hall": "코엑스 D홀",
+      "category": "KITCHEN & TABLEWARE",
+      "categorySlug": "htd-kitchen-tableware",
+      "kind": "exhibitor",
+      "websiteUrl": "https://www.hoarang.com/"
+    },
+    {
+      "code": "DF141",
+      "name": "매직솔트헬스케어",
+      "hall": "코엑스 D홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "websiteUrl": "https://magicsalt.co.kr/",
+      "aliases": [
+        "매직솔트"
+      ]
+    },
+    {
+      "code": "DF139",
+      "name": "카포드",
+      "hall": "코엑스 D홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/walchkorea/",
+      "websiteUrl": "https://wlcshop.co.kr/"
+    },
+    {
+      "code": "DF137",
+      "name": "유피에이",
+      "hall": "코엑스 D홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "websiteUrl": "https://www.upa.co.kr/"
+    },
+    {
+      "code": "DF140",
+      "name": "꽁떼르씨엘",
+      "hall": "코엑스 D홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/conte.de.leciel/",
+      "websiteUrl": "https://contedeleciel.com/"
+    },
+    {
+      "code": "DF136",
+      "name": "프루프루홈",
+      "hall": "코엑스 D홀",
+      "category": "KITCHEN & TABLEWARE",
+      "categorySlug": "htd-kitchen-tableware",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/frou_frouhome/",
+      "websiteUrl": "https://smartstore.naver.com/froufrouhome",
+      "aliases": [
+        "FROU-FROU HOME"
+      ]
+    },
+    {
+      "code": "DF133",
+      "name": "피그랩",
+      "hall": "코엑스 D홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "websiteUrl": "https://www.pig-lab.com/"
+    },
+    {
+      "code": "DF131",
+      "name": "고유하다",
+      "hall": "코엑스 D홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/goyuhada_official/"
+    },
+    {
+      "code": "DF129",
+      "name": "생명의숲",
+      "hall": "코엑스 D홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/_forestforlife/",
+      "websiteUrl": "https://forest.or.kr/"
+    },
+    {
+      "code": "DF124",
+      "name": "리모어",
+      "hall": "코엑스 D홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "websiteUrl": "https://www.revelop.kr/"
+    },
+    {
+      "code": "DF130",
+      "name": "라미유",
+      "hall": "코엑스 D홀",
+      "category": "TOTAL LIVING & INTERIOR",
+      "categorySlug": "htd-total-living-interior",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/ramiu_meetu/",
+      "websiteUrl": "https://ramiu.co.kr/",
+      "aliases": [
+        "미트유"
+      ]
+    },
+    {
+      "code": "DF118",
+      "name": "베딩카페 X 순",
+      "hall": "코엑스 D홀",
+      "category": "TOTAL LIVING & INTERIOR",
+      "categorySlug": "htd-total-living-interior",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/beddingcafe/",
+      "websiteUrl": "https://www.beddingcafe.com/"
+    },
+    {
+      "code": "DF117",
+      "name": "사계절",
+      "hall": "코엑스 D홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor"
+    },
+    {
+      "code": "DF113",
+      "name": "캠프로그",
+      "hall": "코엑스 D홀",
+      "category": "KITCHEN & TABLEWARE",
+      "categorySlug": "htd-kitchen-tableware",
+      "kind": "exhibitor"
+    },
+    {
+      "code": "DF116",
+      "name": "믹스앤매치",
+      "hall": "코엑스 D홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor"
+    },
+    {
+      "code": "DF109",
+      "name": "친환경뷰티리빙 에센시에르",
+      "hall": "코엑스 D홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/essencher.official/",
+      "websiteUrl": "https://www.essencher.com/"
+    },
+    {
+      "code": "DF107",
+      "name": "힐란드",
+      "hall": "코엑스 D홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/healand_official/",
+      "websiteUrl": "http://healand.kr/",
+      "aliases": [
+        "힐란드(HEALAND)"
+      ]
+    },
+    {
+      "code": "DF105",
+      "name": "모어바이브",
+      "hall": "코엑스 D홀",
+      "category": "TOTAL LIVING & INTERIOR",
+      "categorySlug": "htd-total-living-interior",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/_morevibe/",
+      "websiteUrl": "https://www.morvb.co.kr/",
+      "aliases": [
+        "모어바이브(More Vibe)"
+      ]
+    },
+    {
+      "code": "DF101",
+      "name": "로아코",
+      "hall": "코엑스 D홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/roacokorea/"
+    },
+    {
+      "code": "DF106",
+      "name": "HERINNERING BEDDING",
+      "hall": "코엑스 D홀",
+      "kind": "exhibitor"
+    },
+    {
+      "code": "DF104",
+      "name": "지우",
+      "hall": "코엑스 D홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor"
+    },
+    {
+      "code": "DF102",
+      "name": "어반인",
+      "hall": "코엑스 D홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor"
+    },
+    {
+      "code": "DG141",
+      "name": "오르카홈",
+      "hall": "코엑스 D홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/orcahome_official/",
+      "websiteUrl": "https://orcahome.co.kr/"
+    },
+    {
+      "code": "DG139",
+      "name": "알비 빈티지포스터",
+      "hall": "코엑스 D홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "websiteUrl": "https://smartstore.naver.com/arbyposters"
+    },
+    {
+      "code": "DG137",
+      "name": "아러바웃",
+      "hall": "코엑스 D홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/nature.scent_official/"
+    },
+    {
+      "code": "DG140",
+      "name": "분트",
+      "hall": "코엑스 D홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/bunt_official_/",
+      "websiteUrl": "https://www.bunt.kr/"
+    },
+    {
+      "code": "DG136",
+      "name": "리베르떼코",
+      "hall": "코엑스 D홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/liberte_living/",
+      "websiteUrl": "https://www.liberteliving.co.kr/"
+    },
+    {
+      "code": "DG131",
+      "name": "썬양의 자연주의",
+      "hall": "코엑스 D홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/seoun_yang/",
+      "websiteUrl": "https://smartstore.naver.com/kkkusun1"
+    },
+    {
+      "code": "DG125",
+      "name": "진주실크",
+      "hall": "코엑스 D홀",
+      "category": "TOTAL LIVING & INTERIOR",
+      "categorySlug": "htd-total-living-interior",
+      "kind": "exhibitor",
+      "websiteUrl": "https://jinjusilk.co.kr/"
+    },
+    {
+      "code": "DG132",
+      "name": "92센트",
+      "hall": "코엑스 D홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/92scent/",
+      "websiteUrl": "https://www.92scent.com/"
+    },
+    {
+      "code": "DG130",
+      "name": "진세실",
+      "hall": "코엑스 D홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor"
+    },
+    {
+      "code": "DG126",
+      "name": "잘루",
+      "hall": "코엑스 D홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "websiteUrl": "http://www.jaloo.style/",
+      "aliases": [
+        "부렐팩토리",
+        "베리라이트"
+      ]
+    },
+    {
+      "code": "DG124",
+      "name": "에르흐스",
+      "hall": "코엑스 D홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/erkhes_official/",
+      "websiteUrl": "https://www.erkhes.co.kr/"
+    },
+    {
+      "code": "DG113",
+      "name": "유진 꾸띄르",
+      "hall": "코엑스 D홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/ujindeco/"
+    },
+    {
+      "code": "DG120",
+      "name": "메종드파리",
+      "hall": "코엑스 D홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/maison_de_paris/",
+      "websiteUrl": "https://maison-paris.co.kr/"
+    },
+    {
+      "code": "DG118",
+      "name": "그란디디에",
+      "hall": "코엑스 D홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor"
+    },
+    {
+      "code": "DG116",
+      "name": "깃샘",
+      "hall": "코엑스 D홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/gitsamofficial/",
+      "websiteUrl": "https://gitsam.kr/"
+    },
+    {
+      "code": "DG112",
+      "name": "울리스",
+      "hall": "코엑스 D홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/woolies.life/",
+      "websiteUrl": "https://woolies.life/"
+    },
+    {
+      "code": "DG106",
+      "name": "유어타올",
+      "hall": "코엑스 D홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/ur_towel/",
+      "websiteUrl": "https://urtowel.com/"
+    },
+    {
+      "code": "DG101",
+      "name": "리브올린",
+      "hall": "코엑스 D홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/livolin_offical/",
+      "websiteUrl": "https://livolin.co.kr/"
+    },
+    {
+      "code": "DG102",
+      "name": "에코플리즈",
+      "hall": "코엑스 D홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/ecoplease_green/",
+      "websiteUrl": "https://smartstore.naver.com/melodygreen/"
+    },
+    {
+      "code": "DG100",
+      "name": "소프트데이",
+      "hall": "코엑스 D홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/softday_official_/",
+      "websiteUrl": "https://soft-day.com/"
+    },
+    {
+      "code": "DH164",
+      "name": "휴플레인",
+      "hall": "코엑스 D홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/hueplane_official/",
+      "websiteUrl": "https://hueplane.com/"
+    },
+    {
+      "code": "DH158",
+      "name": "하이라 스튜디오",
+      "hall": "코엑스 D홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/Hyra.Studio/",
+      "websiteUrl": "https://hyrastudio.com/",
+      "aliases": [
+        "HYRA STUDIO_Lifestyle",
+        "HYRA STUDIO_Quilt",
+        "(주)한영나염"
+      ]
+    },
+    {
+      "code": "DH156",
+      "name": "세이프라이프",
+      "hall": "코엑스 D홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/safelife__journey/",
+      "websiteUrl": "https://safeandlife.com/"
+    },
+    {
+      "code": "DH163",
+      "name": "후니팟",
+      "hall": "코엑스 D홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/hunypot_official/",
+      "websiteUrl": "https://www.hunypot.co.kr/"
+    },
+    {
+      "code": "DH155",
+      "name": "테라쎄",
+      "hall": "코엑스 D홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "websiteUrl": "https://smartstore.naver.com/terrasse"
+    },
+    {
+      "code": "DH147",
+      "name": "카라영 인센스",
+      "hall": "코엑스 D홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/karayoung_official/",
+      "websiteUrl": "https://www.karayoung.kr/",
+      "aliases": [
+        "KARA YOUNG x DODI"
+      ]
+    },
+    {
+      "code": "DH149",
+      "name": "조요",
+      "hall": "코엑스 D홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "aliases": [
+        "ZOYO Nature's",
+        "ZOYO CASTLE"
+      ]
+    },
+    {
+      "code": "DH145",
+      "name": "스마트메이드",
+      "hall": "코엑스 D홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/smartmade_official/",
+      "websiteUrl": "https://smartmade.co.kr/",
+      "aliases": [
+        "일상과 공간에 감각적인 빛을 더하는 라이프스타일 조명 브랜드"
+      ]
+    },
+    {
+      "code": "DH138",
+      "name": "라피네르",
+      "hall": "코엑스 D홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/raffineur_official/",
+      "websiteUrl": "https://www.raffineur.com/NODEYE"
+    },
+    {
+      "code": "DH136",
+      "name": "꼴렉뜨핑크",
+      "hall": "코엑스 D홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/pnkart_official/",
+      "websiteUrl": "https://www.pnkart.com/"
+    },
+    {
+      "code": "DH132",
+      "name": "엘리크",
+      "hall": "코엑스 D홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/elleek_official/",
+      "websiteUrl": "https://elleek.co.kr/"
+    },
+    {
+      "code": "DH129",
+      "name": "내셔널지오그래픽 프래그런스",
+      "hall": "코엑스 D홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/yankeecandle_korea/",
+      "websiteUrl": "https://brand.naver.com/yankeecandle",
+      "aliases": [
+        "NATIONAL GEOGRAPHIC FRAGRANCE"
+      ]
+    },
+    {
+      "code": "DH127",
+      "name": "송버드",
+      "hall": "코엑스 D홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/songbird.kr/",
+      "websiteUrl": "https://songbird.shop/home"
+    },
+    {
+      "code": "DH123",
+      "name": "굿인터내셔널",
+      "hall": "코엑스 D홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/goodinternational/",
+      "websiteUrl": "https://www.goodco.co.kr/",
+      "aliases": [
+        "GOOD재즈레이블",
+        "MONOPOLY클래식레이블"
+      ]
+    },
+    {
+      "code": "DH122",
+      "name": "GUGU",
+      "hall": "코엑스 D홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/gugu__2021/",
+      "websiteUrl": "https://xhslink.com/m/4tkkQo4kkEJ"
+    },
+    {
+      "code": "DH121",
+      "name": "후후루",
+      "hall": "코엑스 D홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "websiteUrl": "https://www.huhuru.com/"
+    },
+    {
+      "code": "DH120",
+      "name": "주한인도대사관",
+      "hall": "코엑스 D홀",
+      "category": "ASIA SELECTION",
+      "categorySlug": "htd-asia-selection",
+      "kind": "exhibitor"
+    },
+    {
+      "code": "DH118",
+      "name": "MINGQI PAPER",
+      "hall": "코엑스 D홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "websiteUrl": "https://wzmqzy.m.en.alibaba.com/",
+      "aliases": [
+        "BUTTONLIKE"
+      ]
+    },
+    {
+      "code": "DH106",
+      "name": "D.KADI",
+      "hall": "코엑스 D홀",
+      "category": "KITCHEN & TABLEWARE",
+      "categorySlug": "htd-kitchen-tableware",
+      "kind": "exhibitor",
+      "websiteUrl": "https://kuangdibh11.1688.com/",
+      "aliases": [
+        "DKADI (KUANGDI)"
+      ]
+    },
+    {
+      "code": "DH105",
+      "name": "GAOYANG COUNTY RONGTIAN TEXTILES CO., LTD",
+      "hall": "코엑스 D홀",
+      "category": "ASIA SELECTION",
+      "categorySlug": "htd-asia-selection",
+      "kind": "exhibitor"
+    },
+    {
+      "code": "DH101",
+      "name": "HEBEI ZHONGSHI GARDEN ENGINEERING CO., LTD",
+      "hall": "코엑스 D홀",
+      "category": "ASIA SELECTION",
+      "categorySlug": "htd-asia-selection",
+      "kind": "exhibitor"
+    },
+    {
+      "code": "DH104",
+      "name": "Tangshan Golden Ceramic Co., Ltd",
+      "hall": "코엑스 D홀",
+      "category": "ASIA SELECTION",
+      "categorySlug": "htd-asia-selection",
+      "kind": "exhibitor"
+    },
+    {
+      "code": "DH100",
+      "name": "HEBEI JINWENDI TEXTILE CO.,LTD",
+      "hall": "코엑스 D홀",
+      "category": "ASIA SELECTION",
+      "categorySlug": "htd-asia-selection",
+      "kind": "exhibitor"
+    },
+    {
+      "code": "DI154",
+      "name": "팔레트",
+      "hall": "코엑스 D홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/falette.shop/",
+      "websiteUrl": "https://shop.falette.co/",
+      "aliases": [
+        "자체 브랜드 팔레트"
+      ]
+    },
+    {
+      "code": "DI153",
+      "name": "멜라비앙카",
+      "hall": "코엑스 D홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/melabianca_official/",
+      "websiteUrl": "https://www.melabianca.co.kr/"
+    },
+    {
+      "code": "DI150",
+      "name": "CHEDO",
+      "hall": "코엑스 D홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/stanard_official/",
+      "websiteUrl": "https://chedo.co.kr/",
+      "aliases": [
+        "채도(CHEDO)",
+        "쿠에리코(QUE RICO)"
+      ]
+    },
+    {
+      "code": "DI105",
+      "name": "Hebei Ruisong Import and Export Trade co.,Ltd.",
+      "hall": "코엑스 D홀",
+      "category": "ASIA SELECTION",
+      "categorySlug": "htd-asia-selection",
+      "kind": "exhibitor"
+    },
+    {
+      "code": "DI104",
+      "name": "SHANGHAI WERI TEXTILE CO., LTD.",
+      "hall": "코엑스 D홀",
+      "category": "ASIA SELECTION",
+      "categorySlug": "htd-asia-selection",
+      "kind": "exhibitor"
+    },
+    {
+      "code": "DI103",
+      "name": "Xinle Huabao Plastic Products Co., Ltd.",
+      "hall": "코엑스 D홀",
+      "category": "ASIA SELECTION",
+      "categorySlug": "htd-asia-selection",
+      "kind": "exhibitor"
+    },
+    {
+      "code": "DI102",
+      "name": "Shijiazhuang Dingrui Textiles Products Co., Ltd",
+      "hall": "코엑스 D홀",
+      "category": "ASIA SELECTION",
+      "categorySlug": "htd-asia-selection",
+      "kind": "exhibitor"
+    },
+    {
+      "code": "DI100",
+      "name": "HENGSHUI DAHAN TEXTILES CO.,LTD.",
+      "hall": "코엑스 D홀",
+      "category": "ASIA SELECTION",
+      "categorySlug": "htd-asia-selection",
+      "kind": "exhibitor"
+    },
+    {
+      "code": "SS130",
+      "name": "흑유재",
+      "hall": "코엑스 D홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor"
+    },
+    {
+      "code": "SS124",
+      "name": "아일렉스 스튜디오",
+      "hall": "코엑스 D홀",
+      "category": "HOMEDECO & LIFESTYLE",
+      "categorySlug": "htd-homedeco-lifestyle",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/acornvase/",
+      "websiteUrl": "https://ilexstudio.com/",
+      "aliases": [
+        "ILEX STUDIO"
+      ]
+    },
+    {
+      "code": "SS123",
+      "name": "HINODEYA",
+      "hall": "코엑스 D홀",
+      "category": "TOTAL LIVING & INTERIOR",
+      "categorySlug": "htd-total-living-interior",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/repair.maintenance/",
+      "websiteUrl": "https://hinodeya-kyoto.com/",
+      "aliases": [
+        "REPAIR ‘N MAINTENANCE"
+      ]
+    },
+    {
+      "code": "SS122",
+      "name": "테이블레시피",
+      "hall": "코엑스 D홀",
+      "category": "KITCHEN & TABLEWARE",
+      "categorySlug": "htd-kitchen-tableware",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/table.recipe/",
+      "websiteUrl": "https://smartstore.naver.com/table_recipe"
+    },
+    {
+      "code": "SS120",
+      "name": "트리저브",
+      "hall": "코엑스 D홀",
+      "category": "TOTAL LIVING & INTERIOR",
+      "categorySlug": "htd-total-living-interior",
+      "kind": "exhibitor",
+      "instagramUrl": "https://www.instagram.com/bellagarden.kr/",
+      "websiteUrl": "https://bellagarden.co.kr/",
+      "aliases": [
+        "트리저브(TREESERVE)"
+      ]
+    },
+    {
+      "code": "SS100",
+      "name": "리빙센스",
+      "hall": "코엑스 D홀",
+      "category": "TOTAL LIVING & INTERIOR",
+      "categorySlug": "htd-total-living-interior",
+      "kind": "exhibitor"
     }
   ]
 }
