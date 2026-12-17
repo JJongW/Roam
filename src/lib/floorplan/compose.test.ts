@@ -142,11 +142,23 @@ describe("코엑스 장소 제원", () => {
 
   it("위치를 모르는 장소는 입출구를 비워둔다 — 지어내면 다음 전시가 물려받는다", async () => {
     // 공식 평면도를 아직 안 읽은 홀들. 읽으면 여기서 빼고 아래 검사로 옮긴다.
-    for (const id of ["coex-hall-b1", "coex-hall-b2", "coex-hall-d"]) {
+    for (const id of ["coex-hall-b1", "coex-hall-b2"]) {
       const v = (await import(`@/lib/venues/${id}.json`)) as unknown as Venue;
       expect(v.entrance, `${id}`).toBeUndefined();
       expect(v.gates ?? [], `${id}`).toEqual([]);
     }
+  });
+
+  it("D홀 출입구는 오른쪽 벽 두 곳이고 화장실은 비워 둔다(홈테이블데코페어 2026 현장 안내판)", async () => {
+    const v = (await import("@/lib/venues/coex-hall-d.json")) as unknown as Venue;
+    expect(v.floor).toBe(3);
+    expect(v.gates?.map((g) => [g.kind, g.x, g.y])).toEqual([
+      ["in", 81, 16.5],
+      ["out", 81, 16.5],
+      ["in", 81, 66.5],
+      ["out", 81, 66.5],
+    ]);
+    expect(v.wc ?? []).toEqual([]);
   });
 
   it("A홀 출입구는 남측 벽 두 곳이다(서울디자인페스티벌 2026, 공예트렌드페어 2026 배치도)", async () => {
@@ -181,5 +193,41 @@ describe("코엑스 장소 제원", () => {
       expect(p.x).toBeLessThan(144); // 홀 폭 안
       expect(p.y).toBe(72);
     }
+  });
+
+  it("둘째 홀(moreHalls)은 자기 장소의 벽과 문을 얹고, 통로는 걷는 영역에 더한다", () => {
+    const d: Venue = {
+      id: "coex-hall-d",
+      name: "코엑스 D홀",
+      meters: { w: 81, h: 81 },
+      unitsPerMeter: 20,
+      standardBoothMeters: { w: 3, h: 3 },
+      gates: [{ id: "d-in", label: "D홀 문", kind: "in", x: 81, y: 10 }],
+    };
+    const fp = composeFloorplan(
+      layout({
+        venue: "coex-hall-c",
+        hallOrigin: { x: 80, y: 2000 },
+        moreHalls: [{ venue: "coex-hall-d", hallOrigin: { x: 1300, y: 80 } }],
+        passages: [{ x: 1700, y: 1700, w: 800, h: 300 }],
+      }),
+      bare,
+      [d],
+    );
+    expect(fp.halls.map((h) => [h.name, h.x, h.y, h.w, h.h])).toEqual([
+      ["코엑스 C홀", 80, 2000, 2880, 1440],
+      ["코엑스 D홀", 1300, 80, 1620, 1620],
+    ]);
+    expect(fp.gates).toEqual([{ id: "d-in", label: "D홀 문", kind: "in", x: 1300 + 81 * 20, y: 80 + 10 * 20 }]);
+    expect(fp.interior).toHaveLength(3);
+    expect(fp.interior![2]).toEqual({ x: 2100, y: 1850, w: 800, h: 300 });
+    expect(fp.passages).toEqual([{ x: 2100, y: 1850, w: 800, h: 300 }]);
+    expect(fp.booths).toHaveLength(1); // 부스는 첫 layout 것 그대로
+  });
+
+  it("moreHalls의 장소를 빠뜨리면 멈춘다", () => {
+    expect(() =>
+      composeFloorplan(layout({ moreHalls: [{ venue: "coex-hall-d", hallOrigin: { x: 0, y: 0 } }] }), platz),
+    ).toThrow(/coex-hall-d/);
   });
 });
