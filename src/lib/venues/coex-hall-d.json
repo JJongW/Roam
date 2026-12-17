@@ -46,14 +46,14 @@
       "type": "entrance",
       "x": 81,
       "y": 16.5,
-      "text": "D홀 위쪽 출입구",
+      "text": "출입구",
       "dir": "left"
     },
     {
       "type": "entrance",
       "x": 81,
       "y": 66.5,
-      "text": "D홀 아래쪽 출입구",
+      "text": "출입구",
       "dir": "left"
     }
   ],
