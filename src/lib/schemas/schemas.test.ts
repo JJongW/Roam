@@ -128,6 +128,15 @@ describe("exhibitionPatchInputSchema", () => {
       coverImageUrl: "https://roam.ai.kr/p.webp",
     });
   });
+  // 배포본 public 폴더의 표지(`/hometabledeco-2026-cover.webp`)를 어드민에서 넣어야 해서
+  // `/` 경로도 받는다. 상대 경로와 http는 막는다(2026-12-17).
+  it("표지 사진은 / 경로나 https 주소만 받는다", () => {
+    expect(exhibitionPatchInputSchema.parse({ coverImageUrl: " /hometabledeco-2026-cover.webp " })).toEqual({
+      coverImageUrl: "/hometabledeco-2026-cover.webp",
+    });
+    expect(() => exhibitionPatchInputSchema.parse({ coverImageUrl: "hometabledeco-2026-cover.webp" })).toThrow();
+    expect(() => exhibitionPatchInputSchema.parse({ coverImageUrl: "http://roam.ai.kr/p.webp" })).toThrow();
+  });
 });
 
 describe("eventPatchInputSchema", () => {
