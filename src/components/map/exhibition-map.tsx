@@ -56,6 +56,7 @@ import {
   uprightAngle,
   UPRIGHT_ATTR,
   uprightTransform,
+  isUprightAngle,
   zoomLevel,
   ZOOM_LEVEL_VAR,
   type Camera,
@@ -67,6 +68,10 @@ import {
 /** 손 뗀 속도를 잴 때 보는 마지막 표본 폭(ms). 디자인 값이 아니라 입력 거르기 폭이다 — 이보다
  *  오래 멈춰 있다가 놓으면 미끄러지지 않는다. */
 const VELOCITY_WINDOW_MS = 100;
+
+/** 움직임이 멈춘 뒤 라벨 단계를 적고 합성 층을 다시 그리기까지 기다리는 시간(ms). 휠도 이만큼 조용하면 멈춘 것으로 본다.
+ *  입력 거르기 폭이라 디자인 값이 아니다(2026-12-19). */
+const SETTLE_MS = 120;
 
 /** 두 손가락 돌리기가 시작되는 각도(도). 확대하려고 벌릴 때 손가락 선이 조금 기우는 것으로 지도가 돌지 않게
  *  거르는 입력 폭이다(디자인 값 아님). 넘은 뒤에는 넘은 자리부터 돌아 튀지 않는다. 구글 지도, 애플 지도처럼
@@ -93,6 +98,8 @@ const BOOTH_H = 62;
 const BOOTH_GAP = 3;
 /** 홀 목록 기본값. 렌더마다 새 배열이면 홀 바닥판 메모가 매번 깨진다. */
 const NO_HALLS: Hall[] = [];
+/** 빈 id 목록 기본값. 렌더마다 새 배열이면 아래 집합 memo가 매번 다시 만들어진다. */
+const NO_IDS: string[] = [];
 
 /** 도면 데이터가 "색 없음"을 나타낼 때 쓰는 값. 디자인 색이 아니라 **데이터 센티넬**이라
  *  토큰으로 올리지 않는다 — 이 값이 보이면 존 색 대신 테두리 색으로 떨어뜨린다. */
@@ -292,12 +299,12 @@ export function ExhibitionMap({
   halls = NO_HALLS,
   selectedId,
   keepKey = null,
-  mustIds = [],
-  curiousIds = [],
-  passIds = [],
-  goodIds = [],
-  okIds = [],
-  badIds = [],
+  mustIds = NO_IDS,
+  curiousIds = NO_IDS,
+  passIds = NO_IDS,
+  goodIds = NO_IDS,
+  okIds = NO_IDS,
+  badIds = NO_IDS,
   position,
   floorplan,
   fillHeight = false,
@@ -491,16 +498,69 @@ export function ExhibitionMap({
       else el.removeAttribute("transform");
     }
   }, []);
-  const writeShown = useCallback(() => {
-    const el = svgRef.current;
-    if (!el) return;
-    const { scale, rotation: deg } = shown.current;
-    // 이동 → 확대 → 돌리기. 내용 좌표 정의(map-camera `toContent`)와 같은 식이다.
-    el.style.transform = cameraTransform(shown.current, { w: width, h: height });
-    const level = zoomLevel(scale);
+  // ---- 움직임과 멈춤(2026-12-19, 팬과 줌 끊김) ----
+  // 라벨 단계(`ZOOM_LEVEL_VAR`)는 움직이는 동안(끌기, 핀치, 휠, 관성, 곡선 이동) 적지 않는다. 단계가 바뀔 때마다
+  // SVG 루트 변수를 다시 쓰면 그 아래 이름표 전부의 스타일이 다시 계산돼 손가락을 따라가는 프레임이 밀렸다.
+  // 멈추고 SETTLE_MS 뒤에 한 번 적는다. 움직이지 않을 때 카메라가 바뀌면(첫 맞추기, 화면 크기 변화) 바로 적는다.
+  //
+  // 합성 층(`will-change: transform`)은 지도가 떠 있는 동안 늘 켜 둔다. 예전에는 움직일 때 켜고 멈추면 껐는데,
+  // 켜는 순간마다 SVG 전체를 새로 그려 제스처 첫 프레임이 끊겼다. 늘 켜 두면 브라우저가 처음 그린 비트맵을 키워
+  // 보여서 확대 뒤 글자가 흐려지므로, 배율이 바뀐 채로 멈췄을 때만 한 번 껐다 켜서 그 배율로 다시 그린다
+  // (끌기만 한 제스처는 다시 그리지 않는다).
+  const movingRef = useRef(false);
+  const settleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** 합성 층을 마지막으로 그린 배율. null = 아직 첫 그림 전(첫 그림이 그 배율로 그린다). */
+  const rasterScale = useRef<number | null>(null);
+  const writeZoomLevel = useCallback((el: SVGSVGElement) => {
+    const level = zoomLevel(shown.current.scale);
     if (level !== zoomLevelRef.current) {
       zoomLevelRef.current = level;
       el.style.setProperty(ZOOM_LEVEL_VAR, String(level));
+    }
+  }, []);
+  /** 멈춘 뒤 한 번: 라벨 단계를 적고, 배율이 바뀌었으면 합성 층을 그 배율로 다시 그린다. */
+  const settle = useCallback(() => {
+    if (settleTimer.current) clearTimeout(settleTimer.current);
+    settleTimer.current = null;
+    const el = svgRef.current;
+    if (!el || movingRef.current) return;
+    writeZoomLevel(el);
+    const s = shown.current.scale;
+    if (rasterScale.current === null || rasterScale.current === s) {
+      rasterScale.current = s;
+      return;
+    }
+    rasterScale.current = s;
+    // 한 프레임 층을 내렸다가 다음 프레임에 다시 올린다. 같은 프레임 안에서 바꾸면 브라우저가 변화를 못 본다.
+    el.style.willChange = "auto";
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        el.style.willChange = "transform";
+      }),
+    );
+  }, [writeZoomLevel]);
+  const scheduleSettle = useCallback(() => {
+    if (settleTimer.current) clearTimeout(settleTimer.current);
+    settleTimer.current = setTimeout(settle, SETTLE_MS);
+  }, [settle]);
+  useEffect(
+    () => () => {
+      if (settleTimer.current) clearTimeout(settleTimer.current);
+    },
+    [],
+  );
+
+  const writeShown = useCallback(() => {
+    const el = svgRef.current;
+    if (!el) return;
+    const deg = shown.current.rotation;
+    // 이동 → 확대 → 돌리기. 내용 좌표 정의(map-camera `toContent`)와 같은 식이다.
+    el.style.transform = cameraTransform(shown.current, { w: width, h: height });
+    // 움직이는 동안은 단계를 적지 않는다(위 설명). 멈춰 있을 때 바뀐 카메라는 단계를 바로 적고, 층 다시 그리기만 미룬다.
+    if (!movingRef.current) {
+      writeZoomLevel(el);
+      if (rasterScale.current === null) rasterScale.current = shown.current.scale;
+      else if (rasterScale.current !== shown.current.scale) scheduleSettle();
     }
     // 각도가 바뀔 때만 적는다. 이동과 확대만 할 때는 글자를 건드리지 않는다.
     if (deg !== uprightRef.current) {
@@ -508,16 +568,28 @@ export function ExhibitionMap({
       writeUpright(el, deg);
       for (const fn of rotationListeners.current) fn(deg);
     }
-  }, [width, height, writeUpright]);
+  }, [width, height, writeUpright, writeZoomLevel, scheduleSettle]);
 
-  // 움직이는 동안만 합성 층으로 올린다. 늘 `will-change: transform`이면 브라우저가 처음 그린 비트맵을
-  // 키워 보여서 확대한 뒤 글자가 흐리다. 멈추면 풀어서 그 배율로 선명하게 다시 그린다.
-  const setMoving = useCallback((on: boolean) => {
-    const el = svgRef.current;
-    if (el) el.style.willChange = on ? "transform" : "auto";
-    // 멈췄을 때만 각도를 React 상태로 올린다(이름표 사분면). 같은 값이면 React가 다시 그리지 않는다.
-    if (!on) setRotation(shown.current.rotation);
-  }, []);
+  // 움직임 시작과 끝. 시작은 한 번만 처리한다(휠처럼 이벤트마다 불러도 이미 움직이는 중이면 아무것도 안 한다).
+  const setMoving = useCallback(
+    (on: boolean) => {
+      if (on) {
+        if (movingRef.current) return;
+        movingRef.current = true;
+        if (settleTimer.current) clearTimeout(settleTimer.current);
+        settleTimer.current = null;
+        // 다시 그리느라 층을 잠깐 내린 사이에 움직이기 시작했으면 바로 올린다.
+        const el = svgRef.current;
+        if (el && el.style.willChange !== "transform") el.style.willChange = "transform";
+        return;
+      }
+      movingRef.current = false;
+      scheduleSettle();
+      // 멈췄을 때만 각도를 React 상태로 올린다(이름표 사분면). 같은 값이면 React가 다시 그리지 않는다.
+      setRotation(shown.current.rotation);
+    },
+    [scheduleSettle],
+  );
 
   // 진행 중인 이동을 지금 보이는 자리에서 멈추고 목표를 그 자리로 맞춘다(손이 닿으면 거기서 잡는다).
   const stopCamera = useCallback(() => {
@@ -528,7 +600,9 @@ export function ExhibitionMap({
     rotationRef.current = shown.current.rotation;
     view.current = { scale: shown.current.scale, offset: shown.current.offset };
     writeShown();
-  }, [writeShown]);
+    // 이동이 끊겼다. 뒤따르는 손짓이 움직이면 다시 시작으로 켜고, 그냥 누르기면 여기서 멈춘 것으로 끝난다.
+    setMoving(false);
+  }, [writeShown, setMoving]);
 
   /** 곡선 움직임 하나. 토큰을 못 읽었거나 길이가 0이면(동작 줄이기) null — 부르는 쪽이 바로 옮긴다. */
   const curveTo = useCallback(
@@ -757,22 +831,32 @@ export function ExhibitionMap({
     [floorplan, rectByCode, geomOf],
   );
 
-  const catById = new Map(categories.map((c) => [c.id, c]));
-  const boothById = new Map(booths.map((b) => [b.id, b]));
-  const mustSet = new Set(mustIds);
-  const curiousSet = new Set(curiousIds);
-  const passSet = new Set(passIds);
-  const goodSet = new Set(goodIds);
-  const okSet = new Set(okIds);
-  const badSet = new Set(badIds);
+  // 렌더마다 새로 만들던 표와 집합(2026-12-19). 입력이 그대로면 다시 만들지 않는다.
+  const catById = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
+  const boothById = useMemo(() => new Map(booths.map((b) => [b.id, b])), [booths]);
+  const mustSet = useMemo(() => new Set(mustIds), [mustIds]);
+  const curiousSet = useMemo(() => new Set(curiousIds), [curiousIds]);
+  const passSet = useMemo(() => new Set(passIds), [passIds]);
+  const goodSet = useMemo(() => new Set(goodIds), [goodIds]);
+  const okSet = useMemo(() => new Set(okIds), [okIds]);
+  const badSet = useMemo(() => new Set(badIds), [badIds]);
   // Paint the selected booth LAST so its name label (drawn above the rect) is
   // never covered by a booth sitting above it in document order.
-  const renderBooths = selectedId
-    ? [
-        ...booths.filter((b) => b.id !== selectedId),
-        ...booths.filter((b) => b.id === selectedId),
-      ]
-    : booths;
+  const renderBooths = useMemo(
+    () =>
+      selectedId
+        ? [
+            ...booths.filter((b) => b.id !== selectedId),
+            ...booths.filter((b) => b.id === selectedId),
+          ]
+        : booths,
+    [booths, selectedId],
+  );
+  // 칸 자체가 비스듬한 도면(DDP 곡선 홀). 그 칸 이름표는 지도 각도가 0이어도 바로 세울 transform이 있다.
+  const hasTiltedBooths = useMemo(
+    () => (floorplan?.booths ?? []).some((b) => !!b.rotate),
+    [floorplan],
+  );
   // Hall containers. From the floorplan when present; otherwise a bounding box
   // computed from booth positions.
   const hallRegions = useMemo(() => floorplan
@@ -1118,10 +1202,13 @@ export function ExhibitionMap({
   // the current view after every render — cheap (one style write).
   useLayoutEffect(() => {
     reassertTransform();
-    // 층이 다시 그려졌을 수 있다(새로 생긴 이름표, 길 안내). 바로 세울 요소를 다시 모아 지금 각도를 적는다.
+    // 층이 다시 그려졌을 수 있다(새로 생긴 이름표, 길 안내). 바로 세울 요소 목록은 버리고(다음에 돌릴 때 다시 모은다),
+    // 지금 각도에서 적을 게 있을 때만 다시 모아 적는다. 처음 방향(0도)이고 비스듬한 칸이 없으면 새로 그린 요소에도
+    // 적을 transform이 없다 — 렌더마다 querySelectorAll로 층 전체를 훑지 않는다(2026-12-19).
     uprightNodes.current = null;
     const svg = svgRef.current;
-    if (svg && renderLayer) writeUpright(svg, shown.current.rotation);
+    const deg = shown.current.rotation;
+    if (svg && renderLayer && (hasTiltedBooths || !isUprightAngle(deg))) writeUpright(svg, deg);
   });
 
   // Keep the map from disappearing off-screen, but don't pin edges flush to
@@ -1673,16 +1760,18 @@ export function ExhibitionMap({
     // zoom feels smooth rather than jumpy. 커서 지점이 고정점이다(그 아래 부스가 제자리에 있다).
     if (e.deltaY !== 0) {
       stopCamera();
-      setMoving(true);
+      // 휠은 이벤트가 잘게 많이 온다. 이미 움직이는 중이면 다시 부르지 않는다.
+      if (!movingRef.current) setMoving(true);
       const step = Math.min(0.08, Math.abs(e.deltaY) * 0.0016);
       zoomBy(e.deltaY < 0 ? 1 + step : 1 - step, localPoint(e));
-      // 휠이 멈추면(map-move 길이만큼 조용하면) 합성 층을 풀어 글자를 그 배율로 다시 그린다.
+      // 휠이 SETTLE_MS 동안 조용하면 멈춘 것으로 보고 바로 라벨 단계를 적는다(멈춤 처리는 settle 한 곳).
       if (wheelIdle.current) clearTimeout(wheelIdle.current);
-      const wait = readMotion()?.move.duration ?? 0;
       wheelIdle.current = setTimeout(() => {
         wheelIdle.current = null;
-        if (!anim.current) setMoving(false);
-      }, wait);
+        if (anim.current) return;
+        setMoving(false);
+        settle();
+      }, SETTLE_MS);
     }
   }
 
@@ -1846,8 +1935,8 @@ export function ExhibitionMap({
           viewBox={`0 0 ${width} ${height}`}
           // Transform is applied imperatively (see applyView) so panning never
           // re-renders this subtree — only transformOrigin is React-managed.
-          // will-change는 움직이는 동안만 엔진이 켠다(setMoving) — 늘 켜 두면 확대 뒤 글자가 흐리다.
-          style={{ transformOrigin: "0 0" }}
+          // will-change는 지도가 떠 있는 동안 늘 켜 둔다(2026-12-19). 확대 뒤 흐림은 멈춘 뒤 settle이 한 번 다시 그려 푼다.
+          style={{ transformOrigin: "0 0", willChange: "transform" }}
           className="select-none"
         >
           {layer !== undefined ? (

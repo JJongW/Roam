@@ -13,6 +13,7 @@ import { withBrandIds } from "@/lib/booth/brand-ids";
 import { withBrandPhotos } from "@/lib/brands/booth-photos";
 import { withShortLines } from "@/lib/booth/short-lines";
 import { gateFairById } from "@/lib/exhibition/open-gate";
+import { expiresFairMapBooths } from "@/lib/exhibition/map-booths";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -42,7 +43,9 @@ export async function GET(_req: Request, { params }: Ctx) {
 // PATCH·DELETE는 관리자 콘솔(booth-manager.tsx)만 부른다 — 서버측 인가가 아예
 // 없었다(전에는 booth 테이블 RLS가 우연히 막아줬을 뿐이라 보안이 아니었다). 이제
 // 쓰기 자체는 서비스 롤로 RLS를 건너뛰므로(repository.ts) 여기 인가가 유일한 방어선.
-export async function PATCH(req: Request, { params }: Ctx) {
+// 쓰기에 성공하면 방문객 지도 부스 캐시를 바로 지운다(lib/exhibition/map-booths.ts).
+export const PATCH = expiresFairMapBooths(handlePATCH);
+async function handlePATCH(req: Request, { params }: Ctx) {
   const denied = await requireAdmin("edit");
   if (denied) return denied;
   const { id } = await params;
@@ -65,7 +68,9 @@ export async function PATCH(req: Request, { params }: Ctx) {
   return ok({ booth: updated });
 }
 
-export async function DELETE(_req: Request, { params }: Ctx) {
+// 쓰기에 성공하면 방문객 지도 부스 캐시를 바로 지운다(lib/exhibition/map-booths.ts).
+export const DELETE = expiresFairMapBooths(handleDELETE);
+async function handleDELETE(_req: Request, { params }: Ctx) {
   const denied = await requireAdmin("destructive");
   if (denied) return denied;
   const { id } = await params;

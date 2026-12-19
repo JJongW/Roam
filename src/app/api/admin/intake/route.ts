@@ -9,6 +9,7 @@ import { planFromRepository, runCarryover } from "@/lib/exhibitor/service";
 import { applyLinkPlan } from "@/lib/brands/jobs";
 import { applyIntakePlan } from "@/lib/intake/apply-booths";
 import { budgetUntil, INTAKE_APPLY_BUDGET_MS } from "@/lib/intake/apply-budget";
+import { expiresFairMapBooths } from "@/lib/exhibition/map-booths";
 
 /**
  * 전시 인입 — 정규형 파일 하나로 부스와 저작 정보를 넣는다.
@@ -32,7 +33,9 @@ import { budgetUntil, INTAKE_APPLY_BUDGET_MS } from "@/lib/intake/apply-budget";
 // (Next는 이 export를 정적으로 읽어서 상수를 가져다 쓸 수 없다).
 export const maxDuration = 60;
 
-export async function POST(req: Request) {
+// 쓰기에 성공하면 방문객 지도 부스 캐시를 바로 지운다(lib/exhibition/map-booths.ts).
+export const POST = expiresFairMapBooths(handlePOST);
+async function handlePOST(req: Request) {
   const budget = budgetUntil(Date.now() + INTAKE_APPLY_BUDGET_MS);
   const denied = await requireAdmin("read");
   if (denied) return denied;

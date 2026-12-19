@@ -3,6 +3,7 @@ import { getRepository } from "@/lib/repositories";
 import { linkDecisionBatchSchema } from "@/lib/schemas";
 import { brandLinkRows } from "@/lib/admin/queues";
 import { mergeChains } from "@/lib/brands/links";
+import { expiresFairMapBooths } from "@/lib/exhibition/map-booths";
 
 /**
  * 연결 확인 목록 일괄 처리. 연결(approved) = 그 출전의 브랜드를 대상 브랜드에 합친다.
@@ -14,7 +15,9 @@ import { mergeChains } from "@/lib/brands/links";
  *
  * 같이 이으면 브랜드 셋 이상이 합쳐지는 짝을 한 번에 이으려 하면 하나도 하지 않는다(mergeChains, 화면과 같은 기준).
  */
-export async function POST(req: Request) {
+// 쓰기에 성공하면 방문객 지도 부스 캐시를 바로 지운다(lib/exhibition/map-booths.ts).
+export const POST = expiresFairMapBooths(handlePOST);
+async function handlePOST(req: Request) {
   return withErrorBoundary(req, async () => {
     const denied = await requireAdmin("destructive");
     if (denied) return denied;

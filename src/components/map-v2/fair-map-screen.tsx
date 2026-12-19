@@ -101,7 +101,7 @@ import {
 import { dayOf } from "@/lib/exhibition/visitor-info";
 import { ROMI_LINES } from "@/lib/romi/romi-lines.generated";
 import { BackButton } from "@/components/v2/back-button";
-import { FLOORPLANS, VENUE_OF } from "@/lib/floorplans";
+import type { Floorplan } from "@/lib/floorplans";
 import { boothHallLabel, hallForBooth } from "@/lib/floorplan/hall-of";
 import { boothPreviewOf, useBoothPreviewStore } from "@/lib/stores/booth-preview";
 import { previewMovesCamera } from "@/components/map-v2/preview-focus";
@@ -201,12 +201,18 @@ interface RouteSession {
 export function FairMapScreen({
   detail,
   booths,
+  floorplan: floorplanProp,
+  unitsPerMeter,
   initialFocusId,
   initialRoute,
   initialRomi,
 }: {
   detail: ExhibitionDetail;
   booths: BoothListItem[];
+  /** 이 행사 도면(서버가 FLOORPLANS[slug]로 골라 넘긴다). 이 모듈은 FLOORPLANS를 들이지 않는다 — 도면 전부가 번들에 실린다. */
+  floorplan?: Floorplan;
+  /** 길 안내 선의 미터 기준(도착 면 2m, 통로 가운데 6m). 장소 위에 합성한 도면만 있다(API `scale`과 같은 값). */
+  unitsPerMeter?: number;
   initialFocusId?: string;
   /** 부스 상세 "길 안내"(4-02)로 왔으면 그 부스(initialFocusId)로 길 안내(UI 9)를 바로 시작한다. */
   initialRoute?: boolean;
@@ -214,9 +220,9 @@ export function FairMapScreen({
   initialRomi?: "known";
 }) {
   const slug = detail.exhibition.slug;
-  const floorplan = FLOORPLANS[slug];
-  // 길 안내 선의 미터 기준(도착 면 2m, 통로 가운데 6m). 장소 위에 합성한 도면만 있다(API `scale`과 같은 값).
-  const unitsPerMeter = VENUE_OF[slug]?.unitsPerMeter;
+  // 도면은 배포 안에서 바뀌지 않는다. 처음 받은 객체를 계속 쓴다 — router.refresh(로그인 시트) 뒤 새로 직렬화된
+  // 객체가 오면 도면에 기댄 memo와 콜백이 다시 만들어지는데, 그 때문에 지도가 다시 맞춰지는 일이 없게(지도는 사용자가 움직일 때만).
+  const [floorplan] = useState(floorplanProp);
   const router = useRouter();
   const mapRef = useRef<MapHandle>(null);
   const hydrated = useHydrated();
@@ -1327,7 +1333,7 @@ export function FairMapScreen({
             entrances: amenityPoints.get("entrance") ?? [],
             hall,
             from: knownSpot(),
-            unitsPerMeter: VENUE_OF[slug]?.unitsPerMeter,
+            unitsPerMeter,
           })
         : [],
     });

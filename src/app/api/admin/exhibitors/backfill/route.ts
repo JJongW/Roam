@@ -3,6 +3,7 @@ import { getAdminActor, ok, parseBody, requireAdmin } from "@/lib/api/http";
 import { applyLinkPlan } from "@/lib/brands/jobs";
 import { getRepository } from "@/lib/repositories";
 import { planFromRepository } from "@/lib/exhibitor/service";
+import { expiresFairMapBooths } from "@/lib/exhibition/map-booths";
 
 const bodySchema = z.object({ apply: z.boolean().default(false) });
 
@@ -11,7 +12,9 @@ const bodySchema = z.object({ apply: z.boolean().default(false) });
  * apply=false면 계획 숫자만 돌려준다. 다시 돌려도 이미 배정된 부스는 건드리지
  * 않는다(설계 2026-10-02 §7).
  */
-export async function POST(req: Request) {
+// 쓰기에 성공하면 방문객 지도 부스 캐시를 바로 지운다(lib/exhibition/map-booths.ts).
+export const POST = expiresFairMapBooths(handlePOST);
+async function handlePOST(req: Request) {
   const denied = await requireAdmin("read");
   if (denied) return denied;
   const parsed = await parseBody(req, bodySchema);

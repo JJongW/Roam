@@ -3,7 +3,7 @@
 import { RomiAvatar } from "@/components/v2/romi-avatar";
 import { useRomiLine } from "@/lib/romi/use-romi-line";
 import { system } from "@/lib/copy/v1";
-import type { Floorplan } from "@/lib/floorplans";
+import type { SkeletonFloorplan } from "@/components/map-v2/skeleton-floorplan";
 import { V2_PX } from "@/styles/v2/lengths.generated";
 
 const C = (name: string) => `var(--roam-v2-color-${name})`;
@@ -14,7 +14,7 @@ const C = (name: string) => `var(--roam-v2-color-${name})`;
  * 지도 화면과 같이 위 찾기 줄과 아래 로미 줄 사이 띠에 도면 전체가 들어오게 둔다(넘치지 않게).
  * 배치도가 없는 박람회는 바닥만 깔고 로미 줄만 띄운다(지어낸 칸을 그리지 않는다).
  */
-export function MapSkeleton({ floorplan }: { floorplan?: Floorplan }) {
+export function MapSkeleton({ floorplan }: { floorplan?: SkeletonFloorplan }) {
   // 28-08a 스켈레톤은 서비스가 맡고, 알약에서 로미가 같이 기다리는 말을 한다(로미 말 라이브러리 loading.map).
   const line = useRomiLine("loading", {}, [], "loading.map");
   const text = line?.text ?? system.mapLoading;

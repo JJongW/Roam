@@ -1317,14 +1317,15 @@ export class SupabaseRepository implements Repository {
     if (!ex) return null;
     const exhibition = mapExhibition(ex as Row);
     if (!opts?.includeUnpublished && !isExhibitionPublished(exhibition)) return null;
-    const { data: halls } = await db
-      .from("hall")
-      .select("*")
-      .eq("exhibition_id", exhibition.id)
-      .order("sort", { ascending: true });
+    // 홀, 카테고리, 부스 카테고리는 행사 id만 있으면 되니 같이 묻는다(2026-12-19, 지도 첫 진입 왕복 하나 줄임).
     // 멀티 전시: 카테고리는 전역 테이블이라 이 전시 부스가 실제 쓰는 것만 노출
     // (다른 전시 카테고리가 온보딩·필터에 새는 것 방지). MockRepository와 동일.
-    const [{ data: categories }, { data: boothCats }] = await Promise.all([
+    const [{ data: halls }, { data: categories }, { data: boothCats }] = await Promise.all([
+      db
+        .from("hall")
+        .select("*")
+        .eq("exhibition_id", exhibition.id)
+        .order("sort", { ascending: true }),
       db.from("category").select("*"),
       db.from("booth").select("category_id").eq("exhibition_id", exhibition.id),
     ]);
@@ -1529,20 +1530,31 @@ export class SupabaseRepository implements Repository {
 
   async listBoothsByExhibitionId(
     exhibitionId: string,
+    opts?: { service?: boolean },
   ): Promise<BoothListItem[]> {
-    const db = await this.db();
-    const { data } = await db
-      .from("booth")
-      .select(BOOTH_LIST_COLS)
-      .eq("exhibition_id", exhibitionId);
+    // service: 요청 쿠키를 읽지 않는 클라이언트로 읽는다. 요청 밖 캐시(lib/exhibition/map-booths.ts)가 쓴다.
+    // 부스와 저작 정보는 공개 읽기 표라 어느 클라이언트로 읽어도 같은 줄이 온다.
+    const db = await this.db(opts?.service === true);
+    // 부스와 저작 정보를 같이 묻는다(2026-12-19). 저작 정보는 부스 id 대신 행사로 걸러(booth!inner)
+    // 부스 응답을 기다리지 않는다. 왕복 두 번이 한 번 시간으로 준다.
+    const [{ data }, enrichByExhibition] = await Promise.all([
+      db.from("booth").select(BOOTH_LIST_COLS).eq("exhibition_id", exhibitionId),
+      db
+        .from("booth_enrichment")
+        .select("*, booth!inner(exhibition_id)")
+        .eq("booth.exhibition_id", exhibitionId),
+    ]);
     const booths = (data ?? []).map(mapBoothListItem);
-    // 근거 카드·추천에 쓰이는 enrichment를 한 번에 join해 붙인다(피드 경로).
-    const enrichRows = await inChunks<Row>(
-      booths.map((b) => b.id),
-      "부스 저작 정보",
-      (slice) =>
-        db.from("booth_enrichment").select("*").in("booth_id", slice),
-    );
+    // 근거 카드·추천에 쓰이는 enrichment를 붙인다(피드 경로). 조인 조회가 실패하면 예전처럼 부스 id로 다시 묻는다
+    // ("저작 정보 없음"으로 위장하지 않는다. inChunks는 실패하면 던진다).
+    const enrichRows = enrichByExhibition.error
+      ? await inChunks<Row>(
+          booths.map((b) => b.id),
+          "부스 저작 정보",
+          (slice) =>
+            db.from("booth_enrichment").select("*").in("booth_id", slice),
+        )
+      : ((enrichByExhibition.data ?? []) as Row[]);
     const byId = new Map(
       enrichRows.map((e) => [String(e.booth_id), e]),
     );

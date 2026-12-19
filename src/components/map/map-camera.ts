@@ -477,3 +477,8 @@ export function uprightTransform(anchor: string, deg: number): string | null {
   if (r < 1e-9 || 360 - r < 1e-9) return null;
   return ax || ay ? `rotate(${a} ${ax} ${ay})` : `rotate(${a})`;
 }
+
+/** 지도 각도가 처음 방향(360의 배수)인지. 이때 칸 각도가 없는 요소는 `uprightTransform`이 적을 게 없다. */
+export function isUprightAngle(deg: number): boolean {
+  return uprightTransform("0 0 0", deg) === null;
+}
