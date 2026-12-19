@@ -563,9 +563,13 @@ export function ExhibitionMap({
       else if (rasterScale.current !== shown.current.scale) scheduleSettle();
     }
     // 각도가 바뀔 때만 적는다. 이동과 확대만 할 때는 글자를 건드리지 않는다.
+    // 움직이는 동안은 글자를 세우지 않는다. 이름표마다 transform 속성을 바꾸면 SVG 전체를 매 프레임 다시 그려
+    // 합성 층이 소용없어지고 돌리기가 끊긴다. 도는 동안 글자는 지도와 같이 돌고, 멈출 때(setMoving(false)) 한 번 세운다.
     if (deg !== uprightRef.current) {
-      uprightRef.current = deg;
-      writeUpright(el, deg);
+      if (!movingRef.current) {
+        uprightRef.current = deg;
+        writeUpright(el, deg);
+      }
       for (const fn of rotationListeners.current) fn(deg);
     }
   }, [width, height, writeUpright, writeZoomLevel, scheduleSettle]);
@@ -584,11 +588,17 @@ export function ExhibitionMap({
         return;
       }
       movingRef.current = false;
+      const el = svgRef.current;
+      const deg = shown.current.rotation;
+      if (el && deg !== uprightRef.current) {
+        uprightRef.current = deg;
+        writeUpright(el, deg);
+      }
       scheduleSettle();
       // 멈췄을 때만 각도를 React 상태로 올린다(이름표 사분면). 같은 값이면 React가 다시 그리지 않는다.
       setRotation(shown.current.rotation);
     },
-    [scheduleSettle],
+    [scheduleSettle, writeUpright],
   );
 
   // 진행 중인 이동을 지금 보이는 자리에서 멈추고 목표를 그 자리로 맞춘다(손이 닿으면 거기서 잡는다).
