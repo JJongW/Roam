@@ -41,6 +41,8 @@ framer-motion · zustand · Zod · Supabase(Postgres) · Google Gemini(@google/g
   **반드시** 통과시킨다. 빠뜨리면 FK 위반·스키마 드리프트가 201 성공으로 위장된다.
 - **상태**: 서버가 진실(RSC + Route Handlers). zustand는 휘발성 클라 상태만. localStorage 영속: `roam-visit/auth` 등.
 - **요청 단위 캐시**: 전시는 `repositories/cached.ts`의 `getExhibitionCached`(React `cache`)로 읽는다.
+- **요청을 넘는 캐시는 하나뿐**: 방문객 지도 부스 목록 `lib/exhibition/map-booths.ts`(`unstable_cache` 60초, 태그 하나, 관리자는 안 거침).
+  부스, 저작 정보, 브랜드 사진이나 연결을 쓰는 관리자 라우트는 `expiresFairMapBooths`로 감싼다(새 쓰기 라우트도). 맥 스크립트 쓰기는 최대 60초 늦게 보인다.
 - **DB**: `supabase/migrations/000N_*.sql`은 git에 올린다(나머지 `supabase/*`는 무시). 번호는 main 기준으로
   매긴다. 적용은 손(Supabase SQL Editor).
 - 도메인 타입 단일 소스: `src/lib/types/index.ts`.
@@ -197,6 +199,9 @@ framer-motion · zustand · Zod · Supabase(Postgres) · Google Gemini(@google/g
 ## 지도
 - 방문객 지도는 v2(`components/map-v2/fair-map-screen.tsx`)다. 엔진은 `components/map/exhibition-map.tsx` 하나이고 v2는
   `renderLayer`로 그림만 바꾼다. 처음 열면 전체(`entry="whole"`, 11-16).
+- **브라우저 코드("use client")는 `FLOORPLANS`를 import하지 않는다.** 도면 JSON 전부(약 420KB)가 번들에 실린다. 지도는 page가
+  그 행사 도면을 props로, 뼈대(loading)는 행사 레이아웃이 컨텍스트로 넘긴다(`map-v2/skeleton-floorplan.tsx`, 2026-12-19).
+- 엔진은 움직이는 동안 라벨 단계 변수를 쓰지 않고 멈춘 뒤 120ms에 한 번 쓴다. `will-change: transform`은 늘 켜 두고, 배율이 바뀐 채로 멈추면 한 번 다시 그린다.
 - 지도 화면은 `fixed inset-0`으로 방문객 레이아웃의 `max-w-md`를 벗어나 화면을 다 쓴다. 검색과 칩(위), 로미 줄이나
   카드(아래)의 실제 높이를 재서 엔진 `safeInsets`로 넘긴다. 맞추기, 이동 한계, 부스 초점이 그 사이 띠 안에서 계산된다.
   위아래 겹침을 고치려고 엔진에 고정 여백을 넣지 않는다.
