@@ -13,6 +13,7 @@ import { adminStatusError, fieldDef, parseFieldValue } from "@/lib/brands/profil
 import { checkToneConversion } from "@/lib/brands/tone-gate";
 import { diffFields } from "@/lib/audit/diff";
 import { AUDIT_SPECS } from "@/lib/audit/entities";
+import { expiresFairMapBooths } from "@/lib/exhibition/map-booths";
 
 /**
  * 프로필 칸 하나 저장(0061). 관리자가 고치면 reviewed가 기본이다(기준 문서 5장).
@@ -23,7 +24,9 @@ import { AUDIT_SPECS } from "@/lib/audit/entities";
  *
  * AI 초안 칸을 사람이 저장하면 전과 후를 change_log에 남긴다(검수 학습, lib/brands/lessons.ts).
  */
-export async function PATCH(req: Request) {
+// 쓰기에 성공하면 방문객 지도 부스 캐시를 바로 지운다(lib/exhibition/map-booths.ts).
+export const PATCH = expiresFairMapBooths(handlePATCH);
+async function handlePATCH(req: Request) {
   return withErrorBoundary(req, async () => {
     const denied = await requireAdmin("edit");
     if (denied) return denied;

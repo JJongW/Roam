@@ -230,8 +230,9 @@ export interface Repository {
     slug: string,
     query?: ListBoothQuery,
   ): Promise<Paginated<BoothListItem>>;
-  /** ⚠️ 위와 같다 — 목록 조회는 두 컬럼을 안 가져온다. */
-  listBoothsByExhibitionId(exhibitionId: string): Promise<BoothListItem[]>;
+  /** ⚠️ 위와 같다 — 목록 조회는 두 컬럼을 안 가져온다.
+   *  `service`: 요청 쿠키를 읽지 않고 서비스 클라이언트로 읽는다(요청 밖 캐시용, 공개 표만). mock은 무시한다. */
+  listBoothsByExhibitionId(exhibitionId: string, opts?: { service?: boolean }): Promise<BoothListItem[]>;
   /** 인입 전용 — 목록 조회가 성능 때문에 빼는 컬럼(images·longDescription)까지
    *  전부 읽는다. "빈 칸만 채운다"는 규칙은 안 보이는 컬럼을 빈 칸으로 오해하는
    *  순간 깨지고, 충돌 판정도 없이 덮어쓴다. mock은 컬럼을 안 좁혀서 이 차이가

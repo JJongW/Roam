@@ -3,6 +3,7 @@ import { getUserId, notFound, ok, parseBody, requireAdmin } from "@/lib/api/http
 import { getRepository } from "@/lib/repositories";
 import { boothEnrichmentPatchSchema, type BoothEnrichmentPatch } from "@/lib/schemas";
 import { enforceDraftVoice } from "@/lib/enrichment/draft-voice";
+import { expiresFairMapBooths } from "@/lib/exhibition/map-booths";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -32,7 +33,9 @@ const bodySchema = z.object({
  * change_log(0049)에 **사람이 초안을 무엇으로 고쳤는지**가 남고, 그게 루프 A의
  * 연료가 된다. 초안 자체가 아니라 그 차이가 학습 재료다.
  */
-export async function POST(req: Request, { params }: Ctx) {
+// 쓰기에 성공하면 방문객 지도 부스 캐시를 바로 지운다(lib/exhibition/map-booths.ts).
+export const POST = expiresFairMapBooths(handlePOST);
+async function handlePOST(req: Request, { params }: Ctx) {
   const denied = await requireAdmin("edit");
   if (denied) return denied;
   const { id } = await params;
