@@ -80,6 +80,16 @@ export const cardNewsEpisodeActionSchema = z.discriminatedUnion("action", [
   }),
   z.object({ action: z.literal("note"), note: note.nullable() }),
   z.object({ action: z.literal("brand"), participantId: z.string().min(1), confirm }),
+  // 편에 브랜드 넣기와 빼기(2026-12-16). 출전 id나 그 박람회 출전 표기 이름 하나로 고른다. 넣을 때 확답은 고른 값, 기본은 답 기다림.
+  z
+    .object({
+      action: z.literal("addBrand"),
+      participantId: z.string().trim().min(1).optional(),
+      name: z.string().trim().min(1).max(120).optional(),
+      confirm: confirm.default("sent"),
+    })
+    .refine((v) => Boolean(v.participantId) !== Boolean(v.name), { message: "출전 id나 이름 중 하나만 보내 주세요" }),
+  z.object({ action: z.literal("removeBrand"), participantId: z.string().min(1) }),
   // 이미 올린 게시물을 편에 잇는다(0088, 콘텐츠 > 인스타 게시물 잇기). null이면 잇기를 푼다.
   z.object({ action: z.literal("media"), mediaId: z.string().regex(/^\d{5,40}$/, "media id는 숫자예요").nullable() }),
   // 목록에 아직 없는 게시물을 주소(https://www.instagram.com/p/…)나 media id로 잇는다. 읽기는 서버(lib/instagram/media-lookup.ts).

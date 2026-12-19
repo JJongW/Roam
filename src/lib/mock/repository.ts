@@ -2245,6 +2245,14 @@ export class MockRepository implements Repository {
     return structuredClone({ ...b, name: p.displayName });
   }
 
+  async deleteCardNewsEpisodeBrand(episodeId: string, participantId: string): Promise<boolean> {
+    const st = this.cardNewsStore();
+    const i = st.cardNewsBrands.findIndex((x) => x.episodeId === episodeId && x.participantId === participantId);
+    if (i < 0) return false;
+    st.cardNewsBrands.splice(i, 1);
+    return true;
+  }
+
   async recordChanges(entries: ChangeEntry[]): Promise<void> {
     for (const e of entries) await this.recordChange(e);
   }

@@ -212,6 +212,39 @@ describe("POST /api/admin/tasks/card-news/[id] 확답과 상태(관리자에서 
     expect((await POST(post({ action: "brand", participantId: "pt_none", confirm: "confirmed" }), ctx(a.id))).status).toBe(404);
   });
 
+  it("편에 브랜드를 넣고 빼면 change_log에 남는다. 다른 박람회 출전, 겹침, 올린 편은 막는다", async () => {
+    const { repo, a, b } = await twoEpisodes();
+    const graph = (globalThis as unknown as { __roamStore: { exhibitorGraph: { participants: unknown[] } } }).__roamStore.exhibitorGraph.participants;
+    graph.push({ id: "xpt_add1", exhibitorId: "exr_a1", exhibitionId: a.exhibitionId, displayName: "보나페티" });
+    graph.push({ id: "xpt_add2", exhibitorId: "exr_a2", exhibitionId: a.exhibitionId, displayName: "윤철호", aliases: ["오르드"] });
+    graph.push({ id: "xpt_other", exhibitorId: "exr_a3", exhibitionId: "other-fair", displayName: "다른 곳" });
+
+    expect((await POST(post({ action: "addBrand", participantId: "xpt_add1" }), ctx(a.id))).status).toBe(200);
+    expect((await POST(post({ action: "addBrand", name: "오르드", confirm: "confirmed" }), ctx(a.id))).status).toBe(200);
+    const brands = (await repo.getCardNewsEpisode(a.id))!.brands;
+    expect(brands.map((x) => [x.participantId, x.confirm])).toEqual(
+      expect.arrayContaining([
+        ["xpt_add1", "sent"],
+        ["xpt_add2", "confirmed"],
+      ]),
+    );
+    const [added] = await repo.listChanges({ entity: CARD_NEWS_BRAND_ENTITY, entityId: brandEntityId(a.id, "xpt_add1") });
+    expect(added).toMatchObject({ source: "admin", actor: "ted@example.com", scopeId: a.exhibitionId });
+    expect(added.fieldDiffs).toEqual({ added: { before: false, after: true }, confirm: { before: null, after: "sent" } });
+
+    expect((await POST(post({ action: "addBrand", participantId: "xpt_add1" }), ctx(a.id))).status).toBe(409);
+    expect((await POST(post({ action: "addBrand", participantId: "xpt_other" }), ctx(a.id))).status).toBe(400);
+    expect((await POST(post({ action: "addBrand", name: "없는 곳" }), ctx(a.id))).status).toBe(400);
+    expect((await POST(post({ action: "addBrand" }), ctx(a.id))).status).toBe(400);
+    expect((await POST(post({ action: "addBrand", participantId: "xpt_add1" }), ctx(b.id))).status).toBe(409);
+
+    expect((await POST(post({ action: "removeBrand", participantId: "xpt_add1" }), ctx(a.id))).status).toBe(200);
+    expect((await repo.getCardNewsEpisode(a.id))!.brands.map((x) => x.participantId)).toEqual(["xpt_add2"]);
+    expect((await POST(post({ action: "removeBrand", participantId: "xpt_add1" }), ctx(a.id))).status).toBe(404);
+    const edits = await loadCardNewsAdminEdits(repo, a.exhibitionId);
+    expect(edits.brands.get(brandEntityId(a.id, "xpt_add1"))!.has("removed")).toBe(true);
+  });
+
   it("상태를 바꾸면 change_log에 남는다. 같은 값이면 남기지 않는다", async () => {
     const { repo, a } = await twoEpisodes();
     expect((await POST(post({ action: "status", status: "held" }), ctx(a.id))).status).toBe(200);

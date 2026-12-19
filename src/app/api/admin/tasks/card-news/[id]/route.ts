@@ -2,6 +2,7 @@ import { fail, getAdminActor, notFound, ok, parseBody, requireAdmin, withErrorBo
 import { getRepository } from "@/lib/repositories";
 import { cardNewsEpisodeActionSchema } from "@/lib/card-news/schema";
 import { isPostedEpisode } from "@/lib/card-news/approval";
+import { resolveParticipantByName } from "@/lib/card-news/sync";
 import { findOwnPost, parseMediaRef, resolveShareRef, type MediaRef } from "@/lib/instagram/media-lookup";
 import { getIgGraph, getInsightsStore } from "@/lib/instagram/insights-server";
 import {
@@ -18,7 +19,7 @@ type Ctx = { params: Promise<{ id: string }> };
 
 /**
  * 카드뉴스 편 하나 고치기(어드민, 0084). Ted가 누르는 것만 받는다: 상태, 올릴 시각, 올림 표시(앱으로 직접 올린 편), 메모,
- * 브랜드 확인 상태. 나머지(장 수, 브랜드 목록, 폴더)는 헤더가 data/card-news/<slug>.json과 npm run card-news로 맞춘다.
+ * 브랜드 확인 상태, 편에 브랜드 넣기와 빼기(2026-12-16). 나머지(장 수, 폴더)는 헤더가 data/card-news/<slug>.json과 npm run card-news로 맞춘다.
  *
  * 고친 칸은 change_log(source=admin, 누가)에 남긴다. 파일 들이기는 이 기록을 읽어 관리자가 고친 칸을 덮지 않는다
  * (lib/card-news/admin-edits.ts, 2026-12-16). 그래서 브랜드 답장이나 상태는 PR과 배포 없이 여기서 고친 순간 원천이 된다.
@@ -51,7 +52,7 @@ export async function POST(req: Request, { params }: Ctx) {
     if (a.action === "brand") {
       const ep = await repo.getCardNewsEpisode(id);
       if (!ep) return notFound("편을 찾을 수 없어요");
-      // 이 편에 없는 브랜드는 여기서 더하지 않는다(브랜드 목록은 파일이 원천).
+      // 확답 고르기는 편에 있는 브랜드만. 넣기는 addBrand로 한다.
       const row = ep.brands.find((b) => b.participantId === a.participantId);
       if (!row) return notFound("이 편에 없는 브랜드예요");
       const patch = { confirm: a.confirm };
@@ -64,6 +65,43 @@ export async function POST(req: Request, { params }: Ctx) {
         actor,
         fieldDiffs: brandFieldDiffs(row, patch),
       });
+      return ok({ episode: await repo.getCardNewsEpisode(id) });
+    }
+    if (a.action === "addBrand" || a.action === "removeBrand") {
+      // 편 구성(어느 브랜드가 이 편에 나오나)도 운영 중에 바뀐다. 파일과 머지를 거치지 않고 여기서 고치고 change_log에 남긴다.
+      // 파일 들이기는 이 기록을 읽어 관리자가 뺀 줄을 다시 만들지 않는다(sync.ts). 올린 편의 구성은 사실이라 막는다.
+      const ep = await repo.getCardNewsEpisode(id);
+      if (!ep) return notFound("편을 찾을 수 없어요");
+      if (isPostedEpisode(ep)) return fail("CONFLICT", "이미 올린 편이라 브랜드를 바꿀 수 없어요");
+      const log = (participantId: string, fieldDiffs: Record<string, { before: unknown; after: unknown }>) =>
+        repo.recordChange({
+          entity: CARD_NEWS_BRAND_ENTITY,
+          entityId: brandEntityId(id, participantId),
+          scopeId: ep.exhibitionId,
+          source: "admin",
+          actor,
+          fieldDiffs,
+        });
+      if (a.action === "removeBrand") {
+        const row = ep.brands.find((b) => b.participantId === a.participantId);
+        if (!row) return notFound("이 편에 없는 브랜드예요");
+        await repo.deleteCardNewsEpisodeBrand(id, a.participantId);
+        await log(a.participantId, { removed: { before: false, after: true }, confirm: { before: row.confirm, after: null } });
+        return ok({ episode: await repo.getCardNewsEpisode(id) });
+      }
+      // 이 박람회 출전만 넣는다. 이름이면 표기 이름이나 별칭이 하나로 맞을 때만(파일 들이기와 같은 규칙).
+      const fair = (await repo.loadExhibitorGraph()).participants.filter((p) => p.exhibitionId === ep.exhibitionId);
+      let pid = a.participantId;
+      if (pid) {
+        if (!fair.some((p) => p.id === pid)) return fail("VALIDATION", "이 박람회 출전이 아니에요");
+      } else {
+        const r = resolveParticipantByName(a.name!, fair);
+        if (!r.ok) return fail("VALIDATION", `${a.name}: ${r.reason}`);
+        pid = r.id;
+      }
+      if (ep.brands.some((b) => b.participantId === pid)) return fail("CONFLICT", "이미 이 편에 있는 브랜드예요");
+      await repo.upsertCardNewsEpisodeBrand(id, pid, { confirm: a.confirm });
+      await log(pid, { added: { before: false, after: true }, confirm: { before: null, after: a.confirm } });
       return ok({ episode: await repo.getCardNewsEpisode(id) });
     }
     if (a.action === "media" || a.action === "mediaRef") {

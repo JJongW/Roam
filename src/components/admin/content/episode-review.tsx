@@ -255,6 +255,9 @@ export function EpisodeReview(p: EpisodeReviewProps) {
                   ) : (
                     <span className="font-bold">{c.confirmLabel}</span>
                   )}
+                  {p.verdict.state !== "posted" && (
+                    <BrandMembership episodeId={p.episodeId} participantId={c.participantId} name={c.name} inEpisode={c.confirm !== null} />
+                  )}
                   <span className="text-muted-foreground">연락 {p.permissions[c.participantId] ?? "기록 없음"}</span>
                   <span className={cn(c.gate === "pass" ? "text-success" : c.gate === "no-record" ? "text-muted-foreground" : "font-bold")}>
                     {GATE_LABEL[c.gate]}
@@ -263,6 +266,7 @@ export function EpisodeReview(p: EpisodeReviewProps) {
               ))}
             </ul>
           )}
+          {p.verdict.state !== "posted" && <AddBrandByName episodeId={p.episodeId} />}
           {(blockedChips.length > 0 || p.otherProblems.length > 0) && (
             <ul className="grid gap-0.5 text-xs text-destructive">
               {blockedChips.map((c) => (
@@ -479,6 +483,84 @@ function ConfirmSelect(p: { episodeId: string; participantId: string; name: stri
         </option>
       ))}
     </select>
+  );
+}
+
+async function postBrandChange(episodeId: string, body: Record<string, unknown>, done: string, failed: string): Promise<boolean> {
+  try {
+    await api.post(`/api/admin/tasks/card-news/${episodeId}`, body);
+    toast.success(done);
+    return true;
+  } catch (e) {
+    toast.error(e instanceof ApiClientError ? e.error.message : failed);
+    return false;
+  }
+}
+
+/**
+ * 편 구성 고치기(2026-12-16). 허락 문에만 있고 편 목록에 없는 브랜드는 "편에 넣기", 편에 있는 브랜드는 "빼기".
+ * 넣으면 확답은 답 기다림으로 들어가고, 칩의 확답 고르기로 바꾼다. 저장은 change_log에 남아 파일 들이기가 되돌리지 않는다.
+ */
+function BrandMembership(p: { episodeId: string; participantId: string; name: string; inEpisode: boolean }) {
+  const router = useRouter();
+  const [saving, setSaving] = useState(false);
+  async function run() {
+    const ask = p.inEpisode
+      ? `${p.name}을(를) 이 편 브랜드 목록에서 뺄까요? 장과 캡션은 그대로예요.`
+      : `${p.name}을(를) 이 편 브랜드 목록에 넣을까요? 확답은 답 기다림으로 들어가요. 넣은 뒤 칩에서 확답을 골라 주세요.`;
+    if (!window.confirm(ask)) return;
+    setSaving(true);
+    const okd = await postBrandChange(
+      p.episodeId,
+      p.inEpisode ? { action: "removeBrand", participantId: p.participantId } : { action: "addBrand", participantId: p.participantId },
+      p.inEpisode ? `${p.name}을(를) 편에서 뺐어요` : `${p.name}을(를) 편에 넣었어요`,
+      p.inEpisode ? "브랜드를 빼지 못했어요" : "브랜드를 넣지 못했어요",
+    );
+    setSaving(false);
+    if (okd) router.refresh();
+  }
+  return p.inEpisode ? (
+    <button type="button" className="text-muted-foreground hover:text-destructive disabled:opacity-60" aria-label={`${p.name} 편에서 빼기`} title="편에서 빼기" disabled={saving} onClick={run}>
+      <X className="size-3" aria-hidden />
+    </button>
+  ) : (
+    <button type="button" className="font-semibold text-primary hover:underline disabled:opacity-60" disabled={saving} onClick={run}>
+      편에 넣기
+    </button>
+  );
+}
+
+/** 허락 문에 아직 없는 브랜드를 이 박람회 출전 표기 이름으로 넣는다. 이름이 하나로 맞지 않으면 서버가 이유를 돌려준다. */
+function AddBrandByName(p: { episodeId: string }) {
+  const router = useRouter();
+  const [name, setName] = useState("");
+  const [saving, setSaving] = useState(false);
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    const n = name.trim();
+    if (!n || !window.confirm(`${n}을(를) 이 편 브랜드 목록에 넣을까요? 확답은 답 기다림으로 들어가요.`)) return;
+    setSaving(true);
+    const okd = await postBrandChange(p.episodeId, { action: "addBrand", name: n }, `${n}을(를) 편에 넣었어요`, "브랜드를 넣지 못했어요");
+    setSaving(false);
+    if (okd) {
+      setName("");
+      router.refresh();
+    }
+  }
+  return (
+    <form onSubmit={submit} className="flex items-center gap-1.5">
+      <Input
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        placeholder="브랜드 이름으로 편에 넣기"
+        aria-label="편에 넣을 브랜드 이름"
+        className="h-7 max-w-56 text-xs"
+        disabled={saving}
+      />
+      <Button type="submit" size="sm" variant="outline" className="h-7 text-xs" disabled={saving || !name.trim()}>
+        넣기
+      </Button>
+    </form>
   );
 }
 

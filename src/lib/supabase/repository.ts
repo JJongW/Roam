@@ -3840,6 +3840,17 @@ export class SupabaseRepository implements Repository {
     return mapCardNewsBrand((wrote(res, "카드뉴스 브랜드 저장") as Row[])[0]);
   }
 
+  async deleteCardNewsEpisodeBrand(episodeId: string, participantId: string): Promise<boolean> {
+    const db = createServiceClient();
+    const res = await db
+      .from("card_news_episode_brand")
+      .delete()
+      .eq("episode_id", episodeId)
+      .eq("participant_id", participantId)
+      .select("episode_id");
+    return (wrote(res, "카드뉴스 브랜드 빼기") as Row[]).length > 0;
+  }
+
   async recordChange(entry: ChangeEntry): Promise<void> {
     if (Object.keys(entry.fieldDiffs).length === 0) return; // 바뀐 게 없으면 안 남긴다
     const db = createServiceClient();
