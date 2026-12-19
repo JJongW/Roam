@@ -3,6 +3,7 @@ import { getRepository } from "@/lib/repositories";
 import { participationMoveSchema } from "@/lib/schemas";
 import { describeMove, planParticipationMove } from "@/lib/exhibitor/move";
 import { flatName } from "@/lib/exhibitor/identity";
+import { expiresFairMapBooths } from "@/lib/exhibition/map-booths";
 
 /**
  * 참가 옮기기 — 잘못 붙은 참가(또는 그 부스 일부)를 다른 브랜드로 옮긴다(lib/exhibitor/move.ts).
@@ -58,7 +59,9 @@ export async function GET(req: Request) {
   });
 }
 
-export async function POST(req: Request) {
+// 쓰기에 성공하면 방문객 지도 부스 캐시를 바로 지운다(lib/exhibition/map-booths.ts).
+export const POST = expiresFairMapBooths(handlePOST);
+async function handlePOST(req: Request) {
   return withErrorBoundary(req, async () => {
     const parsed = await parseBody(req, participationMoveSchema);
     if (!parsed.ok) return parsed.res;

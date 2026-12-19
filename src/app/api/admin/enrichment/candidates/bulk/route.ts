@@ -4,6 +4,7 @@ import { getRepository } from "@/lib/repositories";
 import { reviewPolicy, exhibitionTrust } from "@/lib/enrichment/review-policy";
 import { enforceDraftVoice } from "@/lib/enrichment/draft-voice";
 import type { BoothEnrichmentPatch } from "@/lib/schemas";
+import { expiresFairMapBooths } from "@/lib/exhibition/map-booths";
 
 const bodySchema = z.object({
   exhibitionSlug: z.string().min(1),
@@ -18,7 +19,9 @@ const bodySchema = z.object({
  * 지금은 통과 대상이 아닌 걸 밀어 넣을 수 있다. `expected`가 안 맞으면 멈추는
  * 것도 같은 이유다(사이에 다른 사람이 검수했을 수 있다).
  */
-export async function POST(req: Request) {
+// 쓰기에 성공하면 방문객 지도 부스 캐시를 바로 지운다(lib/exhibition/map-booths.ts).
+export const POST = expiresFairMapBooths(handlePOST);
+async function handlePOST(req: Request) {
   const denied = await requireAdmin("edit");
   if (denied) return denied;
   const parsed = await parseBody(req, bodySchema);
