@@ -1,15 +1,17 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!--
-  달력토끼 시각별 알림 - 매일 8시, 12시, 18시(맥 시간대, KST라고 본다)에 #일정으로 할 일을 알린다.
-  install.sh는 이 파일을 등록하지 않는다. 설치 명령은 docs/decisions/2026-12-02_달력토끼-일정과-할-일.md.
+  달력토끼 알림 - 매일 9시 아침 브리핑 한 통(+ 마감 3일 지남 에스컬), 18시 내일 마감(D-1)만(맥 시간대, KST라고 본다).
+  12시 회차는 2026-12-22 Ted 결정(봇 기획서 01 §5.4)으로 없앴다. docs/decisions/2026-12-22_달력토끼-1차.md
+  install.sh는 이 파일을 등록하지 않는다. 설치 명령은 docs/decisions/2026-12-02_달력토끼-일정과-할-일.md(시각만 바뀜).
   로그: ~/Library/Logs/roam-tokki.log
 
   맥이 잠들어 있던 시각은 어떻게 되나:
   - launchd는 잠든 사이 지나간 StartCalendarInterval을 깨어난 뒤 한 번으로 합쳐 돌린다(여러 번 지나갔어도 한 번).
   - 꺼져 있었으면(잠이 아니라 종료) 그 회차는 launchd가 잊는다. 그래서 RunAtLoad로 로그인하자마자 한 번 돈다.
-  - 어느 쪽이든 스크립트가 "오늘 지난 회차 중 가장 늦은 것 하나, 아직 안 보냈으면"만 보낸다(lib/tokki/slots.ts pickSlot).
-    13시에 깨면 12시 회차만 가고 8시는 따로 안 간다. 보낸 회차는 tokki-slots.json에 적혀 같은 회차가 두 번 가지 않는다.
+  - 어느 쪽이든 스크립트가 "오늘 지난 회차 중 아직 안 보낸 것"을 이른 순으로 보낸다(lib/tokki/slots.ts pickSlots).
+    19시에 깨면 9시 브리핑과 18시 내일 마감을 차례로 보낸다(싣는 것이 달라 하나로 합치지 않는다).
+    보낸 회차는 tokki-slots.json에 적혀 같은 회차가 두 번 가지 않고, 파일이 없어져도 같은 날 메시지는 upsert로 고친다(0112).
 -->
 <plist version="1.0">
 <dict>
@@ -27,8 +29,7 @@
   </dict>
   <key>StartCalendarInterval</key>
   <array>
-    <dict><key>Hour</key><integer>8</integer><key>Minute</key><integer>0</integer></dict>
-    <dict><key>Hour</key><integer>12</integer><key>Minute</key><integer>0</integer></dict>
+    <dict><key>Hour</key><integer>9</integer><key>Minute</key><integer>0</integer></dict>
     <dict><key>Hour</key><integer>18</integer><key>Minute</key><integer>0</integer></dict>
   </array>
   <key>RunAtLoad</key><true/>

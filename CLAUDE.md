@@ -113,7 +113,8 @@ framer-motion · zustand · Zod · Supabase(Postgres) · Google Gemini(@google/g
     초안은 **API 키가 아니라 Ted 맥의 `claude -p`(구독)**다(`job` 표 → `worker/penguin.ts`). `claude` 플래그(도구 0, MCP 0, 빈 임시 폴더, stdin, 비밀값 없는 env)를 느슨하게 하지 않는다 — 브랜드가 보낸 글이 프롬프트에 들어간다.
     펭귄이 브랜드에 보내는 길은 없다(보내기는 Aside). 세부: `docs/decisions/2026-12-02_우편펭귄-대화.md`, Aside 형식 `docs/slack/aside-penguin.md`.
   - 아티클 [승인] [반려]는 [되돌리기]로 draft로 돌린다(`lib/articles/button.ts`). `docs/decisions/2026-12-02_아티클-결정-되돌리기.md`.
-  - 달력토끼 `npm run tokki -- --slot|--poll --dry-run`: 할 일 `ops_task`, 틀 `ops_template`. 새 박람회 추천안은 **제안**(`status=proposed`)이고 [고른 것 확정] 뒤에야 알림에 실린다.
+  - 달력토끼 `npm run tokki -- --slot|--poll --dry-run`: 할 일 `ops_task`, 틀 `ops_template`. 새 박람회 추천안은 **제안**(`status=proposed`)이고 [확정] 뒤에야 알림에 실린다.
+    9시 브리핑 한 통 + 마감 3일 지남 에스컬, 18시 내일 마감만. 같은 대상은 `openBotSlack().slack.upsert`로 고쳐 쓰고 멘션은 `lib/slack/mentions.ts`만(`docs/decisions/2026-12-22_달력토끼-1차.md`).
     제안 규칙은 `lib/tokki/plan.ts` 한 곳, 스레드 답장 문법은 `lib/tokki/reply.ts`(결정적, LLM 금지). `docs/decisions/2026-12-02_달력토끼-일정과-할-일.md`.
   - 카드뉴스 편(0084)과 게시 승인은 `/admin/content` 한 화면이다(`lib/card-news/review.ts`, `docs/decisions/2026-12-13_카드뉴스-뷰-장과-판단.md`).
     **운영 중에 바뀌는 칸(편 상태, 올릴 시각, 올린 게시물, 브랜드 확답)은 그 화면에서 고치고 바로 들어간다.** 고친 칸은 `change_log`(entity `card_news_episode`, `card_news_episode_brand`, source admin)에 남고

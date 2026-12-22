@@ -28,7 +28,7 @@ import { TOKKI_CONFIRM, TOKKI_DUE, TOKKI_PICK, TOKKI_TEMPLATE, runTokkiPlanActio
  *   결정은 관리자 화면과 같은 decideArticle(draft일 때만 바뀜)을 지난다. 결정하면 원래 메시지의 버튼 줄이
  *   [되돌리기]로 바뀌고, [되돌리기]는 다시 draft로 돌려 [승인] [반려]를 되살린다(lib/articles/button.ts, 12-02 Ted).
  *   이미 결정된 글의 옛 [승인] [반려]도 버튼 줄을 [되돌리기]로 바꾸고 누른 사람에게만 한 줄 알린다(상태는 그대로).
- * - 달력토끼 [다 했어요] [하루 미루기] [되돌리기]도 승인자만 할 일을 바꾼다(lib/tokki/button.ts).
+ * - 달력토끼 [완료] [미루기] [되돌리기]도 승인자만 할 일을 바꾼다(lib/tokki/button.ts).
  * - 우편펭귄 초안 [보내 주세요] [고치기] [버리기]도 승인자만(lib/penguin/button.ts). [보내 주세요]는 Aside에게 넘기는 글을
  *   초안 스레드에 올린다(봇 토큰 SLACK_PENGUIN_BOT_TOKEN). 브랜드에 보내지는 않는다(docs/decisions/2026-12-02_우편펭귄-대화.md).
  *   대화로 읽은 상태 바꾸기(허락, 일부 허락, 거절, 끝, 보내, 버리기)는 [네]를 눌러야 실행된다(handlePenguinConfirm, 승인자만).

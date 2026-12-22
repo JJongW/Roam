@@ -6,7 +6,8 @@ import { readChannels, slackChannelUrl, type ChannelFeed } from "@/lib/admin/sla
 import { SLACK_BOTS, SLACK_BOT_NAMES, type SlackBot } from "@/lib/slack/bots";
 import { getPenguinStore } from "@/lib/penguin/store";
 import { openRequestCount, type AsideFeed } from "@/lib/brands/aside-feed";
-import { selectForSlot } from "@/lib/tokki/slots";
+import { selectBriefing } from "@/lib/tokki/slots";
+import type { OpsTask } from "@/lib/types";
 import { dueLabel } from "@/lib/tokki/format";
 import { addDays } from "@/lib/tokki/dates";
 import { AdminFairHeader } from "@/components/admin/admin-fair-header";
@@ -15,13 +16,19 @@ import { TokkiTodo, type TodoRow } from "@/components/admin/slack/tokki-todo";
 import { cn } from "@/lib/utils";
 import { adminPageGate } from "@/components/admin/admin-page-gate";
 
+/** 소통 화면 할 일 칸: 브리핑의 지남, 오늘과 이틀 안 마감(이 화면이 읽는 범위). */
+const briefingRows = (open: OpsTask[], today: string) => {
+  const b = selectBriefing(open, today);
+  return [...b.overdue, ...b.today, ...b.week];
+};
+
 export const metadata = { title: "슬랙 모아 보기" };
 export const dynamic = "force-dynamic";
 
 /** 채널마다 한 줄 설명(봇이 무엇을 언제 올리나). */
 const CHANNEL_NOTE: Record<SlackBot, string> = {
   penguin: "우편펭귄. 메일, 브랜드 연락, 답장 안 한 것",
-  tokki: "달력토끼. 8시, 12시, 18시",
+  tokki: "달력토끼. 9시, 18시",
   beaver: "점검비버. 바뀌는 대로",
   chamsae: "소식참새. 21시 하루 한 번",
   owl: "지표부엉이. 하루 지표",
@@ -59,10 +66,10 @@ export default async function AdminSlackPage({ searchParams }: { searchParams: P
     (graph?.participants ?? []).filter((p) => p.exhibitionId === exhibition?.id).map((p) => [p.id, p.displayName]),
   );
 
-  // #일정 8시 알림과 같은 목록(selectForSlot 8). 오늘 다 한 것은 되돌릴 수 있게 아래에 둔다.
+  // #일정 9시 브리핑의 지남과 오늘, 이번 주 앞 이틀(selectBriefing). 오늘 다 한 것은 되돌릴 수 있게 아래에 둔다.
   const todo: TodoRow[] | null = open
     ? [
-        ...selectForSlot(8, open, today).due.map((t) => ({
+        ...briefingRows(open, today).map((t) => ({
           id: t.id,
           title: t.title,
           fair: t.exhibitionId ? (fairName.get(t.exhibitionId) ?? null) : null,

@@ -1442,6 +1442,8 @@ export interface OpsTemplateStep {
   from: "start" | "end";
   /** 기준일에서 며칠(음수면 전). */
   offset: number;
+  /** 기본 담당(12-22). 이 단계로 만든 할 일의 assignee가 된다. 이름(Ted, 문무)이나 슬랙 id. 없으면 비운다. */
+  assignee?: string | null;
 }
 
 export interface OpsTemplate {

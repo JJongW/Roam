@@ -208,7 +208,7 @@ function FairPlanCard({ fair, templates }: { fair: FairPlanRow; templates: { id:
       </div>
       <div className="flex flex-wrap items-center gap-3">
         <p className="text-sm text-muted-foreground">
-          고른 것 {picked}건. 확정 전에는 8시, 12시, 18시 알림에 실리지 않아요.
+          고른 것 {picked}건. 확정 전에는 9시, 18시 알림에 실리지 않아요.
         </p>
         <AlertDialog>
           <AlertDialogTrigger asChild>
