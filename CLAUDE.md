@@ -135,6 +135,9 @@ framer-motion · zustand · Zod · Supabase(Postgres) · Google Gemini(@google/g
   - 소식참새 `npm run chamsae -- --dry-run [--since 2026-12-01]`: **허용한 출처만 읽는다**(`lib/chamsae/github.ts`의 `allowedContentPath`, DB와 `docs/outreach/` 금지). `docs/decisions/2026-12-02_소식참새-하루-소식.md`.
   - 지표부엉이 `npm run owl -- --dry-run [--date 2026-12-01] [--mock]`: 운영 DB는 읽기만. 예외는 0094 두 표(`metric_analysis`, `metric_alert_sent`). 분석 문장은 근거 숫자가 없으면 저장 전에 거른다. 나빠짐 기준은 `lib/admin/metric-thresholds.ts` 한 곳.
     **웹에 `track()`을 더하면 `lib/owl/events.ts`의 `WEB_EVENTS`도 같이 고친다**(`owl.test.ts`가 대조). `docs/decisions/2026-12-02_지표부엉이-하루-지표.md`, `2026-12-08_지표-분석-문장과-나빠짐-알림.md`.
+    아침 슬랙은 5줄 브리핑과 리포트 링크뿐이고(`lib/owl/briefing.ts`) 전체 표는 리포트 페이지에. `--watch`(3시간)는 플랫폼 수집 끊김(count head)과 나빠짐 알림. `docs/decisions/2026-12-22_비버-부엉이-1차.md`.
+  - 점검비버 `npm run beaver -- --dry-run [--measure]`: 감시 항목마다 #어드민 메시지 하나(upsert, 0건이면 해소됨, [확인했어요] 없음). Aside 감시(디스크, 멈춤)도 비버다.
+    **운영 DB 읽기를 늘리지 않는다**(12-13 전송 한도 초과의 주범): 숫자는 count head, 목록은 좁은 칸(`lib/beaver/reads.ts`), 무거운 셈은 지문이 바뀐 회차에 한 시간에 한 번. 항목을 더하면 `--measure`로 재고 결정 문서에 적는다.
   - 결정으로 넘어온 것(`decision_inbox`, 0096): 넘기기는 `SendToDecisionButton` 하나, 닫기는 승인자만(`isApproverActor`), 문서로 옮기기는 헤더가 손으로. `docs/decisions/2026-12-09_결정으로-넘어온-것.md`.
 - **취향 태그(0083)**: 원천은 Roam-design `taxonomy/`이고 `taxonomy_tag`는 사본이다(`npm run taxonomy:load`, `--apply`는 Ted만). 뿌리 깊이 1, `selectable=false`는 붙일 수 없다.
   근거는 인용 구절, 사진, 주최 측 분류(브랜드 태그에만, 확신 0.5 이하). `brand_tag`/`asset_tag`의 source는 처음 낸 쪽이다.

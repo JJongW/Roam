@@ -1,18 +1,19 @@
 /**
  * 지표부엉이 — 웹과 iOS 지표를 매일 아침 9시(KST) 새 워크스페이스 #지표에 한 통 보낸다(2026-12-02 Ted).
- * 설계: docs/decisions/2026-12-02_지표부엉이-하루-지표.md
+ * 설계: docs/decisions/2026-12-02_지표부엉이-하루-지표.md, 1차(5줄 브리핑, 리포트 링크, 수집 끊김 경보) docs/decisions/2026-12-22_비버-부엉이-1차.md
+ * 9시 정확히는 launchd(kr.roam.owl)가 보낸다. Vercel cron은 두지 않는다 — 봇 토큰은 맥에만 있고, 놓친 날은 깨어난 뒤 한 번에 묶는다(dueSlot).
  *
  *   npm run owl -- --dry-run                        보낼 메시지를 콘솔에만 찍는다(슬랙, 상태 파일 안 고침)
  *   npm run owl -- --dry-run --date 2026-12-01      그날 지표를 회차와 상관없이 찍어 본다
  *   npm run owl -- --dry-run --mock [--now <ISO>]   운영 DB 없이 mock 저장소와 지어낸 표본으로 모양만 본다
  *   npm run owl                                     SLACK_OWL_BOT_TOKEN으로 보낸다(launchd kr.roam.owl, 9시)
- *   npm run owl -- --watch [--dry-run]              나빠짐 바로 알림(launchd kr.roam.owl-watch, 30분마다). 같은 경고는 하루 한 번
+ *   npm run owl -- --watch [--dry-run]              수집 끊김 경보와 나빠짐 바로 알림(launchd kr.roam.owl-watch, 3시간마다). 같은 경고는 하루 한 번
  *   npm run owl -- --dry-run --with-claude          9시 회차의 분석 문장을 claude로 써서 찍어 본다(저장 안 함)
  *
  * 분석 문장(2026-12-08 Ted PRD 인터뷰 14): 9시 회차가 끝난 지 14일 안의 행사 가운데 분석이 없는 것을 한 번 쓴다.
  * 숫자는 관리자 지표 화면과 같은 계산(loadFairMetrics), 문장은 맥의 claude -p(우편펭귄과 같은 안전 플래그, API 키 없음).
  * 근거 숫자가 없는 문장은 저장 전에 거르고, 지도 연 사람이 최소 표본보다 적으면 claude를 부르지 않고 "판단 보류"만 남긴다.
- * 이 둘(분석, 바로 알림 기록)과 하루 스냅샷만 운영 DB에 쓴다(0094 metric_analysis, metric_alert_sent, 0112 report_snapshot). 나머지는 읽기만.
+ * 이 둘(분석, 바로 알림 기록)과 하루 스냅샷, 슬랙 기록(0112 slack_message, slack_log)만 운영 DB에 쓴다(0094 metric_analysis, metric_alert_sent, 0112 report_snapshot). 나머지는 읽기만.
  *
  * 읽기만 한다: analytics_event(type app), app_user(id, provider, created_at), exhibition, booth 이름,
  * 인스타 성과(0088 ig_account_daily, ig_media_snapshot)와 카드뉴스 편(0084, 게시물 이름).
@@ -55,11 +56,13 @@ async function main() {
   if (dateArg && !/^\d{4}-\d{2}-\d{2}$/.test(dateArg)) throw new Error(`--date는 2026-12-01 모양이에요: ${dateArg}`);
 
   const { addDays, kstToday } = await import("@/lib/tokki/dates");
-  const { createSlackClient } = await import("@/lib/slack/client");
+  const { openBotSlack } = await import("@/lib/slack/records-server");
   const owlState = await import("@/lib/owl/state");
   const { endedFairsToSummarize } = await import("@/lib/owl/fairs");
   const { formatDailyReport, formatFairSummary } = await import("@/lib/owl/format");
   const { kstDayStart, topBoothsByHeart, topBoothsByOpen } = await import("@/lib/owl/metrics");
+  const { formatBriefing, briefingFailedText } = await import("@/lib/owl/briefing");
+  const { reportPath } = await import("@/lib/reports/snapshot-store");
   type Repo = import("@/lib/repositories/types").Repository;
 
   const repo: Repo = MOCK ? await mockRepo() : await (await import("@/lib/repositories")).getRepository();
@@ -93,28 +96,39 @@ async function main() {
   const day = days[days.length - 1];
   const reportDay = addDays(day, 1);
   log("지표부엉이 시작", { dryRun: DRY, mock: MOCK, mode: repo.mode, slot, days, state: MOCK ? null : STATE_FILE });
+  // 봇 토큰이 없으면 여기서 던진다(지금과 같다). dry-run은 기록 표를 쓰지 않는다.
+  const { slack } = openBotSlack("owl", { dryRun: DRY, log });
 
-  // 새 기기와 다시 온 비율이 7일 + 30일을 거슬러 본다.
-  const events = await repo.listAppEventStats(kstDayStart(addDays(day, -37)), kstDayStart(reportDay));
-  const accounts = await repo.listAccountsCreated(kstDayStart(addDays(days[0] < day ? days[0] : day, -1)), kstDayStart(reportDay));
-  const { data: exhibitions } = await repo.listExhibitions({ limit: 200, includeUnpublished: true });
-  const fairs = exhibitions.map((e) => ({ id: e.id, slug: e.slug, name: e.name, startDate: e.startDate, endDate: e.endDate }));
-
-  const instagramLine = MOCK ? null : await readInstagramLine(repo, day, fairs);
-  const slack = createSlackClient({ bot: "owl", dryRun: DRY });
-  const dailyInput = {
-    instagramLine,
-    day,
-    isYesterday: reportDay === kstToday(NOW_MS),
-    events,
-    accounts,
-    fairs,
-    missedDays: days.slice(0, -1),
-  };
-  const report = formatDailyReport(dailyInput);
-  await slack.postMessage({ text: report.text });
-  log(DRY ? "지표 찍음(dry-run)" : "지표 보냄", { events: events.length, accounts: accounts.length, todo: report.todo });
+  // 집계(읽기와 계산)가 실패하면 #지표에 실패를 알리고 던진다(기획서 03 §9, 리포트 무소식 금지). 던지면 돌았다는 기록에 실패로 남는다.
+  type Exhibitions = Awaited<ReturnType<Repo["listExhibitions"]>>["data"];
+  let built: { exhibitions: Exhibitions; dailyInput: import("@/lib/owl/format").DailyInput; briefing: import("@/lib/owl/briefing").Briefing; todo: string | null };
+  try {
+    // 새 기기와 다시 온 비율이 7일 + 30일을 거슬러 본다.
+    const events = await repo.listAppEventStats(kstDayStart(addDays(day, -37)), kstDayStart(reportDay));
+    const accounts = await repo.listAccountsCreated(kstDayStart(addDays(days[0] < day ? days[0] : day, -1)), kstDayStart(reportDay));
+    const { data: exhibitions } = await repo.listExhibitions({ limit: 200, includeUnpublished: true });
+    const fairs = exhibitions.map((e) => ({ id: e.id, slug: e.slug, name: e.name, startDate: e.startDate, endDate: e.endDate }));
+    const instagramLine = MOCK ? null : await readInstagramLine(repo, day, fairs);
+    const dailyInput = { instagramLine, day, isYesterday: reportDay === kstToday(NOW_MS), events, accounts, fairs, missedDays: days.slice(0, -1) };
+    // 전체 글(formatDailyReport)은 할 일 고르기에만 쓰고, 슬랙에는 5줄 브리핑과 리포트 링크만 보낸다(기획서 03 §5.2).
+    const { todo } = formatDailyReport(dailyInput);
+    const reportUrl = `${APP_URL.replace(/\/+$/, "")}${reportPath("owl", day)}`;
+    const briefing = formatBriefing({ ...dailyInput, reportUrl, todo, knownUnknown: state.knownUnknown });
+    built = { exhibitions, dailyInput, briefing, todo };
+  } catch (e) {
+    await slack.post({ text: briefingFailedText(day, e), kind: "owl-briefing", targetKey: day }).catch(() => {});
+    throw e;
+  }
+  const { exhibitions, dailyInput, briefing } = built;
+  const fairs = dailyInput.fairs;
+  const report = { text: briefing.text, todo: built.todo };
+  // 스냅샷을 먼저 넣어 링크가 열리게 한다. 넣기가 실패해도(DB 막힘) 브리핑은 간다(saveSnapshot은 던지지 않는다).
   if (!DRY) await saveSnapshot(dailyInput, report);
+  await slack.post({ text: report.text, kind: "owl-briefing", targetKey: day });
+  log(DRY ? "지표 찍음(dry-run)" : "지표 보냄", { events: dailyInput.events.length, accounts: dailyInput.accounts.length, todo: report.todo, newUnknown: briefing.newUnknown });
+  if (briefing.newUnknown.length) {
+    state = { ...state, knownUnknown: [...(state.knownUnknown ?? []), ...briefing.newUnknown].slice(-owlState.KNOWN_UNKNOWN_KEEP) };
+  }
   if (slot) {
     state = { ...state, lastSlot: slot };
     writeState(state);
@@ -134,7 +148,7 @@ async function main() {
       if (b) boothNames.set(id, { name: b.name, code: b.code });
     }
     const text = formatFairSummary({ fair, events: fairEvents, accounts: fairAccounts, boothNames }, top);
-    await slack.postMessage({ text });
+    await slack.post({ text, kind: "owl-fair-summary", targetKey: fair.id });
     log(DRY ? "회차 요약 찍음(dry-run)" : "회차 요약 보냄", { fair: fair.slug, events: fairEvents.length });
     state = { ...state, summarized: owlState.rememberSummarized(state.summarized, [fair.id]) };
     writeState(state);
@@ -201,14 +215,21 @@ async function writeAnalyses(repo: import("@/lib/repositories/types").Repository
 }
 
 /**
- * 나빠짐 바로 알림(--watch). 홈 경고 줄과 같은 판정을 #지표로 보낸다. 같은 경고는 하루 한 번(0094 metric_alert_sent).
- * 0094 적용 전이면 하루 한 번을 지킬 수 없어 보내지 않는다(dry-run은 찍는다).
+ * --watch(launchd kr.roam.owl-watch, 3시간마다). 두 가지를 #지표로 보낸다.
+ * 1. 수집 끊김(기획서 03 §6 즉시 경보): 플랫폼마다 지난 DOWN_HOURS시간 앱 이벤트 수를 count head로 센다. 0건이면 플랫폼마다 메시지 하나와
+ *    두 사람 멘션(mentions.ts owl.collection-down), 복구될 때까지 하루 한 번 스레드로 다시 부른다. 복구되면 "해소됨"으로 닫는다.
+ * 2. 나빠짐 바로 알림(2026-12-08): 홈 경고 줄과 같은 판정. 같은 경고는 하루 한 번(0094 metric_alert_sent).
+ *    0094 적용 전이면 하루 한 번을 지킬 수 없어 보내지 않는다(dry-run은 찍는다).
  */
 async function watch() {
   if (MOCK && !DRY) throw new Error("--mock은 --dry-run과 같이만 돌아요(지어낸 숫자를 슬랙에 보내지 않게)");
   if (Number.isNaN(NOW_MS)) throw new Error(`--now를 읽지 못했어요: ${nowArg}`);
   const { kstToday } = await import("@/lib/tokki/dates");
-  const { createSlackClient } = await import("@/lib/slack/client");
+  const { openBotSlack } = await import("@/lib/slack/records-server");
+  const { slack } = openBotSlack("owl", { dryRun: DRY, log });
+
+  await watchCollection(slack);
+
   const { getMetricAlertStore, loadThresholds } = await import("@/lib/admin/metric-alert-server");
   const { loadHomeMetricWarnings } = await import("@/lib/admin/metrics-load");
   const { sendMetricAlerts } = await import("@/lib/owl/alerts");
@@ -222,9 +243,59 @@ async function watch() {
   const today = kstToday(NOW_MS);
   const { data: exhibitions } = await repo.listExhibitions({ limit: 200, includeUnpublished: true });
   const warnings = await loadHomeMetricWarnings(repo, exhibitions, today, { thresholds: t.thresholds, nowMs: NOW_MS });
-  const slack = createSlackClient({ bot: "owl", dryRun: DRY });
-  const r = await sendMetricAlerts({ warnings, day: today, store, appUrl: APP_URL, dryRun: DRY, log, post: (text) => slack.postMessage({ text }) });
+  const r = await sendMetricAlerts({
+    warnings,
+    day: today,
+    store,
+    appUrl: APP_URL,
+    dryRun: DRY,
+    log,
+    post: (text) => slack.post({ text, kind: "owl-alert", targetKey: today }),
+  });
   log(DRY ? "바로 알림 찍음(dry-run)" : "바로 알림 회차", { warnings: warnings.length, ...r, thresholds: t.source });
+}
+
+/** 수집 끊김 경보. 운영 DB 키가 없으면(mock) 건너뛴다. 플랫폼 하나를 못 읽으면 그 플랫폼만 이번에 건너뛴다. */
+async function watchCollection(slack: import("@/lib/slack/publish").RecordedSlack) {
+  const { hasSupabase } = await import("@/lib/env");
+  if (MOCK || !hasSupabase) {
+    log("운영 DB 키가 없어 수집 끊김은 보지 않아요");
+    return;
+  }
+  const { DOWN_HOURS, DOWN_KIND, collectionPlans, countRecentAppEvents } = await import("@/lib/owl/collection");
+  const { OWL_PLATFORMS } = await import("@/lib/owl/events");
+  const { mentionsFor } = await import("@/lib/slack/mentions");
+  const { createServiceClient } = await import("@/lib/supabase/server");
+  const hours = Number(process.env.OWL_DOWN_HOURS) || DOWN_HOURS;
+  const db = createServiceClient();
+  const since = new Date(NOW_MS - hours * 3_600_000).toISOString();
+  const counts = { web: null, ios: null } as Record<(typeof OWL_PLATFORMS)[number], number | null>;
+  for (const p of OWL_PLATFORMS) {
+    try {
+      counts[p] = await countRecentAppEvents(db, p, since);
+    } catch (e) {
+      log("앱 이벤트 수를 읽지 못했어요, 이번엔 건너뛰어요", { platform: p, error: e instanceof Error ? e.message : String(e) });
+    }
+  }
+  for (const plan of collectionPlans(counts, hours, NOW_MS)) {
+    const target = { kind: DOWN_KIND, targetKey: plan.platform };
+    try {
+      if (plan.state === "ok") {
+        if (await slack.close(target, { text: plan.text })) log("수집 끊김 해소", { platform: plan.platform });
+        continue;
+      }
+      if (plan.state !== "down") continue;
+      // 처음 끊긴 때와 복구 전 날마다 한 번만 부른다(slack_message 그날 알린 횟수).
+      if (!(await slack.mayNotify(target, 1))) continue;
+      const r = await slack.upsert(target, { text: plan.text, notify: true });
+      const m = mentionsFor("owl.collection-down", { env: process.env });
+      if (m.missing.length) log("부를 사람의 슬랙 id가 없어요", { missing: m.missing });
+      await slack.post({ text: m.text ? `${m.text} ${plan.line}` : plan.line, channel: r.channel, threadTs: r.ts, ...target });
+      log(DRY ? "수집 끊김 찍음(dry-run)" : "수집 끊김 알림", { platform: plan.platform, hours });
+    } catch (e) {
+      log("수집 끊김 알림 실패, 다음 회차에 다시", { platform: plan.platform, error: e instanceof Error ? e.message : String(e) });
+    }
+  }
 }
 
 /**
@@ -273,7 +344,7 @@ async function mockRepo() {
 }
 
 // 돌았다는 기록(0085, 관리자 자동화 화면). dry-run과 손으로 돌려 보는 옵션은 남기지 않는다.
-// 바로 알림은 따로 "owl-watch"로 남긴다(30분마다라 9시 회차와 늦음 기준이 다르다, lib/ops/bots.ts).
+// 바로 알림은 따로 "owl-watch"로 남긴다(3시간마다라 9시 회차와 늦음 기준이 다르다, lib/ops/bots.ts).
 void (WATCH ? runWithHeartbeat("owl-watch", watch, { skip: DRY }) : runWithHeartbeat("owl", main, { skip: DRY || !!dateArg })).catch((e) => {
   console.error(e);
   process.exit(1);
