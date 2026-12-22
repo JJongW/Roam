@@ -5,7 +5,7 @@ import { getRepository } from "@/lib/repositories";
 import { getAdminActor } from "@/lib/api/http";
 import { listExhibitionsCached } from "@/lib/repositories/cached";
 import { todayISO } from "@/lib/exhibition/current";
-import { STALE_LABEL, approvalIsCurrent, staleReason, type CardNewsPreview } from "@/lib/card-news/approval";
+import { isPostedEpisode, STALE_LABEL, approvalIsCurrent, outdatedLine, previewOutdated, staleReason, type CardNewsPreview } from "@/lib/card-news/approval";
 import { getCardNewsApprovalStore, type CardNewsApprovalStore } from "@/lib/card-news/approval-store";
 import { brandChips, episodeVerdict, needsReview, reviewOrder } from "@/lib/card-news/review";
 import {
@@ -116,7 +116,7 @@ async function signAll(
  * 실제 장 전부, 캡션 전문, 올릴 시각, 브랜드마다 확답과 허락 문 결과, 결론 한 줄과 승인 버튼 하나를 둔다.
  * 운영 중에 바뀌는 사실(편 상태, 올릴 시각, 올린 게시물, 브랜드 확답)은 여기서 고치고 바로 들어간다(2026-12-16). 고친 칸은
  * change_log에 남고 파일 들이기가 덮지 않는다. 옛 /admin/tasks/card-news는 여기로 넘긴다.
- * 승인은 기록만 남긴다. 실제 게시는 지금처럼 npm run ig:publish가 한다.
+ * 승인은 게시 허락이다(2026-12-22 Ted 결정). 올리는 길은 편의 게시 방법(0110)대로이고, 정한 시각에 저절로 올리는 일은 없다.
  */
 export default async function AdminContentPage({ searchParams }: { searchParams: SP }) {
   const blocked = await adminPageGate();
@@ -167,6 +167,7 @@ export default async function AdminContentPage({ searchParams }: { searchParams:
     const signError = preview ? signed.error : null;
     const verdict = episodeVerdict({ ep, preview, chips, others, approved, signError });
     const stale = staleReason(latest, ep, preview);
+    const outdated = previewOutdated(ep, preview);
     return {
       episodeId: ep.id,
       label: `${shortFairName(fairOf.get(ep.exhibitionId)?.name ?? "행사 기록 없음")} ${ep.no}편`,
@@ -184,6 +185,14 @@ export default async function AdminContentPage({ searchParams }: { searchParams:
       otherProblems: others,
       verdict: stale && !approved && verdict.state === "ok" ? { ...verdict, line: `${verdict.line}. ${STALE_LABEL[stale]}` } : verdict,
       approval: approved,
+      publishVia: ep.publishVia ?? null,
+      publishViaReady: ep.publishVia !== undefined,
+      outdated: outdated && preview ? outdatedLine(outdated, ep, preview) : null,
+      // 지난 승인이 저절로 풀렸으면 누가 한 승인이 왜 풀렸는지 보인다.
+      releasedApproval: latest && stale && !approved ? { approvedBy: latest.approvedBy, reason: STALE_LABEL[stale] } : null,
+      moveTargets: d.episodes
+        .filter((e) => e.exhibitionId === ep.exhibitionId && e.id !== ep.id && !isPostedEpisode(e))
+        .map((e) => ({ no: e.no, title: e.title })),
       canApprove: d.canApprove,
       igOptions: igOptions(ep.id),
       igError: d.igError,

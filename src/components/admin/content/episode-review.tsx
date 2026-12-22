@@ -9,10 +9,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { api, ApiClientError } from "@/lib/api/client";
 import { GATE_LABEL, type BrandChip, type Verdict } from "@/lib/card-news/review";
-import { publishRoute } from "@/lib/card-news/approval";
+import { PUBLISH_VIA_LABEL, approveHint, publishRoute } from "@/lib/card-news/approval";
 import { kstDay, kstTime } from "@/lib/card-news/calendar";
 import { CARD_NEWS_CONFIRM_LABEL, CARD_NEWS_STATUS_LABEL, fromKstInput } from "@/lib/card-news/model";
-import type { CardNewsConfirm, CardNewsStatus } from "@/lib/types";
+import { CARD_NEWS_PUBLISH_VIA, type CardNewsConfirm, type CardNewsPublishVia, type CardNewsStatus } from "@/lib/types";
 import { IgLinkCard, type IgPostOption } from "@/components/admin/content/ig-link-card";
 import { cn } from "@/lib/utils";
 
@@ -21,6 +21,8 @@ import { cn } from "@/lib/utils";
 // 운영 중에 바뀌는 사실은 여기서 고친다: 올릴 시각(2026-12-14), "앱으로 직접 올렸어요", 편 상태와 브랜드 확답(2026-12-16).
 // 고치면 바로 DB에 들어가고 change_log에 남아 파일 들이기(npm run card-news)가 덮지 않는다. 확답은 연락 보드의 허락과 뜻이
 // 달라(허락 = 소개해도 된다, 확답 = 이 카드로 괜찮다) 합치지 않고 칩 안에 나란히 보인다.
+// 2026-12-22: 게시 방법(0110), 브랜드 줄 빼기와 옮기기, 편 지우기, 미리보기가 옛 판일 때 경고와 풀린 승인 표시가 더해졌다.
+// 승인은 게시 허락이다(2026-12-22 Ted 결정). 정한 시각에 저절로 올리는 길은 없다.
 
 export interface EpisodeReviewProps {
   episodeId: string;
@@ -41,6 +43,16 @@ export interface EpisodeReviewProps {
   otherProblems: string[];
   verdict: Verdict;
   approval: { approvedBy: string; approvedAt: string } | null;
+  /** 게시 방법(0110). 정하지 않았으면 null. */
+  publishVia: CardNewsPublishVia | null;
+  /** 0110이 적용돼 게시 방법 칸이 있나. 없으면 고르기를 숨긴다. */
+  publishViaReady: boolean;
+  /** 미리보기가 옛 판인 이유 한 줄. 아니면 null. */
+  outdated: string | null;
+  /** 저절로 풀린 지난 승인(누가, 왜). 없으면 null. */
+  releasedApproval: { approvedBy: string; reason: string } | null;
+  /** 브랜드 줄을 옮길 수 있는 같은 박람회의 편(올리지 않은 편). */
+  moveTargets: { no: number; title: string }[];
   canApprove: boolean;
   igOptions: IgPostOption[];
   igError: string | null;
@@ -131,7 +143,7 @@ export function EpisodeReview(p: EpisodeReviewProps) {
         seenSlides: seen.size,
         captionRead,
       });
-      toast.success("승인을 남겼어요. 게시는 ig:publish가 해요");
+      toast.success("승인했어요. 이 장과 캡션으로 올려도 돼요");
       router.refresh();
     } catch (e) {
       toast.error(e instanceof ApiClientError ? e.error.message : "승인을 남기지 못했어요");
@@ -167,6 +179,9 @@ export function EpisodeReview(p: EpisodeReviewProps) {
   }
 
   const blockedChips = p.chips.filter((c) => c.blocked && c.reason);
+  // 11장이 넘는 편, 웹 예약이나 앱으로 올리는 편은 승인된 장을 내려받아 올린다.
+  const handUpload = p.publishVia === "web_schedule" || p.publishVia === "app_manual";
+  const posted = p.verdict.state === "posted";
 
   return (
     <Card id={`ep-${p.episodeId}`} className="grid scroll-mt-20 gap-4 p-5" aria-label={`${p.label} ${p.title}`}>
@@ -174,7 +189,10 @@ export function EpisodeReview(p: EpisodeReviewProps) {
         <div className="min-w-0">
           <span className="text-xs font-bold text-muted-foreground">{p.label}</span>
           <h3 className="text-lg font-bold">{p.title}</h3>
-          <StatusField episodeId={p.episodeId} status={p.status} />
+          <div className="flex flex-wrap items-center gap-x-3">
+            <StatusField episodeId={p.episodeId} status={p.status} />
+            {p.publishViaReady && <PublishViaField episodeId={p.episodeId} publishVia={p.publishVia} />}
+          </div>
         </div>
         <PlannedAtField
           episodeId={p.episodeId}
@@ -188,6 +206,12 @@ export function EpisodeReview(p: EpisodeReviewProps) {
       <p className={cn("rounded-xl px-4 py-3 text-sm font-bold", VERDICT_TONE[p.verdict.state])} role="status">
         {p.verdict.line}
       </p>
+
+      {p.outdated && (
+        <p className="text-sm font-bold text-destructive" role="alert">
+          {p.outdated}. ig:publish --preview로 미리보기를 다시 만들어 주세요.
+        </p>
+      )}
 
       {n > 0 ? (
         <section aria-label="카드 장" className="grid gap-1.5">
@@ -259,6 +283,9 @@ export function EpisodeReview(p: EpisodeReviewProps) {
                   <span className={cn(c.gate === "pass" ? "text-success" : c.gate === "no-record" ? "text-muted-foreground" : "font-bold")}>
                     {GATE_LABEL[c.gate]}
                   </span>
+                  {c.confirm && !posted && (
+                    <BrandRowMenu episodeId={p.episodeId} participantId={c.participantId} name={c.name} targets={p.moveTargets} />
+                  )}
                 </li>
               ))}
             </ul>
@@ -277,6 +304,11 @@ export function EpisodeReview(p: EpisodeReviewProps) {
           )}
 
           <div className="mt-2 grid gap-1.5">
+            {p.releasedApproval && (
+              <p className="text-xs font-semibold text-destructive">
+                {p.releasedApproval.approvedBy}의 승인이 풀렸어요. {p.releasedApproval.reason}
+              </p>
+            )}
             {p.approval ? (
               <p className="text-sm text-muted-foreground">
                 {p.approval.approvedBy}, {whenLong(p.approval.approvedAt)}에 승인했어요.
@@ -295,13 +327,17 @@ export function EpisodeReview(p: EpisodeReviewProps) {
                         ? `장을 끝까지 넘겨 봐 주세요(${seen.size}/${n}장).`
                         : !captionRead
                           ? "캡션을 끝까지 내려 주세요."
-                          : "승인은 기록만 남겨요. 게시는 ig:publish가 정한 시각에 해요."}
+                          : approveHint(p.publishVia)}
                 </span>
               </>
             )}
-            {route === "aside" && (
+            {(route === "aside" || handUpload) && (
               <div className="grid gap-1 text-xs">
-                <span className="text-muted-foreground">11장이 넘어 Aside가 웹에서 올려요.</span>
+                <span className="text-muted-foreground">
+                  {route === "aside"
+                    ? "11장이 넘어 Aside가 웹에서 올려요."
+                    : `게시 방법이 ${PUBLISH_VIA_LABEL[p.publishVia!]}이라 승인된 장을 내려받아 올려요.`}
+                </span>
                 {p.approval && !downloads && (
                   <Button size="sm" variant="outline" className="w-fit" onClick={loadDownloads} disabled={pending}>
                     승인된 장 내려받기 (Aside)
@@ -332,6 +368,7 @@ export function EpisodeReview(p: EpisodeReviewProps) {
                 </Button>
               </div>
             )}
+            {!posted && <DeleteEpisode episodeId={p.episodeId} label={p.label} />}
           </div>
         </section>
       </div>
@@ -516,5 +553,165 @@ function StatusField(p: { episodeId: string; status: CardNewsStatus }) {
         ))}
       </select>
     </label>
+  );
+}
+
+/** 게시 방법 고르기(0110). 비우면 안 정함. 웹 예약과 앱에서 직접은 ig:publish --publish가 받지 않는다. */
+function PublishViaField(p: { episodeId: string; publishVia: CardNewsPublishVia | null }) {
+  const router = useRouter();
+  const [saving, setSaving] = useState(false);
+
+  async function change(raw: string) {
+    const next = raw === "" ? null : (raw as CardNewsPublishVia);
+    if (next === p.publishVia) return;
+    setSaving(true);
+    try {
+      await api.post(`/api/admin/tasks/card-news/${p.episodeId}`, { action: "publishVia", publishVia: next });
+      toast.success(next ? `게시 방법을 정했어요(${PUBLISH_VIA_LABEL[next]})` : "게시 방법을 비웠어요");
+      router.refresh();
+    } catch (e) {
+      toast.error(e instanceof ApiClientError ? e.error.message : "게시 방법을 저장하지 못했어요");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <label className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
+      게시 방법
+      <select className={cn(chipSelect, !p.publishVia && "text-destructive")} value={p.publishVia ?? ""} disabled={saving} onChange={(e) => change(e.target.value)}>
+        <option value="">안 정함</option>
+        {CARD_NEWS_PUBLISH_VIA.map((v) => (
+          <option key={v} value={v}>
+            {PUBLISH_VIA_LABEL[v]}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+/**
+ * 브랜드 줄 고치기(2026-12-22): 이 편에서 빼기, 같은 박람회의 다른 편으로 옮기기(장 번호, 확답, 메모가 같이 간다).
+ * 고르면 한 번 묻고 바로 저장한다. 뺀 줄은 파일 들이기가 다시 넣지 않는다.
+ */
+function BrandRowMenu(p: { episodeId: string; participantId: string; name: string; targets: { no: number; title: string }[] }) {
+  const router = useRouter();
+  const [saving, setSaving] = useState(false);
+
+  async function run(value: string) {
+    if (!value) return;
+    const toNo = value === "remove" ? null : Number(value);
+    const question = toNo === null ? `${p.name}을(를) 이 편에서 뺄까요?` : `${p.name}을(를) ${toNo}편으로 옮길까요? 장 번호, 확답, 메모가 같이 옮겨져요.`;
+    if (!window.confirm(question)) return;
+    setSaving(true);
+    try {
+      await api.post(
+        `/api/admin/tasks/card-news/${p.episodeId}`,
+        toNo === null ? { action: "brandRemove", participantId: p.participantId } : { action: "brandMove", participantId: p.participantId, toNo },
+      );
+      toast.success(toNo === null ? `${p.name}을(를) 이 편에서 뺐어요` : `${p.name}을(를) ${toNo}편으로 옮겼어요`);
+      router.refresh();
+    } catch (e) {
+      toast.error(e instanceof ApiClientError ? e.error.message : "브랜드 줄을 고치지 못했어요");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <select className={chipSelect} aria-label={`${p.name} 줄 고치기`} value="" disabled={saving} onChange={(e) => run(e.target.value)}>
+      <option value="">줄 고치기</option>
+      <option value="remove">이 편에서 빼기</option>
+      {p.targets.map((t) => (
+        <option key={t.no} value={t.no}>
+          {t.no}편으로 옮기기
+        </option>
+      ))}
+    </select>
+  );
+}
+
+type DeleteInfo = { no: number; impact: { brands: number; checks: number | null; approvals: number | null; previewSlides: number | null }; block: string | null; secondConfirm: string | null };
+
+/**
+ * 편 지우기(2026-12-22). 누르면 같이 지워질 것(브랜드 줄, 검사, 승인, 미리보기)을 먼저 보여 준다. 올라간 편은 지울 수 없고,
+ * 승인했거나 올릴 시각을 정한 편은 한 번 더 확인한다. 누가 지웠는지는 서버가 change_log에 남긴다.
+ */
+function DeleteEpisode(p: { episodeId: string; label: string }) {
+  const router = useRouter();
+  const [info, setInfo] = useState<DeleteInfo | null>(null);
+  const [again, setAgain] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  async function open() {
+    setBusy(true);
+    try {
+      setInfo(await api.get<DeleteInfo>(`/api/admin/tasks/card-news/${p.episodeId}`));
+      setAgain(false);
+    } catch (e) {
+      toast.error(e instanceof ApiClientError ? e.error.message : "지울 것을 읽지 못했어요");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function remove() {
+    if (!info) return;
+    setBusy(true);
+    try {
+      const res = await api.del<{ fileWarning: string | null }>(`/api/admin/tasks/card-news/${p.episodeId}`, {
+        confirmNo: info.no,
+        confirmApproved: again,
+      });
+      toast.success(`${p.label}을(를) 지웠어요`);
+      if (res.fileWarning) toast.warning(res.fileWarning);
+      router.refresh();
+    } catch (e) {
+      toast.error(e instanceof ApiClientError ? e.error.message : "편을 지우지 못했어요");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!info) {
+    return (
+      <button type="button" className="w-fit text-xs font-semibold text-destructive hover:underline" onClick={open} disabled={busy}>
+        이 편 지우기
+      </button>
+    );
+  }
+  const i = info.impact;
+  const known = (v: number | null, unit: string) => (v === null ? "모름" : `${v}${unit}`);
+  return (
+    <div className="grid gap-1.5 rounded-xl border border-destructive/40 p-3 text-xs">
+      {info.block ? (
+        <b className="text-destructive">{info.block}</b>
+      ) : (
+        <>
+          <b className="text-destructive">{p.label}을(를) 지우면 아래가 같이 지워져요.</b>
+          <span>
+            브랜드 줄 {i.brands}개, 검사 기록 {known(i.checks, "줄")}, 승인 {known(i.approvals, "줄")}, 미리보기{" "}
+            {i.previewSlides === null ? "모름" : i.previewSlides ? `${i.previewSlides}장` : "없음"}
+          </span>
+          {info.secondConfirm && (
+            <label className="flex items-center gap-1.5 font-semibold text-destructive">
+              <input type="checkbox" checked={again} onChange={(e) => setAgain(e.target.checked)} />
+              {info.secondConfirm}
+            </label>
+          )}
+        </>
+      )}
+      <div className="flex gap-1.5">
+        <Button size="sm" variant="ghost" onClick={() => setInfo(null)} disabled={busy}>
+          취소
+        </Button>
+        {!info.block && (
+          <Button size="sm" variant="destructive" onClick={remove} disabled={busy || (!!info.secondConfirm && !again)}>
+            {info.no}편 지우기
+          </Button>
+        )}
+      </div>
+    </div>
   );
 }

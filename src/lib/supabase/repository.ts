@@ -780,6 +780,16 @@ function mapCardNewsEpisode(r: Row, brands: CardNewsEpisodeBrand[]): CardNewsEpi
     mediaId: (r.media_id as string | null) ?? null,
     exportDir: (r.export_dir as string | null) ?? null,
     note: (r.note as string | null) ?? null,
+    // 0110 적용 전엔 칸이 없어 undefined로 둔다(정하지 않음과 같게 읽힌다).
+    ...(r.publish_via !== undefined ? { publishVia: (r.publish_via as CardNewsEpisode["publishVia"]) ?? null } : {}),
+    ...(r.slides_seen_sha256 !== undefined
+      ? {
+          slidesSeen:
+            r.slides_seen_sha256 && r.slides_seen_at
+              ? { sha256: str(r.slides_seen_sha256), count: num(r.slides_seen_count), at: str(r.slides_seen_at) }
+              : null,
+        }
+      : {}),
     brands,
     createdAt: str(r.created_at),
     updatedAt: str(r.updated_at),
@@ -813,6 +823,12 @@ function cardNewsEpisodeRow(patch: CardNewsEpisodePatch): Row {
   if (patch.mediaId !== undefined) row.media_id = patch.mediaId;
   if (patch.exportDir !== undefined) row.export_dir = patch.exportDir;
   if (patch.note !== undefined) row.note = patch.note;
+  if (patch.publishVia !== undefined) row.publish_via = patch.publishVia;
+  if (patch.slidesSeen !== undefined) {
+    row.slides_seen_sha256 = patch.slidesSeen?.sha256 ?? null;
+    row.slides_seen_count = patch.slidesSeen?.count ?? null;
+    row.slides_seen_at = patch.slidesSeen?.at ?? null;
+  }
   return row;
 }
 
@@ -3838,6 +3854,24 @@ export class SupabaseRepository implements Repository {
       .upsert(row, { onConflict: "episode_id,participant_id" })
       .select(CARD_NEWS_BRAND_COLS);
     return mapCardNewsBrand((wrote(res, "카드뉴스 브랜드 저장") as Row[])[0]);
+  }
+
+  async deleteCardNewsEpisode(id: string): Promise<boolean> {
+    // 브랜드 줄, 검사, 미리보기, 승인 줄은 FK on delete cascade(0084, 0086, 0092)로 같이 지워진다.
+    const res = await createServiceClient().from("card_news_episode").delete().eq("id", id).select("id");
+    const rows = maybeWrote(res, "카드뉴스 편 지우기") as Row[] | null;
+    return !!rows && rows.length > 0;
+  }
+
+  async deleteCardNewsEpisodeBrand(episodeId: string, participantId: string): Promise<boolean> {
+    const res = await createServiceClient()
+      .from("card_news_episode_brand")
+      .delete()
+      .eq("episode_id", episodeId)
+      .eq("participant_id", participantId)
+      .select("episode_id");
+    const rows = maybeWrote(res, "카드뉴스 브랜드 줄 빼기") as Row[] | null;
+    return !!rows && rows.length > 0;
   }
 
   async recordChange(entry: ChangeEntry): Promise<void> {

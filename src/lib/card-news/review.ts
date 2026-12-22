@@ -5,7 +5,7 @@
 // 들어간다(2026-12-16, lib/card-news/admin-edits.ts). 판정은 늘 지금 DB 값으로 하므로 고친 뒤 새로 읽으면 결론 줄도 바뀐다.
 import type { CardNewsConfirm, CardNewsEpisode } from "@/lib/types";
 import { CARD_NEWS_CONFIRM_LABEL } from "./model";
-import { approveBlock, isPostedEpisode, type CardNewsPreview, type PreviewGateResult } from "./approval";
+import { approveBlock, approvedLine, isPostedEpisode, type CardNewsPreview, type PreviewGateResult } from "./approval";
 
 /** 브랜드 한 곳의 허락 문 결과. */
 export type GateState = "pass" | "empty-scope" | "no-permission" | "blocked" | "not-in-gate" | "no-record";
@@ -142,7 +142,8 @@ export function episodeVerdict(input: {
   if (block && !(reasons.length && (block.startsWith("허락 문에 걸린") || block.startsWith("확답이 없는")))) reasons.push(block);
   if (signError) reasons.push(signError);
   if (reasons.length) return { state: "blocked", line: `막혔어요. ${reasons.join(", ")}` };
-  if (approved) return { state: "approved", line: "승인했어요. 정한 시각에 ig:publish가 올려요" };
+  // 승인은 게시 허락이고 저절로 올리는 길은 없다(2026-12-22). 올리는 길은 게시 방법을 따른다.
+  if (approved) return { state: "approved", line: approvedLine(ep.publishVia) };
   return { state: "ok", line: "올려도 돼요. 장과 캡션을 보고 승인해 주세요" };
 }
 

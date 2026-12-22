@@ -1494,6 +1494,17 @@ export const CARD_NEWS_STATUSES = ["planning", "making", "brand_review", "ready"
 export type CardNewsStatus = (typeof CARD_NEWS_STATUSES)[number];
 export const CARD_NEWS_CONFIRMS = ["not_sent", "sent", "confirmed", "revision", "waiting_photo"] as const;
 export type CardNewsConfirm = (typeof CARD_NEWS_CONFIRMS)[number];
+/** 편을 어떻게 올리나(0110). web_schedule: 인스타 웹 콘텐츠 예약, ig_publish: npm run ig:publish, app_manual: 인스타 앱에서 직접. */
+export const CARD_NEWS_PUBLISH_VIA = ["web_schedule", "ig_publish", "app_manual"] as const;
+export type CardNewsPublishVia = (typeof CARD_NEWS_PUBLISH_VIA)[number];
+
+/** ig:publish가 마지막으로 읽은 내보내기 폴더의 장(0110). 미리보기와 다르면 미리보기가 옛 판이다. */
+export interface CardNewsSlidesSeen {
+  /** 장마다 sha256을 줄바꿈으로 이어 다시 잰 sha256(lib/card-news/bundle.ts). */
+  sha256: string;
+  count: number;
+  at: string;
+}
 
 /** 편에 나오는 브랜드(출전) 하나와 확인 상태. */
 export interface CardNewsEpisodeBrand {
@@ -1523,6 +1534,10 @@ export interface CardNewsEpisode {
   mediaId: string | null;
   exportDir: string | null;
   note: string | null;
+  /** 게시 방법(0110). 정하지 않았으면 null, 0110 적용 전이면 없다. */
+  publishVia?: CardNewsPublishVia | null;
+  /** ig:publish가 마지막으로 읽은 폴더의 장(0110). 기록이 없으면 null, 0110 적용 전이면 없다. */
+  slidesSeen?: CardNewsSlidesSeen | null;
   /** 번호 순이 아니라 slideNo(없으면 뒤), 이름 순. */
   brands: CardNewsEpisodeBrand[];
   createdAt: string;
@@ -1576,6 +1591,8 @@ export interface CardNewsEpisodePatch {
   mediaId?: string | null;
   exportDir?: string | null;
   note?: string | null;
+  publishVia?: CardNewsPublishVia | null;
+  slidesSeen?: CardNewsSlidesSeen | null;
 }
 
 export interface CardNewsBrandPatch {

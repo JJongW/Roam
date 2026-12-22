@@ -1,12 +1,17 @@
 import { fail, getAdminActor, notFound, ok, parseBody, requireAdmin, withErrorBoundary } from "@/lib/api/http";
 import { getRepository } from "@/lib/repositories";
-import { cardNewsEpisodeActionSchema } from "@/lib/card-news/schema";
+import { cardNewsEpisodeActionSchema, cardNewsEpisodeDeleteSchema } from "@/lib/card-news/schema";
+import { getCardNewsApprovalStore } from "@/lib/card-news/approval-store";
+import { getCardNewsCheckStore } from "@/lib/card-news/check-log-store";
+import { deleteBlock, deleteSecondConfirm } from "@/lib/card-news/delete";
+import { deleteCardNewsEpisode, loadDeleteImpact } from "@/lib/card-news/delete-server";
 import { isPostedEpisode } from "@/lib/card-news/approval";
 import { findOwnPost, parseMediaRef, resolveShareRef, type MediaRef } from "@/lib/instagram/media-lookup";
 import { getIgGraph, getInsightsStore } from "@/lib/instagram/insights-server";
 import {
   CARD_NEWS_BRAND_ENTITY,
   CARD_NEWS_EPISODE_ENTITY,
+  REMOVED_FIELD,
   brandEntityId,
   brandFieldDiffs,
   episodeFieldDiffs,
@@ -18,7 +23,8 @@ type Ctx = { params: Promise<{ id: string }> };
 
 /**
  * 카드뉴스 편 하나 고치기(어드민, 0084). Ted가 누르는 것만 받는다: 상태, 올릴 시각, 올림 표시(앱으로 직접 올린 편), 메모,
- * 브랜드 확인 상태. 나머지(장 수, 브랜드 목록, 폴더)는 헤더가 data/card-news/<slug>.json과 npm run card-news로 맞춘다.
+ * 브랜드 확인 상태, 게시 방법(0110), 브랜드 줄 빼기와 다른 편으로 옮기기(2026-12-22). 나머지(장 수, 새 브랜드, 폴더)는
+ * 헤더가 data/card-news/<slug>.json과 npm run card-news로 맞춘다. GET은 지우기 전에 같이 지워질 것을, DELETE는 편 지우기.
  *
  * 고친 칸은 change_log(source=admin, 누가)에 남긴다. 파일 들이기는 이 기록을 읽어 관리자가 고친 칸을 덮지 않는다
  * (lib/card-news/admin-edits.ts, 2026-12-16). 그래서 브랜드 답장이나 상태는 PR과 배포 없이 여기서 고친 순간 원천이 된다.
@@ -36,6 +42,47 @@ async function updateLogged(repo: Repository, before: CardNewsEpisode, patch: Ca
     });
   }
   return episode;
+}
+
+/** 지우기 전에 보여 줄 것: 막는 이유, 한 번 더 확인할 이유, 같이 지워질 것의 수. 읽기만. */
+export async function GET(req: Request, { params }: Ctx) {
+  return withErrorBoundary(req, async () => {
+    const denied = await requireAdmin("read");
+    if (denied) return denied;
+    const { id } = await params;
+    const repo = await getRepository();
+    const ep = await repo.getCardNewsEpisode(id);
+    if (!ep) return notFound("편을 찾을 수 없어요");
+    const { impact } = await loadDeleteImpact(ep, { approvals: getCardNewsApprovalStore(), checks: getCardNewsCheckStore() });
+    return ok({ no: ep.no, impact, block: deleteBlock(ep), secondConfirm: deleteSecondConfirm(ep, impact) });
+  });
+}
+
+/**
+ * 편 지우기(2026-12-22). 올라간 편은 거절한다. 편 번호를 한 번 더 받고, 승인했거나 올릴 시각을 정한 편은 confirmApproved까지
+ * 받아야 지운다. 감사 줄은 change_log(누가, 언제, 지운 편 요약)에 남고 파일 들이기는 그 번호를 다시 만들지 않는다.
+ */
+export async function DELETE(req: Request, { params }: Ctx) {
+  return withErrorBoundary(req, async () => {
+    const denied = await requireAdmin("destructive");
+    if (denied) return denied;
+    const { id } = await params;
+    const parsed = await parseBody(req, cardNewsEpisodeDeleteSchema);
+    if (!parsed.ok) return parsed.res;
+    const repo = await getRepository();
+    const ep = await repo.getCardNewsEpisode(id);
+    if (!ep) return notFound("편을 찾을 수 없어요");
+    const block = deleteBlock(ep);
+    if (block) return fail("CONFLICT", block);
+    if (parsed.data.confirmNo !== ep.no) return fail("VALIDATION", `편 번호가 달라요. ${ep.no}편을 지우려면 ${ep.no}를 보내 주세요`);
+    const stores = { approvals: getCardNewsApprovalStore(), checks: getCardNewsCheckStore() };
+    const { impact } = await loadDeleteImpact(ep, stores);
+    const second = deleteSecondConfirm(ep, impact);
+    if (second && !parsed.data.confirmApproved) return fail("CONFLICT", second);
+    const r = await deleteCardNewsEpisode(repo, ep, stores, { actor: await getAdminActor(), source: "admin" });
+    if (!r.ok) return fail("CONFLICT", r.reason);
+    return ok({ deleted: true, impact: r.impact, filesRemoved: r.filesRemoved, fileWarning: r.fileWarning });
+  });
 }
 
 export async function POST(req: Request, { params }: Ctx) {
@@ -65,6 +112,48 @@ export async function POST(req: Request, { params }: Ctx) {
         fieldDiffs: brandFieldDiffs(row, patch),
       });
       return ok({ episode: await repo.getCardNewsEpisode(id) });
+    }
+    if (a.action === "brandRemove" || a.action === "brandMove") {
+      const ep = await repo.getCardNewsEpisode(id);
+      if (!ep) return notFound("편을 찾을 수 없어요");
+      const row = ep.brands.find((b) => b.participantId === a.participantId);
+      if (!row) return notFound("이 편에 없는 브랜드예요");
+      // 올린 편의 브랜드 줄은 그 게시물에 실제로 나온 브랜드라 그대로 둔다(게시 알림과 성과가 이 줄을 본다).
+      if (isPostedEpisode(ep)) return fail("CONFLICT", "올린 편의 브랜드 줄은 빼거나 옮길 수 없어요");
+      const before = { slideNo: row.slideNo, confirm: row.confirm, note: row.note };
+      let movedTo: number | null = null;
+      if (a.action === "brandMove") {
+        const target = (await repo.listCardNewsEpisodes({ exhibitionId: ep.exhibitionId })).find((e) => e.no === a.toNo);
+        if (!target) return notFound(`${a.toNo}편을 찾을 수 없어요`);
+        if (target.id === ep.id) return fail("VALIDATION", "같은 편으로는 옮길 수 없어요");
+        if (isPostedEpisode(target)) return fail("CONFLICT", `${target.no}편은 올린 편이라 옮길 수 없어요`);
+        if (target.brands.some((b) => b.participantId === a.participantId)) return fail("CONFLICT", `${target.no}편에 이미 있는 브랜드예요`);
+        // 장 번호, 확답, 메모를 같이 옮긴다. 옮긴 칸은 관리자 기록이라 파일 들이기가 덮지 않는다.
+        const saved = await repo.upsertCardNewsEpisodeBrand(target.id, a.participantId, before);
+        if (!saved) return notFound(`${target.no}편을 찾을 수 없어요`);
+        await repo.recordChange({
+          entity: CARD_NEWS_BRAND_ENTITY,
+          entityId: brandEntityId(target.id, a.participantId),
+          scopeId: ep.exhibitionId,
+          source: "admin",
+          actor,
+          fieldDiffs: Object.fromEntries(Object.entries(before).map(([k, v]) => [k, { before: null, after: v }])),
+          reason: `${ep.no}편에서 옮김`,
+        });
+        movedTo = target.no;
+      }
+      await repo.deleteCardNewsEpisodeBrand(ep.id, a.participantId);
+      // 뺀 줄은 파일 들이기가 다시 넣지 않는다(admin-edits.ts REMOVED_FIELD).
+      await repo.recordChange({
+        entity: CARD_NEWS_BRAND_ENTITY,
+        entityId: brandEntityId(ep.id, a.participantId),
+        scopeId: ep.exhibitionId,
+        source: "admin",
+        actor,
+        fieldDiffs: { [REMOVED_FIELD]: { before, after: null } },
+        reason: movedTo ? `${movedTo}편으로 옮김` : "이 편에서 뺌",
+      });
+      return ok({ episode: await repo.getCardNewsEpisode(id), movedTo });
     }
     if (a.action === "media" || a.action === "mediaRef") {
       const ep = await repo.getCardNewsEpisode(id);
@@ -122,7 +211,9 @@ export async function POST(req: Request, { params }: Ctx) {
       if (ep.plannedTentative) untentative = { plannedTentative: false };
     }
     const patch =
-      a.action === "status"
+      a.action === "publishVia"
+        ? { publishVia: a.publishVia }
+        : a.action === "status"
         ? { status: a.status, ...unpost }
         : a.action === "plan"
           ? // 시각을 정하면 올릴 시각 정함으로. 지우면 상태는 그대로 둔다.
