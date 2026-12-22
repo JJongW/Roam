@@ -48,7 +48,8 @@ const ASIDE_FILES = (process.env.BEAVER_ASIDE_FILES ?? "")
 const DEFAULT_ASIDE_FILES = [
   join(DESIGN_ROOT, "docs", "outreach", "aside-today.md"),
   join(DESIGN_ROOT, "docs", "outreach", "slack-aside-log.md"),
-  join(homedir(), "Library", "Application Support", "Roam", "aside-heartbeat"),
+  // Aside 루틴(8~23시 10분마다)이 맨 처음 touch한다. Aside 환경은 ~/Library/Application Support에 쓸 수 없어 ted.urssu 아래에 둔다.
+  join(homedir(), "ted.urssu", ".aside-heartbeat"),
 ];
 
 function log(msg: string, extra?: Record<string, unknown>) {

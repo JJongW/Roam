@@ -436,7 +436,7 @@ export function diskItem(input: { freeBytes: number | null; minGb: number; prev:
 }
 
 /**
- * Aside 멈춤 판단. Aside가 맥에 남기는 파일(연락판 aside-today.md, 기록 slack-aside-log.md, 있으면 aside-heartbeat) 가운데
+ * Aside 멈춤 판단. Aside가 맥에 남기는 파일(연락판 aside-today.md, 기록 slack-aside-log.md, Aside가 돌 때마다 touch하는 .aside-heartbeat) 가운데
  * 가장 최근에 고친 시각이 오래되면 멈춘 것으로 본다. Aside 전용 신호가 레포에 없어 고른 최소안이다(결정 문서 "확인 필요").
  * 08시 전은 판단하지 않는다(skip). 아침에는 08시부터 센다(밤새 쉰 시간을 멈춤으로 세지 않게).
  */
