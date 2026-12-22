@@ -109,7 +109,17 @@ export interface BoardRow {
   partialReason: string | null;
   items: string[];
   flags: ActionFlag[];
+  /**
+   * 서비스(앱과 웹 부스 상세)에 나가는 사진 수: 사람이 확인한 브랜드 사진 + 대표 부스의 주최 측 사진(같은 주소는 한 번).
+   * 부스 사진 칸을 안 읽은 화면이면 null(모름). 2026-12-22 Ted 결정: 2장 미만이면 Roam이 따로 조사해 채운다.
+   */
+  servicePhotos: number | null;
 }
+
+/** 서비스에서 브랜드를 알아보려면 사진이 이만큼 있어야 한다(2026-12-22 Ted 결정). */
+export const SERVICE_PHOTO_MIN = 2;
+/** 사진 조사가 필요한 줄(수를 아는데 2장 미만). 모르면 false — 모름을 "필요"로 위장하지 않는다. */
+export const needsPhotoResearch = (r: Pick<BoardRow, "servicePhotos">) => r.servicePhotos !== null && r.servicePhotos < SERVICE_PHOTO_MIN;
 
 export type LogLite = Pick<BrandContactLog, "direction" | "kind" | "summary" | "occurredAt">;
 
@@ -127,6 +137,8 @@ export interface BoardSource {
   /** 브랜드 프로필 links 칸의 mailto 링크에서 꺼낸 메일. */
   profileEmail?: string | null;
   items?: string[];
+  /** 서비스 사진 수(lib/brands/board-load.ts rowsFromStates가 센다). 모르면 null. */
+  servicePhotos?: number | null;
 }
 
 /** YYYY-MM-DD 두 날짜 사이 날수. */
@@ -276,6 +288,7 @@ export function buildRow(s: BoardSource, today: string): BoardRow {
     partialReason: partialReason(c?.status ?? "not-sent", c?.checklist, c?.allowedUse ?? []),
     items: s.items ?? [],
     flags: actionFlags(c, s.logs, today),
+    servicePhotos: s.servicePhotos ?? null,
   };
 }
 
@@ -342,6 +355,8 @@ export interface Funnel {
   /** 보낼 연락 수단(인스타, 메일, X, 기타)이 하나도 없는 줄 수. 상태와 무관하다. */
   noHandle: number;
   readOnly: number;
+  /** 서비스 사진이 2장 미만인 줄 수(사진 조사 필요). */
+  photoResearch: number;
 }
 
 export function funnel(rows: BoardRow[]): Funnel {
@@ -351,7 +366,9 @@ export function funnel(rows: BoardRow[]): Funnel {
   let noHandle = 0;
   let readOnly = 0;
   let todo = 0;
+  let photoResearch = 0;
   for (const r of rows) {
+    if (needsPhotoResearch(r)) photoResearch++;
     byStatus[r.status]++;
     byBoardStatus[boardStatus(r)]++;
     if (r.flags.length > 0) todo++;
@@ -359,7 +376,7 @@ export function funnel(rows: BoardRow[]): Funnel {
     if (!hasChannel(r)) noHandle++;
     if (!r.writable) readOnly++;
   }
-  return { total: rows.length, byStatus, byBoardStatus, flags, todo, noHandle, readOnly };
+  return { total: rows.length, byStatus, byBoardStatus, flags, todo, noHandle, readOnly, photoResearch };
 }
 
 export interface BoardFilter {
@@ -370,6 +387,8 @@ export interface BoardFilter {
   hasHandle?: boolean;
   confidence?: HandleConfidence | "none";
   flag?: ActionFlag;
+  /** true면 사진 조사가 필요한 줄만(서비스 사진 2장 미만). */
+  photoResearch?: boolean;
 }
 
 export function filterRows(rows: BoardRow[], f: BoardFilter): BoardRow[] {
@@ -380,6 +399,7 @@ export function filterRows(rows: BoardRow[], f: BoardFilter): BoardRow[] {
     if (f.confidence === "none" ? r.handleConfidence !== null : f.confidence && r.handleConfidence !== f.confidence)
       return false;
     if (f.flag && !r.flags.includes(f.flag)) return false;
+    if (f.photoResearch && !needsPhotoResearch(r)) return false;
     if (q && ![r.name, r.code ?? "", r.handle ?? "", r.email ?? "", r.x ?? ""].some((s) => s.toLowerCase().includes(q))) return false;
     return true;
   });

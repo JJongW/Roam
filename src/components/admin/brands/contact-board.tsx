@@ -21,6 +21,7 @@ import {
   funnel,
   HANDLE_CONFIDENCE_LABEL,
   HANDLE_CONFIDENCES,
+  needsPhotoResearch,
   SORT_LABEL,
   sortRows,
   STATUS_ORDER,
@@ -107,6 +108,8 @@ export function ContactBoard({
   const [hasHandle, setHasHandle] = useState<typeof ALL | "yes" | "no">(ALL);
   const [confidence, setConfidence] = useState<typeof ALL | HandleConfidence | "none">(ALL);
   const [flag, setFlag] = useState<ActionFlag | null>(null);
+  // 서비스 사진 2장 미만만 보기(2026-12-22 Ted 결정: 2장 미만이면 Roam이 따로 조사해 채운다).
+  const [photoResearch, setPhotoResearch] = useState(false);
   const [sort, setSort] = useState<SortKey>("code");
   const [shown, setShown] = useState(PAGE);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -127,10 +130,11 @@ export function ContactBoard({
           hasHandle: hasHandle === ALL ? undefined : hasHandle === "yes",
           confidence: confidence === ALL ? undefined : confidence,
           flag: flag ?? undefined,
+          photoResearch,
         }),
         sort,
       ),
-    [rows, q, statuses, hasHandle, confidence, flag, sort],
+    [rows, q, statuses, hasHandle, confidence, flag, photoResearch, sort],
   );
   const page = visible.slice(0, shown);
   // 보냄 뒤 넘어갈 줄. 렌더 중에 맞춘다(effect 없이, 위 seen과 같은 방식).
@@ -139,7 +143,7 @@ export function ContactBoard({
     const idx = page.findIndex((r) => r.key === pendingFocus);
     if (idx >= 0 && idx !== focus) setFocus(idx);
   }
-  const filtered = q || statuses.length || hasHandle !== ALL || confidence !== ALL || flag;
+  const filtered = q || statuses.length || hasHandle !== ALL || confidence !== ALL || flag || photoResearch;
 
   const resetPaging = () => {
     setShown(PAGE);
@@ -151,6 +155,7 @@ export function ContactBoard({
     setHasHandle(ALL);
     setConfidence(ALL);
     setFlag(null);
+    setPhotoResearch(false);
     resetPaging();
   };
 
@@ -520,6 +525,21 @@ export function ContactBoard({
                 <SelectItem value="none">계정 없음</SelectItem>
               </SelectContent>
             </Select>
+            <Select
+              value={photoResearch ? "research" : ALL}
+              onValueChange={(v) => {
+                setPhotoResearch(v === "research");
+                resetPaging();
+              }}
+            >
+              <SelectTrigger className="h-10 w-48" aria-label="서비스 사진">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={ALL}>서비스 사진 전체</SelectItem>
+                <SelectItem value="research">사진 조사 필요 {stats.photoResearch}곳</SelectItem>
+              </SelectContent>
+            </Select>
             <Select value={sort} onValueChange={(v) => setSort(v as SortKey)}>
               <SelectTrigger className="h-10 w-44" aria-label="정렬">
                 <SelectValue />
@@ -737,6 +757,14 @@ function BoardTableRow({
         <p className="text-xs text-muted-foreground">
           {row.doNotContact && <span className="mr-1.5 font-semibold text-destructive">연락 금지</span>}
           {row.code ? `부스 ${row.code}` : "부스 아직 없음"}
+          {row.servicePhotos !== null && (
+            <span
+              className={cn("ml-1.5", needsPhotoResearch(row) ? "font-semibold text-amber-700 dark:text-amber-400" : "")}
+              title="서비스(앱과 웹 부스 상세)에 나가는 사진 수. 브랜드 사진과 부스 사진을 같이 세요"
+            >
+              {needsPhotoResearch(row) ? `사진 ${row.servicePhotos}장, 사진 조사 필요` : `사진 ${row.servicePhotos}장`}
+            </span>
+          )}
           {row.flags.length > 0 && (
             <span className={cn("ml-1.5 font-semibold", row.flags.includes("request-open") ? "text-destructive" : "text-foreground")}>
               {row.flags.map((f) => FLAG_SHORT[f]).join(", ")}

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  카드뉴스 자동 잇기 - 10분마다 인스타 최근 게시물을 카드뉴스 편에 잇고, 빈 올릴 시각을 채우고, 브랜드 연락 보드 체크를 켠다.
+  Vercel Hobby 플랜이 cron을 하루 한 번만 받아서 10분 주기는 맥이 맡는다(Vercel Cron은 밤에 한 번 메움).
+  install.sh는 이 파일을 등록하지 않는다. 설치는 Ted 확인 뒤, 명령은 docs/decisions/2026-12-22_카드뉴스-어드민-자동잇기-게시알림-확답.md.
+  로그: ~/Library/Logs/roam-card-news-autolink.log
+  맥이 잠들어 있으면 깨어난 뒤 한 번 돈다.
+-->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>kr.roam.card-news-autolink</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/zsh</string>
+    <string>__WORKTREE__/worker/launchd/card-news-autolink.sh</string>
+    <string>--apply</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <!-- launchd의 PATH는 비어 있다. node(nvm)를 찾아야 한다. nvm 경로라 node 버전을 바꾸면 다시 설치한다. -->
+    <key>PATH</key><string>__NODE_BIN__:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+  </dict>
+  <key>StartInterval</key><integer>600</integer>
+  <key>RunAtLoad</key><true/>
+  <key>StandardOutPath</key><string>__HOME__/Library/Logs/roam-card-news-autolink.log</string>
+  <key>StandardErrorPath</key><string>__HOME__/Library/Logs/roam-card-news-autolink.log</string>
+</dict>
+</plist>

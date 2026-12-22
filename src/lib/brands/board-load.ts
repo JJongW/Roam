@@ -3,6 +3,7 @@ import type { Repository } from "@/lib/repositories/types";
 import { boardStatus, buildRow, CONFIDENCE_SOURCE_PREFIX, emailFromMailto, HANDLE_CONFIDENCES, handleCandidates, type BoardRow, type BoardStatus, type HandleConfidence } from "@/lib/brands/board";
 import type { ImportTarget } from "@/lib/brands/handle-import";
 import { confirmedItems } from "@/lib/brands/profile";
+import { brandPhotoPaths, mergeBoothImages } from "@/lib/brands/booth-photos";
 import { getOutreachStore, subjectsFromGraph, type OutreachMode } from "@/lib/brands/outreach-store";
 import type { SubjectState, ContactSubject } from "@/lib/brands/outreach-store";
 import type { Exhibition, ExhibitorGraph, ProfileField } from "@/lib/types";
@@ -52,8 +53,11 @@ export async function loadContactBoard(
   return { rows, targets: [...targets.values()], mode: store.mode, unlinkedBooths };
 }
 
-/** 부스에서 줄을 만드는 데 쓰는 칸. 목록 조회(BoothListItem)와 전체 조회 둘 다 가진다. */
-type BoothLite = { id: string; name: string; code?: string | null; instagramUrl?: string | null };
+/**
+ * 부스에서 줄을 만드는 데 쓰는 칸. 목록 조회(BoothListItem)와 전체 조회 둘 다 가진다.
+ * images는 목록 조회도 가져온다(BOOTH_LIST_COLS). 넘기지 않은 화면은 서비스 사진 수를 모름(null)으로 둔다.
+ */
+type BoothLite = { id: string; name: string; code?: string | null; instagramUrl?: string | null; images?: string[] };
 
 /**
  * 저장된 연락 상태와 브랜드, 부스, 프로필 칸으로 보드 줄을 만든다. 연락 보드와 브랜드 목록, 브랜드 상세가
@@ -91,6 +95,13 @@ export function rowsFromStates(args: {
   // DM 품목 자리는 확인된 칸만. AI 초안이 "공식 계정에 소개된" 사실처럼 브랜드에게 나가지 않게 한다.
   const itemsOf = (exhibitorId: string) => confirmedItems(fieldOf.get(`${exhibitorId}:items`));
 
+  // 서비스 사진 수(2026-12-22): 부스 상세가 실제로 내는 것과 같은 규칙(lib/brands/booth-photos.ts). 브랜드 사진(사람이 확인한 사진 칸)
+  // + 대표 부스 사진(같은 주소는 한 번). 부스가 없으면 브랜드 사진만. 부스 사진 칸을 안 받은 화면이면 모름(null).
+  const servicePhotos = (exhibitorId: string, booth: BoothLite | undefined): number | null => {
+    if (booth && booth.images === undefined) return null;
+    return mergeBoothImages(brandPhotoPaths(fieldOf.get(`${exhibitorId}:photos`)), booth?.images ?? []).length;
+  };
+
   const nameOf = new Map(graph.participants.map((p) => [p.id, p.displayName]));
   const rows: BoardRow[] = subjects.map((s) => {
     const booth = s.boothId ? boothById.get(s.boothId) : undefined;
@@ -112,6 +123,7 @@ export function rowsFromStates(args: {
         profileX: profileX(s.exhibitorId),
         profileEmail: profileEmail(s.exhibitorId),
         items: itemsOf(s.exhibitorId),
+        servicePhotos: servicePhotos(s.exhibitorId, booth),
       },
       today,
     );

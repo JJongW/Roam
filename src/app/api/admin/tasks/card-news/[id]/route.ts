@@ -17,13 +17,15 @@ import {
   episodeFieldDiffs,
 } from "@/lib/card-news/admin-edits";
 import type { Repository } from "@/lib/repositories/types";
-import type { CardNewsEpisode, CardNewsEpisodePatch } from "@/lib/types";
+import { applyBoardAction, markBoardNotified } from "@/lib/card-news/board-link-server";
+import type { CardNewsBrandPatch, CardNewsEpisode, CardNewsEpisodePatch } from "@/lib/types";
 
 type Ctx = { params: Promise<{ id: string }> };
 
 /**
  * 카드뉴스 편 하나 고치기(어드민, 0084). Ted가 누르는 것만 받는다: 상태, 올릴 시각, 올림 표시(앱으로 직접 올린 편), 메모,
- * 브랜드 확인 상태, 게시 방법(0110), 브랜드 줄 빼기와 다른 편으로 옮기기(2026-12-22). 나머지(장 수, 새 브랜드, 폴더)는
+ * 브랜드 확인 상태(확답이면 연락 보드도 같이, 근거는 0111), 게시 방법(0110), 브랜드 줄 빼기와 다른 편으로 옮기기(2026-12-22),
+ * 게시 알림 보냄 기록과 알림 안 함(0111, 보내는 일은 하지 않는다). 나머지(장 수, 새 브랜드, 폴더)는
  * 헤더가 data/card-news/<slug>.json과 npm run card-news로 맞춘다. GET은 지우기 전에 같이 지워질 것을, DELETE는 편 지우기.
  *
  * 고친 칸은 change_log(source=admin, 누가)에 남긴다. 파일 들이기는 이 기록을 읽어 관리자가 고친 칸을 덮지 않는다
@@ -101,7 +103,12 @@ export async function POST(req: Request, { params }: Ctx) {
       // 이 편에 없는 브랜드는 여기서 더하지 않는다(브랜드 목록은 파일이 원천).
       const row = ep.brands.find((b) => b.participantId === a.participantId);
       if (!row) return notFound("이 편에 없는 브랜드예요");
-      const patch = { confirm: a.confirm };
+      // 확답 근거와 "Ted 확인 필요"는 0111 칸이다. 적용 전이면 근거는 버리고 "Ted 확인 필요"는 받지 않는다(DB 검사에 걸린다).
+      const basisReady = row.confirmBasis !== undefined;
+      if (a.confirm === "needs_ted" && !basisReady) return fail("CONFLICT", "마이그레이션 0111을 적용한 뒤에 Ted 확인 필요를 고를 수 있어요");
+      const patch: CardNewsBrandPatch = { confirm: a.confirm };
+      // 근거는 확답일 때만 남긴다. 다른 값으로 바꾸면 지운다(지난 확답의 근거가 남아 헷갈리지 않게).
+      if (basisReady) patch.confirmBasis = a.confirm === "confirmed" ? (a.basis ?? row.confirmBasis ?? null) : null;
       await repo.upsertCardNewsEpisodeBrand(id, a.participantId, patch);
       await repo.recordChange({
         entity: CARD_NEWS_BRAND_ENTITY,
@@ -111,7 +118,49 @@ export async function POST(req: Request, { params }: Ctx) {
         actor,
         fieldDiffs: brandFieldDiffs(row, patch),
       });
-      return ok({ episode: await repo.getCardNewsEpisode(id) });
+      // 확답이면 연락 보드도 같이 켠다(게시 전 공유, 고른 사진 범위, 글, 계정 표기). 칩만 바뀌고 허락 문이 막히던 일(12/20 18편)을 막는다.
+      // 보드에 못 쓰면 칩은 그대로 두고 이유를 돌려준다(화면이 알린다).
+      const board =
+        a.confirm === "confirmed"
+          ? await applyBoardAction(repo, a.participantId, { type: "card-confirm", photo: a.photo ?? "keep", ...(a.basis ? { basis: a.basis } : {}) }, actor)
+          : null;
+      return ok({ episode: await repo.getCardNewsEpisode(id), board });
+    }
+    if (a.action === "notify") {
+      const ep = await repo.getCardNewsEpisode(id);
+      if (!ep) return notFound("편을 찾을 수 없어요");
+      if (!isPostedEpisode(ep)) return fail("CONFLICT", "게시 알림은 올린 편에만 남겨요");
+      const row = ep.brands.find((b) => b.participantId === a.participantId);
+      if (!row) return notFound("이 편에 없는 브랜드예요");
+      // 편 줄 기록은 0111 칸이다. 적용 전이면 보드 체크로만 남는다(화면도 보드 체크로 읽는다).
+      if (row.notifiedAt !== undefined) {
+        const patch: CardNewsBrandPatch = a.via ? { notifiedAt: new Date().toISOString(), notifiedVia: a.via } : { notifiedAt: null, notifiedVia: null };
+        await repo.upsertCardNewsEpisodeBrand(id, a.participantId, patch);
+        await repo.recordChange({
+          entity: CARD_NEWS_BRAND_ENTITY,
+          entityId: brandEntityId(id, a.participantId),
+          scopeId: ep.exhibitionId,
+          source: "admin",
+          actor,
+          fieldDiffs: brandFieldDiffs(row, patch),
+        });
+      }
+      // 되돌릴 때 같은 박람회 다른 올린 편에 이 브랜드 알림 기록이 남아 있으면 보드 체크는 켜 둔다.
+      const keepOn =
+        !a.via &&
+        (await repo.listCardNewsEpisodes({ exhibitionId: ep.exhibitionId })).some(
+          (e) => e.id !== id && e.brands.some((b) => b.participantId === a.participantId && b.notifiedAt),
+        );
+      const board = await markBoardNotified(repo, a.participantId, { episodeNo: ep.no, via: a.via, keepOn }, actor);
+      return ok({ episode: await repo.getCardNewsEpisode(id), board });
+    }
+    if (a.action === "notifySkip") {
+      const ep = await repo.getCardNewsEpisode(id);
+      if (!ep) return notFound("편을 찾을 수 없어요");
+      if (ep.postNotifySkip === undefined) return fail("CONFLICT", "마이그레이션 0111을 적용한 뒤에 알림 안 함을 표시할 수 있어요");
+      const episode = await updateLogged(repo, ep, { postNotifySkip: a.skip }, actor);
+      if (!episode) return notFound("편을 찾을 수 없어요");
+      return ok({ episode });
     }
     if (a.action === "brandRemove" || a.action === "brandMove") {
       const ep = await repo.getCardNewsEpisode(id);

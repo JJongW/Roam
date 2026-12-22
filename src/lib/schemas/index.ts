@@ -9,6 +9,7 @@ import {
   BRAND_CONTACT_STATUSES,
   BOOTH_INTERESTS,
   BOOTH_VERDICTS,
+  CARD_NEWS_CONFIRM_BASES,
   COMPANION_TYPES,
   MOVEMENT_PREFERENCES,
   ROUTE_STATUSES,
@@ -21,7 +22,7 @@ import {
   SURVEY_COMMENT_MAX,
   SURVEY_QUESTIONS,
 } from "@/lib/survey/questions";
-import { CONTACT_CHECKLIST_KEYS } from "@/lib/brands/contact";
+import { CONTACT_CHECKLIST_KEYS, PHOTO_SCOPES } from "@/lib/brands/contact";
 import { ADMIN_SETTABLE_STATUSES } from "@/lib/brands/profile";
 
 export const visitPurposeSchema = z.enum(VISIT_PURPOSES);
@@ -572,6 +573,17 @@ export const contactActionSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("note"), text: z.string().trim().min(1, "내용을 적어 주세요").max(2000) }).strict(),
   z
     .object({ type: z.literal("set-sources"), photoSource: nullableText(1000).optional(), textSource: nullableText(1000).optional() })
+    .strict(),
+  /**
+   * 카드뉴스 확답(2026-12-22). 게시 전 공유, 고른 사진 범위, 글, 계정 표기를 켜고, 그 출전이 나오는 올리지 않은 편의 칩도 확답으로
+   * 맞춘다(라우트가 한다). keep은 자동 잇기만 쓴다. basis는 확답 근거(카드뉴스 칩 칸, 0111).
+   */
+  z
+    .object({
+      type: z.literal("card-confirm"),
+      photo: z.enum([...PHOTO_SCOPES, "keep"]),
+      basis: z.enum(CARD_NEWS_CONFIRM_BASES).optional(),
+    })
     .strict(),
 ]);
 export type ContactAction = z.infer<typeof contactActionSchema>;

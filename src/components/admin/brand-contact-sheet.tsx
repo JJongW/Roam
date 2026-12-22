@@ -12,7 +12,13 @@ import {
   CONTACT_STATUS_VIEW_LABEL,
   LOG_DIRECTION_LABEL,
   LOG_KIND_LABEL,
+  PHOTO_SCOPES,
+  PHOTO_SCOPE_LABEL,
+  currentPhotoScope,
+  type PhotoScope,
 } from "@/lib/brands/contact";
+import { CARD_NEWS_CONFIRM_BASIS_LABEL } from "@/lib/card-news/model";
+import { CARD_NEWS_CONFIRM_BASES, type CardNewsConfirmBasis } from "@/lib/types";
 import { canonicalHandle, openRequest } from "@/lib/brands/contact-actions";
 import { instagramDmUrl, instagramProfileUrl, isEmail, normalizeHandle } from "@/lib/brands/outreach";
 import { STATUS_ORDER } from "@/lib/brands/board";
@@ -41,6 +47,8 @@ export interface ActionResult {
   results: { participantId: string; state: SubjectState; log: LogItem }[];
   skipped: { participantId: string; reason: string }[];
   mode: "participant" | "booth";
+  /** 카드 확답(card-confirm) 뒤 같이 확답으로 바꾼 편 번호(출전마다). */
+  chips?: { participantId: string; episodes: number[] }[];
 }
 
 /** 연락 동작 하나를 출전 여럿에 건다. 저장과 기록은 서버가 같이 한다(/api/admin/brands/contacts/actions). */
@@ -123,7 +131,7 @@ export function ContactEditor({
   }, [participantId]);
 
   /** 동작 하나 → 저장, 기록, 화면 반영. 성공하면 true. */
-  async function act(id: string, action: ContactAction, okMsg?: string): Promise<boolean> {
+  async function act(id: string, action: ContactAction, okMsg?: string | ((r: ActionResult) => string)): Promise<boolean> {
     setBusy(id);
     try {
       const r = await runContactAction([{ participantId, handle: target.defaultHandle ?? undefined }], action);
@@ -134,7 +142,7 @@ export function ContactEditor({
       }
       setState((s) => ({ ...hit.state, mode: s?.mode ?? r.mode }));
       onChanged(participantId, hit.state.view, hit.log);
-      if (okMsg) toast.success(okMsg);
+      if (okMsg) toast.success(typeof okMsg === "function" ? okMsg(r) : okMsg);
       return true;
     } catch (e) {
       toast.error(e instanceof ApiClientError ? e.error.message : "저장하지 못했어요");
@@ -224,6 +232,8 @@ export function ContactEditor({
           </div>
         </div>
 
+        <CardConfirm contact={contact} busy={busy} act={act} />
+
         <div className="space-y-1">
           <p className="text-xs font-bold text-muted-foreground">체크리스트</p>
           <ul>
@@ -264,7 +274,54 @@ export function ContactEditor({
   );
 }
 
-type Act = (id: string, action: ContactAction, okMsg?: string) => Promise<boolean>;
+type Act = (id: string, action: ContactAction, okMsg?: string | ((r: ActionResult) => string)) => Promise<boolean>;
+
+/**
+ * 카드뉴스 확답(2026-12-22). 한 번 누르면 게시 전 공유, 고른 사진 범위, 글, 계정 표기가 켜지고, 이 출전이 나오는 올리지 않은 편의
+ * 칩도 확답이 된다(카드뉴스 화면과 두 곳). 근거는 2026-12-22 Ted 결정의 세 가지다. 처음 보는 답이면 누르지 말고 카드뉴스 칩에서
+ * "Ted 확인 필요"로 둔다.
+ */
+function CardConfirm({ contact, busy, act }: { contact: ContactView; busy: string | null; act: Act }) {
+  const [photo, setPhoto] = useState<Exclude<PhotoScope, "keep">>(() => currentPhotoScope(contact.allowedUse));
+  const [basis, setBasis] = useState<CardNewsConfirmBasis>("brand_reply");
+  const field = "h-8 rounded-md border border-input bg-background px-2 text-xs font-semibold";
+  return (
+    <div className="space-y-2">
+      <p className="text-xs font-bold text-muted-foreground">카드뉴스 확답</p>
+      <div className="flex flex-wrap items-center gap-1.5">
+        <select className={field} aria-label="확답 근거" value={basis} disabled={!!busy} onChange={(e) => setBasis(e.target.value as CardNewsConfirmBasis)}>
+          {CARD_NEWS_CONFIRM_BASES.map((b) => (
+            <option key={b} value={b}>
+              근거 {CARD_NEWS_CONFIRM_BASIS_LABEL[b]}
+            </option>
+          ))}
+        </select>
+        <select className={field} aria-label="켤 사진 범위" value={photo} disabled={!!busy} onChange={(e) => setPhoto(e.target.value as Exclude<PhotoScope, "keep">)}>
+          {PHOTO_SCOPES.map((p) => (
+            <option key={p} value={p}>
+              {PHOTO_SCOPE_LABEL[p]}
+            </option>
+          ))}
+        </select>
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={!!busy}
+          onClick={() =>
+            act("card-confirm", { type: "card-confirm", photo, basis }, (r) => {
+              const eps = r.chips?.[0]?.episodes ?? [];
+              return eps.length ? `확답을 남기고 ${eps.map((n) => `${n}편`).join(", ")} 칩도 확답으로 바꿨어요` : "확답을 남겼어요. 바꿀 편 칩은 없었어요";
+            })
+          }
+        >
+          {busy === "card-confirm" && <Loader2 className="animate-spin" />}
+          카드 확답
+        </Button>
+      </div>
+      <p className="text-xs text-muted-foreground">게시 전 공유, 사진 범위, 글, 계정 표기를 켜고 이 브랜드가 나오는 올리지 않은 편의 확답도 같이 바꿔요.</p>
+    </div>
+  );
+}
 
 /** 계정: 저장된 것 > 공식 링크(한 번 눌러 확정). 고치기는 예외일 때만 연다. */
 function HandleRow({ contact, defaultHandle, busy, act }: { contact: ContactView; defaultHandle: string | null; busy: string | null; act: Act }) {

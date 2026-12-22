@@ -20,7 +20,10 @@ import {
   weekPosts,
   type CalendarShow,
 } from "@/lib/card-news/calendar";
-import type { CardNewsEpisode } from "@/lib/types";
+import type { BrandContactChannel, CardNewsEpisode } from "@/lib/types";
+import { confirmGapLine, confirmGaps, notifyView } from "@/lib/card-news/board-link";
+import { currentPhotoScope } from "@/lib/brands/contact";
+import { PostNotify } from "@/components/admin/content/post-notify";
 import { EpisodeReview, type EpisodeReviewProps } from "@/components/admin/content/episode-review";
 import { IgLinkCard, type IgPostOption } from "@/components/admin/content/ig-link-card";
 import { postViews, type IgPostView } from "@/lib/instagram/insights";
@@ -34,6 +37,9 @@ export const metadata = { title: "카드뉴스" };
 export const dynamic = "force-dynamic";
 
 type SP = Promise<{ month?: string; show?: string }>;
+
+/** 카드뉴스 화면이 보는 연락 보드 한 줄(허락 범위, 체크리스트, 연락 채널). */
+type BoardLite = { allowedUse: string[]; checklist: Record<string, string>; channel: BrandContactChannel | null };
 
 async function load(today: string) {
   const repo = await getRepository();
@@ -58,6 +64,8 @@ async function load(today: string) {
     return [[], []] as const;
   });
   const fairs = exhibitions.map((e) => ({ id: e.id, slug: e.slug, name: e.name, startDate: e.startDate, endDate: e.endDate }));
+  // 성과 표에 오르는 올린 편(최근 12편). 게시 알림 칸이 이 편들의 보드를 읽는다.
+  const perfIds = new Set(perfRows(episodes, fairs).map((r) => r.id));
   // 승인 버튼은 자동화 화면과 같은 승인자 기준(adminApproverSlackId)일 때만 켠다. API도 같은 기준으로 403을 돌려준다.
   const canApprove = await isApproverActor(await getAdminActor());
   // 인스타 숫자(0088). 최근 90일 올린 게시물 + 편과 이은 게시물. 0088 적용 전이면 잇기와 성과 칸만 안내로 바뀐다.
@@ -71,18 +79,37 @@ async function load(today: string) {
     igError = e instanceof Error ? e.message : String(e);
   }
   // 연락 보드의 허락 상태(participant_permission). 확답(이 카드로 괜찮다)과 뜻이 달라 합치지 않고 칩 옆에 읽기로만 보인다.
-  // 표가 없거나(STEP 1 전) 읽기에 실패하면 칸만 비고 화면은 그대로다.
+  // 같은 줄로 확답과 보드가 어긋나는지(2026-12-22), 게시 알림을 보냈는지(보드 체크와 연락 채널)도 본다.
+  // 판단할 편과 성과 표의 올린 편이 나오는 박람회만 읽는다. 표가 없거나(STEP 1 전) 읽기에 실패하면 boards는 null이고
+  // 칸만 비고 화면은 그대로다(어긋남 경고는 "보드를 못 읽었어요"로 바뀐다).
   const permissionOf = new Map<string, string>();
+  let boards: Map<string, BoardLite> | null = null;
   try {
     if (episodes.length && (await repo.hasParticipantOutreach())) {
-      const fairIds = [...new Set(episodes.filter(needsReview).map((e) => e.exhibitionId))];
-      const perms = (await Promise.all(fairIds.map((id) => repo.listParticipantPermissions(id)))).flat();
+      const shown = [...episodes.filter(needsReview), ...episodes.filter((e) => perfIds.has(e.id))];
+      const fairIds = [...new Set(shown.map((e) => e.exhibitionId))];
+      const pids = new Set(shown.flatMap((e) => e.brands.map((b) => b.participantId)));
+      const [perms, graph] = await Promise.all([
+        Promise.all(fairIds.map((id) => repo.listParticipantPermissions(id))).then((x) => x.flat()),
+        repo.loadExhibitorGraph(),
+      ]);
+      const exhibitorOf = new Map(graph.participants.filter((p) => pids.has(p.id)).map((p) => [p.id, p.exhibitorId]));
+      const outs = exhibitorOf.size ? await repo.listBrandOutreach([...new Set(exhibitorOf.values())]) : [];
+      const channelOf = new Map(outs.map((o) => [o.exhibitorId, o.channel]));
+      const permOf = new Map(perms.map((p) => [p.participantId, p]));
       for (const p of perms) permissionOf.set(p.participantId, CONTACT_STATUS_VIEW_LABEL[p.status] ?? p.status);
+      boards = new Map();
+      for (const pid of pids) {
+        const perm = permOf.get(pid);
+        const ex = exhibitorOf.get(pid);
+        boards.set(pid, { allowedUse: perm?.allowedUse ?? [], checklist: perm?.checklist ?? {}, channel: ex ? (channelOf.get(ex) ?? null) : null });
+      }
     }
   } catch (e) {
-    console.error("[admin/content] 허락 상태 읽기", e);
+    boards = null;
+    console.error("[admin/content] 연락 보드 읽기", e);
   }
-  return { today, fairs, episodes, episodeError, articles, previews, approvals, approvalError, canApprove, igPosts, igError, store, permissionOf };
+  return { today, fairs, episodes, episodeError, articles, previews, approvals, approvalError, canApprove, igPosts, igError, store, permissionOf, boards };
 }
 
 /**
@@ -127,6 +154,7 @@ export default async function AdminContentPage({ searchParams }: { searchParams:
   const show: CalendarShow = CALENDAR_SHOWS.includes(sp.show as CalendarShow) ? (sp.show as CalendarShow) : "all";
 
   const previewOf = new Map(d.previews.map((p) => [p.episodeId, p]));
+  const episodeById = new Map(d.episodes.map((e) => [e.id, e]));
   const approvalOf = new Map(d.approvals.map((a) => [a.episodeId, a]));
   const current = (ep: CardNewsEpisode) => approvalIsCurrent(approvalOf.get(ep.id), ep, previewOf.get(ep.id));
   const approvedIds = new Set(d.episodes.filter(current).map((e) => e.id));
@@ -190,6 +218,11 @@ export default async function AdminContentPage({ searchParams }: { searchParams:
       outdated: outdated && preview ? outdatedLine(outdated, ep, preview) : null,
       // 지난 승인이 저절로 풀렸으면 누가 한 승인이 왜 풀렸는지 보인다.
       releasedApproval: latest && stale && !approved ? { approvedBy: latest.approvedBy, reason: STALE_LABEL[stale] } : null,
+      // 칩 확답과 보드가 어긋난 곳(2026-12-22). 보드를 못 읽었으면 그렇다고만 쓴다.
+      confirmGap: d.boards ? confirmGapLine(confirmGaps(ep, d.boards)) : ep.brands.some((b) => b.confirm === "confirmed") ? "연락 보드를 못 읽어 확답과 보드가 맞는지 못 봤어요" : null,
+      basisReady: ep.brands.some((b) => b.confirmBasis !== undefined),
+      bases: Object.fromEntries(ep.brands.map((b) => [b.participantId, b.confirmBasis ?? null])),
+      photoScopes: Object.fromEntries(ep.brands.map((b) => [b.participantId, currentPhotoScope(d.boards?.get(b.participantId)?.allowedUse ?? [])])),
       moveTargets: d.episodes
         .filter((e) => e.exhibitionId === ep.exhibitionId && e.id !== ep.id && !isPostedEpisode(e))
         .map((e) => ({ no: e.no, title: e.title })),
@@ -265,6 +298,19 @@ export default async function AdminContentPage({ searchParams }: { searchParams:
         numbers={perfNumbers}
         readError={d.igError}
         linkSlot={(r) => <IgLinkCard key={`ig-${r.id}-${r.mediaId ?? "none"}`} episodeId={r.id} linkedId={r.mediaId} options={igOptions(r.id)} readError={d.igError} />}
+        notifySlot={(r) => {
+          const ep = episodeById.get(r.id);
+          if (!ep) return null;
+          return (
+            <PostNotify
+              episodeId={ep.id}
+              label={r.label}
+              view={notifyView(ep, d.boards ?? new Map())}
+              boardError={d.boards === null}
+              skipReady={ep.postNotifySkip !== undefined}
+            />
+          );
+        }}
       />
     </div>
   );

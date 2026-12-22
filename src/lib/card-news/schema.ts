@@ -1,7 +1,8 @@
 // 카드뉴스 편(0084) 입력 검사. 헤더가 고치는 파일(card-news.v1)과 어드민 API가 같이 쓴다.
 // 부분 수정 스키마엔 default()를 쓰지 않는다 — 안 보낸 칸이 빈 값으로 생기면 안 된다(CLAUDE.md).
 import { z } from "zod";
-import { CARD_NEWS_CONFIRMS, CARD_NEWS_PUBLISH_VIA, CARD_NEWS_STATUSES } from "@/lib/types";
+import { CARD_NEWS_CONFIRM_BASES, CARD_NEWS_CONFIRMS, CARD_NEWS_NOTIFY_VIA, CARD_NEWS_PUBLISH_VIA, CARD_NEWS_STATUSES } from "@/lib/types";
+import { PHOTO_SCOPES } from "@/lib/brands/contact";
 
 /** 시각은 시간대가 붙은 ISO(예: 2026-12-04T10:00:00+09:00). 시간대 없는 글자는 받지 않는다(UTC로 잘못 읽힌다). */
 const instant = z
@@ -86,7 +87,18 @@ export const cardNewsEpisodeActionSchema = z.discriminatedUnion("action", [
     permalink: z.string().url().nullable().optional(),
   }),
   z.object({ action: z.literal("note"), note: note.nullable() }),
-  z.object({ action: z.literal("brand"), participantId: z.string().min(1), confirm }),
+  // 확답을 고르면 근거(0111)와 연락 보드에 켤 사진 범위를 같이 받는다(2026-12-22). 보드 쪽(게시 전 공유, 사진, 글, 계정 표기)도 같이 켠다.
+  z.object({
+    action: z.literal("brand"),
+    participantId: z.string().min(1),
+    confirm,
+    basis: z.enum(CARD_NEWS_CONFIRM_BASES).optional(),
+    photo: z.enum(PHOTO_SCOPES).optional(),
+  }),
+  // 게시 알림을 보냈다고 남긴다(2026-12-22). via가 null이면 보냄 기록을 지운다. 보내는 일은 하지 않는다.
+  z.object({ action: z.literal("notify"), participantId: z.string().min(1), via: z.enum(CARD_NEWS_NOTIFY_VIA).nullable() }),
+  // 이 편은 게시 알림을 보내지 않는다(브랜드 태그 없는 행사 안내편, 0111).
+  z.object({ action: z.literal("notifySkip"), skip: z.boolean() }),
   // 게시 방법(0110). null이면 안 정함으로 되돌린다.
   z.object({ action: z.literal("publishVia"), publishVia: publishVia.nullable() }),
   // 브랜드 줄을 이 편에서 뺀다(2026-12-22).
