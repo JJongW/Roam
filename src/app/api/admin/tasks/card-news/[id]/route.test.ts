@@ -342,3 +342,69 @@ describe("브랜드 줄 빼기와 옮기기, 게시 방법(2026-12-22 A2, A3)", 
     expect(logs).toHaveLength(2);
   });
 });
+
+describe("확답 한 번에 두 곳, 게시 알림 기록(2026-12-22 A6, A7)", () => {
+  /** 출전과 그 브랜드(연락 보드 기록이 붙는 곳)를 같이 넣는다. */
+  const addBrand = (exhibitionId: string, id: string, displayName: string) => {
+    const st = (globalThis as unknown as { __roamStore: { exhibitorGraph: { participants: unknown[]; exhibitors: unknown[] } } }).__roamStore;
+    st.exhibitorGraph.exhibitors.push({ id: `exr_${id}`, canonicalName: displayName, aliases: [] });
+    addParticipant(exhibitionId, id, displayName);
+  };
+  const permOf = async (exhibitionId: string, pid: string) =>
+    (await (await getRepository()).listParticipantPermissions(exhibitionId)).find((p) => p.participantId === pid);
+
+  it("칩에서 확답하면 근거가 남고 연락 보드 게시 전 공유, 고른 사진 범위, 글, 계정 표기가 같이 켜진다", async () => {
+    const { repo, a } = await twoEpisodes();
+    addBrand(a.exhibitionId, "xpt_c1", "비믹스");
+    await repo.upsertCardNewsEpisodeBrand(a.id, "xpt_c1", { confirm: "sent", slideNo: 3 });
+    const res = await POST(post({ action: "brand", participantId: "xpt_c1", confirm: "confirmed", basis: "read_no_reply", photo: "account-photo" }), ctx(a.id));
+    expect(res.status).toBe(200);
+    expect((await res.json()).data.board).toMatchObject({ ok: true });
+    expect((await repo.getCardNewsEpisode(a.id))!.brands[0]).toMatchObject({ confirm: "confirmed", confirmBasis: "read_no_reply" });
+    const perm = await permOf(a.exhibitionId, "xpt_c1");
+    expect(perm!.checklist["preview-shared"]).toBeTruthy();
+    expect(perm!.allowedUse.sort()).toEqual(["account-photo", "tag", "text"]);
+    // 다른 값으로 바꾸면 근거는 지운다. 보드는 끄지 않는다.
+    expect((await POST(post({ action: "brand", participantId: "xpt_c1", confirm: "needs_ted" }), ctx(a.id))).status).toBe(200);
+    expect((await repo.getCardNewsEpisode(a.id))!.brands[0]).toMatchObject({ confirm: "needs_ted", confirmBasis: null });
+    expect((await permOf(a.exhibitionId, "xpt_c1"))!.checklist["preview-shared"]).toBeTruthy();
+  });
+
+  it("보드에서 카드 확답하면 그 브랜드가 나오는 올리지 않은 편 칩이 확답이 된다(올린 편은 그대로)", async () => {
+    const { repo, a, b } = await twoEpisodes();
+    addBrand(a.exhibitionId, "xpt_c2", "소르나");
+    await repo.upsertCardNewsEpisodeBrand(a.id, "xpt_c2", { confirm: "needs_ted" });
+    await repo.upsertCardNewsEpisodeBrand(b.id, "xpt_c2", { confirm: "sent" });
+    const { POST: ACT } = await import("@/app/api/admin/brands/contacts/actions/route");
+    const res = await ACT(post({ targets: [{ participantId: "xpt_c2" }], action: { type: "card-confirm", photo: "sent-photo", basis: "ted_decision" } }));
+    expect(res.status).toBe(200);
+    expect((await res.json()).data.chips).toEqual([{ participantId: "xpt_c2", episodes: [1] }]);
+    expect((await repo.getCardNewsEpisode(a.id))!.brands[0]).toMatchObject({ confirm: "confirmed", confirmBasis: "ted_decision" });
+    expect((await repo.getCardNewsEpisode(b.id))!.brands[0].confirm).toBe("sent");
+    expect((await permOf(a.exhibitionId, "xpt_c2"))!.allowedUse.sort()).toEqual(["sent-photo", "tag", "text"]);
+  });
+
+  it("게시 알림 보냄을 남기면 편 줄과 보드 체크에 남고, 되돌리면 지운다. 올리지 않은 편은 409", async () => {
+    const { repo, a, b } = await twoEpisodes();
+    addBrand(a.exhibitionId, "xpt_n1", "오콧");
+    await repo.upsertCardNewsEpisodeBrand(a.id, "xpt_n1", { confirm: "confirmed" });
+    await repo.upsertCardNewsEpisodeBrand(b.id, "xpt_n1", { confirm: "confirmed", slideNo: 5 });
+    expect((await POST(post({ action: "notify", participantId: "xpt_n1", via: "dm" }), ctx(a.id))).status).toBe(409);
+    expect((await POST(post({ action: "notify", participantId: "xpt_n1", via: "email" }), ctx(b.id))).status).toBe(200);
+    const row = (await repo.getCardNewsEpisode(b.id))!.brands[0];
+    expect(row).toMatchObject({ notifiedVia: "email" });
+    expect(row.notifiedAt).toBeTruthy();
+    expect((await permOf(a.exhibitionId, "xpt_n1"))!.checklist["post-notified"]).toBeTruthy();
+    expect((await POST(post({ action: "notify", participantId: "xpt_n1", via: null }), ctx(b.id))).status).toBe(200);
+    expect((await repo.getCardNewsEpisode(b.id))!.brands[0]).toMatchObject({ notifiedAt: null, notifiedVia: null });
+    expect((await permOf(a.exhibitionId, "xpt_n1"))!.checklist["post-notified"]).toBeUndefined();
+  });
+
+  it("알림 안 함을 켜고 끄면 편에 남는다", async () => {
+    const { repo, b } = await twoEpisodes();
+    expect((await POST(post({ action: "notifySkip", skip: true }), ctx(b.id))).status).toBe(200);
+    expect((await repo.getCardNewsEpisode(b.id))!.postNotifySkip).toBe(true);
+    expect((await POST(post({ action: "notifySkip", skip: false }), ctx(b.id))).status).toBe(200);
+    expect((await repo.getCardNewsEpisode(b.id))!.postNotifySkip).toBe(false);
+  });
+});

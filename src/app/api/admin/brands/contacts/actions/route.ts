@@ -4,6 +4,7 @@ import { contactActionsInputSchema } from "@/lib/schemas";
 import { planContactAction } from "@/lib/brands/contact-actions";
 import { getOutreachStore, subjectsFromGraph, type LogItem, type SubjectState } from "@/lib/brands/outreach-store";
 import { todayISO } from "@/lib/exhibition/current";
+import { confirmChipsFor } from "@/lib/card-news/board-link-server";
 
 /**
  * 연락 보드의 한 번 누르기(상태 바꾸기, 보냄 표시, 허락 범위, 체크, 받은 연락 기록).
@@ -47,6 +48,14 @@ export async function POST(req: Request) {
       if (!r.ok) skipped.push({ participantId: t.participantId, reason: r.reason });
       else results.push({ participantId: t.participantId, state: r.state, log: r.log });
     }
-    return ok({ results, skipped, mode: store.mode });
+    // 카드뉴스 확답(2026-12-22): 보드에 저장된 출전은 그 박람회의 올리지 않은 편 칩도 확답으로 맞춘다(한 번 눌러 두 곳).
+    const chips: { participantId: string; episodes: number[] }[] = [];
+    if (action.type === "card-confirm") {
+      for (const r of results) {
+        const episodes = await confirmChipsFor(repo, r.participantId, action.basis, actor);
+        if (episodes.length) chips.push({ participantId: r.participantId, episodes });
+      }
+    }
+    return ok({ results, skipped, mode: store.mode, chips });
   });
 }

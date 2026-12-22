@@ -790,6 +790,8 @@ function mapCardNewsEpisode(r: Row, brands: CardNewsEpisodeBrand[]): CardNewsEpi
               : null,
         }
       : {}),
+    // 0111 적용 전엔 칸이 없어 undefined로 둔다(화면이 알림 안 함 고르기를 숨긴다).
+    ...(r.post_notify_skip !== undefined ? { postNotifySkip: r.post_notify_skip === true } : {}),
     brands,
     createdAt: str(r.created_at),
     updatedAt: str(r.updated_at),
@@ -805,6 +807,11 @@ function mapCardNewsBrand(r: Row): CardNewsEpisodeBrand {
     name: p?.display_name ?? "",
     slideNo: numOrNull(r.slide_no),
     confirm: str(r.confirm) as CardNewsEpisodeBrand["confirm"],
+    // 0111 적용 전엔 칸이 없어 undefined로 둔다(근거 고르기와 편 알림 기록을 숨긴다).
+    ...(r.confirm_basis !== undefined ? { confirmBasis: (r.confirm_basis as CardNewsEpisodeBrand["confirmBasis"]) ?? null } : {}),
+    ...(r.notified_at !== undefined
+      ? { notifiedAt: (r.notified_at as string | null) ?? null, notifiedVia: (r.notified_via as CardNewsEpisodeBrand["notifiedVia"]) ?? null }
+      : {}),
     note: (r.note as string | null) ?? null,
     updatedAt: str(r.updated_at),
   };
@@ -824,6 +831,7 @@ function cardNewsEpisodeRow(patch: CardNewsEpisodePatch): Row {
   if (patch.exportDir !== undefined) row.export_dir = patch.exportDir;
   if (patch.note !== undefined) row.note = patch.note;
   if (patch.publishVia !== undefined) row.publish_via = patch.publishVia;
+  if (patch.postNotifySkip !== undefined) row.post_notify_skip = patch.postNotifySkip;
   if (patch.slidesSeen !== undefined) {
     row.slides_seen_sha256 = patch.slidesSeen?.sha256 ?? null;
     row.slides_seen_count = patch.slidesSeen?.count ?? null;
@@ -3847,6 +3855,10 @@ export class SupabaseRepository implements Repository {
     const row: Row = { episode_id: episodeId, participant_id: participantId, updated_at: now() };
     if (patch.slideNo !== undefined) row.slide_no = patch.slideNo;
     if (patch.confirm !== undefined) row.confirm = patch.confirm;
+    // 0111 칸은 보낸 때만 싣는다(적용 전에 다른 칸을 고칠 때 "칸 없음"으로 실패하지 않게).
+    if (patch.confirmBasis !== undefined) row.confirm_basis = patch.confirmBasis;
+    if (patch.notifiedAt !== undefined) row.notified_at = patch.notifiedAt;
+    if (patch.notifiedVia !== undefined) row.notified_via = patch.notifiedVia;
     if (patch.note !== undefined) row.note = patch.note;
     // 있는 줄이면 보낸 칸만 바뀐다(upsert는 보낸 열만 덮는다). 새 줄의 빠진 칸은 DB 기본값.
     const res = await db

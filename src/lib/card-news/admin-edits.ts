@@ -29,9 +29,16 @@ export const DELETED_FIELD = "deleted" as const;
 /** 브랜드 줄 빼기 감사 줄의 칸 이름. 관리자에서 뺀 줄은 파일 들이기가 다시 넣지 않는다. */
 export const REMOVED_FIELD = "removed" as const;
 
+/**
+ * 올라간 편 자동 잇기(lib/card-news/autolink-server.ts)가 남기는 change_log source. 인스타에서 확인한 사실(올림, 주소, media id,
+ * 올린 시각으로 채운 올릴 시각)이라 관리자 기록처럼 파일 들이기가 덮지 않는다.
+ */
+export const AUTOLINK_SOURCE = "card-news-autolink" as const;
+const PROTECTED_SOURCES = new Set<string>(["admin", AUTOLINK_SOURCE]);
+
 export const emptyAdminEdits = (): CardNewsAdminEdits => ({ episodes: new Map(), brands: new Map(), deletedNos: new Set() });
 
-/** change_log 줄들 → 관리자에서 고친 칸. 지운 편 번호는 출처를 가리지 않고, 나머지는 source=admin만 센다. */
+/** change_log 줄들 → 관리자에서 고친 칸. 지운 편 번호는 출처를 가리지 않고, 나머지는 source=admin과 자동 잇기만 센다. */
 export function adminEditsFrom(changes: Pick<ChangeRecord, "entity" | "entityId" | "source" | "fieldDiffs">[]): CardNewsAdminEdits {
   const out = emptyAdminEdits();
   for (const c of changes) {
@@ -40,7 +47,7 @@ export function adminEditsFrom(changes: Pick<ChangeRecord, "entity" | "entityId"
       if (typeof no === "number") out.deletedNos.add(no);
       continue;
     }
-    if (c.source !== "admin") continue;
+    if (!PROTECTED_SOURCES.has(c.source)) continue;
     const map = c.entity === CARD_NEWS_EPISODE_ENTITY ? out.episodes : c.entity === CARD_NEWS_BRAND_ENTITY ? out.brands : null;
     if (!map) continue;
     const set = map.get(c.entityId) ?? new Set<string>();

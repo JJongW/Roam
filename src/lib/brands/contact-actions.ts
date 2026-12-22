@@ -4,7 +4,8 @@
 // - 흔한 일은 타자 없이 끝난다. 보낸 날짜는 오늘, 채널은 계정 모양에서, 누가는 관리자 쿠키에서.
 // - 모든 변경은 brand_contact_log에 한 줄 남긴다. 기록 문장은 동작에서 만든다.
 // - 받은 말 요지만 선택으로 적는다.
-import { ALLOWED_USE_LABEL, ANSWERED_STATUSES, CONTACT_CHECKLIST, CONTACT_STATUS_LABEL } from "@/lib/brands/contact";
+import { ALLOWED_USE_LABEL, ANSWERED_STATUSES, CONTACT_CHECKLIST, CONTACT_STATUS_LABEL, photoTokens } from "@/lib/brands/contact";
+import { CARD_NEWS_CONFIRM_BASIS_LABEL } from "@/lib/card-news/model";
 import { isEmail, normalizeHandle } from "@/lib/brands/outreach";
 import type { BrandContactLogInput, BrandContactPatch, BrandOutreachPatch, ContactAction, ParticipantPermissionPatch } from "@/lib/schemas";
 import type {
@@ -243,6 +244,24 @@ export function planContactAction(prev: ContactView, action: ContactAction, ctx:
       };
     case "note":
       return { ok: true, patch: {}, log: { direction: "internal", kind: "other", summary: action.text } };
+    case "card-confirm": {
+      // 카드뉴스 확답(2026-12-22): 게시 전 공유 + 사진 범위 + 글 + 계정 표기. 켜기만 한다(끄는 일은 없다).
+      // 바뀔 게 없어도 기록은 남긴다(누가 언제 확답했는지). 자동 잇기는 patch가 비면 저장하지 않는다.
+      const add = [...photoTokens(action.photo, prev.allowedUse), "text", "tag"].filter((t) => !prev.allowedUse.includes(t));
+      const patch: BrandContactPatch = {};
+      if (add.length) patch.allowedUse = [...prev.allowedUse, ...add];
+      if (!prev.checklist["preview-shared"]) patch.checklist = { "preview-shared": true };
+      const parts = [
+        ...(patch.checklist ? ["게시 전 공유 켬"] : []),
+        ...(add.length ? [`허락 범위 더함: ${add.map((t) => ALLOWED_USE_LABEL[t] ?? t).join(", ")}`] : []),
+      ];
+      const basis = action.basis ? `(근거 ${CARD_NEWS_CONFIRM_BASIS_LABEL[action.basis]})` : "";
+      return {
+        ok: true,
+        patch,
+        log: { direction: "internal", kind: "permission", summary: [`카드 확답${basis}`, ...parts].join(". ") },
+      };
+    }
     case "set-sources": {
       const patch: BrandContactPatch = {};
       const parts: string[] = [];

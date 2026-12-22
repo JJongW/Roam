@@ -19,6 +19,7 @@
     "owl": "ROAM_WORKER=1 vite-node -c worker/vite.config.ts worker/owl.ts --",
     "penguin": "ROAM_WORKER=1 vite-node -c worker/vite.config.ts worker/penguin.ts --",
     "voc": "ROAM_WORKER=1 vite-node -c worker/vite.config.ts worker/voc.ts --",
+    "card-news:autolink": "ROAM_WORKER=1 vite-node -c worker/vite.config.ts worker/card-news-autolink.ts --",
     "autotag": "vite-node -c worker/vite.config.ts worker/autotag.ts --",
     "article:dry-run": "vite-node -c worker/vite.config.ts scripts/article-dry-run.ts --",
     "smoke:prod": "node scripts/smoke-prod.mjs",

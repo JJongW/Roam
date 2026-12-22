@@ -121,6 +121,14 @@ describe("결론 한 줄", () => {
     expect(verdict(all, preview()).state).toBe("ok");
   });
 
+  it("Ted 확인 필요는 따로 세어 막고, 근거와 상관없이 확답이면 통과한다(2026-12-22)", () => {
+    const e = ep({ brands: [{ ...brand("p1", "두와", "needs_ted", 2) }, { ...brand("p2", "소록", "confirmed", 3), confirmBasis: "read_no_reply" }] });
+    expect(verdict(e, preview()).line).toBe("막혔어요. Ted 확인 필요 1곳(두와)");
+    expect(brandChips(e, preview().gateResult).chips[0]).toMatchObject({ confirmLabel: "Ted 확인 필요", blocked: true, reason: "처음 보는 답이라 Ted 확인이 필요해요" });
+    const ok = ep({ brands: [{ ...brand("p1", "두와", "confirmed", 2), confirmBasis: "ted_decision" }, { ...brand("p2", "소록", "confirmed", 3), confirmBasis: null }] });
+    expect(verdict(ok, preview()).state).toBe("ok");
+  });
+
   it("승인 API도 확답 없는 편을 막는다", () => {
     expect(approveBlock(ep({ brands: [brand("p1", "두와", "revision")] }), preview())).toBe("확답이 없는 브랜드가 있어요(두와)");
   });

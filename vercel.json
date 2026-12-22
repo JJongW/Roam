@@ -32,6 +32,10 @@
     {
       "path": "/api/cron/voc-cleanup",
       "schedule": "45 18 * * *"
+    },
+    {
+      "path": "/api/cron/card-news-autolink",
+      "schedule": "30 14 * * *"
     }
   ]
 }

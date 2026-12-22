@@ -70,6 +70,8 @@ export const CONTACT_CHECKLIST = [
   { key: "text-uploaded", label: "글 내용 업로드 완료" },
   { key: "preview-shared", label: "게시 전 공유" },
   { key: "thanks-sent", label: "감사 답장 완료" },
+  // 2026-12-22: 카드뉴스가 올라간 뒤 게시 알림(Roam-design reply-library 규칙 11)을 보냈나. 편마다 보낸 곳은 카드뉴스 화면에 남는다.
+  { key: "post-notified", label: "게시 알림 보냄" },
 ] as const;
 export type ContactChecklistKey = (typeof CONTACT_CHECKLIST)[number]["key"];
 export const CONTACT_CHECKLIST_KEYS = CONTACT_CHECKLIST.map((c) => c.key) as [
@@ -87,6 +89,34 @@ export const ALLOWED_USE_LABEL: Record<string, string> = {
   "no-price": "가격 비공개",
   preview: "게시 전 확인 원함",
 };
+
+/**
+ * 카드뉴스 확답과 같이 켤 사진 허락 범위(2026-12-22). keep은 이미 있는 사진 범위를 두고, 사진 범위가 하나도 없을 때만
+ * 보내 준 사진을 더한다(자동 잇기가 쓴다. 사람이 고를 때는 셋 중 하나를 고른다).
+ */
+export const PHOTO_SCOPES = ["sent-photo", "account-photo", "both"] as const;
+export type PhotoScope = (typeof PHOTO_SCOPES)[number] | "keep";
+export const PHOTO_SCOPE_LABEL: Record<PhotoScope, string> = {
+  "sent-photo": "보내 준 사진만",
+  "account-photo": "계정 사진 사용",
+  both: "보내 준 사진과 계정 사진",
+  keep: "있는 사진 범위 그대로",
+};
+const PHOTO_TOKENS = ["sent-photo", "account-photo"];
+
+/** 고른 사진 범위 → 더할 허락 범위 토큰. keep은 사진 토큰이 이미 있으면 빈 목록. 끄는 일은 없다. */
+export function photoTokens(scope: PhotoScope, current: readonly string[]): string[] {
+  if (scope === "both") return [...PHOTO_TOKENS];
+  if (scope === "keep") return current.some((t) => PHOTO_TOKENS.includes(t)) ? [] : ["sent-photo"];
+  return [scope];
+}
+
+/** 지금 허락 범위에서 고르기 기본값. 둘 다 있으면 both, 하나면 그것, 없으면 보내 준 사진. */
+export function currentPhotoScope(allowedUse: readonly string[]): Exclude<PhotoScope, "keep"> {
+  const sent = allowedUse.includes("sent-photo");
+  const account = allowedUse.includes("account-photo");
+  return sent && account ? "both" : account ? "account-photo" : "sent-photo";
+}
 
 /** 진행 현황 요약에서 "보냄"으로 셀 상태(연락을 한 번이라도 한 것). */
 const SENT: ReadonlySet<BrandContactStatus> = new Set([

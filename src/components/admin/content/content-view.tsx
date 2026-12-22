@@ -243,6 +243,7 @@ export function PerfTable({
   numbers,
   readError,
   linkSlot,
+  notifySlot,
 }: {
   rows: PerfRow[];
   numbers: Map<string, PerfNumbers>;
@@ -252,6 +253,8 @@ export function PerfTable({
    * 잘못 이은 편은 고칠 곳이 없었다(2026-12-14).
    */
   linkSlot?: (row: PerfRow) => React.ReactNode;
+  /** 게시 알림 칸(2026-12-22): 알림 보낼 곳과 보낸 곳. 보내는 일은 하지 않고 보낸 사람이 남긴다. */
+  notifySlot?: (row: PerfRow) => React.ReactNode;
 }) {
   return (
     <section aria-label="게시된 회차 성과" className="grid gap-2.5">
@@ -319,6 +322,7 @@ export function PerfTable({
                         <div className="mt-2 w-80">{linkSlot(r)}</div>
                       </details>
                     )}
+                    {notifySlot?.(r)}
                   </td>
                 </tr>
               ))}

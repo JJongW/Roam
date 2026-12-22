@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { boardStatusMap, rowsFromStates } from "./board-load";
 import { emptyView } from "./contact-actions";
+import { filterRows, needsPhotoResearch } from "./board";
 import type { ContactSubject, SubjectState } from "./outreach-store";
 import type { ExhibitorGraph, ProfileField } from "@/lib/types";
 
@@ -47,5 +48,23 @@ describe("브랜드 목록과 상세의 연락 상태(연락 보드와 같은 �
       pt_booth: "not-sent",
       pt_sent: "sent",
     });
+  });
+});
+
+describe("서비스 사진 수(2026-12-22)", () => {
+  it("사람이 확인한 브랜드 사진 + 대표 부스 사진(같은 주소 한 번), 부스 사진 칸을 안 받았으면 모름", () => {
+    const photos = {
+      id: "ex:ex_booth:photos", exhibitorId: "ex_booth", participantId: null, field: "photos",
+      value: [{ path: "brand/a.jpg" }, { path: "shared.jpg" }], sources: [], status: "reviewed",
+    } as unknown as ProfileField;
+    const collected = { ...photos, id: "ex:ex_ig:photos", exhibitorId: "ex_ig", status: "collected" } as unknown as ProfileField;
+    const run = (booths: { id: string; name: string; images?: string[] }[]) =>
+      rowsFromStates({ subjects, states: new Map(), graph, fields: [photos, collected], today: T, booths }).rows;
+    const rows = run([{ id: "b1", name: "부스", images: ["shared.jpg", "booth.jpg"] }]);
+    const by = Object.fromEntries(rows.map((r) => [r.ref.participantId, r.servicePhotos]));
+    expect(by).toMatchObject({ pt_booth: 3, pt_ig: 0, pt_none: 0 });
+    expect(needsPhotoResearch(rows.find((r) => r.ref.participantId === "pt_ig")!)).toBe(true);
+    expect(run([{ id: "b1", name: "부스" }]).find((r) => r.ref.participantId === "pt_booth")!.servicePhotos).toBeNull();
+    expect(filterRows(rows, { photoResearch: true }).map((r) => r.ref.participantId)).not.toContain("pt_booth");
   });
 });

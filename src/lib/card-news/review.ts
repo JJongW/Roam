@@ -80,7 +80,9 @@ export function brandChips(
     const confirmed = b.confirm === null || b.confirm === "confirmed";
     const gateBad = state !== "pass" && state !== "no-record";
     const reason = !confirmed
-      ? `확답이 없어요(${CARD_NEWS_CONFIRM_LABEL[b.confirm!]})`
+      ? b.confirm === "needs_ted"
+        ? "처음 보는 답이라 Ted 확인이 필요해요"
+        : `확답이 없어요(${CARD_NEWS_CONFIRM_LABEL[b.confirm!]})`
       : state === "not-in-gate"
         ? "허락 문 브랜드 파일에 없어요. publish-brands.json에 넣고 --preview를 다시 돌려 주세요"
         : mine.length
@@ -128,7 +130,10 @@ export function episodeVerdict(input: {
   const { ep, preview, chips, others, approved, signError } = input;
   if (isPostedEpisode(ep)) return { state: "posted", line: "올린 편이에요" };
   const reasons: string[] = [];
-  const unconfirmed = chips.filter((c) => !c.confirmed).map((c) => c.name);
+  // Ted 확인 필요(0111)는 확답이 아니라 막힌다. 할 일이 달라(브랜드 답 기다리기와 Ted가 정하기) 따로 센다.
+  const needsTed = chips.filter((c) => c.confirm === "needs_ted").map((c) => c.name);
+  const unconfirmed = chips.filter((c) => !c.confirmed && c.confirm !== "needs_ted").map((c) => c.name);
+  if (needsTed.length) reasons.push(`Ted 확인 필요 ${needsTed.length}곳(${needsTed.join(", ")})`);
   if (unconfirmed.length) reasons.push(`확답 없음 ${unconfirmed.length}곳(${unconfirmed.join(", ")})`);
   const gateBad = chips.filter((c) => c.confirmed && c.gate !== "pass" && c.gate !== "no-record");
   if (gateBad.length) {
