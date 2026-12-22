@@ -107,6 +107,8 @@ framer-motion · zustand · Zod · Supabase(Postgres) · Google Gemini(@google/g
   위치, 메모, 회고 글은 속성에서 지운다(`lib/analytics/app-events.ts`). 설계 `docs/decisions/2026-11-17_ios-기반-api.md`.
 - **슬랙 봇 다섯(새 워크스페이스, 2026-12-02)**: 봇 이름과 env 이름은 `src/lib/slack/bots.ts`, 보내기는 `src/lib/slack/client.ts`(맥 launchd에서만). 버튼 주소는 `/api/slack/interactions` 하나이고 서명 비밀값으로 앱을 가른다.
   봇 문장은 틀에 사실만 채운다(LLM 금지). 점검비버 `npm run beaver -- --dry-run`. 세부: `docs/decisions/2026-12-02_슬랙-봇-다섯과-점검비버.md`.
+  - 공통 기반(0112, 12-22): 같은 대상은 `lib/slack/publish.ts` upsert로 원래 메시지를 고친다(`slack_message`). 보낸 것과 실패는 `slack_log`, 실패는 #어드민에 묶어 알린다. 슬랙 보내기가 먼저고 기록 실패는 보내기를 막지 않는다.
+    멘션은 `lib/slack/mentions.ts` 한 곳. 날짜별 리포트는 `report_snapshot`(덮지 않음) → `/reports/<봇>/<날짜>`(→ `/admin/reports`). Aside 글 = Ted 계정 글 중 `[Aside]`로 시작하는 것. `docs/decisions/2026-12-22_슬랙-봇-공통-기반.md`.
   - 우편펭귄: 예외로 Vercel에서 돈다(`/api/slack/events`). 명령은 `lib/penguin/commands.ts`(결정적), 명령 밖 말은 의도 JSON으로 읽는다(`lib/penguin/{intent,chat}.ts`). 번호는 코드가 목록에 맞추고(없으면 되묻기), 자연어로 읽은 상태 바꾸기는 [네] [아니요] 확인 뒤에만 실행한다.
     초안은 **API 키가 아니라 Ted 맥의 `claude -p`(구독)**다(`job` 표 → `worker/penguin.ts`). `claude` 플래그(도구 0, MCP 0, 빈 임시 폴더, stdin, 비밀값 없는 env)를 느슨하게 하지 않는다 — 브랜드가 보낸 글이 프롬프트에 들어간다.
     펭귄이 브랜드에 보내는 길은 없다(보내기는 Aside). 세부: `docs/decisions/2026-12-02_우편펭귄-대화.md`, Aside 형식 `docs/slack/aside-penguin.md`.

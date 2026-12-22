@@ -12,7 +12,7 @@
  * 분석 문장(2026-12-08 Ted PRD 인터뷰 14): 9시 회차가 끝난 지 14일 안의 행사 가운데 분석이 없는 것을 한 번 쓴다.
  * 숫자는 관리자 지표 화면과 같은 계산(loadFairMetrics), 문장은 맥의 claude -p(우편펭귄과 같은 안전 플래그, API 키 없음).
  * 근거 숫자가 없는 문장은 저장 전에 거르고, 지도 연 사람이 최소 표본보다 적으면 claude를 부르지 않고 "판단 보류"만 남긴다.
- * 이 둘(분석, 바로 알림 기록)만 운영 DB에 쓴다(0094 metric_analysis, metric_alert_sent). 나머지는 읽기만.
+ * 이 둘(분석, 바로 알림 기록)과 하루 스냅샷만 운영 DB에 쓴다(0094 metric_analysis, metric_alert_sent, 0112 report_snapshot). 나머지는 읽기만.
  *
  * 읽기만 한다: analytics_event(type app), app_user(id, provider, created_at), exhibition, booth 이름,
  * 인스타 성과(0088 ig_account_daily, ig_media_snapshot)와 카드뉴스 편(0084, 게시물 이름).
@@ -102,7 +102,7 @@ async function main() {
 
   const instagramLine = MOCK ? null : await readInstagramLine(repo, day, fairs);
   const slack = createSlackClient({ bot: "owl", dryRun: DRY });
-  const report = formatDailyReport({
+  const dailyInput = {
     instagramLine,
     day,
     isYesterday: reportDay === kstToday(NOW_MS),
@@ -110,9 +110,11 @@ async function main() {
     accounts,
     fairs,
     missedDays: days.slice(0, -1),
-  });
+  };
+  const report = formatDailyReport(dailyInput);
   await slack.postMessage({ text: report.text });
   log(DRY ? "지표 찍음(dry-run)" : "지표 보냄", { events: events.length, accounts: accounts.length, todo: report.todo });
+  if (!DRY) await saveSnapshot(dailyInput, report);
   if (slot) {
     state = { ...state, lastSlot: slot };
     writeState(state);
@@ -139,6 +141,24 @@ async function main() {
   }
   if (!dateArg) await writeAnalyses(repo, exhibitions, kstToday(NOW_MS));
   if (DRY) log("dry-run — 슬랙과 상태 파일을 고치지 않음");
+}
+
+/**
+ * 날짜별 리포트 스냅샷(0112, /reports/owl/<날짜>, 2026-12-22 Ted 결정 공통 기반). 보낸 숫자와 같은 입력으로 만든다(새 읽기 없음).
+ * 보낸 뒤에 넣고, 실패해도 보고는 끝난 것으로 둔다. 이미 있는 날은 덮지 않는다. 0112 적용 전이면 한 줄 로그만.
+ * 빠진 날은 남기지 않는다. 그날 기준 37일 치를 읽지 않아 새 기기와 다시 온 비율이 보고 날과 다르게 나올 수 있어서다.
+ */
+async function saveSnapshot(input: import("@/lib/owl/format").DailyInput, report: import("@/lib/owl/format").DailyReport) {
+  const { buildOwlSnapshot, OWL_SNAPSHOT_VERSION } = await import("@/lib/owl/snapshot");
+  const { getReportSnapshotStore } = await import("@/lib/reports/snapshot-server");
+  const { isMissingTableError } = await import("@/lib/repositories/errors");
+  try {
+    const saved = await getReportSnapshotStore().insert({ bot: "owl", day: input.day, version: OWL_SNAPSHOT_VERSION, data: buildOwlSnapshot(input, report) });
+    log(saved ? "스냅샷 저장" : "스냅샷이 이미 있어요(덮지 않음)", { day: input.day });
+  } catch (e) {
+    if (isMissingTableError(e)) log("0112 적용 전이라 스냅샷을 남기지 않아요");
+    else log("스냅샷 저장 실패", { day: input.day, error: e instanceof Error ? e.message.split("\n")[0] : String(e) });
+  }
 }
 
 /** 끝난 행사 분석 문장(하루 한 번 회차). 0094 적용 전이면 건너뛴다. */
