@@ -93,6 +93,21 @@ const HANGUL = /[가-힣]/;
 const LATIN = /[a-z]/i;
 /** 한 글자 한글 태그(책, 차, 실, 금) 뒤에 와도 되는 조사. "책임", "금융"에 걸리지 않게 한다. */
 const ONE_CHAR_PARTICLES = "은는이가을를과와의도로에만";
+/**
+ * 두 글자 이상 한글 태그 바로 뒤에 붙어도 되는 조사와 어미. 이것 말고 다른 한글이 이어지면 다른 낱말로 본다
+ * ("사주세요"의 사주, "모자라요"의 모자, "자기소개"의 자기, "반지하"의 반지).
+ * 앞쪽은 막지 않는다. 한국어 합성어는 끝 낱말이 무엇인지 정해서 "봉제인형"의 인형, "수제비누"의 비누는 맞게 걸린다.
+ * 뒤에 붙는 합성어("만화책", "향수병")는 놓친다. 잘못 붙은 태그는 메뉴를 흐리고 사람이 하나씩 지워야 해서, 놓치는 쪽을 고른다.
+ * "고", "며"는 넣지 않는다("사주고", "사주며"는 동사). "만의"도 넣지 않는다("자기만의"는 재료 자기가 아니다).
+ */
+const KO_SUFFIXES = [
+  "에서는", "에서도", "으로는", "으로도", "이에요", "입니다", "이라서", "이라고", "합니다",
+  "에서", "에게", "으로", "까지", "부터", "처럼", "보다", "같은", "하고", "하는", "하며", "하기", "해요",
+  "이나", "이며", "이고", "이자", "이죠", "이랑", "예요", "이다", "라고", "라서", "에는", "에도", "로는", "로도", "과도", "와도",
+  "들이", "들을", "들은", "들의", "들도", "들과", "들로",
+  "은", "는", "이", "가", "을", "를", "과", "와", "의", "도", "로", "에", "만", "나", "랑", "들", "등", "한",
+];
+const KO_AFTER = `(?=$|[^가-힣]|(?:${KO_SUFFIXES.join("|")})(?:$|[^가-힣]))`;
 
 /** 비교용으로 맞춘 글: 소문자, 따옴표 통일, 공백 하나. */
 export function normalizeText(s: string): string {
@@ -112,7 +127,7 @@ interface Term {
   /** 원래 말(근거로 보여 줄 것). */
   raw: string;
   kind: "ko" | "ko1" | "latin";
-  /** ko: 공백 없앤 말, ko1: 한 글자, latin: 소문자. */
+  /** ko: 공백 없앤 말(빠른 거르기용), ko1: 한 글자, latin: 소문자. 실제 맞추기는 re가 낱말 경계로 한다. */
   key: string;
   re?: RegExp;
 }
@@ -145,7 +160,11 @@ export function buildTerms(index: TaxonomyIndex): Term[] {
             key,
             re: new RegExp(`(^|[^가-힣])${escapeRe(key)}(?=$|[^가-힣]|[${ONE_CHAR_PARTICLES}](?:$|[^가-힣]))`),
           });
-        } else out.push({ tagId: target.id, raw: w.raw, kind: "ko", key });
+        } else {
+          // 띄어쓰기는 달라도 된다("종이 제품" = "종이제품"). 끝은 낱말 경계나 조사여야 한다(KO_AFTER).
+          const body = [...key].map(escapeRe).join("\\s*");
+          out.push({ tagId: target.id, raw: w.raw, kind: "ko", key, re: new RegExp(`${body}${KO_AFTER}`) });
+        }
       } else if (LATIN.test(n)) {
         // 영어 원래 이름은 4자 이상만(art, ink 같은 짧은 말이 영어 단어 곳곳에 걸린다). 사람이 넣은 동의어는 2자부터(DIY).
         if (n.length < (w.fromEn ? 4 : 2)) continue;
@@ -169,7 +188,8 @@ export function lexicalHits(text: string, terms: Term[]): LexicalHit[] {
   const best = new Map<string, string>();
   for (const term of terms) {
     let hit = false;
-    if (term.kind === "ko") hit = comp.includes(term.key);
+    // includes는 빠른 거르기다. 낱말 경계는 정규식이 본다("사주세요"에 사주가 걸리지 않게).
+    if (term.kind === "ko") hit = comp.includes(term.key) && term.re!.test(norm);
     else if (term.kind === "ko1") hit = term.re!.test(norm);
     else hit = hasLatin && term.re!.test(norm);
     if (!hit) continue;

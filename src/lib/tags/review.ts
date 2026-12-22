@@ -262,3 +262,39 @@ export function searchTaxonomy(tags: TaxonomyTag[], opts: TaxonomySearchOpts): T
   scored.sort((a, b) => b.score - a.score || a.tag.depth - b.tag.depth || a.tag.id.localeCompare(b.tag.id));
   return scored.slice(0, opts.limit ?? 20).map((s) => s.tag);
 }
+
+/** 붙일 수 있는 태그인지(사람이 직접 더하기). 바꾸기와 같은 이유 문구를 쓴다. */
+export function checkAddable(target: TaxonomyTag | null): { ok: true } | { ok: false; code: "NOT_FOUND" | "CONFLICT"; message: string } {
+  if (!target) return { ok: false, code: "NOT_FOUND", message: "태그 데이터베이스에 없는 태그예요" };
+  if (target.deprecatedBy) return { ok: false, code: "CONFLICT", message: "더 쓰지 않는 태그예요. 대체 태그를 골라 주세요" };
+  if (!target.selectable) return { ok: false, code: "CONFLICT", message: "묶음용 태그라 붙일 수 없어요. 아래 단계 태그를 골라 주세요" };
+  return { ok: true };
+}
+
+/**
+ * 브랜드에 태그를 직접 더할 때 할 일(출전사 단위, brand_tag). 저장소는 이대로 쓰기만 한다.
+ * - 같은 태그 줄이 맞음이면 그대로 둔다(두 번 눌러도 한 줄).
+ * - 안 봤거나 아님이면 그 줄을 맞음으로 바꾼다. 줄을 새로 만들면 (exhibitor_id, tag_id) unique에 걸리고, 자동 태깅이 처음 낸 기록도 잃는다.
+ * - 그 줄을 다른 태그로 바꿔 뒀거나, 다른 줄이 이 태그로 바뀌어 이미 붙어 있으면 막는다(같은 태그가 두 번 붙지 않게).
+ * - 없으면 사람 태그(source=human, 맞음, 근거 없음)로 새로 넣는다.
+ */
+export type AddBrandTagPlan =
+  | { kind: "keep"; row: BrandTag }
+  | { kind: "mark-correct"; row: BrandTag }
+  | { kind: "insert" }
+  | { kind: "error"; code: "NOT_FOUND" | "CONFLICT"; message: string };
+
+export function planAddBrandTag(rows: BrandTag[], target: TaxonomyTag | null): AddBrandTagPlan {
+  const check = checkAddable(target);
+  if (!check.ok) return { kind: "error", code: check.code, message: check.message };
+  const same = rows.find((r) => r.tagId === target!.id);
+  if (same) {
+    if (same.verdict === "correct") return { kind: "keep", row: same };
+    if (same.verdict === "replaced") return { kind: "error", code: "CONFLICT", message: "다른 태그로 바꿔 둔 태그예요. 칩에서 바꾸기를 되돌려 주세요" };
+    return { kind: "mark-correct", row: same };
+  }
+  if (rows.some((r) => r.verdict === "replaced" && r.replacementTagId === target!.id)) {
+    return { kind: "error", code: "CONFLICT", message: "이미 붙어 있는 태그예요" };
+  }
+  return { kind: "insert" };
+}

@@ -154,6 +154,7 @@ import { profileFieldId } from "@/lib/brands/profile";
 import {
   buildReviewQueue,
   checkReplacement,
+  planAddBrandTag,
   collectTagPaths,
   normalizeTagQuery,
   planVerdict,
@@ -3504,6 +3505,62 @@ export class SupabaseRepository implements Repository {
 
   async setAssetTagVerdict(id: string, input: TagVerdictInput, actor: string | null): Promise<TagVerdictResult<AssetTag>> {
     return this.applyTagVerdict("asset_tag", mapAssetTag, id, input, actor);
+  }
+
+  async addBrandTag(exhibitorId: string, tagId: string, actor: string | null): Promise<TagVerdictResult<BrandTag>> {
+    const db = createServiceClient();
+    const ex = await db.from("exhibitor").select("id").eq("id", exhibitorId).maybeSingle();
+    if (ex.error) throw new Error(`브랜드 조회 실패: ${ex.error.message}`);
+    if (!ex.data) return { ok: false, reason: "not-found" };
+    const [target] = await this.getTaxonomyTags([tagId]);
+    const cur = await db.from("brand_tag").select("*").eq("exhibitor_id", exhibitorId);
+    if (cur.error) throw new Error(`브랜드 태그 조회 실패: ${cur.error.message}`);
+    const plan = planAddBrandTag((cur.data ?? []).map((r) => mapBrandTag(r as Row)), target ?? null);
+    if (plan.kind === "error") return { ok: false, reason: "bad-tag", code: plan.code, message: plan.message };
+    if (plan.kind === "keep") return { ok: true, tag: plan.row };
+    if (plan.kind === "mark-correct") return this.setBrandTagVerdict(plan.row.id, { verdict: "correct" }, actor);
+    const at = now();
+    const res = await db
+      .from("brand_tag")
+      .insert({
+        id: uid("btag"),
+        exhibitor_id: exhibitorId,
+        tag_id: target!.id,
+        confidence: null,
+        evidence: [],
+        source: "human",
+        verdict: "correct",
+        replacement_tag_id: null,
+        reviewed_at: at,
+        reviewed_by: actor,
+        taxonomy_version: target!.version,
+        created_at: at,
+        updated_at: at,
+      })
+      .select("*");
+    const row = mapBrandTag((wrote(res, "브랜드 태그 더하기") as Row[])[0]);
+    // 기록도 도메인 쓰기다. 사람이 더한 태그는 자동 태깅이 놓친 것이라 학습(lib/tags/learning/quality.ts)이 읽는다.
+    wrote(
+      await db
+        .from("tag_review_log")
+        .insert(
+          reviewLogRow("brand_tag", {
+            targetId: row.id,
+            exhibitorId,
+            tagId: row.tagId,
+            verdict: "correct",
+            replacementTagId: null,
+            priorVerdict: null,
+            priorSource: null,
+            priorConfidence: null,
+            actor,
+            createdAt: at,
+          }),
+        )
+        .select("id"),
+      "태그 검토 기록",
+    );
+    return { ok: true, tag: row };
   }
 
   async listTagCandidates(opts?: { status?: TagCandidateStatus[]; exhibitionId?: string; limit?: number }): Promise<TagCandidate[]> {
