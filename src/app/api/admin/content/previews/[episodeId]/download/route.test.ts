@@ -96,6 +96,21 @@ describe("GET /api/admin/content/previews/[episodeId]/download", () => {
     expect((await get()).status).toBe(409);
   });
 
+  it("게시 방법이 웹 예약이나 앱에서 직접이면 10장 이하여도 준다(0110)", async () => {
+    h.store = createMemoryApprovalStore({ previews: [preview(10)] });
+    h.episode = { ...h.episode!, slideCount: 10, publishVia: "web_schedule" };
+    await approve();
+    expect((await get()).status).toBe(200);
+    h.episode = { ...h.episode!, publishVia: "ig_publish" };
+    expect((await get()).status).toBe(409);
+  });
+
+  it("장 수 기록이 미리보기와 달라지면 승인이 풀려 내려받지 않는다", async () => {
+    await approve();
+    h.episode = { ...h.episode!, slideCount: 17 };
+    expect((await get()).status).toBe(409);
+  });
+
   it("버킷이 없어 서명에 실패해도 500이 아니라 이유를 준다", async () => {
     h.store = createMemoryApprovalStore({ previews: [preview(16)], signError: "Bucket not found" });
     await approve();

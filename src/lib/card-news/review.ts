@@ -5,7 +5,7 @@
 // 들어간다(2026-12-16, lib/card-news/admin-edits.ts). 판정은 늘 지금 DB 값으로 하므로 고친 뒤 새로 읽으면 결론 줄도 바뀐다.
 import type { CardNewsConfirm, CardNewsEpisode } from "@/lib/types";
 import { CARD_NEWS_CONFIRM_LABEL } from "./model";
-import { approveBlock, isPostedEpisode, type CardNewsPreview, type PreviewGateResult } from "./approval";
+import { approveBlock, approvedLine, isPostedEpisode, type CardNewsPreview, type PreviewGateResult } from "./approval";
 
 /** 브랜드 한 곳의 허락 문 결과. */
 export type GateState = "pass" | "empty-scope" | "no-permission" | "blocked" | "not-in-gate" | "no-record";
@@ -80,7 +80,9 @@ export function brandChips(
     const confirmed = b.confirm === null || b.confirm === "confirmed";
     const gateBad = state !== "pass" && state !== "no-record";
     const reason = !confirmed
-      ? `확답이 없어요(${CARD_NEWS_CONFIRM_LABEL[b.confirm!]})`
+      ? b.confirm === "needs_ted"
+        ? "처음 보는 답이라 Ted 확인이 필요해요"
+        : `확답이 없어요(${CARD_NEWS_CONFIRM_LABEL[b.confirm!]})`
       : state === "not-in-gate"
         ? "허락 문 브랜드 파일에 없어요. publish-brands.json에 넣고 --preview를 다시 돌려 주세요"
         : mine.length
@@ -128,7 +130,10 @@ export function episodeVerdict(input: {
   const { ep, preview, chips, others, approved, signError } = input;
   if (isPostedEpisode(ep)) return { state: "posted", line: "올린 편이에요" };
   const reasons: string[] = [];
-  const unconfirmed = chips.filter((c) => !c.confirmed).map((c) => c.name);
+  // Ted 확인 필요(0111)는 확답이 아니라 막힌다. 할 일이 달라(브랜드 답 기다리기와 Ted가 정하기) 따로 센다.
+  const needsTed = chips.filter((c) => c.confirm === "needs_ted").map((c) => c.name);
+  const unconfirmed = chips.filter((c) => !c.confirmed && c.confirm !== "needs_ted").map((c) => c.name);
+  if (needsTed.length) reasons.push(`Ted 확인 필요 ${needsTed.length}곳(${needsTed.join(", ")})`);
   if (unconfirmed.length) reasons.push(`확답 없음 ${unconfirmed.length}곳(${unconfirmed.join(", ")})`);
   const gateBad = chips.filter((c) => c.confirmed && c.gate !== "pass" && c.gate !== "no-record");
   if (gateBad.length) {
@@ -142,7 +147,8 @@ export function episodeVerdict(input: {
   if (block && !(reasons.length && (block.startsWith("허락 문에 걸린") || block.startsWith("확답이 없는")))) reasons.push(block);
   if (signError) reasons.push(signError);
   if (reasons.length) return { state: "blocked", line: `막혔어요. ${reasons.join(", ")}` };
-  if (approved) return { state: "approved", line: "승인했어요. 정한 시각에 ig:publish가 올려요" };
+  // 승인은 게시 허락이고 저절로 올리는 길은 없다(2026-12-22). 올리는 길은 게시 방법을 따른다.
+  if (approved) return { state: "approved", line: approvedLine(ep.publishVia) };
   return { state: "ok", line: "올려도 돼요. 장과 캡션을 보고 승인해 주세요" };
 }
 

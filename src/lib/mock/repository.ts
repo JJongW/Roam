@@ -2126,9 +2126,10 @@ export class MockRepository implements Repository {
     const names = new Map(st.exhibitorGraph.participants.map((p) => [p.id, p.displayName]));
     const brands = st.cardNewsBrands
       .filter((b) => b.episodeId === e.id)
-      .map((b) => ({ ...b, name: names.get(b.participantId) ?? "" }))
+      // mock은 늘 0111이 적용된 모양이다(예전 가짜 줄엔 칸이 없어 빈 값으로 채운다).
+      .map((b) => ({ confirmBasis: null, notifiedAt: null, notifiedVia: null, ...b, name: names.get(b.participantId) ?? "" }))
       .sort(compareCardNewsBrands);
-    return structuredClone({ ...e, brands });
+    return structuredClone({ postNotifySkip: false, ...e, brands });
   }
 
   async recordBotHeartbeat(row: NewBotHeartbeat): Promise<void> {
@@ -2205,6 +2206,9 @@ export class MockRepository implements Repository {
         mediaId: null,
         exportDir: null,
         note: null,
+        publishVia: null,
+        slidesSeen: null,
+        postNotifySkip: false,
         createdAt: at,
         updatedAt: at,
       };
@@ -2235,14 +2239,34 @@ export class MockRepository implements Repository {
     if (!p) throw new Error(`카드뉴스 브랜드 저장 실패: 출전 ${participantId}가 없어요`);
     let b = st.cardNewsBrands.find((x) => x.episodeId === episodeId && x.participantId === participantId);
     if (!b) {
-      b = { episodeId, participantId, slideNo: null, confirm: "not_sent", note: null, updatedAt: now() };
+      b = { episodeId, participantId, slideNo: null, confirm: "not_sent", confirmBasis: null, notifiedAt: null, notifiedVia: null, note: null, updatedAt: now() };
       st.cardNewsBrands.push(b);
     }
     if (patch.slideNo !== undefined) b.slideNo = patch.slideNo;
     if (patch.confirm !== undefined) b.confirm = patch.confirm;
+    if (patch.confirmBasis !== undefined) b.confirmBasis = patch.confirmBasis;
+    if (patch.notifiedAt !== undefined) b.notifiedAt = patch.notifiedAt;
+    if (patch.notifiedVia !== undefined) b.notifiedVia = patch.notifiedVia;
     if (patch.note !== undefined) b.note = patch.note;
     b.updatedAt = now();
-    return structuredClone({ ...b, name: p.displayName });
+    return structuredClone({ confirmBasis: null, notifiedAt: null, notifiedVia: null, ...b, name: p.displayName });
+  }
+
+  async deleteCardNewsEpisode(id: string): Promise<boolean> {
+    const st = this.cardNewsStore();
+    const i = st.cardNewsEpisodes.findIndex((x) => x.id === id);
+    if (i < 0) return false;
+    st.cardNewsEpisodes.splice(i, 1);
+    // DB FK on delete cascade와 같게 브랜드 줄도 지운다.
+    st.cardNewsBrands = st.cardNewsBrands.filter((b) => b.episodeId !== id);
+    return true;
+  }
+
+  async deleteCardNewsEpisodeBrand(episodeId: string, participantId: string): Promise<boolean> {
+    const st = this.cardNewsStore();
+    const before = st.cardNewsBrands.length;
+    st.cardNewsBrands = st.cardNewsBrands.filter((b) => !(b.episodeId === episodeId && b.participantId === participantId));
+    return st.cardNewsBrands.length < before;
   }
 
   async recordChanges(entries: ChangeEntry[]): Promise<void> {
@@ -3900,4 +3924,7 @@ function applyCardNewsPatch(e: Omit<CardNewsEpisode, "brands">, patch: CardNewsE
   if (patch.mediaId !== undefined) e.mediaId = patch.mediaId;
   if (patch.exportDir !== undefined) e.exportDir = patch.exportDir;
   if (patch.note !== undefined) e.note = patch.note;
+  if (patch.publishVia !== undefined) e.publishVia = patch.publishVia;
+  if (patch.slidesSeen !== undefined) e.slidesSeen = patch.slidesSeen;
+  if (patch.postNotifySkip !== undefined) e.postNotifySkip = patch.postNotifySkip;
 }

@@ -4,10 +4,14 @@ import {
   approvalIsCurrent,
   approveBlock,
   approvedForPublish,
+  approvedLine,
+  approveHint,
   compareWithApproved,
   gateSummary,
   isPostedEpisode,
+  previewOutdated,
   publishRoute,
+  publishViaBlock,
   staleReason,
   type CardNewsPreview,
 } from "./approval";
@@ -194,7 +198,8 @@ describe("성과 줄", () => {
 });
 
 describe("게시 승인", () => {
-  const ready = ep({ status: "scheduled", plannedAt: "2026-12-08T10:00:00Z" });
+  // 장 수 기록은 미리보기(3장)와 같게 둔다. 다르면 미리보기가 옛 판이다(아래 A4 시험).
+  const ready = ep({ status: "scheduled", plannedAt: "2026-12-08T10:00:00Z", slideCount: 3 });
   it("미리보기와 캡션을 다 봐야 막힘이 풀린다", () => {
     expect(approveBlock(ready, null)).toContain("미리보기와 캡션 기록이 없어요");
     expect(approveBlock(ready, preview)).toBeNull();
@@ -254,6 +259,44 @@ describe("게시 승인", () => {
     expect(compareWithApproved(ok, ok)).toEqual([]);
     expect(compareWithApproved({ ...ok, slideSha256: ["a", "z"] }, ok)).toEqual(["승인한 장과 다른 장이 있어요(2장)"]);
     expect(compareWithApproved({ slideSha256: ["a"], captionSha256: "y" }, ok)).toEqual(["장 수가 달라요(승인 2장, 지금 폴더 1장)", "캡션이 승인한 캡션과 달라요"]);
+  });
+  it("장 수 기록이 미리보기와 다르면 미리보기가 옛 판이라 승인을 막고 지난 승인도 풀린다(2026-12-22 A4)", () => {
+    const nine = { ...ready, slideCount: 9 };
+    expect(previewOutdated(nine, preview)).toBe("count");
+    expect(approveBlock(nine, preview, { slides: 3, caption: true })).toBe(
+      "미리보기가 옛 판이에요. 장 수 기록은 9장인데 미리보기는 3장이에요. ig:publish --preview로 다시 만들어 주세요",
+    );
+    expect(staleReason(approval, nine, preview)).toBe("count");
+    expect(approvalIsCurrent(approval, nine, preview)).toBe(false);
+    expect(approvedForPublish(nine, preview, approval)).toMatchObject({ ok: false, reason: expect.stringContaining("장 수가 바뀌어") });
+    // 장 수 기록이 없으면 따지지 않는다
+    expect(previewOutdated({ ...ready, slideCount: null }, preview)).toBeNull();
+  });
+  it("미리보기 뒤에 ig:publish가 읽은 폴더 장이 미리보기와 다르면 옛 판이다. 미리보기보다 먼저 읽은 기록은 보지 않는다", () => {
+    const withBundle = { ...preview, bundleSha256: "b".repeat(64) };
+    const after = { sha256: "d".repeat(64), count: 4, at: "2026-12-08T05:00:00Z" };
+    expect(previewOutdated({ ...ready, slidesSeen: after }, withBundle)).toBe("slides");
+    expect(previewOutdated({ ...ready, slidesSeen: { ...after, at: "2026-12-07T00:00:00Z" } }, withBundle)).toBeNull();
+    expect(previewOutdated({ ...ready, slidesSeen: { ...after, sha256: "b".repeat(64) } }, withBundle)).toBeNull();
+    expect(approveBlock({ ...ready, slidesSeen: after }, withBundle)).toContain("폴더는 4장인데 미리보기는 3장이에요");
+  });
+  it("승인은 장 묶음 지문에 묶인다. 승인한 묶음과 미리보기 묶음이 다르면 풀린다(예전 승인 줄은 따지지 않는다)", () => {
+    const withBundle = { ...preview, bundleSha256: "b".repeat(64) };
+    expect(staleReason({ ...approval, slidesBundleSha256: "b".repeat(64) }, ready, withBundle)).toBeNull();
+    expect(staleReason({ ...approval, slidesBundleSha256: "e".repeat(64) }, ready, withBundle)).toBe("preview");
+    expect(staleReason({ ...approval, slidesBundleSha256: null }, ready, withBundle)).toBeNull();
+  });
+  it("게시 방법: 웹 예약과 앱에서 직접은 ig:publish가 받지 않고, 승인 문구는 게시 허락으로 말한다", () => {
+    expect(publishViaBlock("web_schedule")).toContain("인스타 웹 예약");
+    expect(publishViaBlock("app_manual")).toContain("인스타 앱에서 직접");
+    expect(publishViaBlock("ig_publish")).toBeNull();
+    expect(publishViaBlock(null)).toBeNull();
+    for (const v of ["web_schedule", "ig_publish", "app_manual", null] as const) {
+      expect(approveHint(v)).toContain("올려도 된다는 허락");
+      expect(approveHint(v)).not.toContain("기록만");
+      expect(approvedLine(v)).toMatch(/^승인했어요/);
+    }
+    expect(approveHint("ig_publish")).toContain("저절로 올라가지는 않아요");
   });
   it("단계: 기록이 없는 칸은 기록 없음, 승인 전이면 여기서 기록", () => {
     const steps = episodeSteps(ready, false, null);

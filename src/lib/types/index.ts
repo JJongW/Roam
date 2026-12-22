@@ -1492,8 +1492,26 @@ export interface OpsFairPlanPatch {
 // 인스타 카드뉴스 편(0084). 설계 docs/decisions/2026-12-03_카드뉴스-편-관리.md
 export const CARD_NEWS_STATUSES = ["planning", "making", "brand_review", "ready", "scheduled", "posted", "held"] as const;
 export type CardNewsStatus = (typeof CARD_NEWS_STATUSES)[number];
-export const CARD_NEWS_CONFIRMS = ["not_sent", "sent", "confirmed", "revision", "waiting_photo"] as const;
+/** needs_ted(0111): 처음 보는 답이라 Ted가 확답인지 정해야 한다. 확답이 아니라 승인과 허락 문 판정에서 막힌다. */
+export const CARD_NEWS_CONFIRMS = ["not_sent", "sent", "confirmed", "revision", "waiting_photo", "needs_ted"] as const;
 export type CardNewsConfirm = (typeof CARD_NEWS_CONFIRMS)[number];
+/** 확답의 근거(0111, 2026-12-22 Ted 결정). brand_reply: 최종본에 "이상 없음"으로 읽히는 답, read_no_reply: 최종본을 읽고 답 없음, ted_decision: Ted가 정함. */
+export const CARD_NEWS_CONFIRM_BASES = ["brand_reply", "read_no_reply", "ted_decision"] as const;
+export type CardNewsConfirmBasis = (typeof CARD_NEWS_CONFIRM_BASES)[number];
+/** 게시 알림을 보낸 곳(0111). */
+export const CARD_NEWS_NOTIFY_VIA = ["dm", "email"] as const;
+export type CardNewsNotifyVia = (typeof CARD_NEWS_NOTIFY_VIA)[number];
+/** 편을 어떻게 올리나(0110). web_schedule: 인스타 웹 콘텐츠 예약, ig_publish: npm run ig:publish, app_manual: 인스타 앱에서 직접. */
+export const CARD_NEWS_PUBLISH_VIA = ["web_schedule", "ig_publish", "app_manual"] as const;
+export type CardNewsPublishVia = (typeof CARD_NEWS_PUBLISH_VIA)[number];
+
+/** ig:publish가 마지막으로 읽은 내보내기 폴더의 장(0110). 미리보기와 다르면 미리보기가 옛 판이다. */
+export interface CardNewsSlidesSeen {
+  /** 장마다 sha256을 줄바꿈으로 이어 다시 잰 sha256(lib/card-news/bundle.ts). */
+  sha256: string;
+  count: number;
+  at: string;
+}
 
 /** 편에 나오는 브랜드(출전) 하나와 확인 상태. */
 export interface CardNewsEpisodeBrand {
@@ -1503,6 +1521,11 @@ export interface CardNewsEpisodeBrand {
   name: string;
   slideNo: number | null;
   confirm: CardNewsConfirm;
+  /** 확답의 근거(0111). 확답이 아니거나 근거를 안 남긴 줄은 null, 0111 적용 전이면 없다. */
+  confirmBasis?: CardNewsConfirmBasis | null;
+  /** 게시 알림을 보낸 시각(0111). 안 보냈으면 null, 0111 적용 전이면 없다. */
+  notifiedAt?: string | null;
+  notifiedVia?: CardNewsNotifyVia | null;
   note: string | null;
   updatedAt: string;
 }
@@ -1523,6 +1546,12 @@ export interface CardNewsEpisode {
   mediaId: string | null;
   exportDir: string | null;
   note: string | null;
+  /** 게시 방법(0110). 정하지 않았으면 null, 0110 적용 전이면 없다. */
+  publishVia?: CardNewsPublishVia | null;
+  /** ig:publish가 마지막으로 읽은 폴더의 장(0110). 기록이 없으면 null, 0110 적용 전이면 없다. */
+  slidesSeen?: CardNewsSlidesSeen | null;
+  /** 게시 알림을 보내지 않는 편(0111, 브랜드 태그 없는 행사 안내편). 0111 적용 전이면 없다. */
+  postNotifySkip?: boolean;
   /** 번호 순이 아니라 slideNo(없으면 뒤), 이름 순. */
   brands: CardNewsEpisodeBrand[];
   createdAt: string;
@@ -1576,11 +1605,17 @@ export interface CardNewsEpisodePatch {
   mediaId?: string | null;
   exportDir?: string | null;
   note?: string | null;
+  publishVia?: CardNewsPublishVia | null;
+  slidesSeen?: CardNewsSlidesSeen | null;
+  postNotifySkip?: boolean;
 }
 
 export interface CardNewsBrandPatch {
   slideNo?: number | null;
   confirm?: CardNewsConfirm;
+  confirmBasis?: CardNewsConfirmBasis | null;
+  notifiedAt?: string | null;
+  notifiedVia?: CardNewsNotifyVia | null;
   note?: string | null;
 }
 

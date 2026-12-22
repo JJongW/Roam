@@ -5,6 +5,7 @@ import "server-only";
 import { hasSupabase } from "@/lib/env";
 import { createServiceClient } from "@/lib/supabase/server";
 import { devFixtureBase } from "./dev-fixture-base";
+import { slidesBundleSha256 } from "./bundle";
 import { PREVIEW_BUCKET, thumbPathOf, type CardNewsApproval, type CardNewsPreview, type PreviewGateResult } from "./approval";
 
 export interface CardNewsApprovalStore {
@@ -32,6 +33,26 @@ export interface CardNewsApprovalStore {
    * 같은 경로는 한동안 같은 주소를 돌려줘 브라우저 캐시가 맞게 한다(Supabase egress 한도, 2026-12-13). 원본 서명에 실패하면 던진다.
    */
   signPreview(paths: string[]): Promise<{ thumb: string; full: string }[]>;
+  /** 편의 승인 줄 수(편 지우기 전에 같이 지워질 수를 보여 준다). */
+  countApprovals(episodeId: string): Promise<number>;
+  /**
+   * 비공개 버킷의 미리보기 파일을 지운다(편 지우기). 장 경로마다 같은 폴더의 썸네일과 caption.txt까지. http 주소는 건드리지 않는다.
+   * 실제로 지운 수를 돌려준다. 실패하면 던진다(부르는 쪽이 경고로 바꾼다. 남은 파일은 storage-cleanup이 30일 뒤 치운다).
+   */
+  removePreviewFiles(slidePaths: string[]): Promise<number>;
+}
+
+/** 미리보기 장 경로 → 같이 지울 파일(장, 썸네일, 폴더의 caption.txt). http 주소(예전 공개 주소)는 뺀다. */
+export function previewFilesOf(slidePaths: string[]): string[] {
+  const out = new Set<string>();
+  for (const p of slidePaths) {
+    if (/^https?:/.test(p)) continue;
+    out.add(p);
+    out.add(thumbPathOf(p));
+    const i = p.lastIndexOf("/");
+    out.add(i < 0 ? "caption.txt" : `${p.slice(0, i)}/caption.txt`);
+  }
+  return [...out];
 }
 
 /** 카드뉴스 뷰 서명 주소가 살아 있는 시간(초). 주소를 다시 쓰는 동안(아래) 브라우저 캐시가 맞는다. */
@@ -50,15 +71,18 @@ export function createMemoryApprovalStore(
 ): CardNewsApprovalStore & {
   previews: CardNewsPreview[];
   approvals: CardNewsApproval[];
+  removed: string[];
 } {
   const previews = [...(seed.previews ?? [])];
   const approvals: CardNewsApproval[] = [];
+  const removed: string[] = [];
   let n = 0;
   return {
     previews,
     approvals,
+    removed,
     async listPreviews(ids) {
-      return previews.filter((p) => ids.includes(p.episodeId)).map((p) => ({ ...p, slideUrls: [...p.slideUrls] }));
+      return previews.filter((p) => ids.includes(p.episodeId)).map((p) => withBundle({ ...p, slideUrls: [...p.slideUrls] }));
     },
     async latestApprovals(ids) {
       const out = new Map<string, CardNewsApproval>();
@@ -86,7 +110,20 @@ export function createMemoryApprovalStore(
       const sign = (x: string) => (/^https?:/.test(x) ? x : seed.publicBase ? `${seed.publicBase}/${x}` : `signed:${x}`);
       return paths.map((x) => ({ thumb: sign(thumbPathOf(x)), full: sign(x) }));
     },
+    async countApprovals(id) {
+      return approvals.filter((a) => a.episodeId === id).length;
+    },
+    async removePreviewFiles(paths) {
+      const files = previewFilesOf(paths);
+      removed.push(...files);
+      return files.length;
+    },
   };
+}
+
+/** 장 지문이 있으면 장 묶음 지문을 붙인다. */
+function withBundle(p: CardNewsPreview): CardNewsPreview {
+  return { ...p, bundleSha256: p.slideSha256?.length ? slidesBundleSha256(p.slideSha256) : null };
 }
 
 type PreviewRow = {
@@ -109,9 +146,11 @@ type ApprovalRow = {
   slide_count: number;
   caption_sha256: string;
   preview_prepared_at: string;
+  // 0110. 적용 전이면 없다.
+  slides_bundle_sha256?: string | null;
 };
 
-const fromPreview = (r: PreviewRow): CardNewsPreview => ({
+const fromPreview = (r: PreviewRow): CardNewsPreview => withBundle({
   episodeId: r.episode_id,
   slideUrls: r.slide_urls ?? [],
   caption: r.caption,
@@ -130,6 +169,7 @@ const fromApproval = (r: ApprovalRow): CardNewsApproval => ({
   slideCount: r.slide_count,
   captionSha256: r.caption_sha256,
   previewPreparedAt: r.preview_prepared_at,
+  slidesBundleSha256: r.slides_bundle_sha256 ?? null,
 });
 
 const PAGE = 1000;
@@ -175,18 +215,18 @@ function supabaseStore(): CardNewsApprovalStore {
       return [...out.values()];
     },
     async addApproval(a) {
-      const { data, error } = await db()
-        .from("card_news_approval")
-        .insert({
-          episode_id: a.episodeId,
-          approved_by: a.approvedBy,
-          planned_at: a.plannedAt,
-          slide_count: a.slideCount,
-          caption_sha256: a.captionSha256,
-          preview_prepared_at: a.previewPreparedAt,
-        })
-        .select("*")
-        .single();
+      const base = {
+        episode_id: a.episodeId,
+        approved_by: a.approvedBy,
+        planned_at: a.plannedAt,
+        slide_count: a.slideCount,
+        caption_sha256: a.captionSha256,
+        preview_prepared_at: a.previewPreparedAt,
+      };
+      const insert = (row: Record<string, unknown>) => db().from("card_news_approval").insert(row).select("*").single();
+      let { data, error } = await insert(a.slidesBundleSha256 ? { ...base, slides_bundle_sha256: a.slidesBundleSha256 } : base);
+      // 0110(장 묶음 지문 칸) 적용 전이면 칸 없이 한 번 더 쓴다. 승인은 미리보기 시각(preview_prepared_at)에 그대로 묶여 있다.
+      if (a.slidesBundleSha256 && error && MISSING_COLUMN.has(error.code ?? "")) ({ data, error } = await insert(base));
       if (error?.code === UNIQUE_VIOLATION) {
         // 같은 승인이 이미 있다(동시에 두 번 보냄). 그 줄을 돌려준다.
         const { data: rows, error: readError } = await db()
@@ -262,6 +302,20 @@ function supabaseStore(): CardNewsApprovalStore {
         if (!full) fail("카드 장 주소 만들기", { message: `${p}: 주소가 없어요` });
         return { thumb: fresh(thumbPathOf(p)) ?? full, full };
       });
+    },
+    async countApprovals(id) {
+      // head:true 카운트는 없는 표에도 에러를 내지 않는다(CLAUDE.md). 줄을 읽어 센다(편 하나라 몇 줄뿐이다).
+      const { data, error } = await db().from("card_news_approval").select("id").eq("episode_id", id).limit(1000);
+      if (error) fail("승인 줄 세기", error);
+      return (data ?? []).length;
+    },
+    async removePreviewFiles(paths) {
+      const files = previewFilesOf(paths);
+      if (files.length === 0) return 0;
+      // 없는 파일(썸네일이 없는 예전 미리보기 등)은 응답에서 빠질 뿐 실패가 아니다.
+      const { data, error } = await db().storage.from(PREVIEW_BUCKET).remove(files);
+      if (error) fail("미리보기 파일 지우기", error);
+      return (data ?? []).length;
     },
   };
 }

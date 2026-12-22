@@ -117,8 +117,16 @@ framer-motion · zustand · Zod · Supabase(Postgres) · Google Gemini(@google/g
     **운영 중에 바뀌는 칸(편 상태, 올릴 시각, 올린 게시물, 브랜드 확답)은 그 화면에서 고치고 바로 들어간다.** 고친 칸은 `change_log`(entity `card_news_episode`, `card_news_episode_brand`, source admin)에 남고
     파일 들이기(`card-news`, `card-news:runs`)는 그 칸을 덮지 않는다(`--admin-from-file`만 예외). 칩의 "연락 …"은 `participant_permission` 읽기이고 확답과 합치지 않는다. `lib/card-news/admin-edits.ts`, `docs/decisions/2026-12-16_카드뉴스-확답과-상태-관리자에서.md`.
     새 편과 브랜드 줄은 `data/card-news/<slug>.json`(헤더가 고침), `npm run card-news -- --file <파일>`(드라이런 기본, `--apply`는 Ted만). 파일에 적은 칸만 맞추고 편을 지우지 않는다.
+    **승인은 게시 허락이다(2026-12-22 Ted 결정).** 정한 시각에 저절로 올리는 cron은 없다. 편마다 게시 방법 `publish_via`(0110: web_schedule, ig_publish, app_manual)를 편 카드나 파일 `publishVia`로 정하고,
+    웹 예약과 앱에서 직접 편은 `ig:publish --publish`가 거절한다(중복 게시). 편 지우기는 편 카드 버튼과 `card-news --file <파일> --delete <번호>`(올라간 편 거절, 승인이나 시각 있으면 한 번 더 확인,
+    감사는 change_log `deleted`, 지운 번호는 파일 들이기가 다시 만들지 않음). 브랜드 줄 빼기와 옮기기는 칩의 "줄 고치기"와 파일 `"remove": true`.
+    미리보기가 옛 판이면(장 수 기록이나 ig:publish가 본 폴더 장 묶음 0110 `slides_seen`이 미리보기와 다름) 승인이 저절로 풀리고 승인은 장 묶음 지문에 묶인다. `docs/decisions/2026-12-22_카드뉴스-어드민-지우기-게시방법-장묶음.md`.
     올릴 시각은 편 카드에서 정한다(`plan` 동작). DB에 정한 시각이 있으면 파일 시각은 쓰지 않고 알리기만 한다(덮기는 `--planned-from-file`). 시각을 바꾸면 승인이 풀린다(0086 planned_at). `docs/decisions/2026-12-14_카드뉴스-올릴-시각-관리자에서.md`.
     `ig:publish --episode <slug>:<번호>`는 실제 게시 뒤에만 올림으로 표시한다. `docs/decisions/2026-12-03_카드뉴스-편-관리.md`.
+    올라간 편 자동 잇기: `lib/card-news/autolink.ts`(순수)와 `autolink-server.ts`. 올릴 시각 -30분 ~ +3시간 게시물을 잇고 빈 media id, 빈 올릴 시각을 채우고 연락 보드 업로드 완료, 확답 범위, 감사 답장을 켠다(끄지 않음, source `card-news-autolink`도 파일 들이기가 덮지 않음).
+    Vercel Cron `/api/cron/card-news-autolink`은 Hobby라 하루 한 번(23:30 KST)이고, 10분 간격은 `npm run card-news:autolink -- --apply`를 launchd `kr.roam.card-news-autolink`(설치는 Ted 확인 뒤)로 돈다.
+    확답은 근거(0111 `confirm_basis`: 브랜드 답, 읽고 답 없음, Ted 결정)와 함께 남고 "Ted 확인 필요"(`needs_ted`)는 게시를 막는다. 칩 확답과 보드 "카드 확답"(`card-confirm`)은 서로를 켠다.
+    게시 알림은 이 화면이 보내지 않고 보낸 기록만(편 줄 0111 `notified_at`, 보드 체크 `post-notified`). 보드는 서비스 사진 2장 미만을 "사진 조사 필요"로 거른다. `docs/decisions/2026-12-22_카드뉴스-어드민-자동잇기-게시알림-확답.md`.
     인스타 게시물 잇기: `--publish`는 --episode와 상관없이 `ig_media_snapshot`에 숫자 없는 기본 줄을 남겨 잇기 목록에 바로 뜬다. 목록에 없으면 주소나 media id로 잇는다(수집 표 → Graph `/me/media`). 숫자 없는 줄은 `hasMetrics`가 걸러 24시간, 7일, 마지막 값으로 고르지 않는다. 올린 편의 잇기 고치기는 게시된 회차 성과 줄에. `docs/decisions/2026-12-14_인스타-게시물-잇기-수집-전에도.md`.
     회차 원고에서 편 넣기 `npm run card-news:runs -- --fair <slug>`(`--apply`는 Ted만): DB에 있는 편은 덮지 않는다(빈 칸만, 상태는 앞으로만, 브랜드 줄은 새로 만들기만). 시각 미정 편은 승인 막음. `docs/decisions/2026-12-09_회차-원고에서-편-넣기.md`.
     검사 기록 `card_news_check`(0092)는 `npm run card-news:check -- --episode <slug>:<번호> --step <단계> --exit-code $?`. 덧붙이기 기록만이라 `--apply` 규칙의 예외로 바로 쓴다. `docs/decisions/2026-12-08_회차-검사-기록과-인스타-선-그래프.md`.
@@ -141,7 +149,7 @@ framer-motion · zustand · Zod · Supabase(Postgres) · Google Gemini(@google/g
 - **인스타 카드뉴스 자동 게시**: `npm run ig:publish -- --dir <JPG 폴더> --caption <캡션.txt> (--brands <브랜드.json> | --no-brands) [--check | --publish]`
   — **허락 문**이 필수다(`publish-brands.v1` 파일 또는 `--no-brands`). 허락 기록, 연락 금지, 내려 달라는 요청에 걸리면
   드라이런부터 멈춘다(`src/lib/instagram/permission-gate.ts`). 기본 드라이런, `--check`는 게시 직전까지, `--publish`가 실제 게시(`src/lib/instagram/publish.ts`). `docs/decisions/2026-10-14_instagram-auto-publish.md`.
-  사진 정리 규칙은 `lib/card-news/storage-cleanup.ts` 하나이고 편, 미리보기, 승인 줄은 지우지 않는다. `docs/decisions/2026-12-08_카드뉴스-사진-정리.md`.
+  사진 정리 규칙은 `lib/card-news/storage-cleanup.ts` 하나이고 편, 미리보기, 승인 줄은 지우지 않는다(편 지우기만 그 편 미리보기 파일을 바로 지운다). `docs/decisions/2026-12-08_카드뉴스-사진-정리.md`.
   **승인 미리보기** `--preview --episode <slug>:<번호>`가 있으면 `--publish`는 관리자 승인과 장 지문이 맞아야 한다(다르면 멈춤). 미리보기가 없으면 `REQUIRE_APPROVAL = false`인 동안 경고와 `approval: "none"`을 남기고 올린다(true로 바꾸는 건 Ted 결정).
   `docs/decisions/2026-12-08_관리자-개편-게시-미리보기.md`.
 

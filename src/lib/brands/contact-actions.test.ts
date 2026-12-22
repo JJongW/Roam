@@ -114,3 +114,18 @@ describe("허락 범위, 체크, 계정", () => {
     });
   });
 });
+
+describe("카드 확답(2026-12-22)", () => {
+  it("게시 전 공유, 고른 사진 범위, 글, 계정 표기를 켜고 기록에 근거를 남긴다", () => {
+    const p = ok(planContactAction(view({ allowedUse: ["tag"] }), { type: "card-confirm", photo: "both", basis: "brand_reply" }, { today: T }));
+    expect(p.patch).toEqual({ allowedUse: ["tag", "sent-photo", "account-photo", "text"], checklist: { "preview-shared": true } });
+    expect(p.log.summary).toBe("카드 확답(근거 브랜드 답). 게시 전 공유 켬. 허락 범위 더함: 보내 준 사진만, 계정 사진 사용, 글 사용");
+  });
+  it("keep은 사진 범위가 있으면 더하지 않고, 바뀔 게 없으면 빈 patch로 기록만", () => {
+    const done = view({ allowedUse: ["account-photo", "text", "tag"], checklist: { "preview-shared": "2026-12-20" } });
+    const p = ok(planContactAction(done, { type: "card-confirm", photo: "keep" }, { today: T }));
+    expect(p.patch).toEqual({});
+    expect(p.log.summary).toBe("카드 확답");
+    expect(ok(planContactAction(view(), { type: "card-confirm", photo: "keep" }, { today: T })).patch.allowedUse).toEqual(["sent-photo", "text", "tag"]);
+  });
+});

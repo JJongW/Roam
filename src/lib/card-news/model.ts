@@ -1,5 +1,5 @@
 // 인스타 카드뉴스 편(0084)의 이름표, 순서, 한 줄 요약. 순수 함수만 둔다(어드민 화면, CLI, 저장소가 같이 쓴다).
-import type { CardNewsConfirm, CardNewsEpisode, CardNewsEpisodeBrand, CardNewsStatus } from "@/lib/types";
+import type { CardNewsConfirm, CardNewsConfirmBasis, CardNewsEpisode, CardNewsEpisodeBrand, CardNewsNotifyVia, CardNewsStatus } from "@/lib/types";
 
 export const CARD_NEWS_STATUS_LABEL: Record<CardNewsStatus, string> = {
   planning: "기획",
@@ -17,7 +17,18 @@ export const CARD_NEWS_CONFIRM_LABEL: Record<CardNewsConfirm, string> = {
   confirmed: "확인",
   revision: "수정 요청",
   waiting_photo: "사진 기다림",
+  needs_ted: "Ted 확인 필요",
 };
+
+/** 확답의 근거(0111, 2026-12-22 Ted 결정). 근거와 상관없이 확답이면 통과한다. */
+export const CARD_NEWS_CONFIRM_BASIS_LABEL: Record<CardNewsConfirmBasis, string> = {
+  brand_reply: "브랜드 답",
+  read_no_reply: "읽고 답 없음",
+  ted_decision: "Ted 결정",
+};
+
+/** 게시 알림을 보낸 곳(0111). */
+export const CARD_NEWS_NOTIFY_VIA_LABEL: Record<CardNewsNotifyVia, string> = { dm: "DM", email: "메일" };
 
 /** 브랜드 줄 순서: 장 번호 순(없으면 뒤), 같으면 이름 순. */
 export function compareCardNewsBrands(
