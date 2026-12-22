@@ -7,11 +7,13 @@
 //  - 관리자에서 고친 칸(change_log source=admin, lib/card-news/admin-edits.ts)은 파일이 덮지 않는다. 편 상태, 올린 시각과 주소,
 //    메모, 브랜드 확답처럼 운영 중에 바뀌는 사실은 관리자가 원천이다(2026-12-16). 파일 값이 다르면 DB를 두고 알리기만 한다.
 //    파일로 덮으려면 adminFromFile(--admin-from-file). 관리자가 안 건드린 칸과 새 편, 새 브랜드 줄은 예전처럼 파일이 채운다.
+//  - 지운 편(change_log deleted, 2026-12-22)은 DB에 없어도 파일이 다시 만들지 않는다. 관리자에서 뺀 브랜드 줄(removed)도
+//    다시 넣지 않는다. 다시 만들려면 adminFromFile. 브랜드에 "remove": true를 적으면 그 줄을 뺀다(파일이 지우는 유일한 길).
 //  - participantId 없이 이름만 적힌 브랜드는 그 박람회 출전 표기 이름(flatName)으로 찾는다. 하나로 안 정해지면 쓰지 않고 알린다.
 import { flatName } from "@/lib/exhibitor/identity";
 import type { Repository } from "@/lib/repositories/types";
 import type { CardNewsBrandPatch, CardNewsEpisode, CardNewsEpisodePatch } from "@/lib/types";
-import { brandEntityId, type CardNewsAdminEdits } from "./admin-edits";
+import { REMOVED_FIELD, brandEntityId, type CardNewsAdminEdits } from "./admin-edits";
 import type { CardNewsFile, CardNewsFileBrand, CardNewsFileEpisode } from "./schema";
 
 export interface FieldDiff {
@@ -23,7 +25,8 @@ export interface FieldDiff {
 export interface BrandPlan {
   participantId: string;
   name: string;
-  kind: "create" | "update" | "same";
+  /** remove: 파일에 "remove": true라 이 줄을 뺀다. */
+  kind: "create" | "update" | "same" | "remove";
   diffs: FieldDiff[];
   patch: CardNewsBrandPatch;
   /** 관리자에서 고친 칸이라 파일 값을 쓰지 않은 것. */
@@ -53,6 +56,10 @@ export interface EpisodePlan {
   plannedKept: { db: string; file: string | null } | null;
   /** 관리자에서 고친 칸이라 DB를 둔 칸(올릴 시각 말고). */
   kept: KeptField[];
+  /** 지운 편이라 다시 만들지 않음(DB에 없고 change_log에 지운 기록이 있음). */
+  deletedKept: boolean;
+  /** 관리자에서 뺀 브랜드 줄이라 다시 넣지 않은 것. */
+  removedKept: string[];
 }
 
 export interface CardNewsSyncOptions {
@@ -78,7 +85,7 @@ export interface FairParticipant {
   aliases?: string[];
 }
 
-const EPISODE_FIELDS = ["title", "status", "slideCount", "plannedAt", "plannedTentative", "postedAt", "permalink", "mediaId", "exportDir", "note"] as const;
+const EPISODE_FIELDS = ["title", "status", "slideCount", "plannedAt", "plannedTentative", "postedAt", "permalink", "mediaId", "exportDir", "note", "publishVia"] as const;
 const TIME_FIELDS = new Set<string>(["plannedAt", "postedAt"]);
 
 /** 시각은 같은 순간이면 같다(DB는 +00:00, 파일은 +09:00으로 적는다). */
@@ -102,7 +109,8 @@ export function resolveParticipantByName(
 
 function planBrand(fb: CardNewsFileBrand, pid: string, cur: CardNewsEpisode | undefined, adminFields: Set<string> | undefined): BrandPlan {
   const row = cur?.brands.find((b) => b.participantId === pid);
-  const want: CardNewsBrandPatch = { confirm: fb.confirm };
+  const want: CardNewsBrandPatch = {};
+  if (fb.confirm !== undefined) want.confirm = fb.confirm;
   if (fb.slideNo !== undefined) want.slideNo = fb.slideNo;
   if (fb.note !== undefined) want.note = fb.note;
   if (!row) {
@@ -132,6 +140,24 @@ function planBrand(fb: CardNewsFileBrand, pid: string, cur: CardNewsEpisode | un
 }
 
 function planEpisode(fe: CardNewsFileEpisode, cur: CardNewsEpisode | undefined, participants: FairParticipant[], opts: CardNewsSyncOptions): EpisodePlan {
+  // 지운 편은 다시 만들지 않는다. 파일에 남아 있어도 알리기만 한다.
+  if (!cur && !opts.adminFromFile && opts.adminEdits?.deletedNos.has(fe.no)) {
+    return {
+      no: fe.no,
+      title: fe.title,
+      kind: "same",
+      episodeId: null,
+      diffs: [],
+      patch: {},
+      brands: [],
+      unresolved: [],
+      brandsNotInFile: [],
+      plannedKept: null,
+      kept: [],
+      deletedKept: true,
+      removedKept: [],
+    };
+  }
   const want: CardNewsEpisodePatch = {};
   for (const f of EPISODE_FIELDS) {
     const v = fe[f];
@@ -178,6 +204,7 @@ function planEpisode(fe: CardNewsFileEpisode, cur: CardNewsEpisode | undefined, 
   const fairIds = new Set(participants.map((p) => p.id));
   const brands: BrandPlan[] = [];
   const unresolved: EpisodePlan["unresolved"] = [];
+  const removedKept: string[] = [];
   for (const fb of fe.brands ?? []) {
     let pid = fb.participantId;
     if (pid && !fairIds.has(pid)) {
@@ -197,6 +224,16 @@ function planEpisode(fe: CardNewsFileEpisode, cur: CardNewsEpisode | undefined, 
       continue;
     }
     const brandAdmin = cur && !opts.adminFromFile ? opts.adminEdits?.brands.get(brandEntityId(cur.id, pid)) : undefined;
+    const row = cur?.brands.find((b) => b.participantId === pid);
+    if (fb.remove) {
+      // 빼라는 줄. DB에 없으면 할 일이 없다.
+      if (row) brands.push({ participantId: pid, name: row.name || fb.name, kind: "remove", diffs: [], patch: {}, kept: [] });
+      continue;
+    }
+    if (!row && brandAdmin?.has(REMOVED_FIELD)) {
+      removedKept.push(fb.name);
+      continue;
+    }
     brands.push(planBrand(fb, pid, cur, brandAdmin));
   }
   const filePids = new Set(brands.map((b) => b.participantId));
@@ -215,6 +252,8 @@ function planEpisode(fe: CardNewsFileEpisode, cur: CardNewsEpisode | undefined, 
     brandsNotInFile,
     plannedKept,
     kept,
+    deletedKept: false,
+    removedKept,
   };
 }
 
@@ -249,6 +288,10 @@ export function formatCardNewsPlan(plan: CardNewsSyncPlan): string[] {
   const out: string[] = [];
   const mark = { create: "+ 새로", update: "~ 바뀜", same: "= 같음" } as const;
   for (const e of plan.episodes) {
+    if (e.deletedKept) {
+      out.push(`! 지운 편  ${e.no}편 ${e.title}: 지운 기록이 있어 다시 만들지 않아요. 파일에서 빼 주세요. 다시 만들려면 --admin-from-file`);
+      continue;
+    }
     out.push(`${mark[e.kind]}  ${e.no}편 ${e.title}`);
     for (const d of e.diffs) out.push(`      ${d.field}: ${show(d.from)} → ${show(d.to)}`);
     if (e.plannedKept)
@@ -260,8 +303,13 @@ export function formatCardNewsPlan(plan: CardNewsSyncPlan): string[] {
     for (const b of e.brands)
       for (const k of b.kept)
         out.push(`      ! 브랜드 ${b.name} ${k.field}: 관리자에서 고친 ${show(k.db)}를 두고 파일 값 ${show(k.file)}는 쓰지 않아요`);
+    for (const n of e.removedKept) out.push(`      ! 브랜드 ${n}: 관리자에서 뺀 줄이라 다시 넣지 않아요. 파일에서 빼거나 "remove": true로 적어 주세요`);
     for (const b of e.brands) {
       if (b.kind === "same") continue;
+      if (b.kind === "remove") {
+        out.push(`      - 브랜드 ${b.name}(${b.participantId}) 이 편에서 빼요`);
+        continue;
+      }
       out.push(`      ${b.kind === "create" ? "+" : "~"} 브랜드 ${b.name}(${b.participantId}) ${b.diffs.map((d) => `${d.field} ${show(d.from)} → ${show(d.to)}`).join(", ")}`);
     }
     for (const u of e.unresolved) out.push(`      ! 브랜드 ${u.name}: ${u.reason}. 쓰지 않아요`);
@@ -285,6 +333,11 @@ export async function applyCardNewsSync(repo: Repository, plan: CardNewsSyncPlan
     if (!id) throw new Error(`${e.no}편 id를 몰라 브랜드를 못 써요`);
     for (const b of e.brands) {
       if (b.kind === "same") continue;
+      if (b.kind === "remove") {
+        await repo.deleteCardNewsEpisodeBrand(id, b.participantId);
+        brands++;
+        continue;
+      }
       const saved = await repo.upsertCardNewsEpisodeBrand(id, b.participantId, b.patch);
       if (!saved) throw new Error(`${e.no}편이 사라져 브랜드 ${b.name}를 못 썼어요`);
       brands++;

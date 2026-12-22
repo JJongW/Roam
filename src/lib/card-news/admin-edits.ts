@@ -17,14 +17,29 @@ export const brandEntityId = (episodeId: string, participantId: string) => `${ep
 export interface CardNewsAdminEdits {
   episodes: Map<string, Set<string>>;
   brands: Map<string, Set<string>>;
+  /**
+   * 지운 편 번호(2026-12-22). 관리자나 npm run card-news --delete로 지운 편이다(source는 가리지 않는다).
+   * 파일 들이기는 이 번호의 편이 DB에 없으면 다시 만들지 않는다. 다시 만들려면 --admin-from-file.
+   */
+  deletedNos: Set<number>;
 }
 
-export const emptyAdminEdits = (): CardNewsAdminEdits => ({ episodes: new Map(), brands: new Map() });
+/** 편 지우기 감사 줄의 칸 이름(change_log field_diffs). before에 지운 편의 요약이 들어간다. */
+export const DELETED_FIELD = "deleted" as const;
+/** 브랜드 줄 빼기 감사 줄의 칸 이름. 관리자에서 뺀 줄은 파일 들이기가 다시 넣지 않는다. */
+export const REMOVED_FIELD = "removed" as const;
 
-/** change_log 줄들 → 관리자에서 고친 칸. source=admin만 센다. */
+export const emptyAdminEdits = (): CardNewsAdminEdits => ({ episodes: new Map(), brands: new Map(), deletedNos: new Set() });
+
+/** change_log 줄들 → 관리자에서 고친 칸. 지운 편 번호는 출처를 가리지 않고, 나머지는 source=admin만 센다. */
 export function adminEditsFrom(changes: Pick<ChangeRecord, "entity" | "entityId" | "source" | "fieldDiffs">[]): CardNewsAdminEdits {
   const out = emptyAdminEdits();
   for (const c of changes) {
+    if (c.entity === CARD_NEWS_EPISODE_ENTITY && c.fieldDiffs?.[DELETED_FIELD]) {
+      const no = (c.fieldDiffs[DELETED_FIELD].before as { no?: unknown } | null)?.no;
+      if (typeof no === "number") out.deletedNos.add(no);
+      continue;
+    }
     if (c.source !== "admin") continue;
     const map = c.entity === CARD_NEWS_EPISODE_ENTITY ? out.episodes : c.entity === CARD_NEWS_BRAND_ENTITY ? out.brands : null;
     if (!map) continue;

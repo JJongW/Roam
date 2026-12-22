@@ -220,6 +220,67 @@ describe("파일 ↔ DB 맞추기(mock)", () => {
     expect(forced.episodes[0].brands[0].diffs.map((d) => d.field)).toEqual(["confirm"]);
   });
 
+  it("브랜드에 remove: true를 적으면 그 줄을 빼고, 없는 줄이면 할 일이 없다(2026-12-22 A2)", async () => {
+    const { repo, fair, participants } = ctx;
+    const ep = await repo.upsertCardNewsEpisode(fair.id, 19, { title: "빈 편", status: "making" });
+    await repo.upsertCardNewsEpisodeBrand(ep.id, "xpt_t1", { confirm: "not_sent", slideNo: 2 });
+    const f = file(fair.id, "x", [
+      {
+        no: 19,
+        title: "빈 편",
+        status: "making",
+        brands: [
+          { participantId: "xpt_t1", name: "배지혜", remove: true },
+          { participantId: "xpt_t2", name: "가가77페이지 x 새벽감성 1집", remove: true },
+        ],
+      },
+    ]);
+    const plan = planCardNewsSync(f, await repo.listCardNewsEpisodes({ exhibitionId: fair.id }), participants);
+    expect(plan.episodes[0].brands.map((b) => [b.participantId, b.kind])).toEqual([["xpt_t1", "remove"]]);
+    expect(formatCardNewsPlan(plan).join("\n")).toContain("브랜드 배지혜(xpt_t1) 이 편에서 빼요");
+    expect(await applyCardNewsSync(repo, plan)).toEqual({ episodes: 0, brands: 1 });
+    expect((await repo.getCardNewsEpisode(ep.id))!.brands).toEqual([]);
+    expect(hasWrites(planCardNewsSync(f, await repo.listCardNewsEpisodes({ exhibitionId: fair.id }), participants))).toBe(false);
+    // 빼는 줄이 아니면 confirm이 있어야 한다.
+    expect(cardNewsFileSchema.safeParse({ version: "card-news.v1", exhibitionId: "x", slug: "x", episodes: [{ no: 1, title: "a", status: "planning", brands: [{ participantId: null, name: "a" }] }] }).success).toBe(false);
+  });
+
+  it("지운 편과 관리자에서 뺀 브랜드 줄은 파일이 다시 만들지 않는다. --admin-from-file이면 만든다", async () => {
+    const { repo, fair, participants } = ctx;
+    const ep = await repo.upsertCardNewsEpisode(fair.id, 18, { title: "도자기", status: "making" });
+    const edits = adminEditsFrom([
+      // 지운 기록은 출처를 가리지 않는다(npm run card-news --delete는 cli).
+      { entity: "card_news_episode", entityId: "cne_gone", source: "cli", fieldDiffs: { deleted: { before: { no: 19, title: "빈 편" }, after: null } } },
+      { entity: "card_news_episode_brand", entityId: brandEntityId(ep.id, "xpt_t1"), source: "admin", fieldDiffs: { removed: { before: { confirm: "sent" }, after: null } } },
+    ]);
+    expect([...edits.deletedNos]).toEqual([19]);
+    const f = file(fair.id, "x", [
+      { no: 18, title: "도자기", status: "making", brands: [{ participantId: "xpt_t1", name: "배지혜", confirm: "sent" }] },
+      { no: 19, title: "빈 편", status: "making" },
+    ]);
+    const plan = planCardNewsSync(f, await repo.listCardNewsEpisodes({ exhibitionId: fair.id }), participants, { adminEdits: edits });
+    expect(hasWrites(plan)).toBe(false);
+    expect(plan.episodes.find((e) => e.no === 19)!.deletedKept).toBe(true);
+    expect(plan.episodes.find((e) => e.no === 18)!.removedKept).toEqual(["배지혜"]);
+    const lines = formatCardNewsPlan(plan).join("\n");
+    expect(lines).toContain("19편 빈 편: 지운 기록이 있어 다시 만들지 않아요");
+    expect(lines).toContain("브랜드 배지혜: 관리자에서 뺀 줄이라 다시 넣지 않아요");
+    const forced = planCardNewsSync(f, await repo.listCardNewsEpisodes({ exhibitionId: fair.id }), participants, { adminEdits: edits, adminFromFile: true });
+    expect(forced.episodes.map((e) => e.kind)).toEqual(["same", "create"]);
+    expect(forced.episodes[0].brands.map((b) => b.kind)).toEqual(["create"]);
+    void ep;
+  });
+
+  it("게시 방법(publishVia)을 파일로 적는다", async () => {
+    const { repo, fair, participants } = ctx;
+    await repo.upsertCardNewsEpisode(fair.id, 14, { title: "웹 예약 편", status: "ready" });
+    const f = file(fair.id, "x", [{ no: 14, title: "웹 예약 편", status: "ready", publishVia: "web_schedule" }]);
+    const plan = planCardNewsSync(f, await repo.listCardNewsEpisodes({ exhibitionId: fair.id }), participants);
+    expect(plan.episodes[0].diffs).toEqual([{ field: "publishVia", from: null, to: "web_schedule" }]);
+    await applyCardNewsSync(repo, plan);
+    expect((await repo.listCardNewsEpisodes({ exhibitionId: fair.id }))[0].publishVia).toBe("web_schedule");
+  });
+
   it("DB 시각이 비었거나 시각 미정이면 파일 시각이 들어간다", async () => {
     const { repo, fair, participants } = ctx;
     await repo.upsertCardNewsEpisode(fair.id, 1, { title: "빈 시각", status: "ready" });
@@ -293,5 +354,18 @@ describe("요약과 다음 할 일", () => {
     expect(fromKstInput("")).toBeNull();
     expect(toKstInput("2026-12-04T01:00:00Z")).toBe("2026-12-04T10:00");
     expect(formatKst("2026-12-03T10:15:00Z")).toBe("12월 3일 19:15");
+  });
+});
+
+describe("편 지우기 판정(2026-12-22 A1)", () => {
+  it("같이 지워질 것 한 줄, 올라간 편 막기, 한 번 더 확인", async () => {
+    const { impactLine, deleteBlock, deleteSecondConfirm } = await import("./delete");
+    expect(impactLine({ brands: 2, checks: 3, approvals: 0, previewSlides: 9 })).toBe("브랜드 줄 2개, 검사 기록 3줄, 승인 0줄, 미리보기 9장");
+    expect(impactLine({ brands: 0, checks: null, approvals: null, previewSlides: 0 })).toBe("브랜드 줄 0개, 검사 기록 모름, 승인 모름, 미리보기 없음");
+    expect(deleteBlock({ status: "making", postedAt: null, permalink: "https://www.instagram.com/p/x/", mediaId: null })).toBe("올라간 편이라 지울 수 없어요(게시물 주소 있음)");
+    expect(deleteBlock({ status: "making", postedAt: null, permalink: null, mediaId: null })).toBeNull();
+    expect(deleteSecondConfirm({ plannedAt: null }, { approvals: 1 })).toBe("승인한 기록이 있는 편이에요. 그래도 지우는지 한 번 더 확인해 주세요");
+    expect(deleteSecondConfirm({ plannedAt: "2026-12-20T09:00:00Z" }, { approvals: 1 })).toContain("승인한 기록과 올릴 시각이");
+    expect(deleteSecondConfirm({ plannedAt: null }, { approvals: 0 })).toBeNull();
   });
 });

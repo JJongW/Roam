@@ -13,7 +13,9 @@ vi.mock("@/lib/api/http", async (importOriginal) => {
 const ig = vi.hoisted(() => ({ store: null as unknown, graph: null as unknown }));
 vi.mock("@/lib/instagram/insights-server", () => ({ getInsightsStore: () => ig.store, getIgGraph: async () => ig.graph }));
 
-import { POST } from "./route";
+import { DELETE, GET, POST } from "./route";
+import { getCardNewsApprovalStore } from "@/lib/card-news/approval-store";
+import { getCardNewsCheckStore } from "@/lib/card-news/check-log-store";
 import { getRepository } from "@/lib/repositories";
 import { approvalIsCurrent, approvedForPublish, staleReason } from "@/lib/card-news/approval";
 import { CARD_NEWS_BRAND_ENTITY, CARD_NEWS_EPISODE_ENTITY, brandEntityId, loadCardNewsAdminEdits } from "@/lib/card-news/admin-edits";
@@ -43,6 +45,8 @@ async function twoEpisodes() {
 
 beforeEach(() => {
   (globalThis as unknown as { __roamStore?: unknown }).__roamStore = undefined;
+  (globalThis as unknown as { __roamCardNewsApprovals?: unknown }).__roamCardNewsApprovals = undefined;
+  (globalThis as unknown as { __roamCardNewsChecks?: unknown }).__roamCardNewsChecks = undefined;
   auth.admin = true;
   ig.store = createMemoryInsightsStore({ snaps: [SNAP] });
   ig.graph = null;
@@ -226,5 +230,115 @@ describe("POST /api/admin/tasks/card-news/[id] 확답과 상태(관리자에서 
     expect(await repo.getCardNewsEpisode(b.id)).toMatchObject({ status: "scheduled", postedAt: null, permalink: null });
     await repo.updateCardNewsEpisode(b.id, { status: "posted", postedAt: "2026-10-19T08:00:00.000Z", mediaId: SNAP.mediaId });
     expect((await POST(post({ action: "status", status: "scheduled" }), ctx(b.id))).status).toBe(409);
+  });
+});
+
+const del = (body: unknown) => new Request("http://localhost/x", { method: "DELETE", body: JSON.stringify(body), headers: { "content-type": "application/json" } });
+const addParticipant = (exhibitionId: string, id: string, displayName: string) =>
+  (globalThis as unknown as { __roamStore: { exhibitorGraph: { participants: unknown[] } } }).__roamStore.exhibitorGraph.participants.push({
+    id,
+    exhibitorId: `exr_${id}`,
+    exhibitionId,
+    displayName,
+  });
+
+describe("편 지우기(GET 같이 지워질 것, DELETE, 2026-12-22 A1)", () => {
+  it("같이 지워질 것을 보여 주고, 편 번호가 맞으면 지운다. 미리보기 파일도 지우고 change_log에 누가 지웠는지 남는다", async () => {
+    const { repo, a } = await twoEpisodes();
+    addParticipant(a.exhibitionId, "xpt_d1", "도자기");
+    await repo.upsertCardNewsEpisodeBrand(a.id, "xpt_d1", { confirm: "sent", slideNo: 3 });
+    await getCardNewsCheckStore().add({ episodeId: a.id, step: "dry_run", result: "pass", source: "publish", summary: null, detail: null });
+    const store = getCardNewsApprovalStore();
+    await store.savePreview({ episodeId: a.id, slideUrls: ["x-1/20261220T000000Z/01.jpg", "x-1/20261220T000000Z/02.jpg"], caption: "c", preparedBy: null, preparedAt: "2026-12-20T00:00:00.000Z", slideSha256: ["a", "b"], source: "publish-preview", gateResult: null });
+
+    const info = await (await GET(new Request("http://localhost/x"), ctx(a.id))).json();
+    expect(info.data).toEqual({ no: 1, impact: { brands: 1, checks: 1, approvals: 0, previewSlides: 2 }, block: null, secondConfirm: null });
+
+    expect((await DELETE(del({ confirmNo: 2 }), ctx(a.id))).status).toBe(400);
+    const res = await DELETE(del({ confirmNo: 1 }), ctx(a.id));
+    expect(res.status).toBe(200);
+    expect((await res.json()).data).toMatchObject({ deleted: true, filesRemoved: 5, fileWarning: null });
+    expect(await repo.getCardNewsEpisode(a.id)).toBeNull();
+    expect((store as unknown as { removed: string[] }).removed).toEqual([
+      "x-1/20261220T000000Z/01.jpg",
+      "x-1/20261220T000000Z/thumb/01.jpg",
+      "x-1/20261220T000000Z/caption.txt",
+      "x-1/20261220T000000Z/02.jpg",
+      "x-1/20261220T000000Z/thumb/02.jpg",
+    ]);
+    const [log] = await repo.listChanges({ entity: CARD_NEWS_EPISODE_ENTITY, entityId: a.id });
+    expect(log).toMatchObject({ source: "admin", actor: "ted@example.com", scopeId: a.exhibitionId });
+    expect(log.fieldDiffs.deleted.before).toMatchObject({ no: 1, title: "첫 편", brands: [{ participantId: "xpt_d1", confirm: "sent", slideNo: 3 }] });
+    // 파일 들이기는 지운 번호를 안다.
+    expect([...(await loadCardNewsAdminEdits(repo, a.exhibitionId)).deletedNos]).toEqual([1]);
+  });
+
+  it("올라간 편은 지우지 않는다(postedAt, permalink, mediaId 중 하나라도)", async () => {
+    const { repo, a, b } = await twoEpisodes();
+    expect((await (await GET(new Request("http://localhost/x"), ctx(b.id))).json()).data.block).toContain("올라간 편이라 지울 수 없어요");
+    expect((await DELETE(del({ confirmNo: 2 }), ctx(b.id))).status).toBe(409);
+    await repo.updateCardNewsEpisode(a.id, { mediaId: "123456" });
+    expect((await DELETE(del({ confirmNo: 1 }), ctx(a.id))).status).toBe(409);
+    expect(await repo.getCardNewsEpisode(a.id)).not.toBeNull();
+  });
+
+  it("올릴 시각을 정했거나 승인한 편은 한 번 더 확인해야 지운다", async () => {
+    const { repo, a } = await twoEpisodes();
+    await repo.updateCardNewsEpisode(a.id, { plannedAt: "2026-12-20T09:00:00.000Z" });
+    const info = (await (await GET(new Request("http://localhost/x"), ctx(a.id))).json()).data;
+    expect(info.secondConfirm).toContain("올릴 시각");
+    const first = await DELETE(del({ confirmNo: 1 }), ctx(a.id));
+    expect(first.status).toBe(409);
+    expect(await repo.getCardNewsEpisode(a.id)).not.toBeNull();
+    expect((await DELETE(del({ confirmNo: 1, confirmApproved: true }), ctx(a.id))).status).toBe(200);
+    expect(await repo.getCardNewsEpisode(a.id)).toBeNull();
+  });
+});
+
+describe("브랜드 줄 빼기와 옮기기, 게시 방법(2026-12-22 A2, A3)", () => {
+  it("이 편에서 빼면 줄이 없어지고, 파일 들이기가 다시 넣지 않게 removed로 남는다", async () => {
+    const { repo, a } = await twoEpisodes();
+    addParticipant(a.exhibitionId, "xpt_r1", "신광섭 도자기");
+    await repo.upsertCardNewsEpisodeBrand(a.id, "xpt_r1", { confirm: "sent", slideNo: 4, note: "메모" });
+    expect((await POST(post({ action: "brandRemove", participantId: "xpt_r1" }), ctx(a.id))).status).toBe(200);
+    expect((await repo.getCardNewsEpisode(a.id))!.brands).toEqual([]);
+    const edits = await loadCardNewsAdminEdits(repo, a.exhibitionId);
+    expect([...edits.brands.get(brandEntityId(a.id, "xpt_r1"))!]).toEqual(["removed"]);
+    expect((await POST(post({ action: "brandRemove", participantId: "xpt_r1" }), ctx(a.id))).status).toBe(404);
+  });
+
+  it("다른 편으로 옮기면 장 번호, 확답, 메모가 같이 간다. 같은 브랜드가 있거나 올린 편이면 409", async () => {
+    const { repo, a, b } = await twoEpisodes();
+    const c = await repo.upsertCardNewsEpisode(a.exhibitionId, 3, { title: "셋째 편", status: "making" });
+    addParticipant(a.exhibitionId, "xpt_m1", "신광섭 도자기");
+    await repo.upsertCardNewsEpisodeBrand(a.id, "xpt_m1", { confirm: "confirmed", slideNo: 9, note: "18편으로" });
+    expect((await POST(post({ action: "brandMove", participantId: "xpt_m1", toNo: 2 }), ctx(a.id))).status).toBe(409);
+    expect((await POST(post({ action: "brandMove", participantId: "xpt_m1", toNo: 1 }), ctx(a.id))).status).toBe(400);
+    expect((await POST(post({ action: "brandMove", participantId: "xpt_m1", toNo: 9 }), ctx(a.id))).status).toBe(404);
+    const res = await POST(post({ action: "brandMove", participantId: "xpt_m1", toNo: 3 }), ctx(a.id));
+    expect(res.status).toBe(200);
+    expect((await res.json()).data.movedTo).toBe(3);
+    expect((await repo.getCardNewsEpisode(a.id))!.brands).toEqual([]);
+    expect((await repo.getCardNewsEpisode(c.id))!.brands[0]).toMatchObject({ participantId: "xpt_m1", confirm: "confirmed", slideNo: 9, note: "18편으로" });
+    // 옮긴 칸은 관리자 기록이라 파일이 덮지 않는다.
+    const edits = await loadCardNewsAdminEdits(repo, a.exhibitionId);
+    expect([...edits.brands.get(brandEntityId(c.id, "xpt_m1"))!].sort()).toEqual(["confirm", "note", "slideNo"]);
+    // 이미 있으면 409
+    await repo.upsertCardNewsEpisodeBrand(a.id, "xpt_m1", { confirm: "sent" });
+    expect((await POST(post({ action: "brandMove", participantId: "xpt_m1", toNo: 3 }), ctx(a.id))).status).toBe(409);
+    // 올린 편에서는 빼거나 옮기지 않는다
+    await repo.upsertCardNewsEpisodeBrand(b.id, "xpt_m1", { confirm: "confirmed" });
+    expect((await POST(post({ action: "brandRemove", participantId: "xpt_m1" }), ctx(b.id))).status).toBe(409);
+  });
+
+  it("게시 방법을 정하고 비우면 change_log에 남는다", async () => {
+    const { repo, a } = await twoEpisodes();
+    expect((await POST(post({ action: "publishVia", publishVia: "web_schedule" }), ctx(a.id))).status).toBe(200);
+    expect((await repo.getCardNewsEpisode(a.id))!.publishVia).toBe("web_schedule");
+    expect((await POST(post({ action: "publishVia", publishVia: null }), ctx(a.id))).status).toBe(200);
+    expect((await repo.getCardNewsEpisode(a.id))!.publishVia).toBeNull();
+    expect((await POST(post({ action: "publishVia", publishVia: "fax" }), ctx(a.id))).status).toBe(400);
+    const logs = await repo.listChanges({ entity: CARD_NEWS_EPISODE_ENTITY, entityId: a.id });
+    expect(logs).toHaveLength(2);
   });
 });

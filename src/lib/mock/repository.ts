@@ -2205,6 +2205,8 @@ export class MockRepository implements Repository {
         mediaId: null,
         exportDir: null,
         note: null,
+        publishVia: null,
+        slidesSeen: null,
         createdAt: at,
         updatedAt: at,
       };
@@ -2243,6 +2245,23 @@ export class MockRepository implements Repository {
     if (patch.note !== undefined) b.note = patch.note;
     b.updatedAt = now();
     return structuredClone({ ...b, name: p.displayName });
+  }
+
+  async deleteCardNewsEpisode(id: string): Promise<boolean> {
+    const st = this.cardNewsStore();
+    const i = st.cardNewsEpisodes.findIndex((x) => x.id === id);
+    if (i < 0) return false;
+    st.cardNewsEpisodes.splice(i, 1);
+    // DB FK on delete cascade와 같게 브랜드 줄도 지운다.
+    st.cardNewsBrands = st.cardNewsBrands.filter((b) => b.episodeId !== id);
+    return true;
+  }
+
+  async deleteCardNewsEpisodeBrand(episodeId: string, participantId: string): Promise<boolean> {
+    const st = this.cardNewsStore();
+    const before = st.cardNewsBrands.length;
+    st.cardNewsBrands = st.cardNewsBrands.filter((b) => !(b.episodeId === episodeId && b.participantId === participantId));
+    return st.cardNewsBrands.length < before;
   }
 
   async recordChanges(entries: ChangeEntry[]): Promise<void> {
@@ -3900,4 +3919,6 @@ function applyCardNewsPatch(e: Omit<CardNewsEpisode, "brands">, patch: CardNewsE
   if (patch.mediaId !== undefined) e.mediaId = patch.mediaId;
   if (patch.exportDir !== undefined) e.exportDir = patch.exportDir;
   if (patch.note !== undefined) e.note = patch.note;
+  if (patch.publishVia !== undefined) e.publishVia = patch.publishVia;
+  if (patch.slidesSeen !== undefined) e.slidesSeen = patch.slidesSeen;
 }

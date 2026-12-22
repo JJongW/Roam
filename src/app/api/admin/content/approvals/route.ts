@@ -7,8 +7,9 @@ import { approvalIsCurrent, approveBlock } from "@/lib/card-news/approval";
 import { getCardNewsApprovalStore } from "@/lib/card-news/approval-store";
 
 /**
- * 카드뉴스 게시 승인(0086, 2026-12-07 PRD 인터뷰 10). 누가, 언제, 어느 시각으로 승인했는지 한 줄을 남긴다.
- * 게시하지 않는다. 실제 게시는 지금처럼 npm run ig:publish가 한다.
+ * 카드뉴스 게시 승인(0086, 2026-12-07 PRD 인터뷰 10). 승인은 이 장과 캡션으로 올려도 된다는 게시 허락이다(2026-12-22 Ted 결정).
+ * 누가, 언제, 어느 시각과 어느 장 묶음(0110)으로 승인했는지 한 줄을 남긴다. 이 API는 게시하지 않고, 정한 시각에 저절로 올리는
+ * 일도 없다. 올리는 길은 편의 게시 방법(웹 예약, ig:publish --publish, 앱에서 직접)이다.
  * 화면이 버튼을 켠 조건(카드 장을 다 봄, 캡션을 끝까지 읽음)을 여기서 다시 본다. 그사이 올릴 시각이나 미리보기가
  * 바뀌었으면 거절한다(본 것과 승인한 것이 달라지지 않게). 이미 같은 것을 승인했으면 새 줄을 남기지 않는다.
  * 동시에 두 번 보내 둘 다 위 확인을 지나도 표의 unique(0086)가 한 줄만 남기고, 늦은 쪽은 그 줄을 "already"로 받는다.
@@ -47,6 +48,7 @@ export async function POST(req: Request) {
       slideCount: preview!.slideUrls.length,
       captionSha256: createHash("sha256").update(preview!.caption).digest("hex"),
       previewPreparedAt: preview!.preparedAt,
+      slidesBundleSha256: preview!.bundleSha256 ?? null,
     });
     return ok({ state: created ? ("done" as const) : ("already" as const), approval });
   });

@@ -1,7 +1,9 @@
 import { createHash } from "node:crypto";
 import { countHashtags, isJpeg, validateCarousel, IG_LIMITS } from "./publish";
 import { featuredBrandsSchema, type FeaturedBrand } from "./permission-gate";
-import { compareWithApproved, PREVIEW_MAX_SLIDES, type PreviewGateResult } from "@/lib/card-news/approval";
+import { compareWithApproved, PREVIEW_MAX_SLIDES, publishViaBlock, type PreviewGateResult } from "@/lib/card-news/approval";
+import { slidesBundleSha256 } from "@/lib/card-news/bundle";
+import type { CardNewsPublishVia } from "@/lib/types";
 import { clipSummary, problemsSummary, type CheckEntry } from "@/lib/card-news/check-log";
 
 /**
@@ -73,7 +75,13 @@ export interface CliDeps {
    * 없으면 --episode를 받지 않는다.
    */
   episode?: {
-    check(ref: string): Promise<{ ok: true; label: string } | { ok: false; reason: string }>;
+    /** publishVia(0110)가 웹 예약이나 앱에서 직접이면 --publish는 멈추고, 다른 모드는 이유를 보여 준다. */
+    check(ref: string): Promise<{ ok: true; label: string; publishVia?: CardNewsPublishVia | null } | { ok: false; reason: string }>;
+    /**
+     * 이번에 읽은 폴더의 장 묶음 지문과 장 수를 편에 남긴다(0110 slides_seen). --check, --preview, --publish에서만 부른다.
+     * 관리자는 미리보기 뒤에 본 폴더가 미리보기와 다르면 "미리보기가 옛 판이에요"를 띄우고 승인을 푼다. 실패해도 흐름은 멈추지 않는다.
+     */
+    noteSlides?(ref: string, seen: { sha256: string; count: number }): Promise<{ ok: true } | { ok: false; reason: string }>;
     markPosted(ref: string, res: { mediaId: string; permalink?: string }): Promise<{ ok: true; line: string } | { ok: false; reason: string }>;
     /**
      * 실제 게시 전에 그 편의 지금 승인을 읽는다(읽기만). 승인한 미리보기의 장 지문과 승인한 캡션 지문, 멈출 이유,
@@ -220,6 +228,23 @@ export async function runPublishCli(argv: string[], deps: CliDeps): Promise<numb
       return 1;
     }
     out(`카드뉴스 편: ${found.label}${args.publish ? " — 게시하면 올림으로 표시해요" : " — 드라이런과 --check에선 표시하지 않아요"}`);
+    // 게시 방법(0110). 웹 예약이나 앱으로 올리는 편을 여기서 또 올리면 같은 게시물이 두 번 올라간다.
+    const viaBlock = publishViaBlock(found.publishVia);
+    if (viaBlock) {
+      if (args.publish) {
+        out(`✗ ${viaBlock}`);
+        await record("publish", "fail", viaBlock, null);
+        return 1;
+      }
+      out(`! ${viaBlock}. --publish는 이 편에서 멈춰요`);
+    }
+    // 이번에 읽은 폴더의 장을 편에 남긴다. 미리보기와 다르면 관리자에 옛 판 경고가 뜨고 승인이 풀린다(2026-12-22).
+    if ((args.check || args.preview || args.publish) && deps.episode.noteSlides) {
+      const noted = await deps.episode
+        .noteSlides(args.episode, { sha256: slidesBundleSha256(files.map((f) => sha256Hex(f.bytes))), count: files.length })
+        .catch((e: unknown) => ({ ok: false as const, reason: e instanceof Error ? e.message : String(e) }));
+      if (!noted.ok) out(`! 폴더 장 기록을 남기지 못했어요: ${noted.reason}`);
+    }
   }
 
   if (args.preview) {

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { countHashtags, isJpeg, prepareCarousel, publishCarousel, validateCarousel } from "./publish";
 import { NO_APPROVAL_WARNING, REQUIRE_APPROVAL, runPublishCli, sha256Hex, toSlug, type CliDeps } from "./publish-cli";
+import { slidesBundleSha256 } from "@/lib/card-news/bundle";
 
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]);
@@ -290,6 +291,58 @@ describe("runPublishCli --episode(카드뉴스 편, 0084)", () => {
       await runPublishCli(["--dir", "d", "--caption", "c", "--no-brands", "--publish", "--yes", "--episode", "newyear-store-2026:6"], deps),
     ).toBe(0);
     expect(lines.at(-1)).toContain("어드민");
+  });
+});
+
+describe("runPublishCli 게시 방법과 폴더 장 기록(0110, 2026-12-22)", () => {
+  const two = { "01.jpg": JPEG, "02.jpg": new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 7]) };
+  const viaEpisode = (publishVia: "web_schedule" | "ig_publish" | "app_manual" | null) => ({
+    ...approvedEpisode(two),
+    check: vi.fn(async () => ({ ok: true, label: "14편 웹 예약", publishVia }) as const),
+    noteSlides: vi.fn(async () => ({ ok: true }) as const),
+  });
+
+  it("웹 예약 편은 --publish가 업로드 전에 멈춘다", async () => {
+    const episode = viaEpisode("web_schedule");
+    const { deps, lines } = cliDeps(two, { episode });
+    expect(await runPublishCli(["--dir", "d", "--caption", "c", "--no-brands", "--publish", "--yes", "--episode", EP], deps)).toBe(1);
+    expect(deps.upload).not.toHaveBeenCalled();
+    expect(deps.publish).not.toHaveBeenCalled();
+    expect(lines.join("\n")).toContain("게시 방법이 인스타 웹 예약이에요");
+  });
+
+  it("앱에서 직접 편도 --publish는 멈추고, --check와 드라이런은 이유를 보여 주고 계속한다", async () => {
+    const pub = cliDeps(two, { episode: viaEpisode("app_manual") });
+    expect(await runPublishCli(["--dir", "d", "--caption", "c", "--no-brands", "--publish", "--yes", "--episode", EP], pub.deps)).toBe(1);
+    const chk = cliDeps(two, { episode: viaEpisode("web_schedule") });
+    expect(await runPublishCli(["--dir", "d", "--caption", "c", "--no-brands", "--check", "--episode", EP], chk.deps)).toBe(0);
+    expect(chk.lines.join("\n")).toContain("--publish는 이 편에서 멈춰요");
+    const dry = cliDeps(two, { episode: viaEpisode("web_schedule") });
+    expect(await runPublishCli(["--dir", "d", "--caption", "c", "--no-brands", "--episode", EP], dry.deps)).toBe(0);
+    expect(dry.lines.join("\n")).toContain("--publish는 이 편에서 멈춰요");
+  });
+
+  it("ig:publish 편과 안 정한 편은 예전처럼 올린다", async () => {
+    for (const via of ["ig_publish", null] as const) {
+      const { deps } = cliDeps(two, { episode: viaEpisode(via) });
+      expect(await runPublishCli(["--dir", "d", "--caption", "c", "--no-brands", "--publish", "--yes", "--episode", EP], deps)).toBe(0);
+      expect(deps.publish).toHaveBeenCalledOnce();
+    }
+  });
+
+  it("--check, --preview, --publish는 읽은 폴더의 장 묶음 지문을 남기고, 드라이런은 남기지 않는다", async () => {
+    const want = { sha256: slidesBundleSha256(["01.jpg", "02.jpg"].map((n) => sha256Hex(two[n as keyof typeof two]))), count: 2 };
+    const check = viaEpisode("ig_publish");
+    expect(await runPublishCli(["--dir", "d", "--caption", "c", "--no-brands", "--check", "--episode", EP], cliDeps(two, { episode: check }).deps)).toBe(0);
+    expect(check.noteSlides).toHaveBeenCalledWith(EP, want);
+    const dry = viaEpisode("ig_publish");
+    expect(await runPublishCli(["--dir", "d", "--caption", "c", "--no-brands", "--episode", EP], cliDeps(two, { episode: dry }).deps)).toBe(0);
+    expect(dry.noteSlides).not.toHaveBeenCalled();
+    // 기록에 실패해도 흐름은 멈추지 않는다.
+    const failing = { ...viaEpisode("ig_publish"), noteSlides: vi.fn(async () => ({ ok: false, reason: "0110 전" }) as const) };
+    const r = cliDeps(two, { episode: failing });
+    expect(await runPublishCli(["--dir", "d", "--caption", "c", "--no-brands", "--check", "--episode", EP], r.deps)).toBe(0);
+    expect(r.lines.join("\n")).toContain("폴더 장 기록을 남기지 못했어요: 0110 전");
   });
 });
 

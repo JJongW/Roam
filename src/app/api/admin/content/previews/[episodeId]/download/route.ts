@@ -11,6 +11,7 @@ type Ctx = { params: Promise<{ episodeId: string }> };
  * 잠깐 쓰는 내려받기 주소 목록으로 준다(zip을 만들지 않는다. 서버에서 파일을 모으지 않아 가볍고, 주소는 15분 뒤 닫힌다).
  * 지금 미리보기에 맞는 승인이 있을 때만 준다. 승인한 뒤 미리보기를 다시 만들었으면 거절한다.
  * 승인자가 아니어도 관리자면 받는다(Aside가 받는다). 아무것도 쓰지 않는다.
+ * 게시 방법(0110)이 인스타 웹 예약이나 앱에서 직접인 편도 손으로 올리니 10장 이하여도 준다(2026-12-22).
  */
 export async function GET(req: Request, { params }: Ctx) {
   return withErrorBoundary(req, async () => {
@@ -29,7 +30,9 @@ export async function GET(req: Request, { params }: Ctx) {
     }
     if (!preview) return fail("CONFLICT", "미리보기 기록이 없어요");
     if (postedLongAgo(ep, new Date())) return fail("CONFLICT", "게시 뒤 정리한 장이에요. 내려받을 장이 남아 있지 않아요");
-    if (publishRoute(preview.slideUrls.length) !== "aside") return fail("CONFLICT", "10장까지인 편은 ig:publish가 올려요. 내려받을 필요가 없어요");
+    const handUpload = ep.publishVia === "web_schedule" || ep.publishVia === "app_manual";
+    if (publishRoute(preview.slideUrls.length) !== "aside" && !handUpload)
+      return fail("CONFLICT", "10장까지인 편은 ig:publish로 올려요. 웹 예약이나 앱으로 올리면 게시 방법을 먼저 바꿔 주세요");
     if (!approvalIsCurrent(latest, ep, preview)) return fail("CONFLICT", "지금 미리보기로 승인한 기록이 없어요. 승인한 뒤에 내려받아 주세요");
 
     // 장과 같은 폴더의 caption.txt(--preview가 같이 올림).

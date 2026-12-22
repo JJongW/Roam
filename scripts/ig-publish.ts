@@ -22,6 +22,10 @@
  * `--episode`가 없으면 REQUIRE_APPROVAL(publish-cli.ts, 지금 false)인 동안 경고와 approval: "none"을 남기고 예전처럼 게시한다.
  * 결정 근거: docs/decisions/2026-12-08_관리자-개편-게시-미리보기.md
  *
+ * 편의 게시 방법(0110 publish_via)이 인스타 웹 예약이나 앱에서 직접이면 `--publish`는 그 편을 받지 않는다(두 번 올라가지 않게).
+ * `--check`, `--preview`, 드라이런은 그 이유를 보여 주고 계속한다. `--check`, `--preview`, `--publish`는 읽은 폴더의 장 묶음 지문을
+ * 편에 남겨(0110 slides_seen) 관리자가 옛 미리보기를 알아채게 한다. docs/decisions/2026-12-22_카드뉴스-어드민-지우기-게시방법-장묶음.md
+ *
  * 토큰은 env(IG_ACCESS_TOKEN, 없으면 META_TOKEN)에서만 읽고 출력하지 않는다.
  */
 import { readdir, readFile } from "node:fs/promises";
@@ -134,7 +138,21 @@ const code = await runPublishCli(process.argv.slice(2), {
       const { getRepository } = await import("@/lib/repositories");
       const { findEpisode } = await import("@/lib/card-news/posted");
       const r = await findEpisode(await getRepository(), ref);
-      return r.ok ? { ok: true, label: `${r.episode.no}편 ${r.episode.title}` } : r;
+      return r.ok ? { ok: true, label: `${r.episode.no}편 ${r.episode.title}`, publishVia: r.episode.publishVia ?? null } : r;
+    },
+    // 이번에 읽은 폴더의 장(0110). 0110 적용 전이면 칸이 없어 이유를 돌려주고 CLI는 경고만 찍는다.
+    noteSlides: async (ref, seen) => {
+      const { getRepository } = await import("@/lib/repositories");
+      const { findEpisode } = await import("@/lib/card-news/posted");
+      const repo = await getRepository();
+      const found = await findEpisode(repo, ref);
+      if (!found.ok) return found;
+      try {
+        await repo.updateCardNewsEpisode(found.episode.id, { slidesSeen: { ...seen, at: new Date().toISOString() } });
+        return { ok: true };
+      } catch (e) {
+        return { ok: false, reason: e instanceof Error ? e.message : String(e) };
+      }
     },
     markPosted: async (ref, res) => {
       const { getRepository } = await import("@/lib/repositories");
