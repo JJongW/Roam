@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { USER_COOKIE } from "@/lib/constants";
-import { verifySignedUserId } from "@/lib/auth/user-cookie";
+import { ADMIN_COOKIE, USER_COOKIE } from "@/lib/constants";
+import { isAdminCookieValue, verifySignedUserId } from "@/lib/auth/user-cookie";
 
 /**
  * Global auth gate. Personalized/interactive visitor pages require a signed-in
@@ -69,8 +69,41 @@ export const PUBLIC_PATH_PATTERNS = [
   /^\/me\/hearts\/[^/]+$/,
 ];
 
+/**
+ * 공개 화면 캐시(2026-12-25, docs/decisions/2026-12-25_공개-페이지-캐시.md).
+ *
+ * 지도와 부스 목록은 방문객 화면이 캐시에 든다. 관리자(roam_admin)는 같은 주소에서 안 올린 행사와 지도 없는 행사를 보고
+ * 부스를 늘 새로 읽어야 해서, 요청마다 그리는 미리보기(`…/preview`)로 돌린다(주소창은 그대로). 관리자 화면이 캐시에 들어
+ * 방문객에게 새지 않게 하려는 것이다.
+ */
+export const ADMIN_PREVIEW_PATTERN = /^\/exhibitions\/[^/]+\/(?:map|booths)$/;
+
+/**
+ * 옛 행사 주소(`/exhibitions/[slug]`)는 지도로 넘겨 준다(page.tsx와 같은 규칙: `?booth=` 하나만 들고 간다).
+ * 여기서 넘기면 화면 함수가 돌지 않는다. 프리페치는 proxy를 지나지 않아 page.tsx가 그대로 넘긴다.
+ */
+function fairEntryRedirect(req: NextRequest): NextResponse | null {
+  const m = /^\/exhibitions\/([^/]+)$/.exec(req.nextUrl.pathname);
+  if (!m) return null;
+  const booths = req.nextUrl.searchParams.getAll("booth");
+  const url = req.nextUrl.clone();
+  url.pathname = `/exhibitions/${m[1]}/map`;
+  url.search = "";
+  if (booths.length === 1 && booths[0]) url.searchParams.set("booth", booths[0]);
+  return NextResponse.redirect(url, 307);
+}
+
 export function proxy(req: NextRequest) {
   const { pathname, search } = req.nextUrl;
+
+  const entry = fairEntryRedirect(req);
+  if (entry) return entry;
+
+  if (ADMIN_PREVIEW_PATTERN.test(pathname) && isAdminCookieValue(req.cookies.get(ADMIN_COOKIE)?.value)) {
+    const url = req.nextUrl.clone();
+    url.pathname = `${pathname}/preview`;
+    return NextResponse.rewrite(url);
+  }
 
   if (
     PUBLIC_PATHS.includes(pathname) ||

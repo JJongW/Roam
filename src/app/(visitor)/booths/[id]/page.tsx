@@ -17,15 +17,28 @@ import { withBrandIds } from "@/lib/booth/brand-ids";
 import { coExhibitorNames } from "@/lib/booth/co-exhibitors";
 import { exhibitionStatus } from "@/lib/exhibition/status";
 import { todayISO } from "@/lib/exhibition/current";
+import { publicRead } from "@/lib/supabase/public-read";
+
+// 공개 화면 캐시(2026-12-25, docs/decisions/2026-12-25_공개-페이지-캐시.md): 부스마다 처음 열 때 그려 1분 들고 있고,
+// 관리자가 부스나 행사를 고치면 그 자리에서 지운다(lib/exhibition/public-pages.ts). 이 화면은 관리자 쿠키로 달라지지 않는다.
+// 하트, 다녀왔어요, 로그인은 처음부터 브라우저가 그린다(BoothDetailV2).
+export const revalidate = 60;
+export function generateStaticParams() {
+  return [];
+}
 
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ skeletonDelay?: string }> };
 
 export async function generateMetadata({ params }: Props) {
   const { id } = await params;
+  return publicRead(() => boothMetadata(id));
+}
+
+async function boothMetadata(id: string) {
   const detail = await getBoothDetailCached(id);
   if (!detail) return { title: "부스" };
-  if (!(await isExhibitionPublishedCached(detail.booth.exhibitionId))) return { title: "부스" };
-  if (!(await isExhibitionOpenCached(detail.booth.exhibitionId))) return { title: "부스" };
+  const [published, open] = await gates(detail.booth.exhibitionId);
+  if (!published || !open) return { title: "부스" };
   return {
     title: `${detail.booth.name} | ${detail.booth.company}`,
     description: detail.booth.description,
@@ -39,13 +52,24 @@ export async function generateMetadata({ params }: Props) {
  */
 export default async function BoothDetailPage({ params, searchParams }: Props) {
   const { id } = await params;
-  await devSkeletonDelay((await searchParams).skeletonDelay);
+  // 뼈대 확인용 지연은 개발에서만 읽는다. 배포본에서 searchParams를 읽으면 화면이 요청마다 렌더된다.
+  if (process.env.NODE_ENV !== "production") await devSkeletonDelay((await searchParams).skeletonDelay);
+  return publicRead(() => renderBoothDetail(id));
+}
+
+/** 올렸는지와 열렸는지는 행사 id만 보고 서로 기다리지 않는다(2026-12-25). 요청 단위 캐시라 메타데이터와 본문이 한 번만 묻는다. */
+function gates(exhibitionId: string) {
+  return Promise.all([isExhibitionPublishedCached(exhibitionId), isExhibitionOpenCached(exhibitionId)]);
+}
+
+async function renderBoothDetail(id: string) {
   const detail = await getBoothDetailCached(id);
   if (!detail) notFound();
+  const [published, open] = await gates(detail.booth.exhibitionId);
   // 서비스에 안 올린 행사(0101)의 부스는 없는 부스다.
-  if (!(await isExhibitionPublishedCached(detail.booth.exhibitionId))) notFound();
+  if (!published) notFound();
   // 그 부스의 박람회가 아직 열리지 않았으면(지도에 놓인 부스 0곳) 부스도 보여 주지 않는다.
-  if (!(await isExhibitionOpenCached(detail.booth.exhibitionId))) return <FairNotOpen />;
+  if (!open) return <FairNotOpen />;
   const { booth, category, events, welcomeKit } = detail;
   const repo = await getRepository();
   const [brandIntro, exhibitions, halls, appearances, [brandIds], [photoBooth]] = await Promise.all([

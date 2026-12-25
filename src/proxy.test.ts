@@ -89,7 +89,7 @@ describe("proxy() 게이트", () => {
   });
 
   it("공개 경로는 쿠키 없이도 열린다", () => {
-    expect(proxy(req("/exhibitions/sibf-2026")).status).toBe(200);
+    expect(proxy(req("/booths/b_a1406")).status).toBe(200);
   });
 
   // 여기가 닫히면 Google OAuth 심사가 반려된다.

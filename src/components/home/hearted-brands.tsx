@@ -20,9 +20,11 @@ import { isHearted, useVisitStore } from "@/lib/stores/visit";
  *   lib/brands/guest-hearts.ts). 브랜드마다 가장 먼저 열리는 박람회 하나만 안다.
  * 못 불러오면 조용히 없다(홈을 막지 않는다).
  */
-export function useHeartedBrands(signedIn: boolean) {
+export function useHeartedBrands(signedIn: boolean | undefined) {
   const [bySlug, setBySlug] = useState<Record<string, string[]>>({});
   useEffect(() => {
+    // undefined = 로그인 확인 전. 확인되면 그때 한 번 부른다.
+    if (signedIn === undefined) return;
     let alive = true;
     const add = (out: Record<string, string[]>, slug: string, name: string) => {
       const list = (out[slug] ??= []);

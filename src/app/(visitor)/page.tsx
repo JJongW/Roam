@@ -1,13 +1,12 @@
 import { RomiAvatar } from "@/components/v2/romi-avatar";
-import { InboxBell } from "@/components/inbox/inbox-bell";
+import { HomeInboxBell, HomeTagline } from "@/components/home/home-account";
 import { MyPageLink } from "@/components/me/my-page-link";
 import { LegalLinks } from "@/components/common/legal-links";
 import { LanguageSwitch } from "@/components/i18n/language-switch";
 import { HomeBody } from "@/components/home/home-body";
 import { HomeHeadBand } from "@/components/home/home-head-band";
 import { QueuedSnackbar } from "@/components/v2/snackbar";
-import { getI18n } from "@/lib/i18n/server";
-import { getCurrentUser } from "@/lib/api/session";
+import { DICTS } from "@/lib/i18n/dictionaries";
 import { todayISO } from "@/lib/exhibition/current";
 import { groupFairs, homeHeadline } from "@/lib/exhibition/fair-groups";
 import { loadFairEntries } from "@/lib/exhibition/fair-entries";
@@ -18,6 +17,10 @@ export const metadata = {
   // 인증). absolute로 "%s | Roam" 템플릿을 우회해 "Roam"만 노출한다.
   title: { absolute: "Roam" },
 };
+
+// 공개 화면 캐시(2026-12-25, docs/decisions/2026-12-25_공개-페이지-캐시.md): 1분마다 새로 그리고, 관리자가 행사를 올리거나
+// 고치면 그 자리에서 지운다(lib/exhibition/public-pages.ts). 로그인(종, 하트 브랜드)과 언어는 브라우저가 그린다.
+export const revalidate = 60;
 
 /**
  * UI 20-01 홈(Figma 3230:21580, 11-20 Ted).
@@ -30,11 +33,7 @@ export const metadata = {
  * 공개 랜딩이다(proxy.ts). 로그인은 마이페이지에서 기억을 이어 갈 때 권한다.
  */
 export default async function HomePage() {
-  const [{ t }, user, { entries, fairs, failed }] = await Promise.all([
-    getI18n(),
-    getCurrentUser(),
-    loadFairEntries(),
-  ]);
+  const { entries, fairs, failed } = await loadFairEntries();
   const today = todayISO();
   const groups = groupFairs(entries, today);
 
@@ -49,7 +48,8 @@ export default async function HomePage() {
     applicationCategory: "TravelApplication",
     operatingSystem: "Web",
     url: "https://roam.ai.kr",
-    description: t("home.tagline"),
+    // 크롤러가 읽는 자리라 한국어로 둔다(루트 레이아웃 description과 같은 이유). 서버는 언어를 읽지 않는다.
+    description: DICTS.ko.home.tagline,
     inLanguage: ["ko", "en"],
     offers: { "@type": "Offer", price: "0", priceCurrency: "KRW" },
   };
@@ -70,7 +70,7 @@ export default async function HomePage() {
             <RomiAvatar size="md" />
           </div>
           {/* 18-01A 알림함 종(로그인한 분만), 마이페이지(웹은 하단 탭 대신 머리에 둔다). */}
-          {user && <InboxBell />}
+          <HomeInboxBell />
           <MyPageLink />
           <HomeHeadBand
             text={failed ? homeCopy.homeFailed : homeHeadline(groups)}
@@ -79,13 +79,13 @@ export default async function HomePage() {
       </header>
 
       <div className="flex-1 pb-v2-x10 pt-v2-x4">
-        <HomeBody groups={groups} fairs={fairs} today={today} failed={failed} signedIn={!!user} />
+        <HomeBody groups={groups} fairs={fairs} today={today} failed={failed} />
       </div>
 
       {/* 앱 이름과 목적, 개인정보처리방침과 약관 링크 — Google OAuth 인증의 명시 요구사항이다.
           링크가 없으면 심사관에겐 없는 문서와 같다. 언어 전환도 여기. */}
       <footer className="flex flex-col gap-v2-x3 border-t border-v2-stroke-neutral-muted px-v2-x4 py-v2-x6">
-        <p className="text-v2-t3 font-v2-medium text-v2-fg-neutral-muted">{t("home.tagline")}</p>
+        <HomeTagline />
         <LegalLinks />
         <LanguageSwitch />
       </footer>

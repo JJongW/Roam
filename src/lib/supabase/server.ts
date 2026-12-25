@@ -80,6 +80,20 @@ export function createBearerClient(accessToken: string) {
   );
 }
 
+/**
+ * 요청을 읽지 않는 anon 클라이언트 — 공개 화면 캐시(`lib/supabase/public-read.ts`)가 쓴다. RLS는 방문객과 같다
+ * (웹 방문객은 Supabase 세션이 없어서 쿠키 클라이언트도 anon으로 읽는다). 세션을 들지 않으니 하나를 같이 쓴다.
+ */
+let anonClient: ReturnType<typeof createClient> | null = null;
+export function createAnonClient() {
+  anonClient ??= createClient(
+    env.NEXT_PUBLIC_SUPABASE_URL!,
+    env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    { auth: { persistSession: false, autoRefreshToken: false } },
+  );
+  return anonClient;
+}
+
 /** 요청에 실린 Supabase access token(없으면 null). 요청 스코프 밖에서는 null. */
 export async function getRequestBearerToken(): Promise<string | null> {
   try {
