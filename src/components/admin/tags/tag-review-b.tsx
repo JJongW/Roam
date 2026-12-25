@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { FACET_LABEL, tagLabel } from "@/lib/tags/review";
 import type { BrandReviewMaterial } from "@/lib/tags/brand-context";
-import type { BrandTag, BrandTagDetail, BrandTagWithTag, TagReviewQueue, TagVerdictInput, TaxonomyTag } from "@/lib/types";
+import type { BrandTag, BrandTagDetail, BrandTagWithTag, TagCandidate, TagReviewQueue, TagVerdictInput, TaxonomyTag } from "@/lib/types";
 
 type Stats = Pick<TagReviewQueue, "remaining" | "reviewedToday" | "replacedToday">;
 
@@ -80,6 +80,10 @@ export function TagReviewB({ exhibitionId, initialQueue }: { exhibitionId: strin
   const [loaded, setLoaded] = useState<Record<string, Loaded>>({});
   const [curTag, setCurTag] = useState(0);
   const [searching, setSearching] = useState<number | null>(null);
+  /** 태그 더하기 검색 칸이 열렸나. 바꾸기 칸(searching)과 동시에 열지 않는다. */
+  const [adding, setAdding] = useState(false);
+  /** 처리 중인 후보 id(두 번 누름 막기). */
+  const [resolving, setResolving] = useState<string | null>(null);
 
   const item = items[cur];
   const data = item ? loaded[item.exhibitorId] : undefined;
@@ -166,6 +170,56 @@ export function TagReviewB({ exhibitionId, initialQueue }: { exhibitionId: strin
     setCur((c) => (c + step + items.length) % items.length);
     setCurTag(0);
     setSearching(null);
+    setAdding(false);
+  };
+
+  /** 브랜드(출전사)에 태그를 직접 더한다. 같은 태그 줄이 있으면 서버가 그 줄을 맞음으로 바꾼다. */
+  const addTag = async (picked: FoundTag) => {
+    if (!item) return;
+    const exhibitorId = item.exhibitorId;
+    try {
+      const { tag } = await api.post<{ tag: BrandTag }>(`/api/admin/tags/brands/${encodeURIComponent(exhibitorId)}`, { tagId: picked.id });
+      setLoaded((m) => {
+        const d = m[exhibitorId];
+        if (!d) return m;
+        const rest = d.detail.brandTags.filter((x) => x.id !== tag.id);
+        const prev = d.detail.brandTags.find((x) => x.id === tag.id);
+        const row: BrandTagWithTag = { ...tag, tag: prev?.tag ?? picked, replacementTag: prev?.replacementTag ?? null };
+        const paths = { ...d.detail.paths, [picked.id]: picked.path };
+        return { ...m, [exhibitorId]: { ...d, detail: { ...d.detail, brandTags: [...rest, row], paths } } };
+      });
+      toast.success(`${tagLabel(picked)} 태그를 더했어요`);
+      void refreshCounts();
+    } catch (e) {
+      toast.error(e instanceof ApiClientError ? e.error.message : "태그를 더하지 못했어요");
+    }
+  };
+
+  /** 후보 승인(태그 데이터베이스에 더할 말로 남김)과 반려. 처리 전 후보만 바뀐다(이미 처리됐으면 서버가 409). */
+  const resolveCandidate = async (c: TagCandidate, action: "accept" | "reject") => {
+    if (!item || resolving) return;
+    const exhibitorId = item.exhibitorId;
+    setResolving(c.id);
+    try {
+      const { candidate } = await api.post<{ candidate: TagCandidate }>(`/api/admin/tags/candidates/${encodeURIComponent(c.id)}`, { action });
+      setLoaded((m) => {
+        const d = m[exhibitorId];
+        if (!d) return m;
+        const candidates = d.detail.candidates.map((x) => (x.id === candidate.id ? candidate : x));
+        return { ...m, [exhibitorId]: { ...d, detail: { ...d.detail, candidates } } };
+      });
+      void refreshCounts();
+    } catch (e) {
+      toast.error(e instanceof ApiClientError ? e.error.message : "후보를 처리하지 못했어요");
+      // 다른 사람이 먼저 처리했을 수 있어 이 브랜드를 다시 읽는다.
+      setLoaded((m) => {
+        const rest = { ...m };
+        delete rest[exhibitorId];
+        return rest;
+      });
+    } finally {
+      setResolving(null);
+    }
   };
 
   if (!items.length) {
@@ -285,6 +339,7 @@ export function TagReviewB({ exhibitionId, initialQueue }: { exhibitionId: strin
                     onClick={() => {
                       setCurTag(i);
                       setSearching(i);
+                      setAdding(false);
                     }}
                     aria-label={`${nameOf(t)} 바꾸기`}
                     className="cursor-pointer rounded-full border border-border bg-card px-2 py-1 text-[13px] text-foreground hover:bg-secondary/60"
@@ -294,7 +349,30 @@ export function TagReviewB({ exhibitionId, initialQueue }: { exhibitionId: strin
                 </span>
               );
             })}
+            <button
+              type="button"
+              onClick={() => {
+                setSearching(null);
+                setAdding((v) => !v);
+              }}
+              aria-expanded={adding}
+              className="cursor-pointer rounded-full border border-border bg-card px-3 py-1.5 text-sm text-foreground hover:bg-secondary/60"
+            >
+              + 태그 더하기
+            </button>
           </div>
+
+          {adding && (
+            <TagSearch
+              placeholder="더할 태그를 태그 데이터베이스에서 찾기"
+              label="더할 태그 찾기"
+              onClose={() => setAdding(false)}
+              onPick={(picked) => {
+                setAdding(false);
+                void addTag(picked);
+              }}
+            />
+          )}
 
           {searching !== null && tags[searching] && (
             <TagSearch
@@ -328,7 +406,17 @@ export function TagReviewB({ exhibitionId, initialQueue }: { exhibitionId: strin
 
           {candidates.map((c) => (
             <div key={c.id} className="grid gap-1 rounded-lg border border-dashed border-warning px-2.5 py-2 text-[13px]">
-              <b className="text-warning">데이터베이스에 없는 후보</b>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <b className="text-warning">데이터베이스에 없는 후보</b>
+                <span className="flex gap-1.5">
+                  <Button size="sm" variant="outline" disabled={resolving === c.id} onClick={() => void resolveCandidate(c, "reject")}>
+                    반려
+                  </Button>
+                  <Button size="sm" disabled={resolving === c.id} onClick={() => void resolveCandidate(c, "accept")}>
+                    승인
+                  </Button>
+                </span>
+              </div>
               <span>
                 {c.label}
                 {c.evidence.length > 0 &&
@@ -338,6 +426,7 @@ export function TagReviewB({ exhibitionId, initialQueue }: { exhibitionId: strin
                     )
                     .join(", ")}`}
               </span>
+              <span className="text-xs text-muted-foreground">승인하면 태그 데이터베이스에 더할 말로 남아요. 브랜드에 바로 붙지는 않아요.</span>
             </div>
           ))}
         </>
@@ -376,7 +465,17 @@ function IntroText({ intro, quotes, hl }: { intro: string; quotes: string[]; hl:
 type FoundTag = TaxonomyTag & { path: string[] };
 
 /** 태그 데이터베이스 검색 칸 하나. Esc로 닫는다. */
-function TagSearch({ onPick, onClose }: { onPick: (t: FoundTag) => void; onClose: () => void }) {
+function TagSearch({
+  onPick,
+  onClose,
+  placeholder = "태그 데이터베이스에서 찾기",
+  label = "바꿀 태그 찾기",
+}: {
+  onPick: (t: FoundTag) => void;
+  onClose: () => void;
+  placeholder?: string;
+  label?: string;
+}) {
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<FoundTag[]>([]);
   const input = useRef<HTMLInputElement>(null);
@@ -415,8 +514,8 @@ function TagSearch({ onPick, onClose }: { onPick: (t: FoundTag) => void; onClose
         onKeyDown={(e) => {
           if (e.key === "Escape") onClose();
         }}
-        placeholder="태그 데이터베이스에서 찾기"
-        aria-label="바꿀 태그 찾기"
+        placeholder={placeholder}
+        aria-label={label}
         className="w-full rounded-lg border border-primary bg-card px-2.5 py-1.5 text-[13px] text-foreground"
       />
       {q.trim() !== "" && hits.length > 0 && (

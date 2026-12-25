@@ -143,7 +143,8 @@ framer-motion · zustand · Zod · Supabase(Postgres) · Google Gemini(@google/g
 - **취향 태그(0083)**: 원천은 Roam-design `taxonomy/`이고 `taxonomy_tag`는 사본이다(`npm run taxonomy:load`, `--apply`는 Ted만). 뿌리 깊이 1, `selectable=false`는 붙일 수 없다.
   근거는 인용 구절, 사진, 주최 측 분류(브랜드 태그에만, 확신 0.5 이하). `brand_tag`/`asset_tag`의 source는 처음 낸 쪽이다.
   사람 판단은 verdict와 reviewed_by에 두고, 아님은 지우지 않고 `tag_review_log`에 덧붙인다. 바꾸기의 실제 태그는 `lib/tags/review.ts` `effectiveTagId`. `docs/decisions/2026-12-02_취향-태그-데이터.md`.
-  자동 태깅 `npm run autotag`(기본 드라이런)은 펭귄과 같은 `claude -p` 안전 플래그다. 목록은 서비스가 결정적으로 좁히고(`lib/tags/autotag/narrow.ts`) 모델은 그 안에서만 고른다. 근거 구절은 소개 원문에 그대로 있어야 받는다. "무엇" 태그를 못 찾으면 주최 측 분류 씨앗을 확신 0.4로 붙인다. `docs/decisions/2026-12-03_취향-태그-자동-태깅.md`.
+  사람이 브랜드에 태그 더하기는 출전사 단위(`addBrandTag`, 규칙 `planAddBrandTag`)이고 같은 태그 줄이 있으면 새로 만들지 않는다. 후보 승인과 반려는 검토 화면 후보 상자에서(`docs/decisions/2026-12-22_태그-빠른-수정.md`).
+  자동 태깅 `npm run autotag`(기본 드라이런)은 펭귄과 같은 `claude -p` 안전 플래그다. 목록은 서비스가 결정적으로 좁히고(`lib/tags/autotag/narrow.ts`, 한글 태그는 뒤가 낱말 끝이나 조사일 때만 걸린다) 모델은 그 안에서만 고른다. 근거 구절은 소개 원문에 그대로 있어야 받는다. "무엇" 태그를 못 찾으면 주최 측 분류 씨앗을 확신 0.4로 붙인다. `docs/decisions/2026-12-03_취향-태그-자동-태깅.md`.
   박람회에만 맞는 규칙은 `lib/tags/autotag/adapters/<slug>.ts`에만 둔다. 핵심(narrow, run, prompt, validate)에 박람회 id, slug, 분류 이름을 넣지 않는다.
   규칙이나 프롬프트 바꿈은 떼어 둔 박람회가 나빠지지 않을 때만 받는다. 한 박람회에서만 배우지 않는다(12-03 Ted). 평가 `npm run autotag -- --eval --gold ... --holdout ...`, 세부 `docs/decisions/2026-12-03_태그-학습-고리.md`.
 - **인스타 댓글 자동 DM**: `/api/instagram/webhook`. 규칙 원천은 Roam-design `docs/content/instagram/comment-dm-rules.json`이고 여기엔 고정 커밋 사본 `src/lib/instagram/dm-rules.generated.json`만 둔다
