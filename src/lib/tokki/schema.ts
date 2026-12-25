@@ -38,6 +38,8 @@ const templateStep = z.object({
   title,
   from: z.enum(["start", "end"]),
   offset: z.number().int().min(-365).max(365),
+  /** 기본 담당(12-22). 비우면 담당 없이 만든다. */
+  assignee: z.string().trim().max(60).nullable().optional(),
 });
 
 export const opsTemplateSchema = z.object({

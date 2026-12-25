@@ -733,7 +733,8 @@ function mapTemplateSteps(raw: unknown, id: string): OpsTemplateStep[] {
     if (typeof s.key !== "string" || typeof s.title !== "string" || (s.from !== "start" && s.from !== "end") || typeof s.offset !== "number") {
       throw new Error(`틀 ${id}의 ${i + 1}번째 단계 모양이 틀려요`);
     }
-    return { key: s.key, title: s.title, from: s.from, offset: s.offset };
+    const assignee = typeof s.assignee === "string" && s.assignee.trim() ? s.assignee.trim() : null;
+    return { key: s.key, title: s.title, from: s.from, offset: s.offset, ...(assignee ? { assignee } : {}) };
   });
 }
 

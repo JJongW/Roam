@@ -43,9 +43,9 @@ export const BOTS: BotDef[] = [
     name: "달력토끼",
     kind: "slack",
     where: "#일정",
-    schedule: "8시, 12시, 18시 알림과 5분마다 스레드 읽기",
+    schedule: "9시 브리핑, 18시 내일 마감 알림, 5분마다 스레드 읽기",
     keys: [
-      { key: "tokki", label: "알림", staleAfterMin: 15 * 60 },
+      { key: "tokki", label: "알림", staleAfterMin: 16 * 60 },
       { key: "tokki-poll", label: "스레드 읽기", staleAfterMin: 20 },
     ],
     auto: ["마감 알림", "스레드 읽기"],

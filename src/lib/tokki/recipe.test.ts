@@ -51,7 +51,7 @@ describe("추천 틀", () => {
 
   it("틀을 바꾸면 그대로 만든다(Ted가 고칠 곳은 상수 한 곳)", () => {
     const { tasks } = recommendTasks(fair, "2026-12-01", [{ key: "D-5", title: "굿즈 확인", from: "start", offset: -5 }]);
-    expect(tasks).toEqual([{ title: "굿즈 확인", dueOn: "2027-01-10", exhibitionId: "ex1", source: "auto", recipeKey: "D-5" }]);
+    expect(tasks).toEqual([{ title: "굿즈 확인", dueOn: "2027-01-10", exhibitionId: "ex1", source: "auto", recipeKey: "D-5", assignee: null }]);
     expect(TOKKI_RECIPE.map((s) => s.key)).toEqual(["D-30", "D-21", "D-10", "D-7", "D-3", "D-day", "D+2"]);
   });
 });

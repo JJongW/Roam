@@ -99,7 +99,7 @@ export default async function AdminTasksPage({ searchParams }: { searchParams: P
         </div>
         <p className="text-sm text-muted-foreground">
           박람회가 등록되면 달력토끼가 기본 틀로 할 일 제안을 만들어 슬랙 #일정에 올려요. 틀을 고르고 단계를 넣고 뺀 뒤 확정하면 할 일이
-          돼요. 매일 8시, 12시, 18시에 마감이 다가온 할 일을 알려요. 여기서 고치면 다음 알림부터 반영돼요.
+          돼요. 매일 9시에 할 일을 한 번에 알리고, 18시에는 내일 마감만 알려요. 여기서 고치면 다음 알림부터 반영돼요.
         </p>
       </header>
       {loadError ? (

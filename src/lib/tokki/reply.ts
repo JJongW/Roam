@@ -3,21 +3,25 @@
 // 문법(한 줄에 하나, 여러 줄이면 줄마다):
 //   2 12/10                 2번 마감을 12/10로
 //   3 빼기                  3번 지우기
-//   + 굿즈 사진 받기 12/12   새 할 일(마감 12/12)
+//   2 @문무                 2번 담당 바꾸기(12-22, 기획서 01 §7)
+//   + 굿즈 사진 받기 12/12   새 할 일(마감 12/12). 끝에 @담당을 붙일 수 있다
+// 담당은 lib/slack/mentions.ts가 아는 이름(Ted, 문무)이나 슬랙 멘션(<@U…>)만 받는다. 모르는 이름은 그 답장을 반영하지 않는다(오타가 조용히 담당이 되지 않게).
 // 한 줄이라도 못 알아들으면 그 답장 전체를 반영하지 않는다(반만 고쳐지면 Ted가 무엇이 됐는지 다시 봐야 한다).
+import { resolveOwner, SLACK_PEOPLE } from "@/lib/slack/mentions";
 import { md, resolveMonthDay } from "./dates";
 import type { OpsTask } from "@/lib/types";
 
 export type ReplyCommand =
   | { kind: "due"; no: number; dueOn: string }
   | { kind: "remove"; no: number }
-  | { kind: "add"; title: string; dueOn: string };
+  | { kind: "assign"; no: number; assignee: string }
+  | { kind: "add"; title: string; dueOn: string; assignee: string | null };
 
 export type ParseResult = { ok: true; commands: ReplyCommand[] } | { ok: false; line: string };
 
 /** 못 알아들은 답장에 같은 스레드로 보내는 한 줄. */
 export const TOKKI_REPLY_HELP =
-  "이렇게 써 주세요: `2 12/10`(2번 마감 바꾸기), `3 빼기`(3번 지우기), `+ 굿즈 사진 받기 12/12`(할 일 더하기). 한 줄에 하나씩이에요.";
+  "예: `2 12/10` 마감, `3 빼기`, `2 @문무` 담당, `+ 굿즈 사진 받기 12/12 @Ted` 더하기. 한 줄에 하나씩이에요.";
 
 /** 슬랙이 바꿔 보내는 글자를 되돌린다(전각 숫자와 기호, &amp; 같은 이스케이프, 서식 기호). */
 function normalize(line: string): string {
@@ -35,7 +39,16 @@ function normalize(line: string): string {
 
 const DUE = /^(\d{1,3})\s*(?:번)?\s+(\d{1,2})\s*\/\s*(\d{1,2})$/;
 const REMOVE = /^(\d{1,3})\s*(?:번)?\s*빼기$/;
-const ADD = /^\+\s*(.+?)\s+(\d{1,2})\s*\/\s*(\d{1,2})$/;
+const OWNER = "(@\\S+|<@[A-Z0-9]+>)";
+const ASSIGN = new RegExp(`^(\\d{1,3})\\s*(?:번)?\\s+${OWNER}$`);
+const ADD = new RegExp(`^\\+\\s*(.+?)\\s+(\\d{1,2})\\s*\\/\\s*(\\d{1,2})(?:\\s+${OWNER})?$`);
+
+/** 담당 글 → 저장할 값. 아는 사람은 이름(Ted, 문무), 슬랙 멘션은 id. 모르면 null. */
+export function ownerValue(raw: string): string | null {
+  const r = resolveOwner(raw);
+  if (!r) return null;
+  return r.startsWith("id:") ? r.slice(3) : SLACK_PEOPLE[r as keyof typeof SLACK_PEOPLE].label;
+}
 
 export function parseReply(text: string, today: string): ParseResult {
   const lines = text
@@ -57,12 +70,20 @@ export function parseReply(text: string, today: string): ParseResult {
       commands.push({ kind: "remove", no: Number(m[1]) });
       continue;
     }
+    m = ASSIGN.exec(line);
+    if (m) {
+      const assignee = ownerValue(m[2]);
+      if (!assignee) return { ok: false, line };
+      commands.push({ kind: "assign", no: Number(m[1]), assignee });
+      continue;
+    }
     m = ADD.exec(line);
     if (m) {
       const dueOn = resolveMonthDay(Number(m[2]), Number(m[3]), today);
       const title = m[1].trim();
-      if (!dueOn || !title || title.length > 120) return { ok: false, line };
-      commands.push({ kind: "add", title, dueOn });
+      const assignee = m[4] ? ownerValue(m[4]) : null;
+      if (!dueOn || !title || title.length > 120 || (m[4] && !assignee)) return { ok: false, line };
+      commands.push({ kind: "add", title, dueOn, assignee });
       continue;
     }
     return { ok: false, line };
@@ -74,7 +95,8 @@ export function parseReply(text: string, today: string): ParseResult {
 export type ReplyOp =
   | { kind: "update"; taskId: string; dueOn: string }
   | { kind: "delete"; taskId: string }
-  | { kind: "create"; title: string; dueOn: string; slackNo: number };
+  | { kind: "assign"; taskId: string; assignee: string }
+  | { kind: "create"; title: string; dueOn: string; slackNo: number; assignee: string | null };
 
 export type PlanResult = { ok: true; ops: ReplyOp[]; summary: string[] } | { ok: false; message: string };
 
@@ -91,8 +113,8 @@ export function planReply(commands: ReplyCommand[], threadTasks: Pick<OpsTask, "
   const removed = new Set<number>();
   for (const c of commands) {
     if (c.kind === "add") {
-      ops.push({ kind: "create", title: c.title, dueOn: c.dueOn, slackNo: nextNo });
-      summary.push(`${nextNo}번 ${c.title} 더함(${md(c.dueOn)}까지)`);
+      ops.push({ kind: "create", title: c.title, dueOn: c.dueOn, slackNo: nextNo, assignee: c.assignee });
+      summary.push(`${nextNo}번 ${c.title} 더함(${md(c.dueOn)}까지${c.assignee ? `, 담당 ${c.assignee}` : ""})`);
       nextNo += 1;
       continue;
     }
@@ -101,6 +123,9 @@ export function planReply(commands: ReplyCommand[], threadTasks: Pick<OpsTask, "
     if (c.kind === "due") {
       ops.push({ kind: "update", taskId: t.id, dueOn: c.dueOn });
       summary.push(`${c.no}번 마감 ${md(c.dueOn)}`);
+    } else if (c.kind === "assign") {
+      ops.push({ kind: "assign", taskId: t.id, assignee: c.assignee });
+      summary.push(`${c.no}번 담당 ${c.assignee}`);
     } else {
       ops.push({ kind: "delete", taskId: t.id });
       summary.push(`${c.no}번 뺌`);

@@ -4,7 +4,19 @@ import { describe, expect, it } from "vitest";
 import { MockRepository } from "@/lib/mock/repository";
 import { recommendTasks } from "./recipe";
 import { addPlanStep, applyTemplate, confirmPlan, renderPlanMessage, setDue, setPicked, startPlan } from "./plan";
-import { TOKKI_SEED_TEMPLATES, TPL_BIG, TPL_MAP, TPL_SMALL, assignStepKeys, defaultTemplate, stepDue, stepLabel } from "./templates";
+import {
+  TOKKI_SEED_TEMPLATES,
+  TOKKI_TEMPLATES_1222,
+  TPL_BIG,
+  TPL_COVER,
+  TPL_FULL,
+  TPL_MAP,
+  TPL_SMALL,
+  assignStepKeys,
+  defaultTemplate,
+  stepDue,
+  stepLabel,
+} from "./templates";
 import type { Exhibition } from "@/lib/types";
 
 const TODAY = "2026-12-02";
@@ -47,6 +59,37 @@ describe("틀 셋과 날짜 계산", () => {
       expect(m, t.id).not.toBeNull();
       expect(JSON.parse(m![1])).toEqual(t.steps);
     }
+  });
+
+  it("12-22 틀 실값: 마이그레이션 0113 seed가 코드와 같고, 12-05 일정(D-21, D-14, D-7)을 지킨다", () => {
+    const sql = readFileSync(join(process.cwd(), "supabase/migrations/0113_tokki_templates_1222.sql"), "utf8");
+    for (const t of TOKKI_TEMPLATES_1222) {
+      const m = new RegExp(`\\('${t.id}', '${t.name}', '(\\[[\\s\\S]*?\\])'::jsonb, false, ${t.position}\\)`).exec(sql);
+      expect(m, t.id).not.toBeNull();
+      expect(JSON.parse(m![1])).toEqual(t.steps);
+    }
+    expect(sql).toMatch(/set is_default = true, updated_at = now\(\)\s+where id = 'tpl-full'/);
+    const full = TOKKI_TEMPLATES_1222.find((t) => t.id === TPL_FULL)!;
+    const at = (title: string) => stepLabel(full.steps.find((s) => s.title === title)!);
+    expect(at("브랜드 연락 시작")).toBe("D-21");
+    expect(at("행사 소개 카드뉴스 게시")).toBe("D-14");
+    expect(at("배치도 소개 카드뉴스 게시")).toBe("D-7");
+    expect(at("배치도 확인과 부스 올리기")).toBe("D-7");
+    expect(full.steps.every((s) => s.assignee === "Ted" || s.assignee === "문무")).toBe(true);
+    expect(new Set(full.steps.map((s) => s.key)).size).toBe(full.steps.length);
+    expect(TOKKI_TEMPLATES_1222.find((t) => t.id === TPL_COVER)!.steps.map((s) => s.key)).toEqual(["intake", "booths", "open", "recap"]);
+  });
+
+  it("틀의 기본 담당은 제안 줄의 담당이 된다", async () => {
+    const repo = new MockRepository();
+    const full = TOKKI_TEMPLATES_1222.find((t) => t.id === TPL_FULL)!;
+    const tpl = await repo.createOpsTemplate({ name: full.name, steps: full.steps });
+    const f = fair("2027-03-01", "2027-03-04");
+    const r = await applyTemplate(repo, f, tpl.id, TODAY);
+    expect(r.ok).toBe(true);
+    const rows = await repo.listOpsTasks({ exhibitionId: f.id });
+    expect(rows.find((t) => t.recipeKey === "contact")).toMatchObject({ assignee: "문무", dueOn: "2027-02-08" });
+    expect(rows.find((t) => t.recipeKey === "card-fair")).toMatchObject({ assignee: "Ted", dueOn: "2027-02-15" });
   });
 
   it("단계 마감: 시작일 기준과 끝난 날 기준, 지난 단계는 뺀다", () => {
@@ -161,7 +204,8 @@ describe("제안 → 확정", () => {
     await confirmPlan(repo, f.id, "slack:UTED");
     const c = await renderPlanMessage(repo, f, NOW);
     expect(c.text.split("\n")[0]).toBe("새 박람회 1건, 할 일 7건 확정(큰 박람회)");
-    expect(c.text).toMatch(/12월 2일 \d\d:\d\d에 확정했어요\./);
+    // 확정 시각은 mock 저장소가 지금 시각으로 적는다(날짜에 기대지 않는다).
+    expect(c.text).toMatch(/\d+월 \d+일 \d\d:\d\d에 확정했어요\./);
     const actions = c.blocks.filter((b) => b.type === "actions") as { elements: { action_id: string }[] }[];
     expect(actions[0].elements.map((e) => e.action_id)).toEqual(["tokki_done", "tokki_tomorrow"]);
   });

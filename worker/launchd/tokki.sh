@@ -1,6 +1,6 @@
 #!/bin/zsh
 # 달력토끼(#일정) — launchd가 부른다. 첫 인자가 모드다:
-#   tokki.sh --slot   8시, 12시, 18시 알림(kr.roam.tokki)
+#   tokki.sh --slot   9시 브리핑, 18시 내일 마감(kr.roam.tokki)
 #   tokki.sh --poll   새 박람회 추천안과 스레드 답장(kr.roam.tokki-poll, 5분마다)
 #
 # beaver.sh와 같이 git을 건드리지 않는다: 상시 워커(run.sh)가 같은 worktree를 checkout하므로

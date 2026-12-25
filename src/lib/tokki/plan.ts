@@ -23,8 +23,8 @@ export type PlanResult = { ok: true; plan: OpsFairPlan } | { ok: false; reason: 
 
 const FAIL: Record<PlanFailReason, string> = {
   "no-plan": "이 박람회엔 아직 할 일 제안이 없어요.",
-  confirmed: "이미 확정한 제안이에요. 할 일은 어드민 할 일에서 고쳐 주세요.",
-  "no-template": "그 틀을 찾지 못했어요. 어드민 틀 화면에서 확인해 주세요.",
+  confirmed: "이미 확정한 제안이에요. 할 일은 어드민 할 일에서 고쳐요.",
+  "no-template": "그 틀을 찾지 못했어요. 어드민 틀 화면에서 확인해요.",
   "no-task": "이 제안에 없는 줄이에요.",
 };
 
@@ -102,7 +102,7 @@ export async function setPicked(repo: Repository, fairId: string, taskId: string
   return { ok: true, plan: await repo.saveOpsFairPlan(fairId, {}) };
 }
 
-/** 제안 줄 마감 바꾸기. 확정한 줄은 어드민 할 일 PATCH나 [하루 미루기]로 바꾼다. */
+/** 제안 줄 마감 바꾸기. 확정한 줄은 어드민 할 일 PATCH나 [미루기]로 바꾼다. */
 export async function setDue(repo: Repository, fairId: string, taskId: string, dueOn: string): Promise<PlanResult> {
   const e = await editable(repo, fairId, taskId);
   if (!("task" in e)) return e;
@@ -128,7 +128,7 @@ export async function addPlanStep(
 }
 
 /**
- * [고른 것 확정]. 넣은 줄은 open이 되고 뺀 줄은 지운다. 이미 확정했으면 실패(두 번 눌러도 한 번만).
+ * [확정]. 넣은 줄은 open이 되고 뺀 줄은 지운다. 이미 확정했으면 실패(두 번 눌러도 한 번만).
  * 중간에 실패해 다시 눌러도 같은 결과다: 남은 제안 줄만 다시 처리하고 제안을 확정으로 적는다.
  */
 export async function confirmPlan(repo: Repository, fairId: string, actor: string | null): Promise<PlanResult> {
@@ -143,7 +143,7 @@ export async function confirmPlan(repo: Repository, fairId: string, actor: strin
 }
 
 /**
- * 추천안 메시지를 지금 DB로 그린다. 제안이면 고르기가 달린 모양, 확정이면 [다 했어요] [하루 미루기]가 달린 목록.
+ * 추천안 메시지를 지금 DB로 그린다. 제안이면 고르기가 달린 모양, 확정이면 [완료] [미루기]가 달린 목록.
  * 0081 전에 만든 박람회(제안 기록이 마이그레이션으로 옮겨진 것)는 0079 모양 그대로 그린다.
  * skippedFallback: 0079 때 맥 상태 파일에 적어 둔 "지난 단계" 이름(마이그레이션은 이것을 모른다).
  */
