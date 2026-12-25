@@ -4,6 +4,7 @@ import { exhibitionPatchInputSchema } from "@/lib/schemas";
 import { isAdminAuthed } from "@/lib/api/http";
 import { isExhibitionOpenCached, notOpen } from "@/lib/exhibition/open-gate";
 import { openFields } from "@/lib/exhibition/openable";
+import { expirePublicPages } from "@/lib/exhibition/public-pages";
 
 type Ctx = { params: Promise<{ slug: string }> };
 
@@ -32,6 +33,8 @@ export async function PATCH(req: Request, { params }: Ctx) {
   const repo = await getRepository();
   const updated = await repo.updateExhibition(id, parsed.data);
   if (!updated) return notFound();
+  // 캐시에 든 공개 화면(홈, 지도 등)이 1분을 기다리지 않고 고친 행사를 보이게(lib/exhibition/public-pages.ts).
+  expirePublicPages();
   return ok({ exhibition: updated });
 }
 
@@ -42,5 +45,6 @@ export async function DELETE(_req: Request, { params }: Ctx) {
   const repo = await getRepository();
   const okDel = await repo.deleteExhibition(id);
   if (!okDel) return notFound();
+  expirePublicPages();
   return noContent();
 }

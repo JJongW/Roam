@@ -1,6 +1,7 @@
 import "server-only";
 import { revalidateTag, unstable_cache } from "next/cache";
 import { getRepository } from "@/lib/repositories";
+import { expirePublicPages } from "@/lib/exhibition/public-pages";
 import { withBrandPhotos, type WithBrandPhotos } from "@/lib/brands/booth-photos";
 import type { BoothListItem } from "@/lib/types";
 
@@ -41,6 +42,7 @@ export function mapBoothsFor(exhibitionId: string, opts?: { fresh?: boolean }): 
 
 /**
  * 지도 부스 캐시를 바로 지운다. 관리자 쓰기 라우트가 쓰기에 성공한 뒤 부른다.
+ * 그 부스를 그린 공개 화면 캐시(지도, 부스 목록, 부스 상세, lib/exhibition/public-pages.ts)도 같이 지운다(2026-12-25).
  * 요청 밖(테스트, 스크립트)에서는 Next 캐시 저장소가 없어 던지므로 삼킨다 — 못 지워도 60초 뒤엔 새로 읽는다.
  */
 export function expireFairMapBooths(): void {
@@ -49,6 +51,7 @@ export function expireFairMapBooths(): void {
   } catch {
     // 요청 밖 호출. 위 설명대로 60초 상한이 남는다.
   }
+  expirePublicPages();
 }
 
 /**

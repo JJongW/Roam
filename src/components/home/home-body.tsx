@@ -14,6 +14,7 @@ import { COMING_SOON_ID } from "@/components/home/all-fairs-anchor";
 import { AB, abVariant } from "@/lib/ab/variant";
 import { SCREEN, track } from "@/lib/analytics/app-track";
 import type { MeFair } from "@/lib/me/view";
+import { useAuthStore } from "@/lib/stores/auth";
 
 /**
  * UI 20-01 홈 본문(11-20 Ted). 위에서부터:
@@ -32,14 +33,16 @@ export function HomeBody({
   fairs,
   today,
   failed,
-  signedIn,
 }: {
   groups: FairGroups;
   fairs: MeFair[];
   today: string;
   failed: boolean;
-  signedIn: boolean;
 }) {
+  // 로그인 여부는 브라우저가 안다(홈은 캐시에 드는 공개 화면이라 서버가 쿠키를 읽지 않는다, 2026-12-25).
+  // 첫 확인(/api/auth/me)이 끝나기 전에는 하트 브랜드를 부르지 않는다 — 로그인한 분이 손님 목록을 먼저 받지 않게.
+  const authReady = useAuthStore((s) => s.ready);
+  const signedIn = useAuthStore((s) => !!s.user);
   const others = homeOthers(groups);
   const upcoming = homeUpcoming(groups);
   const { ask, hideAsk, lastWeek } = useEndedEntry(fairs, today);
@@ -49,7 +52,7 @@ export function HomeBody({
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setVariant(abVariant(AB.endedFairEntry.key, AB.endedFairEntry.variants));
   }, []);
-  const hearted = useHeartedBrands(signedIn);
+  const hearted = useHeartedBrands(authReady ? signedIn : undefined);
   const heartLine = (slug: string) => {
     const names = hearted.bySlug[slug];
     return names?.length ? homeCopy.heartedBrandLine(names.slice(0, 2).join(", ")) : undefined;

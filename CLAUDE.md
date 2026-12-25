@@ -41,7 +41,10 @@ framer-motion · zustand · Zod · Supabase(Postgres) · Google Gemini(@google/g
   **반드시** 통과시킨다. 빠뜨리면 FK 위반·스키마 드리프트가 201 성공으로 위장된다.
 - **상태**: 서버가 진실(RSC + Route Handlers). zustand는 휘발성 클라 상태만. localStorage 영속: `roam-visit/auth` 등.
 - **요청 단위 캐시**: 전시는 `repositories/cached.ts`의 `getExhibitionCached`(React `cache`)로 읽는다.
-- **요청을 넘는 캐시는 하나뿐**: 방문객 지도 부스 목록 `lib/exhibition/map-booths.ts`(`unstable_cache` 60초, 태그 하나, 관리자는 안 거침).
+- **공개 화면은 캐시에서 나간다(2026-12-25)**: 홈, `/fairs`(정적), 지도, 부스 목록, 부스 상세(ISR)는 `revalidate = 60`. 루트 레이아웃은 쿠키를 읽지 않고(언어는 브라우저, `i18n/provider.tsx`),
+  데이터는 `publicRead()`(`lib/supabase/public-read.ts`) 안에서 요청을 읽지 않는 anon 클라이언트로 읽는다. 관리자는 proxy가 `…/map|booths/preview`(요청마다)로 돌린다.
+  사람마다 다른 칸(로그인, `?booth=` `?c=`)은 클라 컴포넌트. 관리자 쓰기 뒤 `expirePublicPages()`. 이 화면에 `cookies()`, `headers()`, `searchParams`를 다시 들이면 캐시가 깨진다(`docs/decisions/2026-12-25_공개-페이지-캐시.md`).
+- **데이터 캐시**: 방문객 지도 부스 목록 `lib/exhibition/map-booths.ts`(`unstable_cache` 60초, 태그 하나, 관리자는 안 거침, 지우면 공개 화면도 같이 지운다).
   그 밖에 CDN 캐시: 공개 읽기 GET(부스 상세, 부스 목록, 행사 상세, 관람 안내)의 방문객 200만 `PUBLIC_READ_CACHE`(`lib/api/http.ts`, 1분),
   관리자 답은 `private`. 관리자 쿠키로 답이 달라지는 라우트에 public을 붙일 때는 `publicReadInit(admin)`을 쓴다(`docs/decisions/2026-12-25_Vercel-Fluid-사용량-줄이기.md`).
   부스, 저작 정보, 브랜드 사진이나 연결을 쓰는 관리자 라우트는 `expiresFairMapBooths`로 감싼다(새 쓰기 라우트도). 맥 스크립트 쓰기는 최대 60초 늦게 보인다.
