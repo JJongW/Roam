@@ -12,6 +12,7 @@ import { handlePenguinButton, handlePenguinConfirm } from "@/lib/penguin/button"
 import { getPenguinStore } from "@/lib/penguin/store";
 import { penguinDeps, penguinSlack } from "@/lib/penguin/server";
 import { TOKKI_CONFIRM, TOKKI_DUE, TOKKI_PICK, TOKKI_TEMPLATE, runTokkiPlanAction } from "@/lib/tokki/plan-action";
+import { asideUserIdOf } from "@/lib/slack/mentions";
 
 /**
  * 슬랙 앱 인터랙티브 버튼. 슬랙 앱의 Interactivity Request URL이 여기다.
@@ -89,7 +90,7 @@ async function penguinButton(p: Payload, act: { action_id?: string; value?: stri
     channel: p.channel?.id ?? p.container?.channel_id,
     nowMs: Date.now(),
     store: getPenguinStore(),
-    asideUserId: process.env.SLACK_ASIDE_USER_ID?.trim() || null,
+    asideUserId: asideUserIdOf(process.env),
     post: async ({ channel, threadTs, text }) => {
       const r = await penguinSlack().postMessage({ channel, threadTs, text });
       return { ts: r.ts };

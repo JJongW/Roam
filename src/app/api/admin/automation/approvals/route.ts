@@ -8,6 +8,7 @@ import { PENGUIN_DISCARD, PENGUIN_SEND } from "@/lib/penguin/format";
 import { getPenguinStore } from "@/lib/penguin/store";
 import { penguinSlack } from "@/lib/penguin/server";
 import { adminApproverSlackId } from "@/lib/ops/approvals";
+import { asideUserIdOf } from "@/lib/slack/mentions";
 
 /**
  * 자동화 화면의 승인 버튼(2026-12-07 Ted, PRD 인터뷰 7). 슬랙과 관리자 중 먼저 누른 쪽이 이긴다.
@@ -70,7 +71,7 @@ export async function POST(req: Request) {
       channel: draft.channel,
       nowMs: Date.now(),
       store,
-      asideUserId: process.env.SLACK_ASIDE_USER_ID?.trim() || null,
+      asideUserId: asideUserIdOf(process.env),
       post: async ({ channel, threadTs, text }) => {
         const r = await slack.postMessage({ channel, threadTs, text });
         return { ts: r.ts };

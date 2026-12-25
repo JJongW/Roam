@@ -5,6 +5,7 @@ import { createSlackClient } from "@/lib/slack/client";
 import { todayISO } from "@/lib/exhibition/current";
 import { getPenguinStore } from "./store";
 import type { PenguinDeps } from "./handle";
+import { asideUserIdOf } from "@/lib/slack/mentions";
 
 /**
  * 서버(Vercel)에서 펭귄을 돌리는 실제 의존성. env 이름은 값 없이 여기와 결정 문서에만 적는다.
@@ -28,7 +29,7 @@ export async function penguinDeps(env: Record<string, string | undefined> = proc
       return { ts: r.ts };
     },
     approvers: parseApprovers(env.SLACK_APPROVER_USER_IDS),
-    asideUserId: env.SLACK_ASIDE_USER_ID?.trim() || null,
+    asideUserId: asideUserIdOf(env),
     today: todayISO(),
     nowMs: Date.now(),
   };
