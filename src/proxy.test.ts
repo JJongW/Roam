@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { NextRequest } from "next/server";
-import { PUBLIC_PATH_PATTERNS, PUBLIC_PATHS, proxy } from "@/proxy";
+import { PUBLIC_PATH_PATTERNS, PUBLIC_PATHS, config, proxy } from "@/proxy";
 import { signUserId } from "@/lib/auth/user-cookie";
 import { USER_COOKIE } from "@/lib/constants";
 
@@ -115,5 +115,25 @@ describe("proxy() 게이트", () => {
   it("리포트 짧은 주소(/reports)는 방문객 문을 건너뛴다(관리자 문이 막는다)", () => {
     expect(proxy(req("/reports/owl/2026-12-22")).status).toBe(200);
     expect(proxy(req("/reportsx")).status).toBe(307);
+  });
+});
+
+describe("config.matcher", () => {
+  // 프리페치 한 번이 Vercel 호출 한 번이다. 실제 이동(헤더 없음)에는 그대로 돈다.
+  it("Link 프리페치에는 게이트를 돌리지 않는다", () => {
+    const [entry] = config.matcher;
+    expect(entry.missing).toEqual([
+      { type: "header", key: "next-router-prefetch" },
+      { type: "header", key: "purpose", value: "prefetch" },
+    ]);
+  });
+
+  it("API, Next 내부 파일, 확장자 있는 정적 파일은 계속 뺀다", () => {
+    const re = new RegExp(`^${config.matcher[0].source}$`);
+    expect(re.test("/exhibitions/sif-2026/map")).toBe(true);
+    expect(re.test("/inbox")).toBe(true);
+    expect(re.test("/api/booths/b1")).toBe(false);
+    expect(re.test("/_next/static/chunk.js")).toBe(false);
+    expect(re.test("/logo.png")).toBe(false);
   });
 });

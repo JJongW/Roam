@@ -96,7 +96,19 @@ export function proxy(req: NextRequest) {
 export const config = {
   // Run on every path except API routes, Next internals, and files with an
   // extension (static assets). Those never need the visitor gate.
+  //
+  // Link 프리페치에는 돌지 않는다(2026-12-25). 프리페치 한 번이 Vercel 호출 한 번이라 긴 목록이
+  // 화면에 들어오기만 해도 호출이 쌓인다. 실제로 누른 이동은 프리페치 헤더가 없어 게이트를 그대로 지난다.
+  // 로그인이 필요한 화면(/inbox, /me/profile, /me/delete)은 데이터를 API가 따로 확인하는 껍데기이고,
+  // 그 링크는 로그인한 분에게만 보인다.
   matcher: [
-    "/((?!api|_next/static|_next/image|favicon.ico|manifest.webmanifest|sw.js|.*\\..*).*)",
+    {
+      source:
+        "/((?!api|_next/static|_next/image|favicon.ico|manifest.webmanifest|sw.js|.*\\..*).*)",
+      missing: [
+        { type: "header", key: "next-router-prefetch" },
+        { type: "header", key: "purpose", value: "prefetch" },
+      ],
+    },
   ],
 };

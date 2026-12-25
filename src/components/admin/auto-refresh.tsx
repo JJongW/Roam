@@ -3,9 +3,13 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
+/** 새로 그리기 한 번이 서버 렌더 한 번(Vercel 호출 한 번)이라 기본은 2분이다(2026-12-25).
+ *  탭으로 돌아오면 바로 한 번 새로 세니 열어 둔 채 기다릴 때만 늦다. */
+export const AUTO_REFRESH_DEFAULT_SECONDS = 120;
+
 /** 서버 컴포넌트 화면을 주기적으로 다시 그린다(`router.refresh`). 탭이 안 보일 땐 쉬고,
  *  돌아오면 바로 한 번 새로 센다. */
-export function AutoRefresh({ seconds }: { seconds: number }) {
+export function AutoRefresh({ seconds = AUTO_REFRESH_DEFAULT_SECONDS }: { seconds?: number }) {
   const router = useRouter();
   const [at, setAt] = useState(() => new Date());
   useEffect(() => {

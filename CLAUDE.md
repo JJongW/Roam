@@ -42,6 +42,8 @@ framer-motion · zustand · Zod · Supabase(Postgres) · Google Gemini(@google/g
 - **상태**: 서버가 진실(RSC + Route Handlers). zustand는 휘발성 클라 상태만. localStorage 영속: `roam-visit/auth` 등.
 - **요청 단위 캐시**: 전시는 `repositories/cached.ts`의 `getExhibitionCached`(React `cache`)로 읽는다.
 - **요청을 넘는 캐시는 하나뿐**: 방문객 지도 부스 목록 `lib/exhibition/map-booths.ts`(`unstable_cache` 60초, 태그 하나, 관리자는 안 거침).
+  그 밖에 CDN 캐시: 공개 읽기 GET(부스 상세, 부스 목록, 행사 상세, 관람 안내)의 방문객 200만 `PUBLIC_READ_CACHE`(`lib/api/http.ts`, 1분),
+  관리자 답은 `private`. 관리자 쿠키로 답이 달라지는 라우트에 public을 붙일 때는 `publicReadInit(admin)`을 쓴다(`docs/decisions/2026-12-25_Vercel-Fluid-사용량-줄이기.md`).
   부스, 저작 정보, 브랜드 사진이나 연결을 쓰는 관리자 라우트는 `expiresFairMapBooths`로 감싼다(새 쓰기 라우트도). 맥 스크립트 쓰기는 최대 60초 늦게 보인다.
 - **DB**: `supabase/migrations/000N_*.sql`은 git에 올린다(나머지 `supabase/*`는 무시). 번호는 main 기준으로
   매긴다. 적용은 손(Supabase SQL Editor).

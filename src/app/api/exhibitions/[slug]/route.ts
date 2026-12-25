@@ -1,5 +1,5 @@
 import { getRepository } from "@/lib/repositories";
-import { noContent, notFound, ok, parseBody, requireAdmin } from "@/lib/api/http";
+import { noContent, notFound, ok, parseBody, publicReadInit, requireAdmin } from "@/lib/api/http";
 import { exhibitionPatchInputSchema } from "@/lib/schemas";
 import { isAdminAuthed } from "@/lib/api/http";
 import { isExhibitionOpenCached, notOpen } from "@/lib/exhibition/open-gate";
@@ -18,7 +18,8 @@ export async function GET(_req: Request, { params }: Ctx) {
   // 일부만 비운 상세를 주면 옛 앱이 빈 지도를 그린다. 운영자는 그대로 받는다.
   const open = await isExhibitionOpenCached(detail.exhibition.id);
   if (!open && !admin) return notOpen();
-  return ok({ ...detail, ...openFields(open) });
+  // 방문객에게는 누가 묻든 같은 답이라 CDN이 1분 들고 있는다. 관리자 답(안 올린 행사 포함)은 private(lib/api/http.ts).
+  return ok({ ...detail, ...openFields(open) }, publicReadInit(admin));
 }
 
 // PATCH/DELETE treat the param as the exhibition id (admin).
