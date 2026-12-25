@@ -2,6 +2,7 @@
 // 이유를 이름으로 돌려줘 라우트가 "[penguin] 건너뜀" 로그에 남긴다(값은 남기지 않는다).
 import { stripAsideHead } from "./aside";
 import type { PenguinMessage } from "./handle";
+import { asideUserIdOf } from "@/lib/slack/mentions";
 
 export interface SlackEnvelope {
   type?: string;
@@ -46,7 +47,7 @@ export function screenEnvelope(body: SlackEnvelope, env: Record<string, string |
   // 봇 글은 모두 무시한다(무한 루프 막기).
   if (ev.bot_id) return { ok: false, reason: "bot" };
   if (!ev.user || !ev.text?.trim() || !ev.ts || !ev.channel) return { ok: false, reason: "empty" };
-  const asideUser = env.SLACK_ASIDE_USER_ID?.trim() || null;
+  const asideUser = asideUserIdOf(env);
   const asideText = asideUser && ev.user === asideUser ? stripAsideHead(ev.text) : null;
   const text = asideText ?? ev.text;
   if (!text.trim()) return { ok: false, reason: "empty" };

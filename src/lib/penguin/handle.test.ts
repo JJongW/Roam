@@ -252,7 +252,7 @@ describe("초안과 보내기", () => {
     await say(deps, { text: "1 초안", threadTs: "320.0" });
     await drain();
     await say(deps, { text: "보내", threadTs: "320.0" });
-    expect(posts.at(-1)!.text).toContain("SLACK_ASIDE_USER_ID");
+    expect(posts.at(-1)!.text).toContain("SLACK_APPROVER_USER_IDS");
   });
 
   it("버튼: 승인자만, [보내 주세요]는 넘기는 글을 스레드에 올리고 버튼 줄을 걷는다, [버리기]는 버린다", async () => {

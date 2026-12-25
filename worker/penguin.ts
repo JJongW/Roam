@@ -31,6 +31,7 @@ import { getPenguinStore } from "@/lib/penguin/store";
 import { createSlackClient } from "@/lib/slack/client";
 import { createServiceClient } from "@/lib/supabase/server";
 import { workerHeartbeat } from "./heartbeat";
+import { asideUserIdOf } from "@/lib/slack/mentions";
 
 const WORKER = `${os.hostname()}:${process.pid}:penguin`;
 /** 이 워커가 집는 잡. 초안(penguin_draft)과 대화 읽기(penguin_chat, 2026-12-02 Ted). */
@@ -112,7 +113,7 @@ async function main() {
     recent,
     update: async (input: { channel: string; ts: string; text: string; blocks?: unknown[] }) => slack.updateMessage(input),
     approvers: parseApprovers(process.env.SLACK_APPROVER_USER_IDS),
-    asideUserId: process.env.SLACK_ASIDE_USER_ID?.trim() || null,
+    asideUserId: asideUserIdOf(process.env),
   };
   log("우편펭귄 초안 워커 시작", { repo: repo.mode, pollMs: POLL_MS, once: ONCE, model: penguinModel() ?? "claude 기본값" });
   try {

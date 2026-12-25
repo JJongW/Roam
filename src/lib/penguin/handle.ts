@@ -357,7 +357,7 @@ export async function handOff(
 ): Promise<HandOffResult> {
   if (draft.status !== "draft") return "lost";
   if (!deps.asideUserId) {
-    await post("SLACK_ASIDE_USER_ID가 없어 Aside에게 넘기지 못했어요. Vercel env에 넣어 주세요.");
+    await post("Ted 슬랙 id를 몰라 Aside에게 넘기지 못했어요. SLACK_APPROVER_USER_IDS를 확인해 주세요.");
     return "blocked";
   }
   if (!(await deps.store.claimDraft(draft.id, "handed"))) return "lost";
