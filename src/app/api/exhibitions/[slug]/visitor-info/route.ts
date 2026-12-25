@@ -1,4 +1,4 @@
-import { notFound, ok } from "@/lib/api/http";
+import { notFound, ok, publicReadInit } from "@/lib/api/http";
 import { getRepository } from "@/lib/repositories";
 
 type Ctx = { params: Promise<{ slug: string }> };
@@ -19,10 +19,14 @@ export async function GET(_req: Request, { params }: Ctx) {
   const detail = await repo.getExhibition(slug);
   if (!detail) return notFound("행사를 찾을 수 없어요");
   const e = detail.exhibition;
-  return ok({
-    slug: e.slug,
-    startDate: e.startDate,
-    endDate: e.endDate,
-    visitorInfo: e.visitorInfo ?? null,
-  });
+  // 누가 묻든 같은 답이라 CDN이 1분 들고 있는다(관리자 분기 없음, lib/api/http.ts PUBLIC_READ_CACHE).
+  return ok(
+    {
+      slug: e.slug,
+      startDate: e.startDate,
+      endDate: e.endDate,
+      visitorInfo: e.visitorInfo ?? null,
+    },
+    publicReadInit(false),
+  );
 }

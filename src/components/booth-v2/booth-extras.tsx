@@ -124,6 +124,7 @@ export function AppearancesSection({ items }: { items: Appearance[] }) {
           <li key={a.boothId}>
             <Link
               href={`/booths/${a.boothId}`}
+              prefetch={false}
               className="flex w-full items-center gap-v2-x3 px-v2-x4 py-v2-x3 active:bg-v2-bg-layer-default-pressed"
             >
               <span className="flex min-w-0 flex-1 flex-col gap-v2-x0-5">
