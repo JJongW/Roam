@@ -22,12 +22,14 @@ import { verifySignedUserId } from "@/lib/auth/user-cookie";
  *  - /auth   : OAuth callback (issues the cookie)
  *  - /admin  : organizer console has its own code gate (roam_admin), a separate
  *              persona from visitor accounts — don't double-gate it here
+ *  - /reports: short link for bot reports in Slack (2026-12-22). It only redirects to
+ *              /admin/reports, which the admin gate (ADMIN_EMAILS) protects
  *
  * API routes and static assets are excluded via the matcher below (APIs still
  * validate their own session/cookie server-side; the login endpoints must stay
  * reachable so the gate is passable).
  */
-const EXEMPT_PREFIXES = ["/login", "/auth", "/admin"];
+const EXEMPT_PREFIXES = ["/login", "/auth", "/admin", "/reports"];
 /**
  * Public pages reachable without an identity (exact match).
  *

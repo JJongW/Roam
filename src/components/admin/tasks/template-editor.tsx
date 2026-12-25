@@ -8,6 +8,7 @@ import { api, ApiClientError } from "@/lib/api/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { stepLabel } from "@/lib/tokki/templates";
+import { SLACK_PEOPLE, SLACK_PERSON_NAMES } from "@/lib/slack/mentions";
 import type { OpsTemplate, OpsTemplateStep } from "@/lib/types";
 
 type DraftStep = Omit<OpsTemplateStep, "key"> & { key: string | null; uid: string };
@@ -19,7 +20,7 @@ let seq = 0;
 const nextUid = () => `d${(seq += 1)}`;
 const toDraft = (s: OpsTemplateStep): DraftStep => ({ ...s, uid: nextUid() });
 
-/** 틀 목록과 새 틀. 틀마다 카드 하나에서 이름, 기본 틀, 단계(이름, 기준, D-n, 순서)를 고치고 저장한다. */
+/** 틀 목록과 새 틀. 틀마다 카드 하나에서 이름, 기본 틀, 단계(이름, 기준, D-n, 기본 담당, 순서)를 고치고 저장한다. */
 export function TemplateEditor({ templates }: { templates: OpsTemplate[] }) {
   return (
     <div className="space-y-4">
@@ -73,7 +74,7 @@ function TemplateCard({ template }: { template: OpsTemplate | null }) {
   const body = () => ({
     name,
     isDefault,
-    steps: steps.map(({ key, title, from, offset }) => ({ key, title, from, offset })),
+    steps: steps.map(({ key, title, from, offset, assignee }) => ({ key, title, from, offset, assignee: assignee?.trim() || null })),
   });
   const save = () =>
     run(() => (template ? api.put(`/api/admin/tasks/templates/${template.id}`, body()) : api.post("/api/admin/tasks/templates", body())), template ? "틀을 고쳤어요" : "틀을 만들었어요");
@@ -135,6 +136,20 @@ function TemplateCard({ template }: { template: OpsTemplate | null }) {
               aria-label={`${i + 1}번 단계 며칠(음수면 전)`}
             />
             <span className="w-20 text-sm text-muted-foreground">{Number.isInteger(s.offset) ? stepLabel(s) : ""}</span>
+            <select
+              className={selectClass}
+              value={s.assignee ?? ""}
+              onChange={(e) => update(s.uid, { assignee: e.target.value || null })}
+              aria-label={`${i + 1}번 단계 기본 담당`}
+            >
+              <option value="">담당 없음</option>
+              {SLACK_PERSON_NAMES.map((p) => (
+                <option key={p} value={SLACK_PEOPLE[p].label}>
+                  {SLACK_PEOPLE[p].label}
+                </option>
+              ))}
+              {s.assignee && !SLACK_PERSON_NAMES.some((p) => SLACK_PEOPLE[p].label === s.assignee) && <option value={s.assignee}>{s.assignee}</option>}
+            </select>
             <Button size="sm" variant="ghost" onClick={() => move(i, -1)} disabled={i === 0} aria-label="위로">
               <ArrowUp className="size-4" />
             </Button>

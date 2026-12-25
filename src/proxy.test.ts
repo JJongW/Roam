@@ -111,4 +111,9 @@ describe("proxy() 게이트", () => {
     for (const p of ["/me/profile", "/me/profile/nickname", "/me/delete"])
       expect(proxy(req(p)).status).toBe(307);
   });
+
+  it("리포트 짧은 주소(/reports)는 방문객 문을 건너뛴다(관리자 문이 막는다)", () => {
+    expect(proxy(req("/reports/owl/2026-12-22")).status).toBe(200);
+    expect(proxy(req("/reportsx")).status).toBe(307);
+  });
 });

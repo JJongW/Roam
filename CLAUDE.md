@@ -107,11 +107,14 @@ framer-motion · zustand · Zod · Supabase(Postgres) · Google Gemini(@google/g
   위치, 메모, 회고 글은 속성에서 지운다(`lib/analytics/app-events.ts`). 설계 `docs/decisions/2026-11-17_ios-기반-api.md`.
 - **슬랙 봇 다섯(새 워크스페이스, 2026-12-02)**: 봇 이름과 env 이름은 `src/lib/slack/bots.ts`, 보내기는 `src/lib/slack/client.ts`(맥 launchd에서만). 버튼 주소는 `/api/slack/interactions` 하나이고 서명 비밀값으로 앱을 가른다.
   봇 문장은 틀에 사실만 채운다(LLM 금지). 점검비버 `npm run beaver -- --dry-run`. 세부: `docs/decisions/2026-12-02_슬랙-봇-다섯과-점검비버.md`.
+  - 공통 기반(0112, 12-22): 같은 대상은 `lib/slack/publish.ts` upsert로 원래 메시지를 고친다(`slack_message`). 보낸 것과 실패는 `slack_log`, 실패는 #어드민에 묶어 알린다. 슬랙 보내기가 먼저고 기록 실패는 보내기를 막지 않는다.
+    멘션은 `lib/slack/mentions.ts` 한 곳. 날짜별 리포트는 `report_snapshot`(덮지 않음) → `/reports/<봇>/<날짜>`(→ `/admin/reports`). Aside 글 = Ted 계정 글 중 `[Aside]`로 시작하는 것. `docs/decisions/2026-12-22_슬랙-봇-공통-기반.md`.
   - 우편펭귄: 예외로 Vercel에서 돈다(`/api/slack/events`). 명령은 `lib/penguin/commands.ts`(결정적), 명령 밖 말은 의도 JSON으로 읽는다(`lib/penguin/{intent,chat}.ts`). 번호는 코드가 목록에 맞추고(없으면 되묻기), 자연어로 읽은 상태 바꾸기는 [네] [아니요] 확인 뒤에만 실행한다.
     초안은 **API 키가 아니라 Ted 맥의 `claude -p`(구독)**다(`job` 표 → `worker/penguin.ts`). `claude` 플래그(도구 0, MCP 0, 빈 임시 폴더, stdin, 비밀값 없는 env)를 느슨하게 하지 않는다 — 브랜드가 보낸 글이 프롬프트에 들어간다.
     펭귄이 브랜드에 보내는 길은 없다(보내기는 Aside). 세부: `docs/decisions/2026-12-02_우편펭귄-대화.md`, Aside 형식 `docs/slack/aside-penguin.md`.
   - 아티클 [승인] [반려]는 [되돌리기]로 draft로 돌린다(`lib/articles/button.ts`). `docs/decisions/2026-12-02_아티클-결정-되돌리기.md`.
-  - 달력토끼 `npm run tokki -- --slot|--poll --dry-run`: 할 일 `ops_task`, 틀 `ops_template`. 새 박람회 추천안은 **제안**(`status=proposed`)이고 [고른 것 확정] 뒤에야 알림에 실린다.
+  - 달력토끼 `npm run tokki -- --slot|--poll --dry-run`: 할 일 `ops_task`, 틀 `ops_template`. 새 박람회 추천안은 **제안**(`status=proposed`)이고 [확정] 뒤에야 알림에 실린다.
+    9시 브리핑 한 통 + 마감 3일 지남 에스컬, 18시 내일 마감만. 같은 대상은 `openBotSlack().slack.upsert`로 고쳐 쓰고 멘션은 `lib/slack/mentions.ts`만(`docs/decisions/2026-12-22_달력토끼-1차.md`).
     제안 규칙은 `lib/tokki/plan.ts` 한 곳, 스레드 답장 문법은 `lib/tokki/reply.ts`(결정적, LLM 금지). `docs/decisions/2026-12-02_달력토끼-일정과-할-일.md`.
   - 카드뉴스 편(0084)과 게시 승인은 `/admin/content` 한 화면이다(`lib/card-news/review.ts`, `docs/decisions/2026-12-13_카드뉴스-뷰-장과-판단.md`).
     **운영 중에 바뀌는 칸(편 상태, 올릴 시각, 올린 게시물, 브랜드 확답)은 그 화면에서 고치고 바로 들어간다.** 고친 칸은 `change_log`(entity `card_news_episode`, `card_news_episode_brand`, source admin)에 남고
@@ -133,6 +136,9 @@ framer-motion · zustand · Zod · Supabase(Postgres) · Google Gemini(@google/g
   - 소식참새 `npm run chamsae -- --dry-run [--since 2026-12-01]`: **허용한 출처만 읽는다**(`lib/chamsae/github.ts`의 `allowedContentPath`, DB와 `docs/outreach/` 금지). `docs/decisions/2026-12-02_소식참새-하루-소식.md`.
   - 지표부엉이 `npm run owl -- --dry-run [--date 2026-12-01] [--mock]`: 운영 DB는 읽기만. 예외는 0094 두 표(`metric_analysis`, `metric_alert_sent`). 분석 문장은 근거 숫자가 없으면 저장 전에 거른다. 나빠짐 기준은 `lib/admin/metric-thresholds.ts` 한 곳.
     **웹에 `track()`을 더하면 `lib/owl/events.ts`의 `WEB_EVENTS`도 같이 고친다**(`owl.test.ts`가 대조). `docs/decisions/2026-12-02_지표부엉이-하루-지표.md`, `2026-12-08_지표-분석-문장과-나빠짐-알림.md`.
+    아침 슬랙은 5줄 브리핑과 리포트 링크뿐이고(`lib/owl/briefing.ts`) 전체 표는 리포트 페이지에. `--watch`(3시간)는 플랫폼 수집 끊김(count head)과 나빠짐 알림. `docs/decisions/2026-12-22_비버-부엉이-1차.md`.
+  - 점검비버 `npm run beaver -- --dry-run [--measure]`: 감시 항목마다 #어드민 메시지 하나(upsert, 0건이면 해소됨, [확인했어요] 없음). Aside 감시(디스크, 멈춤)도 비버다.
+    **운영 DB 읽기를 늘리지 않는다**(12-13 전송 한도 초과의 주범): 숫자는 count head, 목록은 좁은 칸(`lib/beaver/reads.ts`), 무거운 셈은 지문이 바뀐 회차에 한 시간에 한 번. 항목을 더하면 `--measure`로 재고 결정 문서에 적는다.
   - 결정으로 넘어온 것(`decision_inbox`, 0096): 넘기기는 `SendToDecisionButton` 하나, 닫기는 승인자만(`isApproverActor`), 문서로 옮기기는 헤더가 손으로. `docs/decisions/2026-12-09_결정으로-넘어온-것.md`.
 - **취향 태그(0083)**: 원천은 Roam-design `taxonomy/`이고 `taxonomy_tag`는 사본이다(`npm run taxonomy:load`, `--apply`는 Ted만). 뿌리 깊이 1, `selectable=false`는 붙일 수 없다.
   근거는 인용 구절, 사진, 주최 측 분류(브랜드 태그에만, 확신 0.5 이하). `brand_tag`/`asset_tag`의 source는 처음 낸 쪽이다.

@@ -205,7 +205,7 @@ describe("초안과 보내기", () => {
     expect(await say(deps, { text: "더 길게", threadTs: "300.0" })).toBe("chat");
     expect(writeDraft).toHaveBeenCalledTimes(2);
 
-    expect(await say(deps, { user: ASIDE, text: "보냄", threadTs: "300.0" })).toBe("aside-sent");
+    expect(await say(deps, { user: ASIDE, aside: true, text: "보냄", threadTs: "300.0" })).toBe("aside-sent");
     expect(posts.at(-1)!.text).toContain("`1 허락`");
     const st = await logsOf(repo, "pt_il");
     const sentLog = st.logs.find((l) => l.summary.startsWith("답장 보냄(우편펭귄 초안, Aside가 보냄)"));
@@ -218,7 +218,7 @@ describe("초안과 보내기", () => {
     await say(deps, { text: "1 초안", threadTs: "310.0" });
     await drain();
     await say(deps, { text: "보내", threadTs: "310.0" });
-    expect(await say(deps, { user: ASIDE, text: "못 보냄: 로그인 풀림", threadTs: "310.0" })).toBe("aside-failed");
+    expect(await say(deps, { user: ASIDE, aside: true, text: "못 보냄: 로그인 풀림", threadTs: "310.0" })).toBe("aside-failed");
     expect(posts.at(-1)!.text).toContain("로그인 풀림");
     expect(await say(deps, { text: "보내", threadTs: "310.0" })).toBe("send");
     expect(posts.at(-1)!.text.startsWith("[보내 주세요]")).toBe(true);
@@ -353,7 +353,7 @@ describe("Aside 새 연락", () => {
 
   it("보낸 곳으로 브랜드를 찾아 현황판에 받은 연락을 남기고, 그 스레드에서 `초안`으로 이어 간다", async () => {
     const { deps, posts, repo, writeDraft, drain } = await setup();
-    expect(await say(deps, { user: ASIDE, text: INSTA, ts: "400.0" })).toBe("aside-inbound");
+    expect(await say(deps, { user: ASIDE, aside: true, text: INSTA, ts: "400.0" })).toBe("aside-inbound");
     expect(posts.at(-1)!.text).toBe("들요다(2026 마곡리빙마켓) 줄에 받은 인스타로 기록했어요. 이 스레드에 `초안`이라고 쓰시면 답장 초안을 써요.");
     const st = await logsOf(repo, "pt_dy");
     expect(st.view.status).toBe("replied");
@@ -371,55 +371,55 @@ describe("Aside 새 연락", () => {
 
   it("못 찾으면 기록하지 않고 알린다, 형식이 틀리면 무엇이 빠졌는지 알린다", async () => {
     const { deps, posts } = await setup();
-    expect(await say(deps, { user: ASIDE, text: INSTA.replace("@d_yodada", "@nobody") })).toBe("aside-inbound-rejected");
+    expect(await say(deps, { user: ASIDE, aside: true, text: INSTA.replace("@d_yodada", "@nobody") })).toBe("aside-inbound-rejected");
     expect(posts.at(-1)!.text).toContain("찾지 못했어요");
-    expect(await say(deps, { user: ASIDE, text: "[새 연락]\n종류: 인스타\n---\n글" })).toBe("aside-inbound-rejected");
+    expect(await say(deps, { user: ASIDE, aside: true, text: "[새 연락]\n종류: 인스타\n---\n글" })).toBe("aside-inbound-rejected");
     expect(posts.at(-1)!.text).toContain("@인스타계정");
   });
 
   it("현황판에 없는 메일(브랜드 칸 없음)은 VOC 메일 후보로 두고 현황판에는 남기지 않는다(PRD 인터뷰 16)", async () => {
     const { deps, posts, repo } = await setup();
     const MAIL = "[새 연락]\n종류: 메일\n보낸 곳: visitor@example.com\n제목: 앱 문의\n---\n지도가 안 열려요.";
-    expect(await say(deps, { user: ASIDE, text: MAIL, ts: "500.0" })).toBe("aside-inbound-voc");
+    expect(await say(deps, { user: ASIDE, aside: true, text: MAIL, ts: "500.0" })).toBe("aside-inbound-voc");
     expect(posts.at(-1)!.text).toBe(VOC_MAIL_REPLY);
     const [m] = (await repo.listUncheckedVocMail(5)) as VocMail[];
     expect(m).toMatchObject({ sender: "visitor@example.com", subject: "앱 문의", body: "지도가 안 열려요.", ts: "500.0" });
     // 같은 글이 다시 와도 한 줄
-    expect(await say(deps, { user: ASIDE, text: MAIL, ts: "500.0" })).toBe("aside-inbound-voc");
+    expect(await say(deps, { user: ASIDE, aside: true, text: MAIL, ts: "500.0" })).toBe("aside-inbound-voc");
     expect(await repo.listUncheckedVocMail(5)).toHaveLength(1);
   });
 
   it("브랜드 칸을 적은 메일이 현황판에 없으면 예전처럼 되묻는다", async () => {
     const { deps, posts, repo } = await setup();
     const MAIL = "[새 연락]\n종류: 메일\n보낸 곳: new@brand.kr\n브랜드: 모르는브랜드\n---\n사진 보내 드려요.";
-    expect(await say(deps, { user: ASIDE, text: MAIL })).toBe("aside-inbound-rejected");
+    expect(await say(deps, { user: ASIDE, aside: true, text: MAIL })).toBe("aside-inbound-rejected");
     expect(posts.at(-1)!.text).toContain("찾지 못했어요");
     expect(await repo.listUncheckedVocMail(5)).toEqual([]);
   });
 
-  it("Aside가 형식 밖의 말을 하면(승인자가 아니면) 무시한다", async () => {
+  it("머리말 없는 글은 Aside 글이 아니다(승인자가 아니면 무시)", async () => {
     const { deps, posts } = await setup();
     expect(await say(deps, { user: ASIDE, text: "목록" })).toBe("ignored-speaker");
     expect(posts).toEqual([]);
   });
 
-  it("Aside 형식 밖의 글은 승인자 목록에 있어도 명령이나 대화로 넘기지 않는다(봇끼리 돌지 않게)", async () => {
+  it("[Aside] 글이 형식 밖이면 승인자 계정이어도 명령이나 대화로 넘기지 않는다(서로 답하며 돌지 않게)", async () => {
     const { deps, posts, repo } = await setup();
     deps.approvers = [TED, ASIDE];
-    expect(await say(deps, { user: ASIDE, viaBot: true, text: "메일 두 통 확인했어요" })).toBe("ignored-speaker");
-    expect(await say(deps, { user: ASIDE, viaBot: true, text: "목록" })).toBe("ignored-speaker");
-    expect(await say(deps, { user: ASIDE, viaBot: true, text: "고마워요", threadTs: "300.0" })).toBe("ignored-speaker");
+    expect(await say(deps, { user: ASIDE, aside: true, text: "메일 두 통 확인했어요" })).toBe("ignored-speaker");
+    expect(await say(deps, { user: ASIDE, aside: true, text: "목록" })).toBe("ignored-speaker");
+    expect(await say(deps, { user: ASIDE, aside: true, text: "고마워요", threadTs: "300.0" })).toBe("ignored-speaker");
     expect(posts).toEqual([]);
     expect(posts.some((p) => p.text === CHAT_ACK_LINE)).toBe(false);
     expect(await repo.listJobs({ type: PENGUIN_CHAT_JOB })).toEqual([]);
   });
 });
 
-describe("Aside id가 Ted 계정과 같을 때", () => {
-  it("봇으로 쓴 글만 형식으로 읽고, Ted가 직접 쓴 글은 명령으로 읽는다", async () => {
+describe("Aside가 Ted 계정으로 쓸 때(2026-12-22)", () => {
+  it("[Aside] 글만 형식으로 읽고, 머리말 없는 Ted 글은 명령으로 읽는다", async () => {
     const { deps, posts } = await setup();
     deps.asideUserId = TED;
-    expect(await say(deps, { user: TED, viaBot: true, text: "목록" })).toBe("ignored-speaker");
+    expect(await say(deps, { user: TED, aside: true, text: "목록" })).toBe("ignored-speaker");
     expect(posts).toEqual([]);
     expect(await say(deps, { user: TED, text: "목록" })).not.toBe("ignored-speaker");
     expect(posts.length).toBeGreaterThan(0);

@@ -53,6 +53,60 @@ export const TOKKI_SEED_TEMPLATES: readonly Pick<OpsTemplate, "id" | "name" | "s
   },
 ];
 
+/**
+ * 12-22 틀 실값 초안(마이그레이션 0113과 같은 값, 테스트가 둘이 같은지 본다). 근거는 docs/decisions/2026-12-22_달력토끼-1차.md "틀 실값".
+ * - 풀 참여(기획서 01 §5.2 모듈 ①~⑤), 커버만(①+⑤). 새 박람회의 기본 틀은 풀 참여.
+ * - 날짜는 2026-12-05 Ted 결정(D-21 연락 시작, D-14 행사 카드뉴스, D-7 배치도 카드와 서비스 준비 완료)이 먼저고,
+ *   그 결정에 없는 단계(인입, 기획, 브랜드 모음 마감, 현장, 회고)는 기획서 표를 그 일정 앞뒤로 맞췄다.
+ * - 담당은 기획서 표의 자리 표시(게시와 현장은 Ted, 나머지 문무)를 따랐고, 행사 올리기는 Ted만 하는 일이라 Ted(0101).
+ * 운영 DB에 들어간 뒤에는 어드민 틀 화면에서 고친다. 이 상수를 고쳐도 DB는 바뀌지 않는다.
+ */
+export const TPL_FULL = "tpl-full";
+export const TPL_COVER = "tpl-cover";
+
+const s1222 = (key: string, title: string, from: "start" | "end", offset: number, assignee: string): OpsTemplateStep => ({ key, title, from, offset, assignee });
+
+const STEPS_1222 = {
+  intake: s1222("intake", "참가 브랜드 인입", "start", -24, "문무"),
+  contact: s1222("contact", "브랜드 연락 시작", "start", -21, "문무"),
+  cardPlan: s1222("card-plan", "카드뉴스 기획", "start", -17, "문무"),
+  cardFair: s1222("card-fair", "행사 소개 카드뉴스 게시", "start", -14, "Ted"),
+  cardBrands: s1222("card-brands", "브랜드 모음 카드뉴스 게시", "start", -8, "Ted"),
+  booths: s1222("booths", "배치도 확인과 부스 올리기", "start", -7, "문무"),
+  cardMap: s1222("card-map", "배치도 소개 카드뉴스 게시", "start", -7, "Ted"),
+  open: s1222("open", "행사 올리기와 서비스 확인", "start", -7, "Ted"),
+  onsite: s1222("onsite", "현장 점검", "start", 0, "Ted"),
+  recap: s1222("recap", "회고와 지표", "end", 2, "문무"),
+} as const;
+
+export const TOKKI_TEMPLATES_1222: readonly (Pick<OpsTemplate, "id" | "name" | "steps" | "position"> & { makeDefault: boolean })[] = [
+  {
+    id: TPL_FULL,
+    name: "풀 참여",
+    position: -2,
+    makeDefault: true,
+    steps: [
+      STEPS_1222.intake,
+      STEPS_1222.contact,
+      STEPS_1222.cardPlan,
+      STEPS_1222.cardFair,
+      STEPS_1222.cardBrands,
+      STEPS_1222.booths,
+      STEPS_1222.cardMap,
+      STEPS_1222.open,
+      STEPS_1222.onsite,
+      STEPS_1222.recap,
+    ],
+  },
+  {
+    id: TPL_COVER,
+    name: "커버만",
+    position: -1,
+    makeDefault: false,
+    steps: [STEPS_1222.intake, STEPS_1222.booths, STEPS_1222.open, STEPS_1222.recap],
+  },
+];
+
 /** "D-30", "D-day", "D+2"(시작일 기준), "끝난 날+2", "끝난 날"(마지막 날 기준). 화면과 슬랙 설명에 쓴다. */
 export function stepLabel(s: Pick<OpsTemplateStep, "from" | "offset">): string {
   if (s.from === "start") return s.offset === 0 ? "D-day" : s.offset < 0 ? `D${s.offset}` : `D+${s.offset}`;
@@ -79,11 +133,12 @@ export function defaultTemplate<T extends Pick<OpsTemplate, "isDefault" | "posit
 export function assignStepKeys(steps: (Omit<OpsTemplateStep, "key"> & { key?: string | null })[]): OpsTemplateStep[] {
   const used = new Set(steps.map((s) => s.key).filter((k): k is string => !!k));
   let n = 1;
+  const owner = (s: { assignee?: string | null }) => (s.assignee?.trim() ? { assignee: s.assignee.trim() } : {});
   return steps.map((s) => {
-    if (s.key) return { key: s.key, title: s.title, from: s.from, offset: s.offset };
+    if (s.key) return { key: s.key, title: s.title, from: s.from, offset: s.offset, ...owner(s) };
     while (used.has(`s${n}`)) n += 1;
     const key = `s${n}`;
     used.add(key);
-    return { key, title: s.title, from: s.from, offset: s.offset };
+    return { key, title: s.title, from: s.from, offset: s.offset, ...owner(s) };
   });
 }

@@ -1,7 +1,7 @@
-// 달력토끼 추천안(제안 상태)의 틀 고르기, 넣기/빼기, 마감, [고른 것 확정]. /api/slack/interactions가 tokki 앱 서명일 때만 부른다.
+// 달력토끼 추천안(제안 상태)의 틀 고르기, 넣기/빼기, 마감, [확정]. /api/slack/interactions가 tokki 앱 서명일 때만 부른다.
 //
 // 저장소와 시각은 인자로 받는다(테스트에서 mock 저장소로 돈다).
-// 누른 사람이 승인자(SLACK_APPROVER_USER_IDS)여야 바뀐다. 아니면 누른 사람에게만 보이는 한 줄로 알린다([다 했어요]와 같다).
+// 누른 사람이 승인자(SLACK_APPROVER_USER_IDS)여야 바뀐다. 아니면 누른 사람에게만 보이는 한 줄로 알린다([완료]와 같다).
 // 바꾼 뒤 메시지를 지금 DB로 다시 그려 response_url(replace_original)로 바꾼다 — 서버에 봇 토큰이 없다.
 // 확정한 제안의 고르기를 누르면(어드민에서 먼저 확정했거나 옛 메시지) 바꾸지 않고 확정 목록으로 다시 그린다.
 import { getRepository } from "@/lib/repositories";
@@ -45,7 +45,7 @@ export async function handleTokkiPlanAction(input: {
   }
   if (!input.approvers.includes(input.userId)) {
     warn("승인자가 아님", { actionId, userId: input.userId, approverCount: input.approvers.length });
-    return ephemeral("이 메시지로 할 일을 고를 수 있는 사람이 아니에요. 어드민 할 일에서 고쳐 주세요.");
+    return ephemeral("이 메시지로 할 일을 고를 수 있는 사람이 아니에요. 어드민 할 일에서 고쳐요.");
   }
 
   // 어느 박람회인가: 줄이면 그 할 일의 박람회, 아니면 block_id 자체.

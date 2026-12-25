@@ -45,43 +45,53 @@ describe("이벤트 거르기", () => {
     expect(screenEnvelope(env(msg), { SLACK_PENGUIN_CHANNEL: "#연락" }).ok).toBe(true);
   });
 
-  describe("Aside 봇 글(2026-12-07, Aside는 봇으로 쓴다)", () => {
-    const ASIDE_ENV = { SLACK_ASIDE_USER_ID: "UASIDE", SLACK_ASIDE_BOT_ID: "BASIDE" };
-    const asideMsg = { type: "message", user: "UASIDE", bot_id: "BASIDE", text: "[새 연락]\n종류: 메일", ts: "200.1", channel: "C0YEONRAK1" };
+  describe("Aside 글(2026-12-22, Ted 계정 + [Aside] 머리말)", () => {
+    const ASIDE_ENV = { SLACK_ASIDE_USER_ID: "UTED" };
 
-    it("봇의 사용자 id가 SLACK_ASIDE_USER_ID와 같으면 받는다", () => {
-      expect(screenEnvelope(env({ ...asideMsg, bot_id: "BOTHER" }), { SLACK_ASIDE_USER_ID: "UASIDE" })).toMatchObject({
-        ok: true,
-        message: { user: "UASIDE", text: "[새 연락]\n종류: 메일" },
-      });
-    });
-
-    it("bot_id가 SLACK_ASIDE_BOT_ID와 같으면 받고, 사용자 id를 Aside로 맞춘다", () => {
-      expect(screenEnvelope(env({ ...asideMsg, user: "UOTHERBOT" }), ASIDE_ENV)).toMatchObject({ ok: true, message: { user: "UASIDE" } });
-    });
-
-    it("user 없는 옛 방식 bot_message도 bot_id로 받고 Aside 사용자 id를 붙인다", () => {
-      const legacy = { type: "message", subtype: "bot_message", bot_id: "BASIDE", text: "보냄", ts: "200.2", thread_ts: "150.0", channel: "C0YEONRAK1" };
-      expect(screenEnvelope(env(legacy), ASIDE_ENV)).toEqual({
+    it("Ted 계정 글이 [Aside]로 시작하면 Aside 글이고 머리말을 뗀다", () => {
+      expect(screenEnvelope(env({ ...msg, text: "[Aside] [새 연락]\n종류: 메일" }), ASIDE_ENV)).toEqual({
         ok: true,
         eventId: "Ev1",
-        message: { user: "UASIDE", viaBot: true, text: "보냄", ts: "200.2", threadTs: "150.0", channel: "C0YEONRAK1" },
+        message: { user: "UTED", aside: true, text: "[새 연락]\n종류: 메일", ts: "100.1", threadTs: null, channel: "C0YEONRAK1" },
       });
+      expect(screenEnvelope(env({ ...msg, text: "[Aside]\n보냄", thread_ts: "90.0" }), ASIDE_ENV)).toMatchObject({
+        ok: true,
+        message: { aside: true, text: "보냄", threadTs: "90.0" },
+      });
+      expect(screenEnvelope(env({ ...msg, text: "[aside] 못 보냄: 로그인 풀림" }), ASIDE_ENV)).toMatchObject({ ok: true, message: { aside: true, text: "못 보냄: 로그인 풀림" } });
     });
 
-    it("다른 봇, 펭귄 자신, Aside의 고친 글과 지운 글은 여전히 버린다", () => {
-      expect(screenEnvelope(env({ ...asideMsg, user: "UOTHERBOT", bot_id: "BOTHER" }), ASIDE_ENV)).toEqual({ ok: false, reason: "bot" });
-      expect(screenEnvelope(env({ ...asideMsg, user: undefined, subtype: "bot_message", bot_id: "BOTHER" }), ASIDE_ENV)).toEqual({ ok: false, reason: "subtype" });
-      expect(screenEnvelope(env({ ...asideMsg, user: "UBOT", bot_id: "BPENGUIN" }), ASIDE_ENV)).toEqual({ ok: false, reason: "self" });
+    it("머리말 없는 Ted 글은 사람 말이다", () => {
+      const r = screenEnvelope(env(msg), ASIDE_ENV);
+      expect(r).toMatchObject({ ok: true, message: { user: "UTED", text: "목록" } });
+      expect(r.ok && r.message.aside).toBeFalsy();
+      // 글 중간의 [Aside]는 머리말이 아니다.
+      expect(screenEnvelope(env({ ...msg, text: "어제 [Aside] 글 봤어요" }), ASIDE_ENV)).toMatchObject({ ok: true, message: { text: "어제 [Aside] 글 봤어요" } });
+    });
+
+    it("다른 사람이 [Aside]를 붙여도 Aside 글이 아니다", () => {
+      const r = screenEnvelope(env({ ...msg, user: "UOTHER", text: "[Aside] 보냄" }), ASIDE_ENV);
+      expect(r).toMatchObject({ ok: true, message: { user: "UOTHER", text: "[Aside] 보냄" } });
+      expect(r.ok && r.message.aside).toBeFalsy();
+    });
+
+    it("SLACK_ASIDE_USER_ID가 없으면 [Aside] 글도 사람 말로 둔다", () => {
+      const r = screenEnvelope(env({ ...msg, text: "[Aside] 보냄" }), {});
+      expect(r.ok && r.message.aside).toBeFalsy();
+    });
+
+    it("머리말만 있고 본문이 없으면 건너뛴다", () => {
+      expect(screenEnvelope(env({ ...msg, text: "[Aside]  " }), ASIDE_ENV)).toEqual({ ok: false, reason: "empty" });
+    });
+
+    it("봇 글은 Aside 계정 id를 달고 와도 버린다(Aside 봇 가정 걷어 냄)", () => {
+      expect(screenEnvelope(env({ ...msg, bot_id: "BASIDE", text: "[Aside] 보냄" }), ASIDE_ENV)).toEqual({ ok: false, reason: "bot" });
+      expect(screenEnvelope(env({ type: "message", subtype: "bot_message", bot_id: "BASIDE", text: "보냄", ts: "200.2", channel: "C0YEONRAK1" }), ASIDE_ENV)).toEqual({
+        ok: false,
+        reason: "subtype",
+      });
       // Aside env를 펭귄 id로 잘못 넣어도 자기 글은 읽지 않는다.
-      expect(screenEnvelope(env({ ...asideMsg, user: "UBOT" }), { SLACK_ASIDE_USER_ID: "UBOT" })).toEqual({ ok: false, reason: "self" });
-      expect(screenEnvelope(env({ ...asideMsg, subtype: "message_changed" }), ASIDE_ENV)).toEqual({ ok: false, reason: "subtype" });
-      expect(screenEnvelope(env({ ...asideMsg, subtype: "message_deleted" }), ASIDE_ENV)).toEqual({ ok: false, reason: "subtype" });
-    });
-
-    it("SLACK_ASIDE_USER_ID가 없으면 bot_id가 맞아도 봇 글은 받지 않는다", () => {
-      expect(screenEnvelope(env(asideMsg), { SLACK_ASIDE_BOT_ID: "BASIDE" })).toEqual({ ok: false, reason: "bot" });
-      expect(screenEnvelope(env(asideMsg), {})).toEqual({ ok: false, reason: "bot" });
+      expect(screenEnvelope(env({ ...msg, user: "UBOT", text: "[Aside] 보냄" }), { SLACK_ASIDE_USER_ID: "UBOT" })).toEqual({ ok: false, reason: "self" });
     });
   });
 });

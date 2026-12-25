@@ -4,7 +4,8 @@ import "server-only";
 // 흐름(docs/decisions/2026-12-02_우편펭귄-대화.md):
 //  1. event_id 선점(두 번 처리 안 함)
 //  2. Aside 글이면 형식대로 읽는다: [새 연락] → 현황판에 받은 연락 기록, `보냄` → 현황판에 보낸 기록
-//     Aside는 봇으로 쓴다(events.ts가 Aside 봇 글만 들인다). 형식 밖의 Aside 글은 명령이나 대화로 넘기지 않고 무시한다
+//     Aside는 Ted 계정으로 쓰고 글 앞에 [Aside]를 붙인다(2026-12-22 Ted 결정, events.ts가 판정하고 머리말을 뗀다).
+//     형식 밖의 Aside 글은 명령이나 대화로 넘기지 않고 무시한다
 //  3. 승인자(SLACK_APPROVER_USER_IDS)의 글이면 명령으로 읽는다. 그 밖의 사람은 무시한다
 //  4. 초안 스레드에서 명령이 아닌 승인자 글은 고칠 지시로만 넘긴다
 //  4-1. 그 밖에 명령으로 안 읽힌 승인자 글은 대화로 읽는다(2026-12-02 Ted, 결정 1-A 대체). "잠깐만요, 읽어 볼게요."를 바로 달고
@@ -36,8 +37,8 @@ export interface PenguinMessage {
   ts: string;
   threadTs: string | null;
   channel: string;
-  /** 봇(앱)으로 쓴 글. events.ts가 Aside 봇 글에만 true로 단다. */
-  viaBot?: boolean;
+  /** Aside 글(Ted 계정 글 가운데 [Aside]로 시작한 것). events.ts가 달고 text에서는 머리말을 뗐다. */
+  aside?: boolean;
 }
 
 export interface PostInput {
@@ -106,20 +107,19 @@ export async function runPenguinEvent(eventId: string, msg: PenguinMessage, deps
 export type Reply = (text: string, blocks?: unknown[]) => Promise<{ ts: string }>;
 
 async function route(msg: PenguinMessage, thread: string, reply: Reply, deps: PenguinDeps): Promise<Outcome> {
-  const isAside = !!deps.asideUserId && msg.user === deps.asideUserId;
   const isApprover = deps.approvers.includes(msg.user);
 
-  // Aside 글은 형식으로만 읽는다. 형식 밖의 말은 승인자 목록에 있어도 조용히 무시한다(2026-12-07).
-  // Aside는 봇이라 명령이나 대화(penguin_chat)로 넘기면 펭귄과 Aside가 서로 답하며 돌 수 있다. 형식 안내 답도 달지 않는다.
-  if (isAside) {
+  // Aside 글은 형식으로만 읽는다. 형식 밖의 말은 승인자 계정(Ted)이 썼어도 조용히 무시한다(2026-12-07, 12-22).
+  // 명령이나 대화(penguin_chat)로 넘기면 펭귄과 Aside가 서로 답하며 돌 수 있다. 형식 안내 답도 달지 않는다.
+  // 머리말 없는 Ted 글은 Aside 계정과 같은 id여도 사람 말로 읽는다(아래).
+  if (msg.aside) {
     const inbound = parseAsideInbound(msg.text);
     if (inbound) return asideInbound(msg, inbound, reply, deps);
     if (msg.threadTs) {
       const sent = parseAsideSent(msg.text);
       if (sent) return asideSent(msg, sent, reply, deps);
     }
-    // 봇으로 쓴 Aside 글만 무시한다. Aside id가 승인자 사람 계정과 같을 때(2026-12-08 Ted) 사람이 직접 쓴 글은 명령과 대화로 이어 간다.
-    if (msg.viaBot || !isApprover) return "ignored-speaker";
+    return "ignored-speaker";
   }
   if (!isApprover) return "ignored-speaker";
 

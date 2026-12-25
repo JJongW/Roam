@@ -1,9 +1,10 @@
-// 달력토끼 [다 했어요] [하루 미루기] [되돌리기] 버튼. /api/slack/interactions가 tokki 앱 서명일 때만 부른다.
+// 달력토끼 [완료] [미루기] [되돌리기] 버튼(글자는 12-22에 기획서 공통 어휘로 바꿨고 action_id는 그대로). /api/slack/interactions가 tokki 앱 서명일 때만 부른다.
 //
 // 저장소와 시각은 인자로 받는다(테스트에서 mock 저장소로 돈다).
 // 누른 사람이 승인자(SLACK_APPROVER_USER_IDS)여야 상태가 바뀐다. 아니면 누른 사람에게만 보이는 한 줄로 알린다.
 // 메시지 바꾸기는 response_url(replace_original)로 한다 — 서버에 봇 토큰이 없다.
-// [다 했어요]를 누르면 그 줄 버튼이 [되돌리기] 하나로 바뀌고, [되돌리기]를 누르면 열린 줄과 [다 했어요] [하루 미루기]로 돌아온다(12-02 Ted).
+// [완료]를 누르면 그 줄이 취소선과 "완료(누른 사람)"으로, 버튼이 [되돌리기] 하나로 바뀌고, [되돌리기]를 누르면 열린 줄과 [완료] [미루기]로 돌아온다.
+// 이미 완료한 할 일의 [완료]는 먼저 누른 쪽만 유효하다(기획서 01 §10): 메시지는 그대로 두고 누른 사람에게만 알린다.
 import { kstToday } from "./dates";
 import {
   TOKKI_DONE,
@@ -105,7 +106,7 @@ export async function handleTokkiButton(input: {
   }
   if (!input.approvers.includes(input.userId)) {
     warn("승인자가 아님", { actionId, userId: input.userId, approverCount: input.approvers.length });
-    return ephemeral("이 버튼으로 할 일을 바꿀 수 있는 사람이 아니에요. 어드민 할 일에서 고쳐 주세요.");
+    return ephemeral("이 버튼으로 할 일을 바꿀 수 있는 사람이 아니에요. 어드민 할 일에서 고쳐요.");
   }
   const task = await input.repo.getOpsTask(v.id);
   if (!task) {
@@ -115,7 +116,7 @@ export async function handleTokkiButton(input: {
   // 제안 줄(0081)은 아직 할 일이 아니다. 지금 메시지엔 이 버튼이 달리지 않지만 옛 메시지나 흉내 낸 요청을 막는다.
   if (task.status === "proposed") {
     warn("제안 상태", { actionId, taskId: task.id });
-    return ephemeral("아직 확정 전인 제안이에요. 추천안에서 [고른 것 확정]을 먼저 눌러 주세요.");
+    return ephemeral("아직 확정 전인 제안이에요. 추천안에서 [확정]을 먼저 눌러요.");
   }
   const today = kstToday(input.nowMs);
   const actor = `slack:${input.userId}`;
@@ -129,9 +130,11 @@ export async function handleTokkiButton(input: {
     return r;
   };
 
+  const mention = v.m ?? "";
   if (actionId === TOKKI_DONE) {
+    if (task.status === "done") return ephemeral("이미 완료한 할 일이에요.");
     await tokkiTaskAction(input.repo, task, "done", actor, today);
-    return rewrite(doneLine(v.h, input.userId), undoActions(task.id, value), "다 했어요로 바꿨어요.");
+    return rewrite(doneLine(v.h, input.userId), undoActions(task.id, value), "완료로 바꿨어요.");
   }
   if (actionId === TOKKI_UNDO) {
     const r = await tokkiTaskAction(input.repo, task, "undo", actor, today);
@@ -139,12 +142,12 @@ export async function handleTokkiButton(input: {
       warn("할 일이 없음", { actionId, taskId: task.id });
       return ephemeral("지워진 할 일이에요.");
     }
-    return rewrite(openLine(v.h, r.task.dueOn, today), openActions(task.id, value), "다시 열었어요.");
+    return rewrite(openLine(v.h, r.task.dueOn, today, mention), openActions(task.id, value), "다시 열었어요.");
   }
   if (actionId === TOKKI_TOMORROW) {
     const r = await tokkiTaskAction(input.repo, task, "tomorrow", actor, today);
-    if (!r.ok) return ephemeral(r.reason === "already-done" ? "이미 다 한 할 일이에요." : "지워진 할 일이에요.");
-    return rewrite(openLine(v.h, r.task.dueOn, today), undefined, "하루 미뤘어요.");
+    if (!r.ok) return ephemeral(r.reason === "already-done" ? "이미 완료한 할 일이에요." : "지워진 할 일이에요.");
+    return rewrite(openLine(v.h, r.task.dueOn, today, mention), undefined, "하루 미뤘어요.");
   }
   warn("모르는 버튼", { actionId });
   return null;

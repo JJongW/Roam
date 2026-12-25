@@ -12,12 +12,17 @@ export const MAX_CATCHUP_DAYS = 7;
 /** 요약을 보낸 박람회 id를 몇 개까지 남기나. */
 export const SUMMARIZED_KEEP = 200;
 
+/** 이미 실은 목록에 없는 이름을 몇 개까지 남기나. */
+export const KNOWN_UNKNOWN_KEEP = 200;
+
 export interface OwlState {
   version: 1;
   /** 마지막으로 끝낸 회차(보고 날, KST). 그 회차는 전날 지표를 실었다. */
   lastSlot: string | null;
   /** 회차 요약을 이미 보낸 박람회 id. */
   summarized: string[];
+  /** 아침 브리핑 점검 줄에 이미 실은 목록에 없는 이름("플랫폼:이름", briefing.ts unknownKey). 다음 날 또 나와도 새 발견으로 쓰지 않는다. */
+  knownUnknown?: string[];
 }
 
 export const EMPTY_OWL_STATE: OwlState = { version: 1, lastSlot: null, summarized: [] };
@@ -29,6 +34,7 @@ export function parseOwlState(raw: unknown): OwlState {
     version: 1,
     lastSlot: typeof r.lastSlot === "string" ? r.lastSlot : null,
     summarized: Array.isArray(r.summarized) ? r.summarized.filter((x): x is string => typeof x === "string") : [],
+    ...(Array.isArray(r.knownUnknown) ? { knownUnknown: r.knownUnknown.filter((x): x is string => typeof x === "string").slice(-KNOWN_UNKNOWN_KEEP) } : {}),
   };
 }
 

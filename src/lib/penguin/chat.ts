@@ -10,7 +10,7 @@ import "server-only";
 // 펭귄이 브랜드에 보내는 길은 여기에도 없다.
 import type { Job } from "@/lib/types";
 import type { DraftWriter } from "./claude";
-import { NEW_CONTACT_HEAD } from "./aside";
+import { NEW_CONTACT_HEAD, stripAsideHead } from "./aside";
 import { confirmMessage } from "./format";
 import { command, setStatus, type PenguinDeps, type PenguinMessage, type Reply } from "./handle";
 import {
@@ -49,13 +49,14 @@ export type ChatOutcome = "answered" | "fallback" | "failed";
 const DRAFT_STATUS_LABEL: Record<DraftStatus, string> = { draft: "검토 중", handed: "Aside에 넘김", sent: "보냄", discarded: "버림" };
 
 /** 최근 메시지를 프롬프트 줄로. Aside 새 연락 글(브랜드 원문)은 내용을 넣지 않는다. */
-export function recentLines(msgs: RecentMessage[], opts: { asideUserId: string | null; ackTs: string | null }): ChatLine[] {
+export function recentLines(msgs: RecentMessage[], opts: { ackTs: string | null }): ChatLine[] {
   return msgs
     .filter((m) => m.ts !== opts.ackTs && (m.text ?? "").trim())
     .slice(-RECENT_MAX)
     .map((m): ChatLine => {
       const text = m.text ?? "";
-      if ((opts.asideUserId && m.user === opts.asideUserId) || text.trimStart().startsWith(NEW_CONTACT_HEAD))
+      // Aside 글은 Ted 계정에 [Aside] 머리말로 온다(2026-12-22). 머리말 없는 Ted 글은 사람 말로 남긴다.
+      if (stripAsideHead(text) !== null || text.trimStart().startsWith(NEW_CONTACT_HEAD))
         return { who: "봇", text: "(Aside가 올린 연락 글, 내용 생략)" };
       if (m.botId) return { who: "펭귄", text };
       return { who: "사람", text };
@@ -97,7 +98,7 @@ export async function runPenguinChatJob(job: Job, deps: ChatJobDeps): Promise<Ch
 
     // 2. 의도
     const raw = await deps.readIntent(
-      chatUserPrompt({ text: p.text, list, thread: threadLine, recent: recentLines(recent, { asideUserId: deps.asideUserId, ackTs: p.ackTs }) }),
+      chatUserPrompt({ text: p.text, list, thread: threadLine, recent: recentLines(recent, { ackTs: p.ackTs }) }),
     );
     const intent = parseIntent(raw);
     if (!intent) throw new Error("의도 JSON을 읽지 못함");

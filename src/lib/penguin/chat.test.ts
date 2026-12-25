@@ -218,15 +218,17 @@ describe("최근 대화 맥락", () => {
   it("Aside 새 연락 글은 내용을 넣지 않고, 잠깐만요 글은 뺀다", () => {
     const lines = recentLines(
       [
-        { ts: "1", user: "UASIDE", text: "[새 연락]\n종류: 메일\n보낸 곳: a@b.kr\n본문 비밀" },
+        { ts: "1", user: TED, text: "[Aside] [새 연락]\n종류: 메일\n보낸 곳: a@b.kr\n본문 비밀" },
+        { ts: "1b", user: TED, text: "[Aside]\n보냄" },
         { ts: "2", user: "UOTHER", text: "[새 연락]\n받은 글" },
         { ts: "3", botId: "B1", text: CHAT_ACK_LINE },
         { ts: "4", botId: "B1", text: "답 안 한 연락 2건이에요." },
         { ts: "5", user: TED, text: "응" },
       ],
-      { asideUserId: "UASIDE", ackTs: "3" },
+      { ackTs: "3" },
     );
     expect(lines).toEqual([
+      { who: "봇", text: "(Aside가 올린 연락 글, 내용 생략)" },
       { who: "봇", text: "(Aside가 올린 연락 글, 내용 생략)" },
       { who: "봇", text: "(Aside가 올린 연락 글, 내용 생략)" },
       { who: "펭귄", text: "답 안 한 연락 2건이에요." },
