@@ -1,7 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { Providers } from "@/components/providers";
-import { getLocale } from "@/lib/i18n/server";
+import { SkipLink } from "@/components/common/skip-link";
+import { DEFAULT_LOCALE } from "@/lib/i18n/config";
 import "./globals.css";
 
 const pretendard = localFont({
@@ -51,24 +52,22 @@ export const viewport: Viewport = {
   ],
 };
 
-export default async function RootLayout({
+// 언어는 브라우저가 정한다(i18n/provider.tsx). 여기서 쿠키나 헤더를 읽으면 모든 화면이 요청마다 렌더되어
+// 공개 화면이 캐시에 들지 못한다(docs/decisions/2026-12-25_공개-페이지-캐시.md). lang은 provider가 고친다.
+export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
-  const locale = await getLocale();
   return (
     <html
-      lang={locale}
+      lang={DEFAULT_LOCALE}
       className={`${pretendard.variable} h-full antialiased`}
       suppressHydrationWarning
     >
       <body className="min-h-dvh bg-background text-foreground">
-        <a
-          href="#main"
-          className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[100] focus:rounded-lg focus:bg-primary focus:px-4 focus:py-2 focus:text-primary-foreground"
-        >
-          {locale === "en" ? "Skip to content" : "본문으로 건너뛰기"}
-        </a>
-        <Providers locale={locale}>{children}</Providers>
+        <Providers>
+          <SkipLink />
+          {children}
+        </Providers>
       </body>
     </html>
   );

@@ -4,13 +4,14 @@ import { getSupabaseUserFromBearer } from "@/lib/auth/supabase-bearer-user";
 import {
   signAdminEmail,
   signUserId,
+  isAdminCookieValue,
   verifyAdminEmail,
   verifySignedUserId,
 } from "@/lib/auth/user-cookie";
 import { type ZodType } from "zod";
 import { flattenZod } from "@/lib/api/field-errors";
 import { SESSION_COOKIE, USER_COOKIE, ADMIN_COOKIE } from "@/lib/constants";
-import { adminEmailAllowlist, adminEmailGateActive } from "@/lib/env";
+import { adminEmailGateActive } from "@/lib/env";
 import type { AdminPermissionKey, ApiError, ApiErrorCode } from "@/lib/types";
 
 const STATUS: Record<ApiErrorCode, number> = {
@@ -175,9 +176,7 @@ export async function clearUserCookie() {
  *  코드라 한 번 새면 누구든 들어올 수 있었다(2026-10-01). */
 export async function isAdminAuthed(): Promise<boolean> {
   if (!adminEmailGateActive) return process.env.NODE_ENV !== "production";
-  const raw = (await cookies()).get(ADMIN_COOKIE)?.value;
-  const email = raw ? verifyAdminEmail(raw) : null;
-  return !!email && adminEmailAllowlist.includes(email);
+  return isAdminCookieValue((await cookies()).get(ADMIN_COOKIE)?.value);
 }
 
 /**

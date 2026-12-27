@@ -12,6 +12,11 @@ import { AdminAccessNotice, AdminBlocked } from "@/components/admin/admin-blocke
 
 export const metadata = { title: "Admin" };
 
+// 관리자 화면은 늘 요청마다 그린다. 예전엔 루트 레이아웃의 언어 판정(쿠키)이 모든 화면을 그렇게 만들었는데, 그걸 걷어내며
+// (2026-12-25, docs/decisions/2026-12-25_공개-페이지-캐시.md) 관리자 게이트가 쿠키를 안 읽는 로컬 개발 모드에서
+// 화면이 빌드 때 굳을 수 있어 분명히 적는다.
+export const dynamic = "force-dynamic";
+
 export default async function AdminLayout({
   children,
 }: {

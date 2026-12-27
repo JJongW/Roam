@@ -42,6 +42,8 @@ function respond(table: string, ops: { m: string; a: unknown[] }[]) {
   if (eq) rows = rows.filter((r) => r[eq.a[0] as string] === eq.a[1]);
   if (ops.some((o) => o.m === "not")) rows = rows.filter((r) => r.published_at != null);
   if (ops.some((o) => o.m === "maybeSingle")) return { data: rows[0] ?? null, error: null };
+  // openExhibitionIds는 행사 줄에 놓인 부스 한 줄을 붙여 묻는다(2026-12-25). 모든 행사에 놓인 부스가 있다.
+  if (sel.includes("booth(")) return { data: rows.map((r) => ({ id: r.id, booth: [{ id: "b1" }] })), error: null };
   return { data: rows, error: null };
 }
 
