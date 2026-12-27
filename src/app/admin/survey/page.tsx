@@ -42,10 +42,10 @@ export default async function SurveyResultsPage() {
         <div>
           <h1 className="text-xl font-bold">설문 결과</h1>
           <p className="text-sm text-muted-foreground">
-            <a href="/survey" target="_blank" rel="noreferrer" className="underline">/survey</a> 응답, 30초마다 새로 세요
+            <a href="/survey" target="_blank" rel="noreferrer" className="underline">/survey</a> 응답, 2분마다 새로 세요
           </p>
         </div>
-        <AutoRefresh seconds={30} />
+        <AutoRefresh />
       </div>
 
       <div className="grid grid-cols-3 gap-3">

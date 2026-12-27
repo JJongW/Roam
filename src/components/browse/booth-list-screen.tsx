@@ -264,6 +264,7 @@ function ListRow({
     <li>
       <Link
         href={href}
+        prefetch={false}
         onClick={onClick}
         className="flex items-center gap-v2-x3 p-v2-x4 active:bg-v2-bg-layer-default-pressed"
       >
@@ -360,6 +361,7 @@ function PicksBlock({
               <div className="flex min-w-0 flex-1 items-start gap-v2-x3">
                 <Link
                   href={`/exhibitions/${slug}/map?booth=${b.id}`}
+                  prefetch={false}
                   aria-label={b.name}
                   onClick={() =>
                     track("booth_list_row_tap", {
@@ -376,6 +378,7 @@ function PicksBlock({
                 <div className="flex min-w-0 flex-1 flex-col items-start gap-v2-x0-5 font-v2-medium">
                   <Link
                     href={`/exhibitions/${slug}/map?booth=${b.id}`}
+                    prefetch={false}
                     className="flex min-w-0 flex-col gap-v2-x0-5 rounded-v2-r2 active:bg-v2-bg-layer-default-pressed"
                   >
                     <span className="truncate text-v2-t5 text-v2-fg-neutral">{b.name}</span>
@@ -458,6 +461,7 @@ function CategoryBooths({
           <li key={b.id} className="flex items-center gap-v2-x3 px-v2-x4 py-v2-x3">
             <Link
               href={`/exhibitions/${slug}/map?booth=${b.id}`}
+              prefetch={false}
               onClick={() =>
                 track("booth_list_row_tap", {
                   screen: SCREEN.boothListCategory,

@@ -56,6 +56,12 @@ const what = {
     e("g:2073", "g:413", 3, "차", "Tea & Infusions", { synonyms_ko: ["티"] }),
     e("g:old", "g:932", 3, "옛 다이어리", "Old Diary", { deprecated_by: "g:927" }),
     e("g:927", "g:932", 3, "달력, 다이어리와 플래너", "Calendars, Organizers & Planners", { synonyms_ko: ["다이어리", "플래너"] }),
+    e("g:1239", null, 1, "장난감과 게임", "Toys & Games"),
+    e("g:1259", "g:1239", 2, "봉제인형", "Stuffed Animals", { synonyms_ko: ["인형"] }),
+    e("g:5605", null, 1, "종교와 의례", "Religious & Ceremonial"),
+    e("g:saju", "g:5605", 2, "사주", "Saju"),
+    e("g:167", null, 1, "의류 잡화", "Clothing Accessories"),
+    e("g:173", "g:167", 2, "모자", "Hats"),
   ],
 };
 const material = {
@@ -105,6 +111,27 @@ describe("좁히기", () => {
     expect(lexicalHits("책임 있는 브랜드, 차가운 겨울", terms).map((h) => h.tagId)).not.toContain("g:784");
     expect(lexicalHits("책임 있는 브랜드, 차가운 겨울", terms).map((h) => h.tagId)).not.toContain("g:2073");
     expect(lexicalHits("그림 책과 따뜻한 차를 팔아요", terms).map((h) => h.tagId)).toEqual(expect.arrayContaining(["g:784", "g:2073"]));
+  });
+  it("두 글자 이상 한글 태그는 뒤에 다른 낱말이 이어지면 안 걸린다(부분 일치 막기)", () => {
+    const ids = (t: string) => lexicalHits(t, terms).map((h) => h.tagId);
+    // 예전에는 includes라 다 걸렸다.
+    expect(ids("엄마에게 선물로 사주세요")).not.toContain("g:saju");
+    expect(ids("손이 모자라요")).not.toContain("g:173");
+    expect(ids("모자이크 타일 코스터")).not.toContain("g:173");
+    expect(ids("자기소개를 적어 주세요")).not.toContain("aat:selfish");
+    expect(ids("자기만의 색을 찾아요")).not.toContain("aat:selfish");
+  });
+  it("두 글자 이상 한글 태그는 낱말 끝, 조사, 문장부호, 앞쪽 합성어에 걸린다", () => {
+    const ids = (t: string) => lexicalHits(t, terms).map((h) => h.tagId);
+    expect(ids("사주를 봐 드려요")).toContain("g:saju");
+    expect(ids("사주, 타로")).toContain("g:saju");
+    expect(ids("겨울 모자예요")).toContain("g:173");
+    expect(ids("뜨개 모자")).toContain("g:173");
+    expect(ids("털모자와 장갑")).toContain("g:173");
+    expect(ids("손바느질 봉제인형을 만들어요")).toContain("g:1259");
+    expect(ids("작은 인형들이 있어요")).toContain("g:1259");
+    expect(ids("백자 자기로 만든 컵")).toContain("aat:selfish");
+    expect(ids("종이 제품에서도 볼 수 있어요")).toContain("g:956");
   });
   it("영어 이름은 낱말 경계로만 걸린다", () => {
     expect(lexicalHits("We make paper goods", terms).map((h) => h.tagId)).toContain("aat:paper");

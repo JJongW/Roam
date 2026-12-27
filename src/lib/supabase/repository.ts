@@ -5,6 +5,7 @@ import { diffFields } from "@/lib/audit/diff";
 import { AUDIT_SPECS } from "@/lib/audit/entities";
 import type { CurveInput } from "@/lib/memory/learning-curve";
 import { uid } from "@/lib/utils";
+import { inPublicRead } from "@/lib/supabase/public-read";
 import { FLOORPLANS } from "@/lib/floorplans";
 import { compareCardNewsBrands } from "@/lib/card-news/model";
 import { carryIdentity } from "@/lib/exhibitor/merge";
@@ -13,6 +14,7 @@ import { computeFlowEdges } from "@/lib/admin/flow";
 import { REPORT_HIDE_THRESHOLD } from "@/lib/constants";
 import { deriveValueTags } from "@/lib/values/derive";
 import {
+  createAnonClient,
   createBearerClient,
   createServerClient,
   createServiceClient,
@@ -154,6 +156,7 @@ import { profileFieldId } from "@/lib/brands/profile";
 import {
   buildReviewQueue,
   checkReplacement,
+  planAddBrandTag,
   collectTagPaths,
   normalizeTagQuery,
   planVerdict,
@@ -733,7 +736,8 @@ function mapTemplateSteps(raw: unknown, id: string): OpsTemplateStep[] {
     if (typeof s.key !== "string" || typeof s.title !== "string" || (s.from !== "start" && s.from !== "end") || typeof s.offset !== "number") {
       throw new Error(`틀 ${id}의 ${i + 1}번째 단계 모양이 틀려요`);
     }
-    return { key: s.key, title: s.title, from: s.from, offset: s.offset };
+    const assignee = typeof s.assignee === "string" && s.assignee.trim() ? s.assignee.trim() : null;
+    return { key: s.key, title: s.title, from: s.from, offset: s.offset, ...(assignee ? { assignee } : {}) };
   });
 }
 
@@ -1281,6 +1285,8 @@ export class SupabaseRepository implements Repository {
     // 실제로 겪음). 워커는 신뢰된 백엔드 프로세스라 서비스 롤이 맞는 자세이고,
     // 이건 우회가 아니라 그 사실을 코드에 적는 것이다.
     if (asAdmin || process.env.ROAM_WORKER === "1") return createServiceClient();
+    // 공개 화면 캐시 안(lib/supabase/public-read.ts): 요청 쿠키와 헤더를 읽지 않는다. 읽으면 화면이 요청마다 렌더된다.
+    if (inPublicRead()) return createAnonClient();
     // iOS는 Supabase 세션을 쿠키가 아니라 Bearer 헤더로 들고 온다 — 그 토큰으로
     // 접근해야 auth.uid()가 풀려 owner-scoped RLS가 의도대로 통과한다(안 그러면
     // 에러 없이 0행). 웹(쿠키 세션)은 기존 경로 그대로.
@@ -1305,6 +1311,8 @@ export class SupabaseRepository implements Repository {
    */
   private async userDb(asAdmin = false): Promise<SupabaseClient> {
     if (asAdmin || process.env.ROAM_WORKER === "1") return createServiceClient();
+    // 공개 화면 캐시 안: Bearer가 없는 웹 요청과 같은 클라이언트(헤더를 읽지 않는다).
+    if (inPublicRead()) return createServiceClient();
     const bearer = await getRequestBearerToken();
     return bearer ? createBearerClient(bearer) : createServiceClient();
   }
@@ -1376,10 +1384,31 @@ export class SupabaseRepository implements Repository {
   }
 
   async openExhibitionIds(exhibitionIds: string[]): Promise<Set<string>> {
-    const db = await this.db();
     const ids = [...new Set(exhibitionIds)];
-    // 행사마다 한 줄만 묻는다(limit 1). 부스를 다 읽어 세면 1천 행 상한에 잘린다.
-    // or 두 개는 AND로 묶인다: (편의시설 아님) AND (좌표가 0,0 아님). kind는 비어 있을 수 있다.
+    if (ids.length === 0) return new Set();
+    const db = await this.db();
+    // 한 번에 묻는다(2026-12-25): 행사 줄마다 지도에 놓인 부스 한 줄만 붙여 온다(PostgREST 임베드 limit은 부모마다 걸린다).
+    // 예전엔 행사마다 쿼리 하나였다(홈 스무 곳이면 스무 번). 부스를 다 읽어 세면 1천 행 상한에 잘려서 한 줄씩만 본다.
+    // 조건: (편의시설 아님) AND (좌표가 0,0 아님). kind는 비어 있을 수 있다. 두 or를 and 하나로 묶어 한 칸에 보낸다.
+    const { data, error } = await db
+      .from("exhibition")
+      .select("id, booth(id)")
+      .in("id", ids)
+      .or("and(or(kind.is.null,kind.neq.facility),or(x.neq.0,y.neq.0))", { referencedTable: "booth" })
+      .limit(1, { referencedTable: "booth" });
+    // 임베드가 거절되면(관계 이름이 바뀌는 등) 예전처럼 행사마다 묻는다. 느려질 뿐 문은 같게 닫힌다.
+    const placed = error
+      ? await this.placedExhibitionIdsOneByOne(db, ids)
+      : ((data ?? []) as { id: string; booth: unknown[] | null }[])
+          .filter((r) => (r.booth ?? []).length > 0)
+          .map((r) => r.id);
+    // 열 수 있음 = 올렸고 지도에 부스가 있음(0101). 안 올린 행사는 지도가 있어도 방문객에게 열리지 않는다.
+    const published = await this.publishedExhibitionIds(placed);
+    return new Set(placed.filter((id) => published.has(id)));
+  }
+
+  /** openExhibitionIds의 예전 방식(행사마다 한 줄). 임베드 쿼리가 거절됐을 때만 쓴다. */
+  private async placedExhibitionIdsOneByOne(db: SupabaseClient, ids: string[]): Promise<string[]> {
     const results = await Promise.all(
       ids.map(async (id) => {
         const { data, error } = await db
@@ -1393,10 +1422,7 @@ export class SupabaseRepository implements Repository {
         return (data ?? []).length > 0 ? id : null;
       }),
     );
-    const placed = results.filter((id): id is string => id !== null);
-    // 열 수 있음 = 올렸고 지도에 부스가 있음(0101). 안 올린 행사는 지도가 있어도 방문객에게 열리지 않는다.
-    const published = await this.publishedExhibitionIds(placed);
-    return new Set(placed.filter((id) => published.has(id)));
+    return results.filter((id): id is string => id !== null);
   }
 
   /**
@@ -3504,6 +3530,62 @@ export class SupabaseRepository implements Repository {
 
   async setAssetTagVerdict(id: string, input: TagVerdictInput, actor: string | null): Promise<TagVerdictResult<AssetTag>> {
     return this.applyTagVerdict("asset_tag", mapAssetTag, id, input, actor);
+  }
+
+  async addBrandTag(exhibitorId: string, tagId: string, actor: string | null): Promise<TagVerdictResult<BrandTag>> {
+    const db = createServiceClient();
+    const ex = await db.from("exhibitor").select("id").eq("id", exhibitorId).maybeSingle();
+    if (ex.error) throw new Error(`브랜드 조회 실패: ${ex.error.message}`);
+    if (!ex.data) return { ok: false, reason: "not-found" };
+    const [target] = await this.getTaxonomyTags([tagId]);
+    const cur = await db.from("brand_tag").select("*").eq("exhibitor_id", exhibitorId);
+    if (cur.error) throw new Error(`브랜드 태그 조회 실패: ${cur.error.message}`);
+    const plan = planAddBrandTag((cur.data ?? []).map((r) => mapBrandTag(r as Row)), target ?? null);
+    if (plan.kind === "error") return { ok: false, reason: "bad-tag", code: plan.code, message: plan.message };
+    if (plan.kind === "keep") return { ok: true, tag: plan.row };
+    if (plan.kind === "mark-correct") return this.setBrandTagVerdict(plan.row.id, { verdict: "correct" }, actor);
+    const at = now();
+    const res = await db
+      .from("brand_tag")
+      .insert({
+        id: uid("btag"),
+        exhibitor_id: exhibitorId,
+        tag_id: target!.id,
+        confidence: null,
+        evidence: [],
+        source: "human",
+        verdict: "correct",
+        replacement_tag_id: null,
+        reviewed_at: at,
+        reviewed_by: actor,
+        taxonomy_version: target!.version,
+        created_at: at,
+        updated_at: at,
+      })
+      .select("*");
+    const row = mapBrandTag((wrote(res, "브랜드 태그 더하기") as Row[])[0]);
+    // 기록도 도메인 쓰기다. 사람이 더한 태그는 자동 태깅이 놓친 것이라 학습(lib/tags/learning/quality.ts)이 읽는다.
+    wrote(
+      await db
+        .from("tag_review_log")
+        .insert(
+          reviewLogRow("brand_tag", {
+            targetId: row.id,
+            exhibitorId,
+            tagId: row.tagId,
+            verdict: "correct",
+            replacementTagId: null,
+            priorVerdict: null,
+            priorSource: null,
+            priorConfidence: null,
+            actor,
+            createdAt: at,
+          }),
+        )
+        .select("id"),
+      "태그 검토 기록",
+    );
+    return { ok: true, tag: row };
   }
 
   async listTagCandidates(opts?: { status?: TagCandidateStatus[]; exhibitionId?: string; limit?: number }): Promise<TagCandidate[]> {

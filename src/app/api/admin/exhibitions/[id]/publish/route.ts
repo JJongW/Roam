@@ -4,6 +4,7 @@ import { fail, getAdminActor, ok, parseBody, requireAdmin, withErrorBoundary } f
 import { getRepository } from "@/lib/repositories";
 import { setExhibitionPublished } from "@/lib/admin/exhibition-publish";
 import { writeFail } from "@/lib/admin/write-fail";
+import { expirePublicPages } from "@/lib/exhibition/public-pages";
 
 const schema = z.object({ published: z.boolean() }).strict();
 
@@ -26,6 +27,9 @@ export async function POST(req: Request, { params }: Ctx) {
       return fail("FORBIDDEN", "서비스에 올리고 내리기는 승인자만 할 수 있어요(슬랙 승인자가 설정돼 있으면 슬랙 승인자와 이어진 관리자만)");
     const { id } = await params;
     const r = await setExhibitionPublished(await getRepository(), { id, published: parsed.data.published, actor });
-    return r.ok ? ok({ publish: r.state, changed: r.changed }) : writeFail(r.status, r.reason);
+    if (!r.ok) return writeFail(r.status, r.reason);
+    // 올리면 바로 보이고 내리면 바로 사라지게, 캐시에 든 공개 화면을 지운다(lib/exhibition/public-pages.ts).
+    if (r.changed) expirePublicPages();
+    return ok({ publish: r.state, changed: r.changed });
   });
 }

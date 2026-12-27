@@ -134,7 +134,7 @@ describe("달력토끼 읽기", () => {
     expect(s.updates[0].text).toContain("[뺌] 1. 참가 브랜드 인입");
     const threadPosts = s.posts.filter((p) => p.threadTs === ts).map((p) => p.text);
     expect(threadPosts[0]).toBe("고쳤어요: 2번 마감 12/30, 1번 뺌, 8번 굿즈 사진 받기 더함(1/3까지)");
-    expect(threadPosts[1]).toMatch(/^못 알아들은 줄: "좋아요"\. 이렇게 써 주세요/);
+    expect(threadPosts[1]).toMatch(/^못 알아들었어요: "좋아요"\. 예: /);
     expect(state.threads[ts].lastReplyTs).toBe("1764640300.000001");
 
     // 같은 답장을 다시 반영하지 않고, 제안이 그대로면 메시지도 다시 그리지 않는다.

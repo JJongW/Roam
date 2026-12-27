@@ -87,6 +87,7 @@ export function FairRow({
   return (
     <Link
       href={`/exhibitions/${fair.slug}/map`}
+      prefetch={false}
       onClick={onOpen}
       className={clsx(row, "active:bg-v2-bg-transparent-pressed")}
     >

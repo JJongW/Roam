@@ -9,7 +9,7 @@ describe("스레드 답장 문법", () => {
     expect(parseReply("3 빼기", today)).toEqual({ ok: true, commands: [{ kind: "remove", no: 3 }] });
     expect(parseReply("+ 굿즈 사진 받기 12/12", today)).toEqual({
       ok: true,
-      commands: [{ kind: "add", title: "굿즈 사진 받기", dueOn: "2026-12-12" }],
+      commands: [{ kind: "add", title: "굿즈 사진 받기", dueOn: "2026-12-12", assignee: null }],
     });
   });
 
@@ -27,9 +27,21 @@ describe("스레드 답장 문법", () => {
       commands: [
         { kind: "due", no: 2, dueOn: "2026-12-10" },
         { kind: "remove", no: 3 },
-        { kind: "add", title: "현수막 주문", dueOn: "2027-01-03" },
+        { kind: "add", title: "현수막 주문", dueOn: "2027-01-03", assignee: null },
       ],
     });
+  });
+
+  it("담당 바꾸기와 담당 붙여 더하기(12-22). 모르는 이름은 받지 않는다", () => {
+    expect(parseReply("2 @문무", today)).toEqual({ ok: true, commands: [{ kind: "assign", no: 2, assignee: "문무" }] });
+    expect(parseReply("2번 @ted", today)).toEqual({ ok: true, commands: [{ kind: "assign", no: 2, assignee: "Ted" }] });
+    expect(parseReply("3 <@U0ABCDEF1>", today)).toEqual({ ok: true, commands: [{ kind: "assign", no: 3, assignee: "U0ABCDEF1" }] });
+    expect(parseReply("+ 현수막 발주 12/12 @문무", today)).toEqual({
+      ok: true,
+      commands: [{ kind: "add", title: "현수막 발주", dueOn: "2026-12-12", assignee: "문무" }],
+    });
+    expect(parseReply("2 @누구", today)).toEqual({ ok: false, line: "2 @누구" });
+    expect(parseReply("+ 현수막 발주 12/12 @누구", today)).toMatchObject({ ok: false });
   });
 
   it("한 줄이라도 못 알아들으면 전체를 반영하지 않는다", () => {
@@ -53,7 +65,7 @@ describe("답장 → 할 일", () => {
       [
         { kind: "due", no: 2, dueOn: "2026-12-10" },
         { kind: "remove", no: 1 },
-        { kind: "add", title: "굿즈 사진 받기", dueOn: "2026-12-12" },
+        { kind: "add", title: "굿즈 사진 받기", dueOn: "2026-12-12", assignee: null },
       ],
       tasks,
     );
@@ -62,7 +74,7 @@ describe("답장 → 할 일", () => {
       ops: [
         { kind: "update", taskId: "b", dueOn: "2026-12-10" },
         { kind: "delete", taskId: "a" },
-        { kind: "create", title: "굿즈 사진 받기", dueOn: "2026-12-12", slackNo: 5 },
+        { kind: "create", title: "굿즈 사진 받기", dueOn: "2026-12-12", slackNo: 5, assignee: null },
       ],
       summary: ["2번 마감 12/10", "1번 뺌", "5번 굿즈 사진 받기 더함(12/12까지)"],
     });
@@ -79,5 +91,25 @@ describe("답장 → 할 일", () => {
         tasks,
       ),
     ).toMatchObject({ ok: false });
+  });
+});
+
+describe("담당 답장 → 할 일", () => {
+  it("번호로 담당을 바꾸고 요약에 남긴다", () => {
+    const r = planReply(
+      [
+        { kind: "assign", no: 1, assignee: "Ted" },
+        { kind: "add", title: "현수막 발주", dueOn: "2026-12-12", assignee: "문무" },
+      ],
+      [{ id: "a", slackNo: 1, title: "참가 브랜드 인입" }],
+    );
+    expect(r).toEqual({
+      ok: true,
+      ops: [
+        { kind: "assign", taskId: "a", assignee: "Ted" },
+        { kind: "create", title: "현수막 발주", dueOn: "2026-12-12", slackNo: 2, assignee: "문무" },
+      ],
+      summary: ["1번 담당 Ted", "2번 현수막 발주 더함(12/12까지, 담당 문무)"],
+    });
   });
 });

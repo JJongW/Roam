@@ -599,6 +599,11 @@ export interface Repository {
    * 두 사람이 같이 눌러도 막지 않는다 — 마지막 판단이 남고 기록엔 둘 다 남는다.
    */
   setBrandTagVerdict(id: string, input: TagVerdictInput, actor: string | null): Promise<TagVerdictResult<BrandTag>>;
+  /**
+   * 브랜드(출전사)에 태그를 사람이 직접 더한다(brand_tag, source=human, 맞음). 참가 단위가 아니다.
+   * 같은 태그 줄이 있으면 새로 만들지 않고 맞음으로 바꾼다. 규칙은 lib/tags/review.ts planAddBrandTag 한 곳.
+   */
+  addBrandTag(exhibitorId: string, tagId: string, actor: string | null): Promise<TagVerdictResult<BrandTag>>;
   /** 사진 태그 판단. 규칙은 브랜드 태그와 같다. */
   setAssetTagVerdict(id: string, input: TagVerdictInput, actor: string | null): Promise<TagVerdictResult<AssetTag>>;
   /** 후보 목록(오래된 순). exhibitionId를 주면 그 박람회 브랜드에서 나온 후보만. */

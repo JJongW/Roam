@@ -3,7 +3,7 @@
 // 2026-12-02 Ted "템플릿을 캘린더랑 일정이 다 있고, 이거를 조정하거나 선택할 수 있게":
 //   맨 위 틀 고르기(static_select) → 고르면 아래 목록이 그 틀로 바뀐다.
 //   단계마다 넣기/빼기(checkboxes)와 마감(datepicker) → 바꾸면 그 자리에서 다시 그린다.
-//   [고른 것 확정] → 그때 할 일(open)이 되고 메시지는 [다 했어요] [하루 미루기]가 달린 목록(format.ts formatRecommendation)으로 바뀐다.
+//   [확정](12-22까지 [고른 것 확정]) → 그때 할 일(open)이 되고 메시지는 [완료] [미루기]가 달린 목록(format.ts formatRecommendation)으로 바뀐다.
 // 버튼 처리는 lib/tokki/plan-action.ts(Vercel /api/slack/interactions), 스레드 답장은 lib/tokki/poll.ts(맥)다.
 //
 // 슬랙 상한(https://docs.slack.dev/reference/block-kit/blocks, 2026-12 확인):
@@ -61,11 +61,12 @@ function cut(text: string, max: number): string {
 
 /** 줄 설명: 틀 단계면 "D-30", 손으로 더한 줄이면 어디서 더했는지. */
 function rowDescription(task: OpsTask, template: OpsTemplate | null): string {
+  const owner = task.assignee ? `, 담당 ${task.assignee}` : "";
   if (task.source === "auto") {
     const s = template?.steps.find((x) => x.key === task.recipeKey);
-    return s ? stepLabel(s) : "틀 단계";
+    return `${s ? stepLabel(s) : "틀 단계"}${owner}`;
   }
-  return task.source === "slack" ? "스레드로 더함" : "어드민에서 더함";
+  return `${task.source === "slack" ? "스레드로 더함" : "어드민에서 더함"}${owner}`;
 }
 
 const rowTitle = (task: OpsTask) => `${task.slackNo ?? "-"}. ${task.title}`;
@@ -130,7 +131,7 @@ export function formatProposal(input: {
   const period = periodLabel(fair.startDate.slice(0, 10), (fair.endDate || fair.startDate).slice(0, 10));
   const where = [period, fair.venue?.trim()].filter(Boolean).join(", ");
   const fairLine = `${slackEscape(fair.name)}(${slackEscape(where)})`;
-  const tplLine = template ? `틀: ${slackEscape(template.name)}` : "틀: 고른 틀이 지워졌어요. 아래에서 다시 골라 주세요.";
+  const tplLine = template ? `틀: ${slackEscape(template.name)}` : "틀: 고른 틀이 지워졌어요. 아래에서 다시 골라요.";
 
   const blocks: Block[] = [section(`*${head}*\n${fairLine}\n${tplLine}`)];
   const text: string[] = [head, fairLine, tplLine];
@@ -144,7 +145,7 @@ export function formatProposal(input: {
   }
   if (rest.length) {
     const lines = rest.map((t) => `${slackEscape(rowTitle(t))}, ${md(t.dueOn)}까지${t.picked ? "" : "(뺌)"}`);
-    blocks.push(section(`${lines.join("\n")}\n(고르기는 위 ${TOKKI_MAX_PLAN_ROWS}줄까지만 달려요. 나머지는 어드민 할 일이나 스레드 답장으로 고쳐 주세요.)`));
+    blocks.push(section(`${lines.join("\n")}\n(고르기는 위 ${TOKKI_MAX_PLAN_ROWS}줄까지만 달려요. 나머지는 어드민 할 일이나 스레드 답장으로 고쳐요.)`));
     text.push(...lines);
   }
   if (!tasks.length) {
@@ -155,9 +156,9 @@ export function formatProposal(input: {
   const notes: string[] = [];
   if (plan.skipped.length) notes.push(`마감이 이미 지난 단계 ${plan.skipped.length}건은 뺐어요(${plan.skipped.join(", ")}).`);
   if (input.editedNote) notes.push(input.editedNote);
-  notes.push("확정 전에는 8시, 12시, 18시 알림에 실리지 않아요.");
+  notes.push("확정 전에는 9시, 18시 알림에 실리지 않아요.");
   notes.push(
-    "할 일: 넣을 단계에 표시하고 마감을 맞춘 뒤 [고른 것 확정]을 눌러 주세요. 스레드에 `2 12/10`, `3 빼기`, `+ 할 일 12/12`로 답해도 돼요.",
+    "넣을 단계에 표시하고 마감을 맞춘 뒤 [확정]. 스레드 답장: `2 12/10` 마감, `3 빼기`, `2 @문무` 담당, `+ 할 일 12/12 @Ted` 더하기.",
   );
   blocks.push(section(notes.join("\n")));
   text.push(...notes);
@@ -170,7 +171,7 @@ export function formatProposal(input: {
         type: "button",
         action_id: TOKKI_CONFIRM,
         style: "primary",
-        text: plain("고른 것 확정"),
+        text: plain("확정"),
         value: fair.id,
         confirm: {
           title: plain("할 일 확정"),

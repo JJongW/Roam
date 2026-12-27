@@ -35,7 +35,7 @@ function previewProposal(fair: Exhibition, templates: OpsTemplate[], today: stri
     title: t.title,
     dueOn: t.dueOn,
     exhibitionId: fair.id,
-    assignee: null,
+    assignee: t.assignee ?? null,
     status: "proposed",
     picked: true,
     source: "auto",
@@ -63,7 +63,7 @@ async function numberLegacyRows(repo: Repository, fairId: string): Promise<void>
 
 /**
  * 새 박람회 추천안. 0081부터는 제안(proposed)으로 올린다: 기본 틀로 제안을 만들고, 고르기가 달린 메시지를 보낸다.
- * 할 일(open)은 [고른 것 확정] 뒤에 생긴다. 이미 슬랙에 올린 제안(slackTs)은 다시 올리지 않는다.
+ * 할 일(open)은 [확정] 뒤에 생긴다. 이미 슬랙에 올린 제안(slackTs)은 다시 올리지 않는다.
  * 어드민에서 먼저 틀을 골랐거나 확정했으면 그 제안을 그대로 올린다.
  */
 export async function announceFair(deps: PollDeps, fair: Exhibition, state: TokkiPollState): Promise<void> {
@@ -115,7 +115,7 @@ export async function readThread(deps: PollDeps, ts: string, state: TokkiPollSta
     if (m.user && deps.approvers.includes(m.user)) {
       const parsed = parseReply(m.text ?? "", today);
       if (!parsed.ok) {
-        const what = parsed.line ? `못 알아들은 줄: "${parsed.line}". ` : "";
+        const what = parsed.line ? `못 알아들었어요: "${parsed.line}". ` : "못 알아들었어요. ";
         await slack.postMessage({ channel: thread.channel, threadTs: ts, text: `${what}${TOKKI_REPLY_HELP}` });
       } else {
         const rows = await repo.listOpsTasks({ slackTs: ts });
@@ -128,6 +128,7 @@ export async function readThread(deps: PollDeps, ts: string, state: TokkiPollSta
           const statusOf = new Map(rows.map((t) => [t.id, t.status]));
           for (const op of plan.ops) {
             if (op.kind === "update") await repo.updateOpsTask(op.taskId, { dueOn: op.dueOn }, `slack:${m.user}`);
+            else if (op.kind === "assign") await repo.updateOpsTask(op.taskId, { assignee: op.assignee }, `slack:${m.user}`);
             else if (op.kind === "delete") {
               if (statusOf.get(op.taskId) === "proposed") await repo.updateOpsTask(op.taskId, { picked: false });
               else await repo.deleteOpsTask(op.taskId);
@@ -140,6 +141,7 @@ export async function readThread(deps: PollDeps, ts: string, state: TokkiPollSta
                   source: "slack",
                   slackTs: ts,
                   slackNo: op.slackNo,
+                  assignee: op.assignee,
                   ...(proposing ? { status: "proposed" as const, picked: true } : {}),
                 },
               ]);
@@ -213,7 +215,7 @@ export async function runPoll(deps: PollDeps, state: TokkiPollState, fairs: Exhi
 
 /**
  * 제안(ops_fair_plan)이 마지막으로 그린 뒤 바뀌었으면 메시지를 다시 그린다(chat.update).
- * 제안은 틀 고르기, 넣기/빼기, 마감, 줄 더하기, 확정 때만 바뀐다. 확정 뒤 [다 했어요]나 [하루 미루기]는 제안을 건드리지 않아
+ * 제안은 틀 고르기, 넣기/빼기, 마감, 줄 더하기, 확정 때만 바뀐다. 확정 뒤 [완료]나 [미루기]는 제안을 건드리지 않아
  * 그 줄의 [되돌리기]를 지우지 않는다.
  * renderedAt이 없는 스레드(0081 전에 보낸 추천안)는 지금 시각만 적고 다시 그리지 않는다 — 옛 메시지를 한꺼번에 바꾸지 않게.
  */

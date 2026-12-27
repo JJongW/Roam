@@ -3,6 +3,7 @@
 // Aside(따로 도는 프로그램)가 메일(roam.ai.kr@gmail.com)과 인스타 DM을 읽고 보낸다. 펭귄은 Gmail과 인스타를 읽지 않는다
 // (2026-12-02 Ted). 둘은 슬랙 글로만 만난다. 형식을 바꾸면 docs/slack/aside-penguin.md도 같이 고친다.
 //
+// Aside는 Ted 슬랙 계정으로 쓰고 글마다 맨 앞에 [Aside]를 붙인다(2026-12-22 Ted 결정). 아래 형식은 머리말을 뗀 본문이다.
 // 1) 새 연락 올리기(Aside → #연락, 채널에 새 글):
 //      [새 연락]
 //      종류: 메일                  (메일 | 인스타)
@@ -30,6 +31,18 @@ export interface AsideInbound {
 }
 
 export const NEW_CONTACT_HEAD = "[새 연락]";
+/**
+ * Aside 글 머리말(2026-12-22 Ted 결정). Aside는 Ted 슬랙 계정으로 쓰고 글 맨 앞에 이것을 붙인다.
+ * Ted 계정 글 가운데 이것으로 시작하는 글만 Aside 글이다. 나머지 Ted 글은 사람 말이다.
+ */
+export const ASIDE_HEAD = "[Aside]";
+
+/** 머리말 [Aside](대소문자 상관없음)를 뗀 본문. 머리말이 없으면 null. 머리말 뒤 같은 줄 빈칸이나 줄바꿈 하나까지 뗀다. */
+export function stripAsideHead(text: string): string | null {
+  const m = /^\s*\[aside\][ \t]*(\r?\n)?/i.exec(text);
+  return m ? text.slice(m[0].length) : null;
+}
+
 export const HANDOFF_HEAD = "[보내 주세요]";
 
 const EMAIL = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
@@ -116,6 +129,6 @@ export function handoffText(h: HandoffInput): string {
     "---",
     h.body.trim(),
     "---",
-    "보낸 뒤 이 스레드에 `보냄`이라고 답해 주세요. 못 보냈으면 `못 보냄: 이유`라고 남겨 주세요.",
+    "보낸 뒤 이 스레드에 `[Aside] 보냄`이라고 답해 주세요. 못 보냈으면 `[Aside] 못 보냄: 이유`라고 남겨 주세요.",
   ].join("\n");
 }

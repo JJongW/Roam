@@ -210,7 +210,8 @@ export interface AppEvent {
 
 const ANON_KEY = "roam.device.id";
 const SESSION_KEY = "roam.session.id";
-const FLUSH_MS = 1500;
+// 묶음 한 번이 Vercel 호출 한 번이라 10초씩 모은다(2026-12-25). 탭을 떠날 때는 기다리지 않고 바로 보낸다.
+export const FLUSH_MS = 10_000;
 
 const queue: AppEvent[] = [];
 let timer: ReturnType<typeof setTimeout> | null = null;
@@ -247,7 +248,29 @@ export function batchBody(events: AppEvent[], ids: { anonId: string; sessionId: 
   return { platform: "web" as const, anonId: ids.anonId, sessionId: ids.sessionId, events };
 }
 
-export function flushAppEvents(): void {
+/**
+ * 탭을 떠나는 순간(pagehide, 숨김)에는 sendBeacon으로 보낸다. 페이지가 닫혀도 브라우저가 끝까지 보낸다.
+ * 본문은 글자(text/plain)로 보낸다. JSON 타입 Blob은 브라우저에 따라 막히고, 수신구는 타입과 상관없이 JSON으로 읽는다.
+ * 비컨이 없거나 거절되면 keepalive fetch로 보낸다.
+ */
+function send(payload: string, leaving: boolean): void {
+  if (leaving && typeof navigator !== "undefined" && typeof navigator.sendBeacon === "function") {
+    try {
+      if (navigator.sendBeacon("/api/analytics/events", payload)) return;
+    } catch {
+      // 아래 fetch로 보낸다.
+    }
+  }
+  void fetch("/api/analytics/events", {
+    method: "POST",
+    // 지도에서 상세로 넘어가는 순간에 쌓인 것도 살아남게.
+    keepalive: true,
+    headers: { "content-type": "application/json" },
+    body: payload,
+  }).catch(() => {});
+}
+
+export function flushAppEvents(leaving = false): void {
   if (timer) {
     clearTimeout(timer);
     timer = null;
@@ -258,17 +281,11 @@ export function flushAppEvents(): void {
     anonId: stored(window.localStorage, ANON_KEY),
     sessionId: stored(window.sessionStorage, SESSION_KEY),
   });
-  void fetch("/api/analytics/events", {
-    method: "POST",
-    // 지도에서 상세로 넘어가는 순간에 쌓인 것도 살아남게.
-    keepalive: true,
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(body),
-  }).catch(() => {});
-  if (queue.length) flushAppEvents();
+  send(JSON.stringify(body), leaving);
+  if (queue.length) flushAppEvents(leaving);
 }
 
-/** 이벤트 하나를 쌓는다. 1.5초 안에 모아서 한 번에 보내고, 탭을 떠날 때 바로 보낸다. */
+/** 이벤트 하나를 쌓는다. 10초 안에 모아서 한 번에 보내고, 탭을 떠날 때 바로 보낸다. */
 export function track(
   name: AppEventName,
   opts: {
@@ -291,10 +308,10 @@ export function track(
   if (!listening) {
     listening = true;
     const onHide = () => {
-      if (document.visibilityState === "hidden") flushAppEvents();
+      if (document.visibilityState === "hidden") flushAppEvents(true);
     };
     document.addEventListener("visibilitychange", onHide);
-    window.addEventListener("pagehide", flushAppEvents);
+    window.addEventListener("pagehide", () => flushAppEvents(true));
   }
-  if (!timer) timer = setTimeout(flushAppEvents, FLUSH_MS);
+  if (!timer) timer = setTimeout(() => flushAppEvents(), FLUSH_MS);
 }

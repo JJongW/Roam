@@ -654,6 +654,9 @@ export const tagVerdictSchema = z.discriminatedUnion("verdict", [
   z.object({ verdict: z.literal("replace"), tagId }).strict(),
 ]);
 
+/** 브랜드(출전사)에 태그 하나를 사람이 더하기. 참가 단위가 아니다. */
+export const brandTagAddSchema = z.object({ tagId }).strict();
+
 /** 후보 처리: 넣기, 버리기, 기존 태그로 합치기. */
 export const tagCandidateResolutionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("accept") }).strict(),

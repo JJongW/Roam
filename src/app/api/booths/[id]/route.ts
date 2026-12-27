@@ -1,17 +1,17 @@
 import { getRepository } from "@/lib/repositories";
 import {
   getUserId,
+  isAdminAuthed,
   noContent,
   notFound,
   ok,
   parseBody,
+  publicReadInit,
   requireAdmin,
 } from "@/lib/api/http";
 import { boothPatchInputSchema } from "@/lib/schemas";
 import { brandIntroForBooth } from "@/lib/brands/intro";
-import { withBrandIds } from "@/lib/booth/brand-ids";
-import { withBrandPhotos } from "@/lib/brands/booth-photos";
-import { withShortLines } from "@/lib/booth/short-lines";
+import { withAppBoothFields } from "@/lib/booth/app-fields";
 import { gateFairById } from "@/lib/exhibition/open-gate";
 import { expiresFairMapBooths } from "@/lib/exhibition/map-booths";
 
@@ -23,21 +23,22 @@ export async function GET(_req: Request, { params }: Ctx) {
   const detail = await repo.getBoothDetail(id);
   if (!detail) return notFound("부스를 찾을 수 없어요");
   // 그 부스의 박람회가 아직 열리지 않았으면 부스도 내주지 않는다(lib/exhibition/open-gate.ts).
-  const gated = await gateFairById(detail.booth.exhibitionId);
-  if (gated) return gated;
+  // 문과 아래 읽기는 부스 하나만 보고 서로 기다릴 일이 없어 같이 부른다. 막히면 읽은 것은 버린다.
   // 브랜드 공식 소개(말투 게이트 통과본, 없으면 null). 키를 더하기만 해서 iOS의 기존
   // 디코딩은 그대로다. 있으면 앱은 부스 요약과 원문 대신 이걸 보여 준다(lib/brands/intro.ts).
   // exhibitorId, participantId, exhibitorName(브랜드 이름)도 부스에 붙인다(키 추가만, lib/booth/brand-ids.ts).
   // 소개 우선순위(2026-12-04 Ted): 브랜드가 보내 준 소개(brandIntro.source "brand_sent", 쓴 그대로) > Roam이 다시 쓴 소개("roam").
   // 사진: 브랜드가 보내 준 허락 사진을 booth.images 앞에 붙이고 몇 장인지 booth.brandPhotoCount로 알린다(lib/brands/booth-photos.ts).
-  const [[withIds], brandIntro] = await Promise.all([
-    withBrandIds(repo, [detail.booth]),
-    brandIntroForBooth(repo, id),
-  ]);
   // 짧은 설명 한 줄(12-11 Ted 16번): booth.shortLine { text, kind: "summary" | "tags" }. 목록 응답과 같은 값(lib/booth/short-lines.ts).
-  const [withPhotos] = await withBrandPhotos(repo, [withIds]);
-  const [booth] = await withShortLines(repo, [withPhotos], { categories: [detail.category] });
-  return ok({ ...detail, booth, brandIntro });
+  const [gated, admin, brandIntro, [booth]] = await Promise.all([
+    gateFairById(detail.booth.exhibitionId),
+    isAdminAuthed(),
+    brandIntroForBooth(repo, id),
+    withAppBoothFields(repo, [detail.booth], { categories: [detail.category] }),
+  ]);
+  if (gated) return gated;
+  // 누가 묻든 같은 답이라 CDN이 1분 들고 있는다(lib/api/http.ts PUBLIC_READ_CACHE).
+  return ok({ ...detail, booth, brandIntro }, publicReadInit(admin));
 }
 
 // PATCH·DELETE는 관리자 콘솔(booth-manager.tsx)만 부른다 — 서버측 인가가 아예

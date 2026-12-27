@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { LOCALES, LOCALE_LABEL, type Locale } from "@/lib/i18n/config";
 import { setLocale, useLocale } from "@/lib/i18n/provider";
 import { cn } from "@/lib/utils";
@@ -11,16 +10,14 @@ import { cn } from "@/lib/utils";
  * 예전엔 첫 진입에 화면 전체를 덮는 언어 선택 게이트가 떴다. 브라우저가 이미 선호
  * 언어를 보내주므로(`negotiate.ts`) 물어볼 필요가 없고, 그 모달이 홈페이지를 가려
  * Google OAuth 인증이 반려됐다. 이제 자동 판별이 기본이고, 바꾸고 싶은 사람만 여기서
- * 바꾼다. 고르면 쿠키를 쓰고 새로고침 — 서버가 그 언어로 다시 렌더한다.
+ * 바꾼다. 고르면 쿠키를 쓰고 화면의 글이 바로 바뀐다(언어는 브라우저가 정한다, i18n/provider.tsx).
  */
 export function LanguageSwitch({ className = "" }: { className?: string }) {
-  const router = useRouter();
   const current = useLocale();
 
   function pick(l: Locale) {
     if (l === current) return;
     setLocale(l);
-    router.refresh();
   }
 
   return (

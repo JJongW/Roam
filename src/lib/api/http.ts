@@ -4,13 +4,14 @@ import { getSupabaseUserFromBearer } from "@/lib/auth/supabase-bearer-user";
 import {
   signAdminEmail,
   signUserId,
+  isAdminCookieValue,
   verifyAdminEmail,
   verifySignedUserId,
 } from "@/lib/auth/user-cookie";
 import { type ZodType } from "zod";
 import { flattenZod } from "@/lib/api/field-errors";
 import { SESSION_COOKIE, USER_COOKIE, ADMIN_COOKIE } from "@/lib/constants";
-import { adminEmailAllowlist, adminEmailGateActive } from "@/lib/env";
+import { adminEmailGateActive } from "@/lib/env";
 import type { AdminPermissionKey, ApiError, ApiErrorCode } from "@/lib/types";
 
 const STATUS: Record<ApiErrorCode, number> = {
@@ -27,6 +28,18 @@ const STATUS: Record<ApiErrorCode, number> = {
 
 export function ok<T>(data: T, init?: ResponseInit) {
   return NextResponse.json({ data }, init);
+}
+
+/**
+ * 누가 묻든 같은 답을 주는 공개 읽기(부스 상세, 부스 목록, 행사 상세)의 CDN 캐시(2026-12-25).
+ * CDN이 1분 들고 있고, 그 뒤 5분 안에 오면 묵은 답을 먼저 주며 뒤에서 새로 받는다. 같은 답을 함수가 다시 그리지 않게 한다.
+ * 관리자 쿠키는 안 올린 행사를 열어 준다. 그 답이 CDN에 남으면 방문객에게 새니 관리자에게는 private로 준다.
+ * 200에만 붙인다. 404와 409(안 올림, 진행 예정)는 캐시하지 않아 행사를 올리면 바로 보인다.
+ */
+export const PUBLIC_READ_CACHE = "public, s-maxage=60, stale-while-revalidate=300";
+
+export function publicReadInit(admin: boolean): ResponseInit {
+  return { headers: { "Cache-Control": admin ? "private, no-store" : PUBLIC_READ_CACHE } };
 }
 
 export function created<T>(data: T) {
@@ -163,9 +176,7 @@ export async function clearUserCookie() {
  *  코드라 한 번 새면 누구든 들어올 수 있었다(2026-10-01). */
 export async function isAdminAuthed(): Promise<boolean> {
   if (!adminEmailGateActive) return process.env.NODE_ENV !== "production";
-  const raw = (await cookies()).get(ADMIN_COOKIE)?.value;
-  const email = raw ? verifyAdminEmail(raw) : null;
-  return !!email && adminEmailAllowlist.includes(email);
+  return isAdminCookieValue((await cookies()).get(ADMIN_COOKIE)?.value);
 }
 
 /**

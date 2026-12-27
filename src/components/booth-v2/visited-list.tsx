@@ -220,6 +220,7 @@ export function VisitedList({ fairs }: { fairs: FairInfo[] }) {
                     <li key={r.boothId}>
                       <Link
                         href={`/booths/${r.boothId}`}
+                        prefetch={false}
                         onClick={() =>
                           track("visited_list_row_tap", {
                             screen: SCREEN.visitedList,

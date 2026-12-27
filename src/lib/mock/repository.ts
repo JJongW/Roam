@@ -1,5 +1,5 @@
 import { uid, shortId } from "@/lib/utils";
-import { buildReviewQueue, checkReplacement, collectTagPaths, planVerdict, searchTaxonomy, type TaxonomySearchOpts } from "@/lib/tags/review";
+import { buildReviewQueue, checkReplacement, collectTagPaths, planAddBrandTag, planVerdict, searchTaxonomy, type TaxonomySearchOpts } from "@/lib/tags/review";
 import type { PrimaryBrandLink, TagCandidateResult, TagVerdictResult } from "@/lib/repositories/types";
 import type { ExhibitorPlan, Ref } from "@/lib/exhibitor/plan";
 import { moveChangeEntries, type MovePlan } from "@/lib/exhibitor/move";
@@ -1928,6 +1928,51 @@ export class MockRepository implements Repository {
 
   async setAssetTagVerdict(id: string, input: TagVerdictInput, actor: string | null): Promise<TagVerdictResult<AssetTag>> {
     return this.applyVerdict("asset_tag", this.tagStore().assetTags, id, input, actor);
+  }
+
+  async addBrandTag(exhibitorId: string, tagId: string, actor: string | null): Promise<TagVerdictResult<BrandTag>> {
+    if (!store().exhibitorGraph.exhibitors.some((e) => e.id === exhibitorId)) return { ok: false, reason: "not-found" };
+    const st = this.tagStore();
+    const [target] = await this.getTaxonomyTags([tagId]);
+    const plan = planAddBrandTag(
+      st.brandTags.filter((t) => t.exhibitorId === exhibitorId),
+      target ?? null,
+    );
+    if (plan.kind === "error") return { ok: false, reason: "bad-tag", code: plan.code, message: plan.message };
+    if (plan.kind === "keep") return { ok: true, tag: structuredClone(plan.row) };
+    if (plan.kind === "mark-correct") return this.setBrandTagVerdict(plan.row.id, { verdict: "correct" }, actor);
+    const at = now();
+    const row: BrandTag = {
+      id: uid("btag"),
+      exhibitorId,
+      tagId: target!.id,
+      confidence: null,
+      evidence: [],
+      source: "human",
+      verdict: "correct",
+      replacementTagId: null,
+      reviewedAt: at,
+      reviewedBy: actor,
+      taxonomyVersion: target!.version,
+      createdAt: at,
+      updatedAt: at,
+    };
+    st.brandTags.push(row);
+    st.tagReviewLogs.push({
+      id: uid("tlog"),
+      targetKind: "brand_tag",
+      targetId: row.id,
+      exhibitorId,
+      tagId: row.tagId,
+      verdict: "correct",
+      replacementTagId: null,
+      priorVerdict: null,
+      priorSource: null,
+      priorConfidence: null,
+      actor,
+      createdAt: at,
+    });
+    return { ok: true, tag: structuredClone(row) };
   }
 
   async listTagCandidates(opts?: { status?: TagCandidateStatus[]; exhibitionId?: string; limit?: number }): Promise<TagCandidate[]> {

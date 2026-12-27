@@ -14,7 +14,7 @@ vi.mock("@/lib/api/http", async (importOriginal) => {
 });
 
 import { GET as getQueue } from "./review/route";
-import { GET as getBrand } from "./brands/[exhibitorId]/route";
+import { GET as getBrand, POST as postBrand } from "./brands/[exhibitorId]/route";
 import { POST as postBrandTag } from "./brand-tags/[id]/route";
 import { POST as postAssetTag } from "./asset-tags/[id]/route";
 import { GET as getCandidates } from "./candidates/route";
@@ -93,6 +93,56 @@ describe("태그 판단", () => {
     const a = (await (await getRepository()).getBrandTagDetail(BRAND_A))!.assetTags[0];
     const res = await postAssetTag(new Request(url(`/asset-tags/${a.id}`), post({ verdict: "pending" })), params({ id: a.id }));
     expect(res.status).toBe(200);
+  });
+});
+
+describe("브랜드에 태그 더하기(출전사 단위)", () => {
+  const add = (exhibitorId: string, body: unknown) =>
+    postBrand(new Request(url(`/brands/${exhibitorId}`), post(body)), params({ exhibitorId }));
+
+  it("새 태그는 사람 태그(맞음, 근거 없음)로 들어가고 검토 기록이 남는다", async () => {
+    const res = await add(BRAND_A, { tagId: "g-calendar" });
+    expect(res.status).toBe(200);
+    expect((await json(res)).data!.tag).toMatchObject({
+      exhibitorId: BRAND_A,
+      tagId: "g-calendar",
+      source: "human",
+      verdict: "correct",
+      confidence: null,
+      evidence: [],
+      reviewedBy: "ted@example.com",
+    });
+    const repo = (await getRepository()) as unknown as { _tagReviewLogs: () => { tagId: string | null; verdict: string; priorSource: string | null }[] };
+    expect(repo._tagReviewLogs()).toEqual(expect.arrayContaining([expect.objectContaining({ tagId: "g-calendar", verdict: "correct", priorSource: null })]));
+    const d = (await (await getRepository()).getBrandTagDetail(BRAND_A))!;
+    expect(d.brandTags.filter((t) => t.tagId === "g-calendar")).toHaveLength(1);
+  });
+
+  it("같은 태그를 두 번 더해도 한 줄이고, 자동 태그가 있으면 그 줄을 맞음으로 바꾼다", async () => {
+    await add(BRAND_A, { tagId: "g-calendar" });
+    await add(BRAND_A, { tagId: "g-calendar" });
+    const autoRes = await add(BRAND_A, { tagId: "g-memopad" });
+    expect((await json(autoRes)).data!.tag).toMatchObject({ tagId: "g-memopad", source: "auto", verdict: "correct" });
+    const d = (await (await getRepository()).getBrandTagDetail(BRAND_A))!;
+    expect(d.brandTags.filter((t) => t.tagId === "g-calendar")).toHaveLength(1);
+    expect(d.brandTags.filter((t) => t.tagId === "g-memopad")).toHaveLength(1);
+  });
+
+  it("다른 태그로 바꿔 둔 줄의 태그나 바꾼 결과 태그는 다시 더하지 않는다", async () => {
+    const id = await brandTagId("g-memopad");
+    await postBrandTag(new Request(url(`/brand-tags/${id}`), post({ verdict: "replace", tagId: "g-paper" })), params({ id }));
+    expect((await add(BRAND_A, { tagId: "g-memopad" })).status).toBe(409);
+    expect((await add(BRAND_A, { tagId: "g-paper" })).status).toBe(409);
+  });
+
+  it("없는 브랜드 404, 없는 태그 404, 옛 태그 409, 몸통이 틀리면 400, 관리자 아니면 401", async () => {
+    expect((await add("ghost", { tagId: "g-calendar" })).status).toBe(404);
+    expect((await add(BRAND_A, { tagId: "ghost" })).status).toBe(404);
+    expect((await add(BRAND_A, { tagId: "g-notepad-old" })).status).toBe(409);
+    expect((await add(BRAND_A, {})).status).toBe(400);
+    expect((await add(BRAND_A, { tagId: "g-calendar", participantId: "pt-a" })).status).toBe(400);
+    auth.admin = false;
+    expect((await add(BRAND_A, { tagId: "g-calendar" })).status).toBe(401);
   });
 });
 

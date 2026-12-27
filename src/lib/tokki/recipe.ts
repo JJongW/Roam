@@ -14,6 +14,8 @@ export interface RecipeStep {
   from: "start" | "end";
   /** 기준일에서 며칠(음수면 전). */
   offset: number;
+  /** 기본 담당(12-22, 틀 단계의 assignee). */
+  assignee?: string | null;
 }
 
 /**
@@ -56,7 +58,7 @@ export function recommendTasks(
       skipped.push(step);
       continue;
     }
-    tasks.push({ title: step.title, dueOn, exhibitionId: fair.id, source: "auto", recipeKey: step.key });
+    tasks.push({ title: step.title, dueOn, exhibitionId: fair.id, source: "auto", recipeKey: step.key, assignee: step.assignee ?? null });
   }
   tasks.sort((a, b) => a.dueOn.localeCompare(b.dueOn));
   return { tasks, skipped };

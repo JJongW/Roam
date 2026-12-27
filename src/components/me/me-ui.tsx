@@ -191,7 +191,7 @@ export function FairGroupHead({
     );
   if (href)
     return (
-      <Link href={href} className={cls}>
+      <Link href={href} prefetch={false} className={cls}>
         {inner}
       </Link>
     );
@@ -251,7 +251,7 @@ export function HeartRow({
         <Heart aria-hidden fill="currentColor" className="size-[var(--roam-v2-icon-size-md)]" />
       </button>
       {href ? (
-        <Link href={href} className="flex min-w-0 flex-1 items-center gap-v2-x3 py-v2-x2">
+        <Link href={href} prefetch={false} className="flex min-w-0 flex-1 items-center gap-v2-x3 py-v2-x2">
           {body}
         </Link>
       ) : (

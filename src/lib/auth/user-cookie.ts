@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { sessionSecret } from "@/lib/env";
+import { adminEmailAllowlist, adminEmailGateActive, sessionSecret } from "@/lib/env";
 
 /**
  * `roam_user` 쿠키 값의 서명/검증. next/headers에 의존하지 않아서 라우트 핸들러
@@ -48,4 +48,14 @@ export function verifyAdminEmail(signed: string): string | null {
   return payload?.startsWith(ADMIN_PREFIX)
     ? payload.slice(ADMIN_PREFIX.length)
     : null;
+}
+
+/**
+ * `roam_admin` 쿠키 값이 지금 관리자인가. `isAdminAuthed()`(lib/api/http.ts)와 proxy(관리자 미리보기로 돌리기)가 같은
+ * 판정을 쓰게 next/headers 없이 둔다. ADMIN_EMAILS가 없으면 로컬 개발에선 열고 운영에선 닫는다.
+ */
+export function isAdminCookieValue(raw: string | undefined): boolean {
+  if (!adminEmailGateActive) return process.env.NODE_ENV !== "production";
+  const email = raw ? verifyAdminEmail(raw) : null;
+  return !!email && adminEmailAllowlist.includes(email);
 }
