@@ -558,7 +558,8 @@ export const contactActionSchema = z.discriminatedUnion("type", [
   z
     .object({
       type: z.literal("received"),
-      kind: z.enum(["message", "permission", "edit-request", "takedown-request"]),
+      /** ack: 답할 필요 없는 말(감사 인사, 하트, 카드 확인). 상태를 바꾸지 않고 할 일도 만들지 않는다. */
+      kind: z.enum(["message", "permission", "edit-request", "takedown-request", "ack"]),
       /** 받은 말 요지. 비워도 된다(동작 이름이 기록에 남는다). */
       note: nullableText(1000).optional(),
     })
@@ -567,6 +568,8 @@ export const contactActionSchema = z.discriminatedUnion("type", [
   /** 브랜드 전체에 걸리는 연락 금지(모든 박람회). 목표 모양(brand_outreach)에서만 저장된다. */
   z.object({ type: z.literal("set-do-not-contact"), on: z.boolean() }).strict(),
   z.object({ type: z.literal("resolve-request") }).strict(),
+  /** 브랜드가 마지막으로 보낸 말에 답할 것이 없다고 표시(상태는 그대로). text는 선택 메모. */
+  z.object({ type: z.literal("no-reply-needed"), text: nullableText(500).optional() }).strict(),
   z
     .object({ type: z.literal("set-sent-date"), sentAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "YYYY-MM-DD로 적어 주세요") })
     .strict(),
