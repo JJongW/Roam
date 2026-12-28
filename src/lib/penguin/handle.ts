@@ -18,7 +18,7 @@ import "server-only";
 // 펭귄은 브랜드에 직접 보내지 않는다. 보내기는 Aside가 한다.
 import { REPLY_CHECK_ON } from "@/lib/brands/aside-feed";
 import type { Repository } from "@/lib/repositories/types";
-import { openRequest, planContactAction, type ActionPlan } from "@/lib/brands/contact-actions";
+import { openRequest, ourTurn, planContactAction, type ActionPlan } from "@/lib/brands/contact-actions";
 import type { ContactSubject, OutreachStore } from "@/lib/brands/outreach-store";
 import type { ContactAction } from "@/lib/schemas";
 import { ASIDE_KIND_LABEL, handoffText, parseAsideInbound, parseAsideSent } from "./aside";
@@ -248,13 +248,22 @@ export async function markDone(
     return false;
   }
   let action: ContactAction;
+  const replied = target.state.view.status === "replied";
   if (openRequest(target.state.logs)) action = { type: "resolve-request" };
-  else if (target.state.view.status === "replied") {
+  // 브랜드가 마지막으로 보낸 말에 답할 것이 없으면 "답할 것 없음"으로 남긴다(아침 목록에서 빠진다, 2026-12-28 Ted).
+  // 답장 상태면 허락 여부는 여전히 남아 현황판에 "허락 여부를 아직 안 골랐어요"로 보인다.
+  else if (ourTurn(target.state.logs)) action = { type: "no-reply-needed" };
+  else if (replied) {
     await reply(`${no}번은 답장 상태라 끝내려면 허락 여부를 골라 주세요: \`${no} 허락\`, \`${no} 일부 허락\`, \`${no} 거절\`, 마감이나 행사 뒤에 온 답이면 \`${no} 늦은 답\``);
     return false;
   } else action = { type: "note", text: "슬랙에서 처리함으로 표시" };
   const ok = await applyAction(item.participantId, action, userId, reply, deps);
-  if (ok) await reply(`${no}번 ${item.name} 줄에 처리함을 기록했어요.`);
+  if (ok)
+    await reply(
+      action.type === "no-reply-needed" && replied
+        ? `${no}번 ${item.name} 줄에 처리함을 기록했어요. 허락 여부는 아직이라 현황판에는 남아요.`
+        : `${no}번 ${item.name} 줄에 처리함을 기록했어요.`,
+    );
   return ok;
 }
 
@@ -419,7 +428,8 @@ async function asideInbound(
   const pid = entry.row.ref.participantId;
   const head = inbound.body.replace(/\s+/g, " ").trim();
   const note = `${ASIDE_KIND_LABEL[inbound.kind]}${inbound.subject ? ` "${inbound.subject.slice(0, 60)}"` : ""}: ${head.slice(0, 200)}${head.length > 200 ? "…" : ""}`;
-  const ok = await applyAction(pid, { type: "received", kind: "message", note }, msg.user, reply, deps);
+  // `답: 필요 없음` 칸이 있으면 답할 필요 없는 말로 남긴다(상태 그대로, 아침 목록에 안 든다).
+  const ok = await applyAction(pid, { type: "received", kind: inbound.noReply ? "ack" : "message", note }, msg.user, reply, deps);
   if (!ok) return "aside-inbound-rejected";
   await deps.store.saveInbound({
     participantId: pid,
@@ -431,7 +441,11 @@ async function asideInbound(
     channel: msg.channel,
     ts: msg.ts,
   });
-  await reply(`${entry.row.name}(${entry.exhibition.name}) 줄에 받은 ${ASIDE_KIND_LABEL[inbound.kind]}로 기록했어요. 이 스레드에 \`초안\`이라고 쓰시면 답장 초안을 써요.`);
+  await reply(
+    inbound.noReply
+      ? `${entry.row.name}(${entry.exhibition.name}) 줄에 답할 필요 없는 ${ASIDE_KIND_LABEL[inbound.kind]}로 기록했어요. 상태는 그대로예요.`
+      : `${entry.row.name}(${entry.exhibition.name}) 줄에 받은 ${ASIDE_KIND_LABEL[inbound.kind]}로 기록했어요. 이 스레드에 \`초안\`이라고 쓰시면 답장 초안을 써요.`,
+  );
   return "aside-inbound";
 }
 

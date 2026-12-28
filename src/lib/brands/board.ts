@@ -8,7 +8,7 @@
 // 옛 brand_contact(부스 키)로 돌아가고, 그때 부스 없는 줄은 저장만 막힌다(`writable: false`).
 import { CONTACT_STATUS_LABEL, CONTACT_STATUS_VIEW_LABEL } from "@/lib/brands/contact";
 import { isEmail, normalizeHandle } from "@/lib/brands/outreach";
-import { openRequest } from "@/lib/brands/contact-actions";
+import { lastExchange, openRequest, ourTurn } from "@/lib/brands/contact-actions";
 import type { ContactView } from "@/lib/brands/contact-actions";
 import type { BrandContactLog, BrandContactStatus } from "@/lib/types";
 
@@ -73,10 +73,11 @@ export const CHANNEL_LABEL: Record<ChannelKind, string> = { instagram: "인스�
 /** 보낸 뒤 이 날수를 넘기면 "답 없음 7일"로 올린다. */
 export const OVERDUE_DAYS = 7;
 
-export type ActionFlag = "overdue" | "reply-unprocessed" | "request-open";
+export type ActionFlag = "overdue" | "reply-unprocessed" | "decision-pending" | "request-open";
 export const ACTION_FLAG_LABEL: Record<ActionFlag, string> = {
   overdue: `보낸 지 ${OVERDUE_DAYS}일 넘게 답 없음`,
-  "reply-unprocessed": "답장 왔는데 아직 처리 전",
+  "reply-unprocessed": "답장 왔는데 아직 답 안 함",
+  "decision-pending": "허락 여부를 아직 안 골랐어요",
   "request-open": "수정이나 내려 달라는 요청",
 };
 
@@ -151,9 +152,13 @@ export function daysBetween(fromDate: string, today: string): number {
 /**
  * 오늘 손댈 것.
  * - overdue: 보냄이나 읽음 상태로 보낸 지 7일을 넘김
- * - reply-unprocessed: 상태가 "답장"(허락 여부 미정)이거나, 보냄, 읽음, 답 없음인데 마지막 기록이 받은 연락.
+ * - reply-unprocessed: 우리가 답할 차례. 상태가 답장, 보냄, 읽음, 답 없음 가운데 하나이고, 가장 최근에 오간 말
+ *   (보냄과 받음, 내부 메모는 건너뜀)이 브랜드가 보낸 것이다(contact-actions.ts ourTurn, 2026-12-28 Ted).
+ *   답장 상태인데 오간 말이 하나도 없으면(옛 기록) 우리가 답했는지 알 수 없어 여기 넣는다.
  *   늦은 답(late)은 처리를 끝낸 상태라 여기 들지 않는다(2026-12-08 Ted)
- * - request-open: 받은 수정이나 내려 달라는 요청 뒤에 "처리함" 내부 기록이 없음
+ * - decision-pending: 상태가 답장인데 우리가 이미 답했다(마지막 말이 우리 것이거나 답할 것 없음). 허락 여부만 남았다.
+ *   현황판에만 보이고 우편펭귄 아침 목록에는 넣지 않는다(브랜드가 답할 차례라서)
+ * - request-open: 받은 수정이나 내려 달라는 요청이 아직 처리 전(openRequest)
  */
 export function actionFlags(
   c: Pick<ContactView, "status" | "sentAt"> | null,
@@ -164,13 +169,9 @@ export function actionFlags(
   const status = c?.status ?? "not-sent";
   if ((status === "sent" || status === "read") && c?.sentAt && daysBetween(c.sentAt, today) > OVERDUE_DAYS)
     out.push("overdue");
-  const sorted = [...logs].sort((a, b) => b.occurredAt.localeCompare(a.occurredAt));
-  const last = sorted[0];
-  if (
-    status === "replied" ||
-    ((status === "sent" || status === "read" || status === "no-reply") && last?.direction === "inbound")
-  )
-    out.push("reply-unprocessed");
+  const turn = ourTurn(logs);
+  if (status === "replied") out.push(turn || !lastExchange(logs) ? "reply-unprocessed" : "decision-pending");
+  else if ((status === "sent" || status === "read" || status === "no-reply") && turn) out.push("reply-unprocessed");
   if (openRequest(logs)) out.push("request-open");
   return out;
 }
@@ -362,7 +363,7 @@ export interface Funnel {
 export function funnel(rows: BoardRow[]): Funnel {
   const byStatus = Object.fromEntries(STATUS_ORDER.map((s) => [s, 0])) as Record<BrandContactStatus, number>;
   const byBoardStatus = Object.fromEntries(BOARD_STATUS_ORDER.map((s) => [s, 0])) as Record<BoardStatus, number>;
-  const flags: Record<ActionFlag, number> = { overdue: 0, "reply-unprocessed": 0, "request-open": 0 };
+  const flags: Record<ActionFlag, number> = { overdue: 0, "reply-unprocessed": 0, "decision-pending": 0, "request-open": 0 };
   let noHandle = 0;
   let readOnly = 0;
   let todo = 0;

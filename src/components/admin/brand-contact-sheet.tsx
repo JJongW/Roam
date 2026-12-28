@@ -19,7 +19,7 @@ import {
 } from "@/lib/brands/contact";
 import { CARD_NEWS_CONFIRM_BASIS_LABEL } from "@/lib/card-news/model";
 import { CARD_NEWS_CONFIRM_BASES, type CardNewsConfirmBasis } from "@/lib/types";
-import { canonicalHandle, openRequest } from "@/lib/brands/contact-actions";
+import { canonicalHandle, openRequest, ourTurn } from "@/lib/brands/contact-actions";
 import { instagramDmUrl, instagramProfileUrl, isEmail, normalizeHandle } from "@/lib/brands/outreach";
 import { STATUS_ORDER } from "@/lib/brands/board";
 import type { ContactAction } from "@/lib/schemas";
@@ -447,6 +447,8 @@ const RECEIVED = [
   { kind: "permission", label: "허락 관련 답장" },
   { kind: "edit-request", label: "수정 요청 받음" },
   { kind: "takedown-request", label: "내려 달라는 요청" },
+  // 감사 인사, 하트, "잘 봤습니다", 카드 확인처럼 답할 필요 없는 말. 상태를 바꾸지 않고 할 일도 만들지 않는다.
+  { kind: "ack", label: "답할 필요 없는 연락" },
 ] as const;
 
 /** "답장으로", "거절로", "답 없음으로": 받침이 없거나 ㄹ이면 "로". */
@@ -462,6 +464,7 @@ function Inbox({ contact, logs, busy, act }: { contact: ContactView; logs: LogIt
   const [note, setNote] = useState("");
   const [memo, setMemo] = useState("");
   const open = openRequest(logs);
+  const turn = ourTurn(logs);
   const undo = penguinStatusUndo(contact.status, logs);
   return (
     <section className="space-y-3">
@@ -491,6 +494,14 @@ function Inbox({ contact, logs, busy, act }: { contact: ContactView; logs: LogIt
             감사 답장 보냄
           </Button>
         </div>
+        {turn && !open && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-secondary px-3 py-2">
+            <p className="text-sm font-semibold">브랜드가 마지막으로 보낸 말에 아직 답하지 않았어요</p>
+            <Button size="sm" variant="outline" disabled={!!busy} onClick={() => act("no-reply", { type: "no-reply-needed" }, "답할 것 없음으로 남겼어요")}>
+              답할 것 없음
+            </Button>
+          </div>
+        )}
         {open && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-destructive/10 px-3 py-2">
             <p className="text-sm font-semibold text-destructive">

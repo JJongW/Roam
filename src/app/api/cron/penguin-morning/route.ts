@@ -26,11 +26,14 @@ export async function GET(req: Request) {
   const startedAt = new Date().toISOString();
   try {
     const slack = penguinSlack();
+    // 채널 id를 먼저 알아 둔다. 지난 목록과 같으면 한 줄만 올린다(runPenguinMorning).
+    const channel = await slack.findChannelId();
     const report = await runPenguinMorning({
       repo: await getRepository(),
       store: getPenguinStore(),
       today: todayISO(),
-      post: ({ text }) => slack.postMessage({ text }),
+      channel,
+      post: ({ text }) => slack.postMessage({ channel, text }),
     });
     console.log(`[penguin-morning] ${JSON.stringify(report)}`);
     await cronBeat("penguin-morning", startedAt, { ok: true });

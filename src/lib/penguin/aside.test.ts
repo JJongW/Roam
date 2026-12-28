@@ -20,13 +20,21 @@ describe("Aside 새 연락 형식", () => {
         brand: "일미터",
         subject: "사진 사용 문의",
         body: "안녕하세요. 사진은 이 두 장 써 주세요.\n게시 전에 한 번 보여 주실 수 있을까요?",
+        noReply: false,
       },
     });
   });
 
   it("인스타는 @계정, 제목은 버린다", () => {
     const r = parseAsideInbound("[새 연락]\n종류: 인스타\n보낸 곳: @From.Ilmeter\n제목: 무시\n---\n네 좋아요!");
-    expect(r).toEqual({ ok: true, inbound: { kind: "instagram", from: "from.ilmeter", brand: null, subject: null, body: "네 좋아요!" } });
+    expect(r).toEqual({ ok: true, inbound: { kind: "instagram", from: "from.ilmeter", brand: null, subject: null, body: "네 좋아요!", noReply: false } });
+  });
+
+  it("`답: 필요 없음`은 답할 필요 없는 말로 읽는다(2026-12-28 Ted)", () => {
+    const ack = (v: string) => parseAsideInbound(`[새 연락]\n종류: 인스타\n보낸 곳: @a\n답: ${v}\n---\n감사합니다`);
+    expect(ack("필요 없음")).toMatchObject({ ok: true, inbound: { noReply: true } });
+    expect(ack("없음.")).toMatchObject({ ok: true, inbound: { noReply: true } });
+    expect(ack("필요")).toMatchObject({ ok: true, inbound: { noReply: false } });
   });
 
   it("첫 줄이 다르면 이 형식이 아니다", () => {

@@ -77,14 +77,48 @@ const STATUS_LOG: Record<BrandContactStatus, { direction: BrandContactLogDirecti
   late: { direction: "inbound", kind: "message" },
 };
 
-const RECEIVED_SUMMARY: Record<"message" | "permission" | "edit-request" | "takedown-request", string> = {
+const RECEIVED_SUMMARY: Record<"message" | "permission" | "edit-request" | "takedown-request" | "ack", string> = {
   message: "답장 받음",
+  ack: "답할 필요 없는 연락 받음",
   permission: "허락 관련 답장 받음",
   "edit-request": "수정 요청 받음",
   "takedown-request": "내려 달라는 요청 받음",
 };
 
 const REQUEST_KINDS = new Set<BrandContactLogKind>(["edit-request", "takedown-request"]);
+
+/**
+ * 답할 필요 없는 말(받은 "감사합니다", 하트, "잘 봤습니다", 카드 확인)과 "답할 것 없음" 표시는 kind thanks로 남긴다.
+ * 받음 thanks = 브랜드의 마무리 인사, 보냄 thanks = 우리가 보낸 감사 답장, 내부 thanks = 답할 것 없음으로 표시.
+ * 새 kind(ack)를 만들지 않은 이유: brand_contact_log.kind check를 고치는 마이그레이션 없이 바로 쓸 수 있고,
+ * 받음 thanks는 지금까지 쓰인 적이 없어 옛 기록과 섞이지 않는다(docs/decisions/2026-12-28_펭귄-답할-차례-판정.md).
+ */
+export const NO_REPLY_KIND: BrandContactLogKind = "thanks";
+
+type LogTurn = Pick<BrandContactLog, "direction" | "kind" | "occurredAt">;
+
+/**
+ * 오간 말 가운데 가장 최근 것. 보냄과 받음만 보고 내부 메모는 건너뛴다(체크, 허락 범위, 메모는 답이 아니다).
+ * 내부 기록 가운데 "답할 것 없음"(kind thanks)만 우리가 처리한 것으로 센다.
+ * 받은 thanks(답할 필요 없는 말)도 건너뛴다. 차례를 열지도 닫지도 않는다: 우리가 답한 뒤 온 감사 인사는 할 일을 만들지 않고,
+ * 답 안 한 질문 뒤에 온 감사 인사는 그 질문을 가리지 않는다. 오간 말이 없으면 null.
+ * 같은 시각이면 답할 말(받음, thanks 아님)을 앞에 둔다. 순서를 모를 때 할 일을 숨기기보다 보이는 쪽이 낫다.
+ */
+export function lastExchange(logs: LogTurn[]): LogTurn | null {
+  const needsReply = (l: LogTurn) => l.direction === "inbound" && l.kind !== NO_REPLY_KIND;
+  let best: LogTurn | null = null;
+  for (const l of logs) {
+    if (l.direction === "internal" && l.kind !== NO_REPLY_KIND) continue;
+    if (l.direction === "inbound" && l.kind === NO_REPLY_KIND) continue;
+    if (!best || l.occurredAt > best.occurredAt || (l.occurredAt === best.occurredAt && needsReply(l) && !needsReply(best))) best = l;
+  }
+  return best;
+}
+
+/** 우리가 답할 차례인가: 가장 최근에 오간 말(lastExchange)이 브랜드가 보낸 것이다. */
+export function ourTurn(logs: LogTurn[]): boolean {
+  return lastExchange(logs)?.direction === "inbound";
+}
 
 /** 계정 모양에서 채널을 고른다. 메일이면 email, 인스타 계정이면 instagram. */
 export function inferChannel(handle: string | null | undefined): BrandContactChannel | null {
@@ -192,6 +226,19 @@ export function planContactAction(prev: ContactView, action: ContactAction, ctx:
     }
     case "received": {
       const note = action.note ?? null;
+      if (action.kind === "ack") {
+        // 답할 필요 없는 말: 상태와 체크리스트를 건드리지 않고 기록만 남긴다(할 일이 생기지 않는다).
+        return {
+          ok: true,
+          patch: {},
+          log: {
+            direction: "inbound",
+            kind: NO_REPLY_KIND,
+            channel: prev.channel,
+            summary: note ? `${RECEIVED_SUMMARY.ack}: ${note}` : RECEIVED_SUMMARY.ack,
+          },
+        };
+      }
       const patch: BrandContactPatch = {};
       if (action.kind === "message" || action.kind === "permission") {
         if (!ANSWERED.has(prev.status)) patch.status = "replied";
@@ -235,6 +282,14 @@ export function planContactAction(prev: ContactView, action: ContactAction, ctx:
         },
       };
     }
+    case "no-reply-needed":
+      // 브랜드가 마지막으로 보낸 말에 답할 것이 없다(이미 다른 길로 답했거나 마무리 인사). 상태는 그대로다.
+      if (!ourTurn(ctx.logs ?? [])) return { ok: false, reason: "답할 차례인 연락이 없어요" };
+      return {
+        ok: true,
+        patch: {},
+        log: { direction: "internal", kind: NO_REPLY_KIND, summary: action.text ? `답할 것 없음으로 표시: ${action.text}` : "답할 것 없음으로 표시" },
+      };
     case "set-sent-date":
       if (action.sentAt === prev.sentAt) return { ok: false, reason: "이미 그 날짜예요" };
       return {
@@ -279,7 +334,11 @@ export function planContactAction(prev: ContactView, action: ContactAction, ctx:
   }
 }
 
-/** 받은 수정, 내려 달라는 요청 중 아직 "처리함" 기록이 없는 가장 최근 것. */
+/**
+ * 받은 수정, 내려 달라는 요청 중 아직 처리되지 않은 가장 최근 것.
+ * - 수정 요청: "처리함" 내부 기록이 있거나, 그 뒤에 우리가 보낸 연락이 있으면 처리한 것으로 본다(고쳐서 다시 보냄).
+ * - 내려 달라는 요청: "처리함" 내부 기록만 처리로 본다. 다시 보냈다고 내려진 것은 아니다.
+ */
 export function openRequest(
   logs: Pick<BrandContactLog, "direction" | "kind" | "occurredAt">[],
 ): { kind: "edit-request" | "takedown-request"; occurredAt: string } | null {
@@ -287,7 +346,9 @@ export function openRequest(
   const req = sorted.find((l) => l.direction === "inbound" && REQUEST_KINDS.has(l.kind));
   if (!req) return null;
   const handled = sorted.some(
-    (l) => l.direction === "internal" && REQUEST_KINDS.has(l.kind) && l.occurredAt >= req.occurredAt,
+    (l) =>
+      (l.direction === "internal" && REQUEST_KINDS.has(l.kind) && l.occurredAt >= req.occurredAt) ||
+      (req.kind === "edit-request" && l.direction === "outbound" && l.occurredAt > req.occurredAt),
   );
   return handled ? null : { kind: req.kind as "edit-request" | "takedown-request", occurredAt: req.occurredAt };
 }

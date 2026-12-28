@@ -1,9 +1,10 @@
 // 답 안 한 연락 고르기와 Aside 새 연락의 브랜드 찾기. 순수.
 //
 // "답 안 한 연락" = 우리가 답할 차례인 줄. 현황판 할 일 표시 가운데 둘이다(lib/brands/board.ts actionFlags):
-//  - reply-unprocessed: 답장 왔는데 아직 처리 전
+//  - reply-unprocessed: 가장 최근에 오간 말이 브랜드 것(우리가 답할 차례)
 //  - request-open: 받은 수정이나 내려 달라는 요청을 아직 처리하지 않음
-// overdue(보낸 지 7일 넘게 답 없음)는 브랜드가 답할 차례라 넣지 않는다.
+// overdue(보낸 지 7일 넘게 답 없음)와 decision-pending(우리가 답했고 허락 여부만 남음)은
+// 브랜드가 답할 차례라 넣지 않는다(2026-12-28 Ted).
 import { ACTION_FLAG_LABEL, type ActionFlag, type BoardRow } from "@/lib/brands/board";
 import { normalizeHandle } from "@/lib/brands/outreach";
 import type { AsideInbound } from "./aside";
