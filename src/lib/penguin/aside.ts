@@ -10,6 +10,7 @@
 //      보낸 곳: hello@brand.kr     (메일 주소, 인스타는 @계정)
 //      브랜드: 일미터               (선택. 알면 적는다)
 //      제목: 사진 사용 문의         (선택. 메일만)
+//      답: 필요 없음                (선택. 감사 인사, 하트, "잘 봤습니다", 카드 확인처럼 답할 게 없는 말일 때만)
 //      ---
 //      받은 글 원문
 //
@@ -28,7 +29,12 @@ export interface AsideInbound {
   brand: string | null;
   subject: string | null;
   body: string;
+  /** `답: 필요 없음`. 답할 필요 없는 말(상태를 바꾸지 않고 아침 목록에 넣지 않는다). */
+  noReply: boolean;
 }
+
+/** `답:` 칸에서 답할 필요 없다는 뜻으로 읽는 값. */
+const NO_REPLY_VALUE = /^(필요\s*없음|없음|안\s*해도\s*됨)$/;
 
 export const NEW_CONTACT_HEAD = "[새 연락]";
 /**
@@ -89,7 +95,14 @@ export function parseAsideInbound(text: string): AsideParse {
   if (!body) return { ok: false, reason: "`---` 아래 받은 글이 비었어요" };
   return {
     ok: true,
-    inbound: { kind, from, brand: fields.get("브랜드") || null, subject: kind === "email" ? fields.get("제목") || null : null, body },
+    inbound: {
+      kind,
+      from,
+      brand: fields.get("브랜드") || null,
+      subject: kind === "email" ? fields.get("제목") || null : null,
+      body,
+      noReply: NO_REPLY_VALUE.test((fields.get("답") ?? "").replace(/[.。]+$/, "").trim()),
+    },
   };
 }
 

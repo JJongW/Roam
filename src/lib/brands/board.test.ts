@@ -54,6 +54,27 @@ describe("할 일 판단", () => {
     expect(actionFlags({ status: "sent", sentAt: "2026-11-16" }, inbound, T)).toEqual(["reply-unprocessed"]);
     expect(actionFlags({ status: "granted", sentAt: "2026-11-16" }, inbound, T)).toEqual([]);
   });
+  it("답장 상태라도 우리가 마지막으로 보냈으면 답할 차례가 아니라 허락 고르기 전(2026-12-28 Ted)", () => {
+    const inbound = { direction: "inbound" as const, kind: "message" as const, occurredAt: "2026-11-15T00:00:00Z" };
+    const outbound = { direction: "outbound" as const, kind: "message" as const, occurredAt: "2026-11-16T00:00:00Z" };
+    const memo = { direction: "internal" as const, kind: "other" as const, occurredAt: "2026-11-16T00:00:00Z" };
+    const ack = { direction: "inbound" as const, kind: "thanks" as const, occurredAt: "2026-11-16T02:00:00Z" };
+    expect(actionFlags({ status: "replied", sentAt: T }, [inbound], T)).toEqual(["reply-unprocessed"]);
+    expect(actionFlags({ status: "replied", sentAt: T }, [inbound, outbound], T)).toEqual(["decision-pending"]);
+    // 내부 메모는 답이 아니다
+    expect(actionFlags({ status: "replied", sentAt: T }, [inbound, memo], T)).toEqual(["reply-unprocessed"]);
+    // 답한 뒤 온 감사 인사(ack)는 차례를 되돌리지 않는다
+    expect(actionFlags({ status: "replied", sentAt: T }, [inbound, outbound, ack], T)).toEqual(["decision-pending"]);
+    // 보냄 상태에서도 내부 메모만으로는 답한 것이 아니다
+    expect(actionFlags({ status: "sent", sentAt: "2026-11-16" }, [inbound, memo], T)).toEqual(["reply-unprocessed"]);
+  });
+  it("다시 보낸 수정 요청은 닫히고, 내려 달라는 요청은 처리함 전까지 열려 있다", () => {
+    const edit = { direction: "inbound" as const, kind: "edit-request" as const, occurredAt: "2026-11-15T00:00:00Z" };
+    const takedown = { direction: "inbound" as const, kind: "takedown-request" as const, occurredAt: "2026-11-15T00:00:00Z" };
+    const resent = { direction: "outbound" as const, kind: "message" as const, occurredAt: "2026-11-16T00:00:00Z" };
+    expect(actionFlags({ status: "granted", sentAt: T }, [edit, resent], T)).toEqual([]);
+    expect(actionFlags({ status: "granted", sentAt: T }, [takedown, resent], T)).toEqual(["request-open"]);
+  });
   it("수정이나 내려 달라는 요청은 처리함 기록 전까지", () => {
     const req = { direction: "inbound" as const, kind: "edit-request" as const, occurredAt: "2026-11-16T00:00:00Z" };
     expect(actionFlags({ status: "granted", sentAt: T }, [req], T)).toEqual(["request-open"]);
@@ -90,7 +111,7 @@ describe("깔때기 숫자", () => {
     expect(f.total).toBe(4);
     expect(f.byStatus).toMatchObject({ "not-sent": 1, sent: 1, granted: 1, replied: 1, read: 0 });
     expect(Object.values(f.byStatus).reduce((a, b) => a + b, 0)).toBe(4);
-    expect(f.flags).toEqual({ overdue: 1, "reply-unprocessed": 1, "request-open": 0 });
+    expect(f.flags).toEqual({ overdue: 1, "reply-unprocessed": 1, "decision-pending": 0, "request-open": 0 });
     expect(f.noHandle).toBe(3);
     expect(f.readOnly).toBe(1);
     // 할 일 있는 브랜드 수는 줄 단위다(표시 합과 다를 수 있다). 관리자 홈 숫자가 이것이다.
@@ -271,5 +292,25 @@ describe("보드 상태 이름", () => {
     expect(BOARD_STATUS_LABEL.sent).toBe("답 기다림");
     expect(BOARD_STATUS_LABEL["no-channel"]).toBe("연락 수단 없음");
     expect(BOARD_STATUS_LABEL["not-sent"]).toBe("아직 안 보냄");
+  });
+});
+
+describe("허락 고르기 전(decision-pending, 2026-12-28 Ted)", () => {
+  it("현황판 할 일에는 세지만 우편펭귄 답 안 한 연락에는 넣지 않는다", async () => {
+    const { pickUnanswered } = await import("@/lib/penguin/pick");
+    const logs = [
+      { direction: "inbound" as const, kind: "message" as const, summary: "답장 받음", occurredAt: "2026-11-15T00:00:00Z" },
+      { direction: "outbound" as const, kind: "message" as const, summary: "답장 보냄", occurredAt: "2026-11-16T00:00:00Z" },
+    ];
+    const answered = buildRow(src({ view: { status: "replied", sentAt: T }, logs }), T);
+    const waiting = buildRow(src({ view: { status: "replied", sentAt: T }, logs: logs.slice(0, 1) }), T);
+    expect(answered.flags).toEqual(["decision-pending"]);
+    const f = funnel([answered, waiting]);
+    expect(f.flags).toMatchObject({ "decision-pending": 1, "reply-unprocessed": 1 });
+    expect(f.todo).toBe(2);
+    expect(filterRows([answered, waiting], { flag: "decision-pending" })).toEqual([answered]);
+    const fair = { id: "f", name: "박람회", startDate: "2026-11-20" };
+    const picked = pickUnanswered([answered, waiting].map((row) => ({ exhibition: fair, row })));
+    expect(picked.map((p) => p.participantId)).toEqual([waiting.ref.participantId]);
   });
 });

@@ -47,6 +47,16 @@ export function listText(items: UnansweredItem[], opts: { morning?: boolean } = 
   return [head, ...lines, ...more, "`2 초안`처럼 번호와 함께 쓰시면 답장 초안을 써요."].join("\n");
 }
 
+/** 아침 목록이 지난 목록과 같은 출전들일 때 올리는 한 줄(같은 목록을 매일 다시 올리지 않으려고, 2026-12-28 Ted). */
+export const sameListText = (n: number) => `오늘 아침 답 안 한 연락은 지난 목록과 같은 ${n}건이에요. \`목록\`으로 다시 볼 수 있어요.`;
+
+/** 두 목록이 같은 출전들인가(순서는 보지 않는다). */
+export function sameParticipants(a: Pick<PenguinListItem, "participantId">[], b: Pick<PenguinListItem, "participantId">[]): boolean {
+  const x = new Set(a.map((i) => i.participantId));
+  const y = new Set(b.map((i) => i.participantId));
+  return x.size === y.size && [...x].every((id) => y.has(id));
+}
+
 export interface DraftView {
   id: string;
   no: number | null;

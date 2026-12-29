@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { emptyView, openRequest, planContactAction, splitPatch, type ContactView } from "./contact-actions";
+import { emptyView, lastExchange, openRequest, ourTurn, planContactAction, splitPatch, type ContactView } from "./contact-actions";
 
 const T = "2026-11-17";
 const view = (o: Partial<ContactView> = {}): ContactView => ({ ...emptyView(), ...o });
@@ -84,6 +84,51 @@ describe("받은 연락과 요청", () => {
     expect(p.log).toEqual({ direction: "internal", kind: "takedown-request", summary: "내려 달라는 요청 처리함" });
     expect(openRequest([...logs, { direction: "internal", kind: "takedown-request", occurredAt: "2026-11-12T00:00:00Z" }])).toBeNull();
     expect(planContactAction(view(), { type: "resolve-request" }, { today: T, logs: [] }).ok).toBe(false);
+  });
+});
+
+describe("답할 차례(2026-12-28 Ted)", () => {
+  const at = (h: number) => `2026-11-1${h}T00:00:00Z`;
+  const inMsg = (h: number) => ({ direction: "inbound" as const, kind: "message" as const, occurredAt: at(h) });
+  const outMsg = (h: number) => ({ direction: "outbound" as const, kind: "message" as const, occurredAt: at(h) });
+  const memo = (h: number) => ({ direction: "internal" as const, kind: "other" as const, occurredAt: at(h) });
+  it("가장 최근에 오간 말이 브랜드 것이면 우리 차례, 내부 메모는 건너뛴다", () => {
+    expect(ourTurn([inMsg(1)])).toBe(true);
+    expect(ourTurn([inMsg(1), memo(2)])).toBe(true);
+    expect(ourTurn([inMsg(1), outMsg(2)])).toBe(false);
+    expect(ourTurn([outMsg(1), inMsg(2), memo(3)])).toBe(true);
+    expect(ourTurn([])).toBe(false);
+    expect(lastExchange([memo(1)])).toBeNull();
+  });
+  it("같은 시각이면 받은 말을 뒤로 본다(할 일을 숨기지 않으려고)", () => {
+    expect(ourTurn([outMsg(1), inMsg(1)])).toBe(true);
+    expect(ourTurn([inMsg(1), outMsg(1)])).toBe(true);
+  });
+  it("답할 필요 없는 말(ack): 상태와 체크를 건드리지 않고 받음 thanks로 남긴다", () => {
+    const p = ok(planContactAction(view({ status: "sent", channel: "instagram" }), { type: "received", kind: "ack", note: "하트" }, { today: T }));
+    expect(p.patch).toEqual({});
+    expect(p.log).toEqual({ direction: "inbound", kind: "thanks", channel: "instagram", summary: "답할 필요 없는 연락 받음: 하트" });
+    // 우리가 답한 뒤에 온 마무리 인사는 차례를 넘기지 않는다
+    const ack = { direction: "inbound" as const, kind: "thanks" as const, occurredAt: at(3) };
+    expect(ourTurn([inMsg(1), outMsg(2), ack])).toBe(false);
+    // 답 안 한 질문 뒤의 마무리 인사는 질문을 가리지 않는다
+    expect(ourTurn([outMsg(1), inMsg(2), ack])).toBe(true);
+  });
+  it("답할 것 없음: 우리 차례일 때만, 내부 thanks로 남기고 차례를 닫는다", () => {
+    const logs = [inMsg(1)];
+    const p = ok(planContactAction(view({ status: "replied" }), { type: "no-reply-needed" }, { today: T, logs }));
+    expect(p.patch).toEqual({});
+    expect(p.log).toEqual({ direction: "internal", kind: "thanks", summary: "답할 것 없음으로 표시" });
+    expect(ourTurn([...logs, { direction: "internal", kind: "thanks", occurredAt: at(2) }])).toBe(false);
+    expect(planContactAction(view(), { type: "no-reply-needed" }, { today: T, logs: [inMsg(1), outMsg(2)] }).ok).toBe(false);
+  });
+  it("수정 요청은 그 뒤에 다시 보내면 처리한 것, 내려 달라는 요청은 처리함 기록만", () => {
+    const edit = { direction: "inbound" as const, kind: "edit-request" as const, occurredAt: at(1) };
+    const takedown = { direction: "inbound" as const, kind: "takedown-request" as const, occurredAt: at(1) };
+    expect(openRequest([edit, outMsg(2)])).toBeNull();
+    expect(openRequest([edit, outMsg(1)])).not.toBeNull();
+    expect(openRequest([outMsg(0), edit])).not.toBeNull();
+    expect(openRequest([takedown, outMsg(2)])).toEqual({ kind: "takedown-request", occurredAt: at(1) });
   });
 });
 

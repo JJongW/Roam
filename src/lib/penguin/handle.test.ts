@@ -23,6 +23,7 @@ const ASIDE = "UASIDE";
 
 beforeEach(() => {
   (globalThis as unknown as { __roamStore?: unknown }).__roamStore = undefined;
+  vi.useRealTimers();
 });
 
 async function act(repo: MockRepository, pid: string, action: ContactAction, handle?: string) {
@@ -78,6 +79,12 @@ let evN = 0;
 const say = (deps: PenguinDeps, m: Partial<PenguinMessage> & { text: string }, eventId = `Ev${++evN}`) =>
   runPenguinEvent(eventId, { user: TED, ts: `100.${evN}`, threadTs: null, channel: CH, ...m }, deps);
 
+/** 다음 기록이 앞 기록보다 뒤 시각이 되게 시계를 1초 민다(같은 시각이면 받은 말을 뒤로 보기 때문, contact-actions.ts lastExchange). */
+function later() {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(Date.now() + 1000);
+}
+
 async function logsOf(repo: MockRepository, pid: string) {
   const graph = await repo.loadExhibitorGraph();
   const s = subjectsFromGraph(graph, [pid])[0];
@@ -129,7 +136,7 @@ describe("목록과 상태", () => {
     const { deps, posts, repo } = await setup();
     await say(deps, { text: "목록", ts: "200.0" });
     expect(posts[0].text).toContain("답 안 한 연락 1건이에요.");
-    expect(posts[0].text).toContain("`1` 일미터(2026 마곡리빙마켓) 답장 왔는데 아직 처리 전.");
+    expect(posts[0].text).toContain("`1` 일미터(2026 마곡리빙마켓) 답장 왔는데 아직 답 안 함.");
     expect(posts[0].text).not.toContain("들요다");
     expect(posts[0].text).not.toMatch(/[·]|전시/);
 
@@ -149,12 +156,35 @@ describe("목록과 상태", () => {
     expect(posts.at(-1)!.text).toContain("3번이 마지막 목록에 없어요");
   });
 
-  it("끝: 답장 상태면 허락 여부를 고르라고 하고 바꾸지 않는다", async () => {
+  it("끝: 답할 차례인 답장은 답할 것 없음으로 남기고 목록에서 빠진다. 상태는 답장 그대로(2026-12-28 Ted)", async () => {
     const { deps, posts, repo } = await setup();
     await say(deps, { text: "목록" });
+    later();
+    expect(await say(deps, { text: "1 끝" })).toBe("done");
+    expect(posts.at(-1)!.text).toBe("1번 일미터 줄에 처리함을 기록했어요. 허락 여부는 아직이라 현황판에는 남아요.");
+    const st = await logsOf(repo, "pt_il");
+    expect(st.view.status).toBe("replied");
+    expect(st.logs.some((l) => l.direction === "internal" && l.kind === "thanks" && l.summary === "답할 것 없음으로 표시")).toBe(true);
+    await say(deps, { text: "목록" });
+    expect(posts.at(-1)!.text).toBe("답 안 한 연락이 없어요.");
+  });
+
+  it("끝: 이미 답한 답장 상태면 허락 여부를 고르라고 하고 바꾸지 않는다", async () => {
+    const { deps, posts, repo } = await setup();
+    await say(deps, { text: "목록" });
+    later();
+    await act(repo, "pt_il", { type: "thanks-sent" });
     expect(await say(deps, { text: "1 끝" })).toBe("done");
     expect(posts.at(-1)!.text).toContain("`1 허락`");
     expect((await logsOf(repo, "pt_il")).view.status).toBe("replied");
+  });
+
+  it("우리가 답한 뒤의 답장 상태는 목록에 없다(허락 여부만 남음)", async () => {
+    const { deps, posts, repo } = await setup();
+    later();
+    await act(repo, "pt_il", { type: "thanks-sent" });
+    await say(deps, { text: "목록" });
+    expect(posts.at(-1)!.text).toBe("답 안 한 연락이 없어요.");
   });
 });
 
@@ -369,6 +399,20 @@ describe("Aside 새 연락", () => {
     expect(prompt).toContain("사진은 피드에서 골라 쓰세요.");
   });
 
+  it("`답: 필요 없음`이면 상태를 바꾸지 않고 아침 목록에도 넣지 않는다(2026-12-28 Ted)", async () => {
+    const { deps, posts, repo } = await setup();
+    const ACK = "[새 연락]\n종류: 인스타\n보낸 곳: @d_yodada\n답: 필요 없음\n---\n감사합니다! 잘 봤어요";
+    expect(await say(deps, { user: ASIDE, aside: true, text: ACK, ts: "410.0" })).toBe("aside-inbound");
+    expect(posts.at(-1)!.text).toBe("들요다(2026 마곡리빙마켓) 줄에 답할 필요 없는 인스타로 기록했어요. 상태는 그대로예요.");
+    const st = await logsOf(repo, "pt_dy");
+    expect(st.view.status).toBe("sent");
+    expect(
+      st.logs.some((l) => l.direction === "inbound" && l.kind === "thanks" && l.summary.includes("답할 필요 없는 연락 받음: 인스타: 감사합니다! 잘 봤어요")),
+    ).toBe(true);
+    await say(deps, { text: "목록" });
+    expect(posts.at(-1)!.text).not.toContain("들요다");
+  });
+
   it("못 찾으면 기록하지 않고 알린다, 형식이 틀리면 무엇이 빠졌는지 알린다", async () => {
     const { deps, posts } = await setup();
     expect(await say(deps, { user: ASIDE, aside: true, text: INSTA.replace("@d_yodada", "@nobody") })).toBe("aside-inbound-rejected");
@@ -439,9 +483,54 @@ describe("아침 한 통", () => {
         return { channel: CH, ts: "500.0" };
       },
     });
-    expect(r).toEqual({ count: 1, posted: true });
+    expect(r).toEqual({ count: 1, posted: true, repeated: false });
     expect(sent[0].split("\n")[0]).toBe("오늘 아침 답 안 한 연락 1건이에요.");
     expect(await say(deps, { text: "1 거절", threadTs: "500.0" })).toBe("status");
     expect(posts.at(-1)!.text).toBe("1번 일미터 상태를 거절로 바꿨어요.");
+  });
+
+  it("지난 목록과 같은 출전들이면 한 줄만 올린다. `목록`은 전체를 그대로 보여 준다(2026-12-28 Ted)", async () => {
+    const { deps, posts } = await setup();
+    const sent: string[] = [];
+    let ts = 600;
+    const run = () =>
+      runPenguinMorning({
+        repo: deps.repo,
+        store: deps.store,
+        today: TODAY,
+        channel: CH,
+        post: async ({ text }) => {
+          sent.push(text);
+          return { channel: CH, ts: `${++ts}.0` };
+        },
+      });
+    expect(await run()).toEqual({ count: 1, posted: true, repeated: false });
+    expect(await run()).toEqual({ count: 1, posted: true, repeated: true });
+    expect(sent[1]).toBe("오늘 아침 답 안 한 연락은 지난 목록과 같은 1건이에요. `목록`으로 다시 볼 수 있어요.");
+    // 한 줄 글 스레드에서도 같은 번호로 이어진다.
+    expect(await say(deps, { text: "1 거절", threadTs: "602.0" })).toBe("status");
+    expect(posts.at(-1)!.text).toBe("1번 일미터 상태를 거절로 바꿨어요.");
+    await say(deps, { text: "목록" });
+    expect(posts.at(-1)!.text).toBe("답 안 한 연락이 없어요.");
+  });
+
+  it("목록이 바뀌면 다시 전체를 올린다", async () => {
+    const { deps, repo } = await setup();
+    const sent: string[] = [];
+    const run = () =>
+      runPenguinMorning({
+        repo: deps.repo,
+        store: deps.store,
+        today: TODAY,
+        channel: CH,
+        post: async ({ text }) => {
+          sent.push(text);
+          return { channel: CH, ts: `${700 + sent.length}.0` };
+        },
+      });
+    await run();
+    await act(repo, "pt_dy", { type: "received", kind: "edit-request", note: "소개 글 고쳐 주세요" });
+    expect(await run()).toEqual({ count: 2, posted: true, repeated: false });
+    expect(sent[1].split("\n")[0]).toBe("오늘 아침 답 안 한 연락 2건이에요.");
   });
 });
